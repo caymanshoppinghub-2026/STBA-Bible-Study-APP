@@ -460,7 +460,7 @@ export const RecallPopupModal: React.FC = () => {
                     </div>
 
                     {/* SECTION B: INTERACTIVE MINI-RECALL QUIZ */}
-                    <div className="px-4 sm:px-5 pt-2.5 pb-4 space-y-2">
+                    <div className="px-4 sm:px-5 pt-2.5 pb-8 sm:pb-9 space-y-2">
                       <div className="w-full py-1 flex items-center justify-between text-left gap-2">
                         <div className="flex items-center space-x-2">
                           <Star className="w-4 h-4 text-[#E5B34B] shrink-0" />

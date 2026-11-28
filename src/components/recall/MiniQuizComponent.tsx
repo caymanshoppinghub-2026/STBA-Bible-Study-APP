@@ -1198,7 +1198,7 @@ export const MiniQuizComponent: React.FC<MiniQuizComponentProps> = ({
             </div>
 
             {/* SUBMIT ACTIONS STRIP */}
-            <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-2">
+            <div className="pt-3 pb-3 flex flex-col sm:flex-row items-center justify-between gap-3">
               <button
                 onClick={onOpenFullRecall}
                 className="text-xs text-[#E8BC57] hover:text-[#F2C65E] font-mono font-bold underline flex items-center space-x-1 cursor-pointer order-2 sm:order-1"
