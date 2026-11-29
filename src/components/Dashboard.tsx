@@ -314,6 +314,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   const { completedVerseIds = [], favoriteScriptures = [], userTier, openUpgradeModal } = useApp();
   const [isExegesisDownloadOpen, setIsExegesisDownloadOpen] = useState(false);
+  const [exegesisSavedToNotebook, setExegesisSavedToNotebook] = useState(false);
 
   // Weekly Study Recap State
   const [isGeneratingRecap, setIsGeneratingRecap] = useState(false);
@@ -1137,6 +1138,26 @@ Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy
     } catch (err) {
       console.error("Failed to export Word Document:", err);
     }
+  };
+
+  const handleSaveExegesisToNotebook = () => {
+    if (!aiResponse) return;
+    const title = activePromptTopic ? `Exegesis: ${activePromptTopic}` : "Elder Stephen Exegesis Study";
+    const refTags = activeAnswerItem?.reference
+      ? [activeAnswerItem.reference, "Exegesis Guide"]
+      : ["Exegesis Guide"];
+    const headerMeta = activeAnswerItem?.reference
+      ? `**Primary Reference:** ${activeAnswerItem.reference}\n\n`
+      : "";
+    saveResponseAsNewNote({
+      title,
+      content: `${headerMeta}${aiResponse}`,
+      summary: aiResponse.replace(/[#>*_`]/g, "").replace(/\s+/g, " ").trim().slice(0, 220),
+      category: "theology",
+      scriptureTags: refTags
+    });
+    setExegesisSavedToNotebook(true);
+    setTimeout(() => setExegesisSavedToNotebook(false), 3000);
   };
 
   // Adaptive Ask AI Button handler on the Dashboard (General Assistant)
@@ -2460,14 +2481,35 @@ Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy
                               </>
                             )}
                           </div>
+
+                          {/* Save Study to Notebook Button */}
+                          <button
+                            type="button"
+                            onClick={handleSaveExegesisToNotebook}
+                            className={`min-h-[44px] sm:min-h-[38px] flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl font-mono text-xs font-semibold transition-all cursor-pointer active:scale-95 shadow-xs shrink-0 border ${
+                              exegesisSavedToNotebook
+                                ? "bg-[#DFC57B]/20 text-[#FDF0BE] border-[#F3CF65]"
+                                : "bg-[#06162c] hover:bg-[#0d3060] text-[#F3CF65] border-[#DFC57B]/40 hover:border-[#F3CF65]"
+                            }`}
+                            title="Save this exegesis study to your Notebook"
+                          >
+                            {exegesisSavedToNotebook ? (
+                              <>
+                                <Check className="w-3.5 h-3.5" />
+                                <span>Saved</span>
+                              </>
+                            ) : (
+                              <>
+                                <NotebookText className="w-3.5 h-3.5" />
+                                <span>Save to Notebook</span>
+                              </>
+                            )}
+                          </button>
                         </div>
 
                         {/* Simplified Voice Selector: 2 Male & 2 Female American Voices */}
                         {speechReader.availableVoices.length > 0 && (
-                          <div className="flex items-center gap-2">
-                            <span className="text-[10px] font-mono text-[#F3CF65] font-semibold whitespace-nowrap">
-                              Reader Voice:
-                            </span>
+                          <div className="flex items-center">
                             <select
                               value={speechReader.selectedVoiceId}
                               onChange={(e) => speechReader.selectVoiceById(e.target.value)}

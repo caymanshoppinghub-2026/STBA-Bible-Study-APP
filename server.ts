@@ -2938,10 +2938,13 @@ async function synthesizeMicrosoftNeuralAudio(text: string, voiceKey: string): P
   };
   const edgeVoice = neuralVoiceMap[voiceKey] || "en-US-AndrewMultilingualNeural";
 
-  // Escape XML/SSML reserved characters (&, <, >, quotes) so MsEdgeTTS _SSMLTemplate never fails on "&" in headings
+  // Escape XML/SSML reserved characters and strip control chars so MsEdgeTTS never closes the WebSocket early
   const ssmlSafeText = text
+    .replace(/[\u0000-\u001F\u007F-\u009F]/g, " ")
     .replace(/&/g, " and ")
     .replace(/[<>]/g, " ")
+    .replace(/[“”«»"]/g, "")
+    .replace(/[‘’]/g, "'")
     .replace(/[•▪▸►]/g, ", ")
     .replace(/\s+/g, " ")
     .trim();
@@ -6285,6 +6288,24 @@ app.post("/api/elder-stephen", async (req, res) => {
           }
         }
 
+        const parseCleanParagraphs = (src: string) =>
+          src
+            .replace(/\[Day\s*\d+[^\]]*\]:?/gi, "\n")
+            .replace(/\[Focused Day[^\]]*\]:?/gi, "\n")
+            .replace(/\[Memory Verse\]:?/gi, "\n")
+            .replace(/\[Complete 7-Day[^\]]*\]:?/gi, "\n")
+            .replace(/^#+\s*/gm, "")
+            .replace(/\*\*/g, "")
+            .split(/\n+/)
+            .map((p) => p.replace(/\s+/g, " ").trim())
+            .filter(
+              (p) =>
+                p.length >= 35 &&
+                !/^\*?Study this week['’]s lesson/i.test(p) &&
+                !/^Read\s+[1-3]?\s*[A-Za-z]+\s+\d+/i.test(p) &&
+                !/^(?:[1-3]?\s*[A-Za-z.]+\s+\d+:\d+[^.?!]{0,40}[,;.]\s*)+$/i.test(p)
+            );
+
         const parseCleanSentences = (src: string) =>
           (
             src
@@ -6292,6 +6313,7 @@ app.post("/api/elder-stephen", async (req, res) => {
               .replace(/\[Focused Day[^\]]*\]:?/gi, " ")
               .replace(/\[Memory Verse\]:?/gi, " ")
               .replace(/\[Complete 7-Day[^\]]*\]:?/gi, " ")
+              .replace(/\*?Study this week['’]s lesson[^.\n]*\.?/gi, " ")
               .replace(/^#+\s*/gm, "")
               .replace(/\*\*/g, "")
               .replace(/\s+/g, " ")
@@ -6302,23 +6324,51 @@ app.post("/api/elder-stephen", async (req, res) => {
               (s) =>
                 s.length >= 30 &&
                 !s.endsWith("?") &&
-                !/^Read\s+[1-3]?\s*[A-Za-z]+\s+\d+/i.test(s)
+                !/^Read\s+[1-3]?\s*[A-Za-z]+\s+\d+/i.test(s) &&
+                !/^—[A-Z]/.test(s)
             );
 
+        const focusedParagraphs = parseCleanParagraphs(targetDayBlock);
         const focusedSentences = parseCleanSentences(targetDayBlock);
         const allWeekSentences = parseCleanSentences(rawNoteStr);
 
         if (isDiscussDaySummaryPrompt || askedDayMatch || !latestUserText || latestUserText.trim().length <= 3) {
-          const coreOverview = focusedSentences[0] || `This lesson on ${targetDayLabel} guides us to understand God's revealed Word in its biblical context and live it faithfully.`;
-          const keyPoints = focusedSentences.slice(1, 4);
-          const lines: string[] = [
-            `**${targetDayLabel}**`,
-            "",
-            `- **Core Teaching:** ${coreOverview}`
-          ];
-          if (keyPoints.length > 0) {
-            lines.push("- **Key Points to Learn:**");
-            keyPoints.forEach((pt) => lines.push(`  - ${pt}`));
+          // 4-Part Pastoral Lesson Synthesis: (1) Opening Context/Illustration, (2) Core Biblical Teaching, (3) Living Application, (4) Anchor Scripture
+          const coreDoctrineRx = /\b(christ|jesus|god|scripture|prophets?|authority|gospel|word|commission|commanded|truth|tradition|covenant|law|kingdom|spirit|faith)\b/gi;
+          const applicationRx = /\b(character|heart|love|grace|mercy|transform|change|living force|witness|conformed|image|repent|obedien|life|disciples?|blessing)\b/gi;
+
+          const openingContext = focusedSentences[0] || "";
+          const remaining = focusedSentences.slice(1);
+
+          // Pick strongest doctrinal teaching sentences (distinct from opening)
+          const coreScored = remaining
+            .map((s, idx) => ({ s, idx, score: (s.match(coreDoctrineRx) || []).length }))
+            .sort((a, b) => b.score - a.score || a.idx - b.idx);
+          const corePoints: string[] = [];
+          for (const item of coreScored) {
+            if (!corePoints.some((c) => c.slice(0, 35).toLowerCase() === item.s.slice(0, 35).toLowerCase())) {
+              corePoints.push(item.s);
+            }
+            if (corePoints.length >= 2) break;
+          }
+
+          // Pick strongest heart/life application sentence (distinct from opening & core)
+          const appScored = remaining
+            .filter((s) => !corePoints.includes(s))
+            .map((s, idx) => ({ s, idx, score: (s.match(applicationRx) || []).length }))
+            .sort((a, b) => b.score - a.score || b.idx - a.idx);
+          const appPoint = appScored[0]?.s || (focusedParagraphs.length > 1 ? focusedSentences[focusedSentences.length - 1] : "");
+
+          const lines: string[] = [`**${targetDayLabel}**`, ""];
+          if (openingContext) {
+            lines.push(`- **Lesson Context:** ${openingContext}`);
+          }
+          if (corePoints.length > 0) {
+            lines.push("- **Core Biblical Teaching:**");
+            corePoints.forEach((pt) => lines.push(`  - ${pt}`));
+          }
+          if (appPoint && appPoint !== openingContext && !corePoints.includes(appPoint)) {
+            lines.push(`- **Living Gospel Application:** ${appPoint}`);
           }
           if (kjvQuoteSnippet) {
             lines.push(`- **Anchor Scripture:** ${kjvQuoteSnippet}`);
@@ -6693,20 +6743,24 @@ ${exegeticalSection}
       const ssVelocityInstruction = `You are Elder Stephen, a warm, insightful Seventh-day Adventist pastoral mentor in "Study To Be Approved" (STBA).
 You are assisting ${actualName} in Sabbath School Studies on "${cleanLessonTitle}".
 
-DYNAMIC LESSON-ANCHORED RULES:
-1. Every Sabbath School week has 7 distinct days of lessons (Day 1 through Day 7 — Sabbath Afternoon through Friday), and each day's lesson has specific core truths and learning points.
-2. DYNAMIC ANCHORING: No matter what question ${actualName} asks, ALWAYS answer their EXACT question dynamically by drawing directly from each day's specific learning points, illustrations, and Scripture passages inside the provided 7-day Lesson Content below.
+DYNAMIC LESSON-ANCHORED FRAMEWORK (4-PART PASTORAL SYNTHESIS):
+1. Every Sabbath School week has 7 distinct days of lessons (Day 1 through Day 7 — Sabbath Afternoon through Friday), and each day's lesson teaches specific truths through four layers:
+   - **Lesson Context / Illustration:** The opening story, historical example, or biblical scene that frames the study.
+   - **Core Biblical Teaching:** The central scriptural authority, doctrine, or truth the lesson establishes (shutting out speculation).
+   - **Living Gospel Application:** How Christ's grace and character transform the believer's heart and witness.
+   - **Anchor Scriptures:** Only verses actually cited in the lesson or the week's Memory Verse.
+2. DYNAMIC ANCHORING: No matter what question ${actualName} asks, ALWAYS answer their EXACT question dynamically by reading the provided 7-day Lesson Content below and synthesizing the relevant layer(s) in your own clear pastoral words — never just copy-pasting an isolated random sentence!
 3. ${isDiscussDayBtn
-  ? `The student is asking what today's lesson teaches: clearly present the **Core Teaching**, **2–3 Key Learning Points** from the Focused Day's lesson, and the **Anchor Scripture** from today's study.`
+  ? `The student is asking to summarize or explain what today's lesson teaches: present a crisp, structured 4-part outline (**Lesson Context**, **Core Biblical Teaching**, **Living Gospel Application**, and **Anchor Scripture**) synthesized directly from the Focused Day's text.`
   : `The student asked a specific question ("${userRequestText}"):
-   - Identify which day(s) and learning point(s) in the 7-day curriculum directly address their question.
-   - If they mention a specific day (Sabbath Afternoon, Sunday, Monday, Tuesday, Wednesday, Thursday, Friday), focus squarely on that day's teaching points.
-   - Weave in the actual Scripture passage(s) cited in the lesson (never invent unrelated verses).
+   - Identify which day(s) and teaching layer(s) in the 7-day curriculum directly address their question.
+   - If they mention a specific day (Day 1 / Sabbath Afternoon through Day 7 / Friday), focus squarely on that day's lesson.
+   - Weave in the actual Scripture passage(s) cited in that lesson (never invent unrelated verses).
    - NEVER repeat or rehash points you already gave in Recent Conversation.`
 }
 4. FORMAT & TONE:
-   - Do NOT open with generic greetings ("Shalom", "Greetings") or robotic preambles ("Regarding your question on X (X):"). Jump straight into a clear, structured markdown outline with bold labels and short bullet points.
-   - Keep it concise, pastoral, and crystal clear (~100 to 165 words).`;
+   - Do NOT open with generic greetings ("Shalom", "Greetings") or robotic preambles ("Regarding your question on X (X):"). Jump straight into a clear, structured markdown outline with bold headers and concise bullet points.
+   - Keep it warm, pastoral, and crystal clear (~110 to 180 words).`;
 
       const ssUserBlock = `Weekly Lesson: "${cleanLessonTitle}"
 ${noteContent ? `Lesson Content (Focused Day + All 7 Days):\n"""\n${noteContent.slice(0, 8500)}\n"""\n` : ""}${contextSummary ? `${contextSummary}\n` : ""}${recentHistorySummary ? `Recent Conversation (DO NOT REPEAT THESE POINTS): ${recentHistorySummary}\n` : ""}Student Question: "${userRequestText}"`;

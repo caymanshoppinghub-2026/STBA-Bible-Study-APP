@@ -275,25 +275,25 @@ export function stripScriptureReferencesAndMetadata(text: string): string {
   cleaned = cleaned.replace(/<h[1-6][^>]*>(?:Memory\s+(?:Verse|Text)|Read\s+for\s+This\s+Week)[\s\S]*?<\/h[1-6]>/gi, "");
   cleaned = cleaned.replace(/\b(?:Memory\s+(?:Verse|Text)|Read\s+for\s+This\s+Week’s\s+Study)\b[:\s]*/gi, "");
 
-  // 3. Remove quoted Bible passages followed by scripture citations:
-  // Matches quotes (with optional nested quotes e.g. “ ‘...’ ” or “...”) followed by (Book Chapter:Verse...)
+  // 3. Remove quoted Bible passages followed by scripture citations (NEVER cross paragraph or quote boundaries):
+  // Matches a single quoted scripture passage on the same paragraph immediately followed by (Book Chapter:Verse...)
   const quotedScriptureWithCitationRegex = new RegExp(
-    `[“"«][\\s\\S]*?[”"»]\\s*(?:<[^>]+>\\s*)*\\([\\s]*(?:<[^>]+>\\s*)*(?:see(?:\\s+also)?|compare|cf\\.?|read|quoted\\s+in)?\\s*(?:[1-3]\\s*)?(?:${SCRIPTURE_BOOKS_NARRATION_PATTERN})\\.?\\s*\\d+[:.]\\d+[\\s\\S]*?\\)`,
+    `[“"«][^“"«”"»\\n]{3,320}[”"»]\\s*(?:<[^>]+>\\s*)*\\([\\s]*(?:<[^>]+>\\s*)*(?:see(?:\\s+also)?|compare|cf\\.?|read|quoted\\s+in)?\\s*(?:[1-3]\\s*)?(?:${SCRIPTURE_BOOKS_NARRATION_PATTERN})\\.?\\s*\\d+[:.]\\d+[^)\\n]{0,60}\\)`,
     "gi"
   );
   cleaned = cleaned.replace(quotedScriptureWithCitationRegex, "");
 
-  // Quotes with single quote / apostrophe styling followed by scripture citation
+  // Single-quoted Bible passages immediately followed by a scripture citation — never match apostrophes/contractions like "God's"
   const singleQuotedScriptureRegex = new RegExp(
-    `[‘\x27][\\s\\S]*?[’\x27]\\s*(?:<[^>]+>\\s*)*\\([\\s]*(?:<[^>]+>\\s*)*(?:see(?:\\s+also)?|compare|cf\\.?|read|quoted\\s+in)?\\s*(?:[1-3]\\s*)?(?:${SCRIPTURE_BOOKS_NARRATION_PATTERN})\\.?\\s*\\d+[:.]\\d+[\\s\\S]*?\\)`,
+    `(^|[\\s(])[‘'][^‘’'\\n]{12,280}[’']\\s*(?:<[^>]+>\\s*)*\\([\\s]*(?:<[^>]+>\\s*)*(?:see(?:\\s+also)?|compare|cf\\.?|read|quoted\\s+in)?\\s*(?:[1-3]\\s*)?(?:${SCRIPTURE_BOOKS_NARRATION_PATTERN})\\.?\\s*\\d+[:.]\\d+[^)\\n]{0,60}\\)`,
     "gi"
   );
-  cleaned = cleaned.replace(singleQuotedScriptureRegex, "");
+  cleaned = cleaned.replace(singleQuotedScriptureRegex, "$1");
 
-  // 4. Remove scripture citation that immediately precedes a quote:
+  // 4. Remove scripture citation that immediately precedes a quote on the same paragraph:
   // e.g. "In Romans 8:1, Paul writes: “There is therefore now no condemnation...”"
   const citationPrecedingQuoteRegex = new RegExp(
-    `\\b(?:in\\s+)?(?:[1-3]\\s*)?(?:${SCRIPTURE_BOOKS_NARRATION_PATTERN})\\.?\\s*\\d+[:.]\\d+[^“"«\n]{0,35}[:,\s]+[“"«][\\s\\S]*?[”"»]`,
+    `\\b(?:in\\s+)?(?:[1-3]\\s*)?(?:${SCRIPTURE_BOOKS_NARRATION_PATTERN})\\.?\\s*\\d+[:.]\\d+[^“"«\\n]{0,35}[:,\s]+[“"«][^“"«”"»\\n]{3,320}[”"»]`,
     "gi"
   );
   cleaned = cleaned.replace(citationPrecedingQuoteRegex, "");
@@ -303,7 +303,7 @@ export function stripScriptureReferencesAndMetadata(text: string): string {
 
   // 6. Remove parenthetical scripture citations: e.g. "(see Acts 15:20, 29; Rev. 21:8)", "(1 Cor. 7:1)", "(John 3:16)"
   const parenScriptureRegex = new RegExp(
-    `\\s*\\([\\s]*(?:see(?:\\s+also)?|compare|cf\\.?|read|quoted\\s+in)?\\s*(?:[1-3]\\s*)?(?:${SCRIPTURE_BOOKS_NARRATION_PATTERN})\\.?\\s*\\d+[:.]\\d+[\\s\\S]*?\\)`,
+    `\\s*\\([\\s]*(?:see(?:\\s+also)?|compare|cf\\.?|read|quoted\\s+in)?\\s*(?:[1-3]\\s*)?(?:${SCRIPTURE_BOOKS_NARRATION_PATTERN})\\.?\\s*\\d+[:.]\\d+[^)\\n]{0,80}\\)`,
     "gi"
   );
   cleaned = cleaned.replace(parenScriptureRegex, "");
