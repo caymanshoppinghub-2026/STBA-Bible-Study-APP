@@ -7186,35 +7186,33 @@ app.post("/api/sabbath/daily-syllabus-ai", async (req, res) => {
 
   const aiClient = getGeminiClient();
   if (!aiClient) {
-    return res.json(buildFallbackResponse());
+    return res.json({ aiGenerated: false, ...buildFallbackResponse() });
   }
 
   try {
     const prompt = `You are a Seventh-day Adventist Bible scholar summarizing today's Sabbath School lesson for "Study To Be Approved" (STBA).
-Synthesize the following daily lesson ("${dayTitle}" in "${lessonTitle}") into:
-1. "narrativeParagraphs": An array of 1 or 2 concise, plain-spoken paragraphs (2-4 sentences each, NO bullet points) that capture what today's actual lesson ("${dayTitle}") is teaching and what the reader should take away from it.
-   STYLE EXAMPLE (use this exact clarity, brevity, and takeaway-focused tone—do NOT copy its content for other days):
-   "Just as a real diamond proves its authenticity by surviving extreme tests—like intense heat followed by cold water—while a counterfeit shatters, any claim to the gift of prophecy must be tested rather than accepted at face value. Because true prophecy is more valuable than any gem, this study examines biblical principles (Deuteronomy 13:1-5; Isaiah 8:20) to help us distinguish genuine prophetic messengers from counterfeits."
+Read the FULL lesson content of today's lesson ("${dayTitle}" in "${lessonTitle}") below and synthesize:
+1. "narrativeParagraphs": An array of 2 cohesive theological paragraphs (2-4 sentences each, NO bullet points):
+   - Paragraph 1 (Main Theological Message): Analyze the full scraped text and summarize the core theological principles of today's lesson—do NOT merely copy or repeat the opening anecdote or raw text verbatim. Weave in today's Scripture references [${refList.map((r) => `"${r}"`).join(", ")}] naturally.
+   - Paragraph 2 (Core Spiritual Takeaways): Start with "Core Spiritual Takeaway:" and distill the deeper spiritual and practical lessons that explain how today's teaching transforms the believer's faith, character, and walk with Christ.
+2. "scriptureInsights": A JSON object mapping each scripture reference in [${refList.map((r) => `"${r}"`).join(", ")}] to a specific 1-to-2 sentence theological breakdown explaining its specific biblical content/relevance and clearly articulating HOW that text supports or illustrates the overarching theme of today's lesson ("${dayTitle}").
    CRITICAL:
-   - Dynamically synthesize ONLY today's scraped lesson paragraphs below—never reuse the diamond example on other days.
-   - Do NOT write meta-commentary like "today's study walks through..." or "we should summarize these texts." Directly state what the lesson teaches and what the reader should grasp.
-   - Explicitly weave in ALL of today's exact Scripture references [${refList.map((r) => `"${r}"`).join(", ")}] naturally within the summary.
-2. "scriptureInsights": A JSON object mapping each scripture reference in [${refList.map((r) => `"${r}"`).join(", ")}] to a crisp 1-sentence explanation of WHY that specific scripture was selected for "${dayTitle}" ("${lessonTitle}") and WHAT the lesson expects the student to understand from it.
-   CRITICAL: Jump directly into the passage and its purpose in the lesson. Do NOT repeat any boilerplate prefix like "In the theological framework of...", do NOT mention the quarterly title or quarter code (e.g. "The Gift of Prophecy", "2026 Q4"), do NOT include verbatim scripture quotes, and do NOT reuse the same template across verses.
+   - Never use generic filler like "Selected in X to illuminate how Y supports today's biblical teaching."
+   - Explain the actual biblical substance of each passage and its direct doctrinal connection to today's theme.
 
 Lesson Context:
-- Lesson Number: Lesson ${safeIdx + 1}
+- Lesson Number: Day ${safeIdx + 1}
 - Weekly Lesson Title: "${lessonTitle}"
 - Day Title: "${dayTitle}"
 - Referenced Scriptures: ${refList.join(", ") || "None"}
-- Lesson Paragraphs:
+- Full Day's Lesson Paragraphs:
 ${rawParagraphs.join("\n\n")}
 
 Return ONLY valid JSON matching:
 {
-  "narrativeParagraphs": ["Paragraph 1...", "Paragraph 2..."],
+  "narrativeParagraphs": ["Paragraph 1 (Core Theological Message)...", "Core Spiritual Takeaway: Paragraph 2..."],
   "scriptureInsights": {
-    "Reference 1": "Specific 1-sentence explanation of why this verse was selected..."
+    "Reference 1": "Specific theological breakdown of this passage and how it supports today's theme..."
   }
 }`;
 
@@ -7235,19 +7233,18 @@ Return ONLY valid JSON matching:
     const rawText = (response?.text || "").replace(/```json/gi, "").replace(/```/g, "").trim();
     const jsonMatch = rawText.match(/\{[\s\S]*\}/);
     const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : rawText);
+    const hasValidParagraphs = Array.isArray(parsed?.narrativeParagraphs) && parsed.narrativeParagraphs.length > 0;
+    const hasValidInsights = parsed?.scriptureInsights && Object.keys(parsed.scriptureInsights).length > 0;
     return res.json({
-      narrativeParagraphs:
-        Array.isArray(parsed?.narrativeParagraphs) && parsed.narrativeParagraphs.length > 0
-          ? parsed.narrativeParagraphs.map((p: string) => removeScriptureAbbreviationPeriods(String(p)))
-          : buildFallbackResponse().narrativeParagraphs,
-      scriptureInsights:
-        parsed?.scriptureInsights && Object.keys(parsed.scriptureInsights).length > 0
-          ? parsed.scriptureInsights
-          : buildFallbackResponse().scriptureInsights
+      aiGenerated: Boolean(hasValidParagraphs || hasValidInsights),
+      narrativeParagraphs: hasValidParagraphs
+        ? parsed.narrativeParagraphs.map((p: string) => removeScriptureAbbreviationPeriods(String(p)))
+        : [],
+      scriptureInsights: hasValidInsights ? parsed.scriptureInsights : {}
     });
   } catch (err) {
-    console.error("[daily-syllabus-ai] Synthesis failed, using paragraph fallback:", err);
-    return res.json(buildFallbackResponse());
+    console.error("[daily-syllabus-ai] Synthesis failed, deferring to client theological synthesis:", err);
+    return res.json({ aiGenerated: false, narrativeParagraphs: [], scriptureInsights: {} });
   }
 });
 

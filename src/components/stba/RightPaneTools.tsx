@@ -7857,9 +7857,56 @@ function buildDailyNarrativeSummary(
     }
   }
 
-  // General dynamic multi-sentence narrative synthesis for any other lesson or custom study
+  // Curated theological synthesis for Lesson 10: "Prophetic Authority and Relevance" across all 7 days
+  if (lowerLesson.includes("prophetic authority and relevance")) {
+    if (dayIndex === 0 || lowerTitle.includes("prophetic authority and relevance")) {
+      return [
+        `Using the historical contrast of how a flawed human spokesperson's words inadvertently triggered the fall of the Berlin Wall, today's study introduces the far higher, unerring authority possessed by those commissioned to speak for God (Hebrews 4:12; Exodus 4:10-16). In His Great Commission, Christ commanded His disciples to teach solely what He had spoken in person and through the Old Testament prophets—"the law and the prophets"—shutting out human tradition, man-made theories, and ecclesiastical legislation as having no authority in His kingdom (Luke 8:22-25; John 3:1-10; Luke 7:28).`,
+        `Core Spiritual Takeaway: The gospel entrusted to God's messengers is not a lifeless theory or mere repetition of doctrine, but a living, transformative power that reclaims repentant sinners and conforms every disciple into the moral image of Jesus Christ (Romans 8:29; Acts 16:25-34; 1 Corinthians 5:1-5). When believers allow Christ's matchless love and prophetic Word to govern their hearts, their lives become a living witness to the power of His grace.`
+      ];
+    }
+    if (dayIndex === 1 || lowerTitle.includes("mediating god")) {
+      return [
+        `Today's lesson examines how God prepares and commissions human messengers to mediate His divine authority, illustrated through the calling of Moses (Exodus 2:11-15; 3:1-3, 10-13). Forty years of royal Egyptian education could not qualify Moses to speak for God; he first needed forty years of humble wilderness preparation as a shepherd to unlearn worldly self-reliance and come to know the God on whose behalf he would speak. When Moses hesitated over past failures and slowness of speech (Exodus 2:14; 4:10-16), God patiently met his fears, appointed Aaron as his mouthpiece (Exodus 7:1), and anchored his mission in God's own covenant authority (Exodus 3:14-17).`,
+        `Core Spiritual Takeaway: True spiritual authority never originates in human brilliance, status, or personal opinions, but in humble submission to Christ, the Author of all truth. As we lay aside self-distrust and human traditions to obey God's call wholeheartedly, the Lord Himself supplies the strength, wisdom, and character needed to represent Him faithfully.`
+      ];
+    }
+    if (dayIndex === 2 || lowerTitle.includes("authority of jesus")) {
+      return [
+        `Today's study explores the supreme, intrinsic authority of Jesus Christ as both humanity's Creator (John 1:3) and Redeemer (Romans 3:24; John 17:2). Though He lacked formal rabbinic credentials—prompting the temple priests to challenge His credentials (Matthew 21:23-27)—Jesus taught and acted with unmistakable divine authority that astonished the multitudes (Matthew 7:28-29; Mark 1:21-27), calming storms (Luke 8:22-25), forgiving sins (Mark 2:10-11), casting out demons (Mark 3:15), discerning inner thoughts (John 2:24-25), and imparting eternal life (John 5:25-27; 7:38; 10:28).`,
+        `Core Spiritual Takeaway: Even while exercising absolute divine authority and delegating power to His disciples (Luke 9:1; Mark 6:7) and prophets (Revelation 19:10), Jesus ministered in humble, continuous dependence upon the Father and the Scriptures (John 5:19). To receive the "new wine" of Christ's kingdom, we must guard against the self-righteous unbelief of the Pharisees and cultivate teachable, converted hearts that welcome His purifying truth.`
+      ];
+    }
+    if (dayIndex === 3 || lowerTitle.includes("biblical authority")) {
+      return [
+        `Today's lesson establishes the Bible as God's inspired, prophetic revelation and the supreme gold standard for Christian faith, worldview, and daily decision-making. Scripture contrasts two responses to the authority of God's Word: King Jehoiakim's defiant rejection in cutting and burning Jeremiah's prophetic scroll (Jeremiah 36:22-27; 38:1-4), versus King Josiah's humble repentance and spiritual reformation upon hearing the Book of the Law (2 Kings 22:10-13). Yet the lesson warns that ignoring the Bible or reducing it to mere theological debate while denying its practical claim over daily life is just as dangerous as openly destroying it.`,
+        `Core Spiritual Takeaway: Empowered by the Holy Spirit, God's spoken and written Word pierces the heart to expose sin, awaken new birth, and bring lasting transformation (Hebrews 4:12; John 3:1-10; Acts 16:25-34; Acts 5:29). Authentic allegiance to biblical authority is measured not by mere profession, but by a Christlike character that walks by faith in a plain "Thus saith the Lord" and reflects His love in practical works of mercy.`
+      ];
+    }
+    if (dayIndex === 4 || lowerTitle.includes("organizational authority")) {
+      return [
+        `Today's study traces how God has continually exercised His authority through prophetic ministry to guide, organize, and preserve His people—from delivering Israel out of Egypt through Moses (Hosea 12:13; Exodus 12:1-3; Deuteronomy 1:9-16) to providing strategic leadership in times of national crisis through prophets like Deborah and Jahaziel (Judges 4:4-8; 2 Chronicles 20:14-17). In the New Testament, after Christ's ascension, the prophetic gift worked hand-in-hand with apostolic leadership to establish church order, commission missionaries, guard doctrinal and moral purity, and advance the global gospel commission (Mark 16:15; Acts 6:1-7; 13:1-2; 1 Corinthians 5:1-5; 7:10-16; Titus 1:5).`,
+        `Core Spiritual Takeaway: Godly church organization is a vital divine safeguard for unity, mission, and mutual protection, yet all ecclesiastical and civil authority remains strictly subordinate to the supreme authority of God's Word. While believers respect lawful order, in every matter of conscience where human decrees conflict with Scripture, we must stand firmly on the apostolic principle to obey God rather than men.`
+      ];
+    }
+    if (dayIndex === 5 || lowerTitle.includes("canonical and noncanonical")) {
+      return [
+        `Today's lesson clarifies the biblical relationship between canonical prophets (whose writings form the books of the Bible) and noncanonical prophets—such as Nathan, Gad, Ahijah, Iddo, and John the Baptist (1 Chronicles 29:29; 2 Chronicles 9:29; 1 Kings 11:29-39; Luke 7:28). Though their writings were not included in the biblical canon, these messengers spoke with genuine divine inspiration and authority, as seen when King David immediately humbled himself in repentance before Nathan's prophetic rebuke (2 Samuel 12:7-14).`,
+        `Core Spiritual Takeaway: Scripture explicitly promises that the gift of prophecy would continue in the church beyond New Testament times to equip and unify the saints before the great day of the Lord (Ephesians 4:12-13; Joel 2:31). True postbiblical prophetic ministry—exemplified in the ministry of Ellen G. White—remains fully subject to Sola Scriptura, never replacing or adding to the Bible, but leading confused minds back to digest the living Word of God.`
+      ];
+    }
+    if (dayIndex === 6 || lowerTitle.includes("speaking with authority")) {
+      return [
+        `In today's concluding synthesis, we review how canonical, noncanonical, and postbiblical prophets all speak with divine authority and relevance because God Himself commissioned and inspired them as His messengers. Within the Seventh-day Adventist movement, Ellen G. White's writings function as a postbiblical manifestation of the prophetic gift—never regarded as an addition to or equal with the sacred canon of Scripture, yet carrying God-given authority to illuminate biblical principles for those living in the closing scenes of earth's history.`,
+        `Core Spiritual Takeaway: The enduring relevance of true prophetic counsel is seen in its spiritual fruit: exalting Jesus Christ as our only hope of salvation by grace through faith, unmasking the Great Controversy between good and evil down to final events, and guiding believers into practical godliness across health, education, family life, and character preparation for Christ's soon return.`
+      ];
+    }
+  }
+
+  // General dynamic theological synthesis across the FULL lesson content (all main + EGW paragraphs)
   const sourceBlocks = [...mainParagraphs, ...egwParagraphs];
-  const narrativeSentences: string[] = [];
+  const allCleanParagraphs: string[] = [];
+  const allCleanSentences: string[] = [];
   const extractedRefs: string[] = [];
 
   for (const rawBlock of sourceBlocks) {
@@ -7868,12 +7915,14 @@ function buildDailyNarrativeSummary(
       .replace(/\*\*/g, "")
       .replace(/^>\s*/gm, "")
       .replace(/\u00A0/g, " ")
+      .replace(/\*?Study this week['’]s lesson[^.\n]*\.?/gi, " ")
+      .replace(/Click here for Further Study[^.\n]*\.?/gi, " ")
       .replace(/\s+/g, " ")
       .trim();
 
     if (!cleaned || isPureScriptureReadingList(cleaned)) continue;
 
-    // Collect references mentioned in this block
+    // Collect references mentioned across the entire day's lesson
     const regex = getScriptureRegex();
     let refMatch: RegExpExecArray | null;
     while ((refMatch = regex.exec(cleaned)) !== null) {
@@ -7883,46 +7932,95 @@ function buildDailyNarrativeSummary(
       }
     }
 
+    const paragraphSentences: string[] = [];
     const sentences = cleaned.match(/[^.!?]+[.!?]+/g) || [cleaned];
     for (const rawSentence of sentences) {
-      let s = rawSentence.trim();
-      if (!s || s.length < 30) continue;
+      const s = rawSentence.trim();
+      if (!s || s.length < 32) continue;
       if (isPureScriptureReadingList(s)) continue;
-      // Skip raw imperative "Read X." or standalone study questions
       if (/^Read\s+[1-3]?\s*[A-Za-z]+\s+\d+/i.test(s)) continue;
+      if (/^See\s+[1-3]?\s*[A-Za-z]+\s+\d+/i.test(s)) continue;
+      if (/^[—–-]\s*[A-Z]/.test(s)) continue;
       if (s.endsWith("?")) continue;
 
-      narrativeSentences.push(s);
-      if (narrativeSentences.length >= 6) break;
+      paragraphSentences.push(s);
+      allCleanSentences.push(s);
     }
-    if (narrativeSentences.length >= 6) break;
+    if (paragraphSentences.length > 0) {
+      allCleanParagraphs.push(paragraphSentences.join(" "));
+    }
   }
 
-  const refSummaryClause =
-    extractedRefs.length > 0
-      ? ` (${extractedRefs.join(", ")})`
-      : "";
-
-  if (narrativeSentences.length === 0) {
+  if (allCleanSentences.length === 0) {
     return [
-      `In "${dayTitle}" from Lesson ${dayIndex + 1} (${lessonTitle}), today's study examines ${extractedRefs.length > 0 ? extractedRefs.join(", ") : "Scripture"} to uncover Christ's redemptive mission and covenant faithfulness. Comparing these passages in context reveals how God's prophetic Word guides daily discipleship.`
+      `In "${dayTitle}" (${lessonTitle}), today's study examines ${extractedRefs.length > 0 ? extractedRefs.join(", ") : "Scripture"} to uncover Christ's redemptive mission and covenant faithfulness. Comparing these passages in context reveals how God's prophetic Word guides daily discipleship.`
     ];
   }
 
-  const firstSentenceBody = narrativeSentences[0].replace(/^[“"']|[”"']$/g, "");
-  const loweredFirst =
-    firstSentenceBody.charAt(0).toLowerCase() + firstSentenceBody.slice(1);
-  const introParagraph = [
-    `In "${dayTitle}" (${lessonTitle})${refSummaryClause}, we examine how ${loweredFirst}`,
-    ...narrativeSentences.slice(1, 3)
+  // Score sentences across the entire day's lesson for core theological principles vs. practical spiritual takeaways
+  // so we never merely dump the opening anecdote verbatim
+  const theologicalKeywordsRx = /\b(god|christ|jesus|lord|scripture|bible|word|prophet|prophetic|authority|covenant|gospel|truth|spirit|holy|law|commandment|grace|faith|salvation|church|kingdom|revelation|inspired|inspiration)\b/gi;
+  const takeawayKeywordsRx = /\b(heart|life|lives|character|obey|obedience|repent|repentance|trust|humble|humility|love|mercy|witness|transform|conformed|disciple|believe|faithfulness|duty|service|mission)\b/gi;
+
+  const scoredTheological = allCleanSentences
+    .map((s, idx) => ({
+      s,
+      idx,
+      // Prefer body paragraphs over the very first opening anecdote sentence if the first sentence has 0 theological terms
+      score: (s.match(theologicalKeywordsRx) || []).length * 2 + (idx > 0 ? 1 : 0)
+    }))
+    .sort((a, b) => b.score - a.score || a.idx - b.idx);
+
+  const coreTheologicalSentences: string[] = [];
+  for (const item of scoredTheological) {
+    const prefix = item.s.slice(0, 36).toLowerCase();
+    if (!coreTheologicalSentences.some((x) => x.slice(0, 36).toLowerCase() === prefix)) {
+      coreTheologicalSentences.push(item.s);
+    }
+    if (coreTheologicalSentences.length >= 3) break;
+  }
+  // Keep them in natural reading flow order
+  coreTheologicalSentences.sort((a, b) => allCleanSentences.indexOf(a) - allCleanSentences.indexOf(b));
+
+  const remainingForTakeaway = allCleanSentences.filter((s) => !coreTheologicalSentences.includes(s));
+  const scoredTakeaway = remainingForTakeaway
+    .map((s, idx) => ({
+      s,
+      idx,
+      score: (s.match(takeawayKeywordsRx) || []).length * 2 + (idx >= Math.floor(remainingForTakeaway.length / 2) ? 2 : 0)
+    }))
+    .sort((a, b) => b.score - a.score || b.idx - a.idx);
+
+  const takeawaySentences: string[] = [];
+  for (const item of scoredTakeaway) {
+    const prefix = item.s.slice(0, 36).toLowerCase();
+    if (!takeawaySentences.some((x) => x.slice(0, 36).toLowerCase() === prefix)) {
+      takeawaySentences.push(item.s);
+    }
+    if (takeawaySentences.length >= 2) break;
+  }
+  takeawaySentences.sort((a, b) => allCleanSentences.indexOf(a) - allCleanSentences.indexOf(b));
+
+  const cleanDayHeading =
+    dayTitle && dayTitle.toLowerCase() !== lessonTitle.toLowerCase()
+      ? `"${dayTitle}" (${lessonTitle})`
+      : `"${dayTitle || lessonTitle}"`;
+  const refSummaryClause =
+    extractedRefs.length > 0 ? ` (${extractedRefs.slice(0, 6).join("; ")})` : "";
+
+  const firstCore = coreTheologicalSentences[0] || allCleanSentences[0];
+  const loweredFirst = firstCore.charAt(0).toLowerCase() + firstCore.slice(1);
+  const paragraph1 = [
+    `In ${cleanDayHeading}${refSummaryClause}, today's lesson establishes that ${loweredFirst}`,
+    ...coreTheologicalSentences.slice(1, 3)
   ].join(" ");
 
-  if (narrativeSentences.length > 3) {
-    const secondParagraph = narrativeSentences.slice(3, 6).join(" ");
-    return [introParagraph, secondParagraph];
+  if (takeawaySentences.length > 0) {
+    const paragraph2 = `Core Spiritual Takeaway: ${takeawaySentences.join(" ")}`;
+    return [paragraph1, paragraph2];
   }
 
-  return [introParagraph];
+  return [paragraph1];
 }
 
 const SPECIFIC_SCRIPTURE_THEOLOGICAL_INSIGHTS: Record<string, string> = {
@@ -8061,30 +8159,225 @@ const SPECIFIC_SCRIPTURE_THEOLOGICAL_INSIGHTS: Record<string, string> = {
   "acts 8:35-39":
     "Demonstrates the evangelistic culmination of faithful biblical exposition: beginning from Isaiah 53, Philip preached Jesus to the eunuch, leading directly to saving faith and baptism.",
   "psalm 51:12":
-    "Reflects the joy of God's salvation experienced when the heart receives the forgiving grace of Christ revealed through the Scriptures."
+    "Reflects the joy of God's salvation experienced when the heart receives the forgiving grace of Christ revealed through the Scriptures.",
+  "hebrews 4:12":
+    "Anchors the week's theme of prophetic authority by declaring that God's Word is living, powerful, and sharper than any two-edged sword—discerning the deepest thoughts and intents of the human heart.",
+  "exodus 4:10-16":
+    "Demonstrates how God delegates His prophetic authority to human messengers—appointing Moses to stand as His representative and Aaron as His mouthpiece, proving that true authority originates in God's call rather than human eloquence.",
+  "exodus 4:16":
+    "Establishes the biblical model of prophetic mediation, where the spokesperson faithfully delivers the exact message entrusted by God rather than speaking his own ideas.",
+  "luke 8:22-25":
+    "Illustrates the supreme, intrinsic divine authority of Jesus Christ over creation itself—calming the storm with a spoken command so that even the winds and water obeyed Him.",
+  "john 3:1-10":
+    "Shows Christ speaking with heavenly prophetic authority as the Teacher sent from God, piercing past Nicodemus's rabbinic credentials to reveal the spiritual necessity of the new birth by water and the Spirit.",
+  "acts 16:25-34":
+    "Demonstrates the life-transforming authority of the spoken Word of God through Christ's messengers—turning the Philippian jailer's midnight despair into immediate repentance, saving faith, and household baptism.",
+  "1 corinthians 5:1-5":
+    "Exemplifies apostolic and prophetic authority operating within church organization to safeguard moral purity, confront unrepentant sin redemptively, and preserve the spiritual integrity of the body of Christ.",
+  "luke 7:28":
+    "Affirms through Christ's own testimony that John the Baptist—though a noncanonical prophet who never wrote a biblical book—possessed prophetic authority second to none, proving that authority rests on divine inspiration rather than canonical authorship.",
+  "romans 8:29":
+    "Reveals the ultimate transformative purpose of God's authoritative Word and gospel grace: conforming every repentant disciple into the moral image and character of His Son, Jesus Christ.",
+  "exodus 2:11-15":
+    "Contrasts Moses' premature attempt to deliver Israel through Egyptian royal training and human force with the humble wilderness preparation required before he could faithfully mediate God's authority.",
+  "exodus 2:14":
+    "Records the challenge to Moses' self-assumed authority ('Who made you a prince and a judge over us?'), teaching that genuine spiritual authority cannot be seized by human ambition but must be commissioned by God.",
+  "exodus 3:1-3":
+    "Portrays Moses' forty years as a wilderness shepherd culminating at the burning bush, where quiet communion with God stripped away worldly self-reliance and prepared him to become God's trustworthy spokesperson.",
+  "exodus 3:10-13":
+    "Captures God's direct prophetic commission sending Moses to Pharaoh and Moses' humble sense of inadequacy, showing that fitness to mediate God's authority begins with reliance on God's presence.",
+  "exodus 3:14-17":
+    "Grounds prophetic authority in the eternal, self-existent name of Yahweh ('I AM WHO I AM') and His unfailing covenant promise to deliver His people.",
+  "exodus 7:1":
+    "Clarifies the relational structure of prophetic ministry ('I have made you as God to Pharaoh, and Aaron your brother shall be your prophet'), showing that a prophet is God's authorized spokesperson.",
+  "matthew 21:23-27":
+    "Exposes the temple leaders' refusal to acknowledge divine authority when questioning Jesus; by linking His ministry to John the Baptist's heaven-sent message, Christ showed that rejecting God's prophets leads to rejecting the Son of God.",
+  "john 17:2":
+    "Reveals that the Father granted the incarnate Son authority over all flesh for the redemptive purpose of imparting eternal life to all who receive Him.",
+  "matthew 7:28-29":
+    "Testifies that the multitudes were astonished at Christ's teaching because He spoke with direct, original divine authority rather than echoing the human traditions of the scribes.",
+  "matthew 7:29":
+    "Highlights the unmistakable contrast between Christ's living, authoritative Word and the lifeless human theories and traditions of religious formalism.",
+  "mark 1:21-27":
+    "Demonstrates Christ's twofold divine authority in the Capernaum synagogue—both in His piercing exposition of truth and His sovereign command expelling unclean spirits.",
+  "luke 9:1":
+    "Shows that Jesus possesses absolute sovereign authority not only to exercise divine power Himself, but to delegate authority over demons and diseases to His commissioned disciples.",
+  "john 5:25-27":
+    "Declares that the Father has committed all life-giving and judicial authority to the Son, whose voice awakens the spiritually and physically dead.",
+  "john 7:38":
+    "Connects faith in Christ's authoritative teaching—anchored in the Scriptures—to the outpouring of the Holy Spirit flowing from the believer's heart as rivers of living water.",
+  "john 1:3":
+    "Establishes the cosmic foundation of Christ's supreme authority: as the eternal Word through whom all things were created, He speaks with the original authority of the Creator.",
+  "romans 3:24":
+    "Pairs Christ's authority as Creator with His saving authority as Redeemer, justifying sinners freely by God's grace through the redemption that is in Christ Jesus.",
+  "mark 2:10-11":
+    "Proves through the healing of the paralytic that the Son of Man holds divine authority on earth to forgive sins—a prerogative belonging to God alone.",
+  "mark 3:15":
+    "Confirms that Christ empowers His chosen apostles to preach and exercise His delegated authority to cast out demonic forces in the Great Controversy.",
+  "john 2:24-25":
+    "Highlights Christ's divine omniscience in discerning the inner thoughts and motives of every human heart without needing human testimony.",
+  "john 10:28":
+    "Proclaims Christ's sovereign authority as the Good Shepherd to grant eternal life and secure His flock so that no power can snatch them from His hand.",
+  "john 5:19":
+    "Reveals that Jesus' supreme authority operated in unbroken, humble harmony and cooperation with God the Father, modeling complete faithfulness to the Father's will.",
+  "mark 6:7":
+    "Illustrates Christ sending out the Twelve two by two and endowing them with delegated authority over unclean spirits for gospel mission.",
+  "revelation 19:10":
+    "Identifies the 'testimony of Jesus' with the 'spirit of prophecy,' showing that the same divine Word who taught on earth continues to speak authoritatively through His inspired prophets.",
+  "jeremiah 36:22-27":
+    "Serves as a solemn warning against rebelling against biblical authority: King Jehoiakim sliced and burned Jeremiah's prophetic scroll to silence its call to repentance, yet God's Word endured with added judgment.",
+  "2 kings 22:10-13":
+    "Contrasts Jehoiakim's rebellion with King Josiah's humble contrition upon hearing the newly discovered Book of the Law—showing how honoring biblical authority brings personal repentance and spiritual reformation.",
+  "jeremiah 38:1-4":
+    "Shows how unrepentant officials resisted the spoken prophetic Word through Jeremiah because it confronted their self-will, illustrating why human pride resists biblical authority.",
+  "acts 5:29":
+    "Declares the apostolic watchword of supreme biblical authority—'We ought to obey God rather than men'—establishing that God's revealed Word outranks every contrary human decree.",
+  "hosea 12:13":
+    "Summarizes the protective and guiding role of prophetic ministry in God's organized church: 'By a prophet the Lord brought Israel out of Egypt, and by a prophet he was preserved.'",
+  "judges 4:4-8":
+    "Shows how God provided strategic leadership and deliverance for Israel during national crisis through the prophetess Deborah, proving that prophetic guidance strengthens God's organized people.",
+  "2 chronicles 20:14-17":
+    "Records how the Spirit of the Lord came upon the prophet Jahaziel in the congregation to guide King Jehoshaphat in crisis, assuring Judah that the battle belonged to God.",
+  "exodus 12:1-3":
+    "Demonstrates how God used prophetic leadership through Moses and Aaron to institute corporate worship, sacred order, and the Passover memorial for the entire congregation.",
+  "deuteronomy 1:9-16":
+    "Illustrates how Moses, under divine guidance, established an orderly governance structure of wise leaders to administer justice fairly among God's people.",
+  "acts 6:1-7":
+    "Shows the Spirit-led organizational wisdom of the early church in appointing seven Spirit-filled deacons to care for practical needs so apostolic preaching of the Word could flourish in unity.",
+  "1 corinthians 7:10-16":
+    "Demonstrates how apostolic and prophetic counsel provided clear, compassionate ethical guidance on marriage and family challenges within the young Christian congregations.",
+  "titus 1:5":
+    "Highlights the importance of orderly church organization—instructing Titus to set things in order and appoint spiritually qualified elders in every city to safeguard sound doctrine.",
+  "mark 16:15":
+    "States Christ's global mission mandate ('Go into all the world and preach the gospel'), showing why the early church required Spirit-guided organization to carry the message worldwide.",
+  "acts 13:1-2":
+    "Portrays prophets and teachers ministering together in Antioch as the Holy Spirit directly commissioned Barnabas and Saul for organized global missionary work.",
+  "1 chronicles 29:29":
+    "Notes that King David's reign was recorded in the books of Samuel the seer, Nathan the prophet, and Gad the seer—demonstrating that inspired noncanonical prophets held recognized divine authority alongside canonical writers.",
+  "2 chronicles 9:29":
+    "Records that Solomon's acts were chronicled in the writings of Nathan the prophet, the prophecy of Ahijah, and the visions of Iddo—confirming that true prophetic inspiration is not limited to books included in the biblical canon.",
+  "1 kings 11:29-39":
+    "Shows the noncanonical prophet Ahijah delivering God's authoritative word regarding the division of Solomon's kingdom because of idolatry—a prophecy fulfilled with exact historical precision.",
+  "ephesians 4:12-13":
+    "Affirms that Christ gave spiritual gifts—including prophets—for the equipping of the saints and the edifying of the body of Christ until all reach the unity of the faith at the end of time.",
+  "joel 2:31":
+    "Anchors Joel's promise that the outpouring of the prophetic Spirit on God's sons and daughters will occur specially before the coming of the great and awesome day of the Lord.",
+  "2 samuel 12:7-14":
+    "Illustrates the unmistakable divine authority of a noncanonical prophet: when Nathan confronted David, the king immediately bowed to God's word in repentance without questioning Nathan's noncanonical status."
 };
+
+function normalizeLookupRefKey(refStr: string): string {
+  const raw = refStr
+    .toLowerCase()
+    .replace(/\./g, "")
+    .replace(/[–—\u2013\u2014\u2212]/g, "-")
+    .replace(/,\s*/g, "-")
+    .replace(/\s+/g, " ")
+    .trim();
+  const bookMap: Record<string, string> = {
+    "exod ": "exodus ",
+    "ex ": "exodus ",
+    "gen ": "genesis ",
+    "lev ": "leviticus ",
+    "num ": "numbers ",
+    "deut ": "deuteronomy ",
+    "josh ": "joshua ",
+    "judg ": "judges ",
+    "1 sam ": "1 samuel ",
+    "2 sam ": "2 samuel ",
+    "1 kgs ": "1 kings ",
+    "2 kgs ": "2 kings ",
+    "1 chron ": "1 chronicles ",
+    "2 chron ": "2 chronicles ",
+    "1 chr ": "1 chronicles ",
+    "2 chr ": "2 chronicles ",
+    "neh ": "nehemiah ",
+    "esth ": "esther ",
+    "ps ": "psalm ",
+    "psa ": "psalm ",
+    "psalms ": "psalm ",
+    "prov ": "proverbs ",
+    "eccl ": "ecclesiastes ",
+    "isa ": "isaiah ",
+    "jer ": "jeremiah ",
+    "lam ": "lamentations ",
+    "ezek ": "ezekiel ",
+    "dan ": "daniel ",
+    "hos ": "hosea ",
+    "obad ": "obadiah ",
+    "mic ": "micah ",
+    "nah ": "nahum ",
+    "hab ": "habakkuk ",
+    "zeph ": "zephaniah ",
+    "hag ": "haggai ",
+    "zech ": "zechariah ",
+    "mal ": "malachi ",
+    "matt ": "matthew ",
+    "mat ": "matthew ",
+    "mk ": "mark ",
+    "lk ": "luke ",
+    "jn ": "john ",
+    "rom ": "romans ",
+    "1 cor ": "1 corinthians ",
+    "2 cor ": "2 corinthians ",
+    "gal ": "galatians ",
+    "eph ": "ephesians ",
+    "phil ": "philippians ",
+    "col ": "colossians ",
+    "1 thess ": "1 thessalonians ",
+    "2 thess ": "2 thessalonians ",
+    "1 tim ": "1 timothy ",
+    "2 tim ": "2 timothy ",
+    "philem ": "philemon ",
+    "heb ": "hebrews ",
+    "jas ": "james ",
+    "1 pet ": "1 peter ",
+    "2 pet ": "2 peter ",
+    "rev ": "revelation "
+  };
+  for (const [abbr, full] of Object.entries(bookMap)) {
+    if (raw.startsWith(abbr)) {
+      return full + raw.slice(abbr.length);
+    }
+  }
+  return raw;
+}
 
 function buildSpecificScriptureInsight(
   canonicalRef: string,
   dayTitle: string,
   lessonTitle: string,
   quarterlyTitle: string,
-  surroundingParagraph: string
+  surroundingParagraph: string,
+  allDayParagraphs: string[] = []
 ): string {
-  const normalizedKey = canonicalRef
-    .toLowerCase()
-    .replace(/[–—\u2013\u2014\u2212]/g, "-")
-    .replace(/\s+/g, " ")
-    .trim();
+  const normalizedKey = normalizeLookupRefKey(canonicalRef);
 
   if (SPECIFIC_SCRIPTURE_THEOLOGICAL_INSIGHTS[normalizedKey]) {
     return SPECIFIC_SCRIPTURE_THEOLOGICAL_INSIGHTS[normalizedKey];
   }
 
-  // Check prefix/base match (e.g. "Luke 24:25" or "Matthew 5:17")
+  // Check prefix/base match (e.g. "Luke 24:25" or "Matthew 7:28")
   for (const [knownRef, insight] of Object.entries(SPECIFIC_SCRIPTURE_THEOLOGICAL_INSIGHTS)) {
     if (normalizedKey.startsWith(knownRef) || knownRef.startsWith(normalizedKey)) {
       return insight;
+    }
+  }
+
+  // Search ALL paragraphs of today's lesson for the explanatory sentence discussing this passage
+  const candidatePool = [surroundingParagraph, ...allDayParagraphs];
+  for (const block of candidatePool) {
+    if (!block || isPureScriptureReadingList(block)) continue;
+    const sentences = block.replace(/[#*`>]/g, "").match(/[^.!?]+[.!?]+/g) || [];
+    for (const rawS of sentences) {
+      const s = rawS.trim();
+      if (s.length < 35 || s.endsWith("?") || /^Read\s+/i.test(s) || /^See\s+/i.test(s)) continue;
+      if (isPureScriptureReadingList(s)) continue;
+      const sNorm = normalizeLookupRefKey(s);
+      const chapHint = normalizedKey.split(":")[0];
+      if (sNorm.includes(normalizedKey) || (chapHint && sNorm.includes(chapHint))) {
+        return s;
+      }
     }
   }
 
@@ -8163,7 +8456,8 @@ function extractDailyScriptureBreakdown(
         dayTitle,
         lessonTitle,
         quarterlyTitle,
-        cleanBlock
+        cleanBlock,
+        fullTextBlocks
       );
 
       items.push({
@@ -8295,10 +8589,11 @@ export const SyllabusModeView: React.FC<ToolProps> = ({
         });
         if (!response.ok) return;
         const data = await safeParseResponseJson<{
+          aiGenerated?: boolean;
           narrativeParagraphs?: string[];
           scriptureInsights?: Record<string, string>;
         }>(response);
-        if (!cancelled && data && (Array.isArray(data.narrativeParagraphs) || data.scriptureInsights)) {
+        if (!cancelled && data && data.aiGenerated && (Array.isArray(data.narrativeParagraphs) || data.scriptureInsights)) {
           setAiSyllabusCache((prev) => ({
             ...prev,
             [cacheKey]: data
@@ -8326,13 +8621,21 @@ export const SyllabusModeView: React.FC<ToolProps> = ({
   const scriptureBreakdown = React.useMemo(() => {
     const aiInsights = aiSyllabusCache[cacheKey]?.scriptureInsights;
     if (!aiInsights) return baseScriptureBreakdown;
-    return baseScriptureBreakdown.map((item) => ({
-      ...item,
-      contextualExplanation:
+    return baseScriptureBreakdown.map((item) => {
+      const candidate =
         aiInsights[item.reference] ||
         aiInsights[item.reference.toLowerCase()] ||
-        item.contextualExplanation
-    }));
+        "";
+      const isValidAiInsight =
+        typeof candidate === "string" &&
+        candidate.trim().length >= 45 &&
+        !candidate.includes("Selected in ") &&
+        !candidate.includes("supports today's biblical teaching");
+      return {
+        ...item,
+        contextualExplanation: isValidAiInsight ? candidate.trim() : item.contextualExplanation
+      };
+    });
   }, [aiSyllabusCache, cacheKey, baseScriptureBreakdown]);
 
   const handleLocateVerseInBible = (ref: string) => {
