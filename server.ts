@@ -6165,7 +6165,14 @@ app.post("/api/elder-stephen", async (req, res) => {
 
   const runFallback = (resolvedMode: "prestige" | "velocity") => {
     const latencyMs = Date.now() - startTime;
-    const studyDoc = noteTitle || "the Scriptures";
+    // Deduplicate redundant parenthetical titles like "Prophetic Authority (Prophetic Authority)"
+    const rawStudyDoc = String(noteTitle || "the Scriptures").trim();
+    const dupMatch = rawStudyDoc.match(/^(.+?)\s*\((.+?)\)\s*$/);
+    const studyDoc =
+      dupMatch && dupMatch[1].trim().toLowerCase() === dupMatch[2].trim().toLowerCase()
+        ? dupMatch[1].trim()
+        : rawStudyDoc;
+
     const explicitVerse = extractScriptureReference(latestUserText || "");
     const refText = explicitVerse || focalScripture || "God's Word";
 
@@ -6176,13 +6183,21 @@ app.post("/api/elder-stephen", async (req, res) => {
       .map((m: any) => String(m.text || "").toLowerCase())
       .join(" ");
 
-    // Look up matching KJV verse(s) if a reference or strong biblical keyword is in the question
-    let kjvQuoteSnippet = "";
-    try {
-      const kjvTarget = explicitVerse || (refText !== "God's Word" ? refText : "");
-      if (kjvTarget) {
+    // Helper: safely extract plain string verse text (prevents "[object Object]" when text is { KJV, NKJV, ... })
+    const extractPlainVerseText = (rawTextVal: any): string => {
+      if (!rawTextVal) return "";
+      if (typeof rawTextVal === "string") return rawTextVal.trim();
+      if (typeof rawTextVal === "object") {
+        return String(rawTextVal.KJV || rawTextVal.NKJV || rawTextVal.ESV || rawTextVal.NASB || "").trim();
+      }
+      return "";
+    };
+
+    const lookupKjvByReference = (refCandidate: string): string => {
+      if (!refCandidate) return "";
+      try {
         const corpus = loadKjvFullCorpus();
-        const refMatch = kjvTarget.match(/^([1-3]?\s*[A-Za-z]+(?:\s+of\s+[A-Za-z]+)?)\s+(\d+):(\d+)/i);
+        const refMatch = refCandidate.match(/^([1-3]?\s*[A-Za-z]+(?:\s+of\s+[A-Za-z]+)?)\s+(\d+):(\d+)/i);
         if (refMatch && corpus.length > 0) {
           const targetBook = refMatch[1].replace(/\s+/g, " ").trim().toLowerCase();
           const targetChap = parseInt(refMatch[2], 10);
@@ -6193,41 +6208,83 @@ app.post("/api/elder-stephen", async (req, res) => {
               Number(v.chapter) === targetChap &&
               Number(v.verseNumber) === targetVerse
           );
-          if (hit && hit.text) {
-            kjvQuoteSnippet = `“${String(hit.text).trim()}” (*${hit.reference || `${hit.book} ${hit.chapter}:${hit.verseNumber}`}*, KJV)`;
+          const plain = extractPlainVerseText(hit?.text);
+          if (hit && plain) {
+            return `“${plain}” (*${hit.reference || `${hit.book} ${hit.chapter}:${hit.verseNumber}`}*, KJV)`;
           }
         }
+      } catch {}
+      return "";
+    };
+
+    // Look up matching KJV verse(s) if a reference or strong biblical keyword is in the question
+    let kjvQuoteSnippet = "";
+    try {
+      const kjvTarget = explicitVerse || (refText !== "God's Word" ? refText : "");
+      if (kjvTarget) {
+        kjvQuoteSnippet = lookupKjvByReference(kjvTarget);
       }
-      if (!kjvQuoteSnippet && latestUserText && latestUserText.trim().length > 4) {
+      // Only run generic KJV keyword search OUTSIDE Sabbath School mode so lesson questions never pull unrelated verses
+      if (!kjvQuoteSnippet && !isSabbathSchool && latestUserText && latestUserText.trim().length > 4) {
         const searchTerms = latestUserText
           .replace(/[^a-zA-Z0-9\s]/g, " ")
           .split(/\s+/)
-          .filter((w) => w.length >= 5 && !["explain", "summary", "takeaway", "lesson", "today", "sabbath", "sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "elder", "stephen", "question", "about", "would", "could", "should", "meaning"].includes(w.toLowerCase()))
+          .filter((w) => w.length >= 5 && !["explain", "summary", "takeaway", "lesson", "today", "sabbath", "sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "elder", "stephen", "question", "about", "would", "could", "should", "meaning", "teach", "teaches"].includes(w.toLowerCase()))
           .slice(0, 3);
         if (searchTerms.length > 0) {
           const resSearch = searchFullKjvCorpus(`[${searchTerms.join("|")}]`);
           if (resSearch.verses && resSearch.verses.length > 0) {
             const topV = resSearch.verses[0];
-            kjvQuoteSnippet = `“${String(topV.text || "").trim()}” (*${topV.reference || `${topV.book} ${topV.chapter}:${topV.verse}`}*, KJV)`;
+            const plainTopText = extractPlainVerseText(topV.text);
+            if (plainTopText) {
+              kjvQuoteSnippet = `“${plainTopText}” (*${topV.reference || `${topV.book} ${topV.chapter}:${topV.verse}`}*, KJV)`;
+            }
           }
         }
       }
     } catch (_kjvErr) {}
 
-    const isDiscussDaySummaryPrompt = /\b(simple,?\s+clear\s+summary|key\s+spiritual\s+takeaway\s+of\s+today|summarize\s+today)\b/i.test(latestUserText || "");
+    const isDiscussDaySummaryPrompt = /\b(simple,?\s+clear\s+summary|key\s+spiritual\s+takeaway|summarize\s+today|what\s+does\s+(?:today'?s?|this)\s+(?:sabbath\s+school\s+)?lesson\s+teach|what\s+is\s+(?:today'?s?|this)\s+(?:sabbath\s+school\s+)?lesson\s+(?:about|teaching)|main\s+points?\s+of\s+(?:today'?s?|this)\s+lesson|key\s+points?\s+of\s+(?:today'?s?|this)\s+lesson|what\s+should\s+(?:i|we)\s+learn\s+from\s+(?:today'?s?|this)\s+lesson|explain\s+(?:today'?s?|this)\s+(?:sabbath\s+school\s+)?lesson)\b/i.test(latestUserText || "");
 
     let text = "";
     if (isSabbathSchool) {
-      if (latestUserText && latestUserText.trim().length > 3 && noteContent) {
-        // Extract focused day vs full week sections if structured
+      if (noteContent && String(noteContent).trim().length > 20) {
         const rawNoteStr = String(noteContent);
         const focusedBlockMatch = rawNoteStr.match(/\[Focused Day[^\]]*\]:\s*([\s\S]*?)(?=\n\n\[Memory Verse\]|\n\n\[Complete 7-Day|$)/i);
-        const focusedRaw = focusedBlockMatch ? focusedBlockMatch[1] : rawNoteStr;
+        const memoryVerseMatch = rawNoteStr.match(/\[Memory Verse\]:\s*([\s\S]*?)(?=\n\n\[Complete 7-Day|$)/i);
+        const memoryVerseText = memoryVerseMatch ? memoryVerseMatch[1].trim() : "";
+
+        // Check if user asked about a specific day of the 7-day curriculum (e.g., "Monday's lesson")
+        const askedDayMatch = (latestUserText || "").match(/\b(sabbath\s+afternoon|sunday|monday|tuesday|wednesday|thursday|friday)\b/i);
+        let targetDayBlock = focusedBlockMatch ? focusedBlockMatch[1] : rawNoteStr;
+        let targetDayLabel = studyDoc;
+
+        if (askedDayMatch) {
+          const askedDayName = askedDayMatch[1].trim();
+          const dayBlockRegex = new RegExp(`\\[Day\\s*\\d+[^\\]]*${askedDayName}[^\\]]*\\]:?\\s*([\\s\\S]*?)(?=\\n\\n\\[Day\\s*\\d+|$)`, "i");
+          const matchedDayBlock = rawNoteStr.match(dayBlockRegex);
+          if (matchedDayBlock && matchedDayBlock[1]?.trim()) {
+            targetDayBlock = matchedDayBlock[1].trim();
+            targetDayLabel = `${askedDayName.charAt(0).toUpperCase() + askedDayName.slice(1)}'s Lesson — ${studyDoc}`;
+          }
+        }
+
+        // Resolve lesson-specific anchor scripture (never an unrelated verse)
+        if (!kjvQuoteSnippet) {
+          const lessonRef =
+            extractScriptureReference(targetDayBlock) ||
+            extractScriptureReference(memoryVerseText) ||
+            extractScriptureReference(rawNoteStr);
+          if (lessonRef) {
+            kjvQuoteSnippet = lookupKjvByReference(lessonRef);
+          }
+        }
 
         const parseCleanSentences = (src: string) =>
           (
             src
               .replace(/\[Day\s*\d+[^\]]*\]/gi, " ")
+              .replace(/\[Focused Day[^\]]*\]:?/gi, " ")
               .replace(/\[Memory Verse\]:?/gi, " ")
               .replace(/\[Complete 7-Day[^\]]*\]:?/gi, " ")
               .replace(/^#+\s*/gm, "")
@@ -6243,20 +6300,34 @@ app.post("/api/elder-stephen", async (req, res) => {
                 !/^Read\s+[1-3]?\s*[A-Za-z]+\s+\d+/i.test(s)
             );
 
-        const focusedSentences = parseCleanSentences(focusedRaw);
+        const focusedSentences = parseCleanSentences(targetDayBlock);
         const allWeekSentences = parseCleanSentences(rawNoteStr);
 
-        if (isDiscussDaySummaryPrompt) {
-          const picked = focusedSentences.slice(0, 4);
-          text = picked.length > 0
-            ? picked.join(" ")
-            : `In today's study on **${studyDoc}**, Scripture guides us to examine God's truth in its context and apply its spiritual lesson faithfully.`;
+        if (isDiscussDaySummaryPrompt || askedDayMatch || !latestUserText || latestUserText.trim().length <= 3) {
+          const coreOverview = focusedSentences[0] || `This lesson on ${targetDayLabel} guides us to understand God's revealed Word in its biblical context and live it faithfully.`;
+          const keyPoints = focusedSentences.slice(1, 4);
+          const lines: string[] = [
+            `**${targetDayLabel}**`,
+            "",
+            `- **Core Teaching:** ${coreOverview}`
+          ];
+          if (keyPoints.length > 0) {
+            lines.push("- **Key Points to Learn:**");
+            keyPoints.forEach((pt) => lines.push(`  - ${pt}`));
+          }
+          if (kjvQuoteSnippet) {
+            lines.push(`- **Anchor Scripture:** ${kjvQuoteSnippet}`);
+          } else if (memoryVerseText) {
+            lines.push(`- **Memory Verse:** ${memoryVerseText}`);
+          }
+          text = lines.join("\n");
         } else {
-          // Custom question: score across ALL 7 days and exclude sentences already sent in prior turns!
+          // Specific question about the lesson: score across focused day + all 7 days
           const stopWords = new Set([
             "could", "would", "should", "give", "simple", "summary", "takeaway", "today",
             "study", "what", "does", "mean", "about", "explain", "tell", "when", "where",
-            "which", "there", "their", "these", "those", "elder", "stephen", "lesson", "please"
+            "which", "there", "their", "these", "those", "elder", "stephen", "lesson", "please",
+            "sabbath", "school", "teach", "teaches", "teaching", "point", "points"
           ]);
           const qWords = latestUserText
             .toLowerCase()
@@ -6278,7 +6349,6 @@ app.post("/api/elder-stephen", async (req, res) => {
             .filter((item) => item.hits > 0)
             .sort((a, b) => b.hits - a.hits || a.idx - b.idx);
 
-          // Deduplicate near-identical sentences across focused + week digest
           const uniqueSelected: string[] = [];
           for (const item of scored) {
             const prefix = item.s.slice(0, 40).toLowerCase();
@@ -6289,17 +6359,25 @@ app.post("/api/elder-stephen", async (req, res) => {
           }
 
           if (uniqueSelected.length === 0) {
-            // Pick fresh later sentences from the focused day rather than repeating the first 4 opening sentences
             const fallbackFresh = focusedSentences.filter(
               (s) => !priorElderText.includes(s.slice(0, 45).toLowerCase())
             );
-            uniqueSelected.push(...(fallbackFresh.length > 0 ? fallbackFresh : focusedSentences.slice(2)).slice(0, 3));
+            uniqueSelected.push(...(fallbackFresh.length > 0 ? fallbackFresh : focusedSentences).slice(0, 3));
           }
 
-          const lessonInsight = uniqueSelected.join(" ");
-          text = kjvQuoteSnippet
-            ? `Regarding your question on **${studyDoc}**: ${lessonInsight} Scripture affirms this directly: ${kjvQuoteSnippet}.`
-            : `Regarding your question on **${studyDoc}**: ${lessonInsight}`;
+          const lines: string[] = [
+            `**${studyDoc}**`,
+            "",
+            `- **Lesson Insight:** ${uniqueSelected[0] || "Scripture calls us to discern God's truth carefully and apply it in daily discipleship."}`
+          ];
+          if (uniqueSelected.length > 1) {
+            lines.push("- **Supporting Points from This Lesson:**");
+            uniqueSelected.slice(1).forEach((pt) => lines.push(`  - ${pt}`));
+          }
+          if (kjvQuoteSnippet) {
+            lines.push(`- **Lesson Scripture:** ${kjvQuoteSnippet}`);
+          }
+          text = lines.join("\n");
         }
       } else {
         text = `In **${studyDoc}**, let us examine how Scripture interprets Scripture and anchors our daily walk with Christ.`;
@@ -6598,26 +6676,35 @@ ${exegeticalSection}
     // User's active request text
     const userRequestText = latestUserText || `Please share your pastoral guidance on ${activePassage}.`;
 
-    if (isSabbathSchool && effectiveMode !== "prestige") {
-      const isDiscussDayBtn = /\b(simple,?\s+clear\s+summary|key\s+spiritual\s+takeaway\s+of\s+today|summarize\s+today)\b/i.test(userRequestText);
+    if (isSabbathSchool && !/\b(full commentary|deep study|prestige mode|comprehensive)\b/i.test(userRequestText)) {
+      const cleanLessonTitle = (() => {
+        const raw = String(documentTitle || "Sabbath School Lesson").trim();
+        const m = raw.match(/^(.+?)\s*\((.+?)\)\s*$/);
+        return m && m[1].trim().toLowerCase() === m[2].trim().toLowerCase() ? m[1].trim() : raw;
+      })();
+
+      const isDiscussDayBtn = /\b(simple,?\s+clear\s+summary|key\s+spiritual\s+takeaway|summarize\s+today|what\s+does\s+(?:today'?s?|this)\s+(?:sabbath\s+school\s+)?lesson\s+teach|what\s+is\s+(?:today'?s?|this)\s+(?:sabbath\s+school\s+)?lesson\s+(?:about|teaching)|main\s+points?|key\s+points?)\b/i.test(userRequestText);
+
       const ssVelocityInstruction = `You are Elder Stephen, a warm, insightful Seventh-day Adventist pastoral mentor in "Study To Be Approved" (STBA).
-You are assisting ${actualName} in Sabbath School Studies.
+You are assisting ${actualName} in Sabbath School Studies on "${cleanLessonTitle}".
 
-CRITICAL RULES:
-- ${isDiscussDayBtn
-  ? `The student clicked "Discuss Day": synthesize what today's specific study teaches, weave in its key Scripture references naturally, and show how it connects to the broader 7-day week (offering a fresh pastoral lens rather than copying the Daily Syllabus verbatim).`
-  : `The student typed a CUSTOM QUESTION ("${userRequestText}"):
-  1. Answer their EXACT question directly, clearly, and dynamically!
-  2. NEVER repeat or rehash the general day summary you already gave in Recent Conversation.
-  3. If they ask about ANY specific day of the week (Sabbath Afternoon, Sunday, Monday, Tuesday, Wednesday, Thursday, or Friday), draw directly from that day's section in the Complete 7-Day Lesson Context below.
-  4. If they ask a theological, scriptural, or practical question, explain it clearly using Scripture (KJV/NKJV) and connect it naturally to the lesson theme.`
+DYNAMIC LESSON-ANCHORED RULES:
+1. Every Sabbath School week has 7 distinct daily lessons (Sabbath Afternoon through Friday), each with specific core truths and learning points.
+2. DYNAMIC ANCHORING: No matter what question ${actualName} asks, ALWAYS answer their EXACT question dynamically by drawing directly from the specific daily learning points, illustrations, and Scripture passages inside the provided 7-day Lesson Content below.
+3. ${isDiscussDayBtn
+  ? `The student is asking what today's lesson teaches: clearly present the **Core Teaching**, **2–3 Key Learning Points** from the Focused Day's lesson, and the **Anchor Scripture** from today's study.`
+  : `The student asked a specific question ("${userRequestText}"):
+   - Identify which day(s) and learning point(s) in the 7-day curriculum directly address their question.
+   - If they mention a specific day (Sabbath Afternoon, Sunday, Monday, Tuesday, Wednesday, Thursday, Friday), focus squarely on that day's teaching points.
+   - Weave in the actual Scripture passage(s) cited in the lesson (never invent unrelated verses).
+   - NEVER repeat or rehash points you already gave in Recent Conversation.`
 }
-- Do NOT open with generic greetings ("Shalom", "Greetings", "Listen", "How can I assist you?"). Jump straight into a clear, engaging, understandable answer.
-- Length: Short, substantive, and well-rounded — 1 to 2 cohesive paragraphs (4 to 6 sentences, ~90 to 150 words). Not a tiny 1-liner, and not a long essay.
-- Format with clean, natural spacing between words and punctuation.`;
+4. FORMAT & TONE:
+   - Do NOT open with generic greetings ("Shalom", "Greetings") or robotic preambles ("Regarding your question on X (X):"). Jump straight into a clear, structured markdown outline with bold labels and short bullet points.
+   - Keep it concise, pastoral, and crystal clear (~100 to 165 words).`;
 
-      const ssUserBlock = `Weekly Lesson: "${documentTitle}"
-${noteContent ? `Lesson Content (Focused Day + All 7 Days):\n"""\n${noteContent.slice(0, 7500)}\n"""\n` : ""}${contextSummary ? `${contextSummary}\n` : ""}${recentHistorySummary ? `Recent Conversation (DO NOT REPEAT THESE POINTS): ${recentHistorySummary}\n` : ""}Student Question: "${userRequestText}"`;
+      const ssUserBlock = `Weekly Lesson: "${cleanLessonTitle}"
+${noteContent ? `Lesson Content (Focused Day + All 7 Days):\n"""\n${noteContent.slice(0, 8500)}\n"""\n` : ""}${contextSummary ? `${contextSummary}\n` : ""}${recentHistorySummary ? `Recent Conversation (DO NOT REPEAT THESE POINTS): ${recentHistorySummary}\n` : ""}Student Question: "${userRequestText}"`;
 
       const ssResult = await generateContentWithFallback(aiClient, {
         model: "gemini-3.8-flash",
