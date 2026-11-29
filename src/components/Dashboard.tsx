@@ -772,6 +772,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const question = customQuestion || aiPrompt;
     if (!question.trim()) return;
 
+    // Clear the search input box immediately after submitting
+    setAiPrompt("");
     speechReader.stop();
 
     // Check if already pre-loaded
@@ -1148,9 +1150,11 @@ Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy
     }
     if (!aiResponse) return;
     const title = activePromptTopic ? `Exegesis: ${activePromptTopic}` : "Elder Stephen Exegesis Study";
-    const refTags = activeAnswerItem?.reference
-      ? [activeAnswerItem.reference, "Exegesis Guide"]
-      : ["Exegesis Guide"];
+    // Only store genuine biblical Scripture references in scriptureTags (never non-biblical labels like "Exegesis Guide")
+    const extractedFromResponse = extractScripturesFromText(
+      `${activeAnswerItem?.reference || ""} ${aiResponse}`
+    );
+    const refTags = Array.from(new Set(extractedFromResponse)).slice(0, 6);
     const headerMeta = activeAnswerItem?.reference
       ? `**Primary Reference:** ${activeAnswerItem.reference}\n\n`
       : "";
@@ -1307,8 +1311,11 @@ Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy
       .trim();
 
     const contentScriptures = extractScripturesFromText(plainContent + " " + plainTitle);
+    const validScriptureTags = (n.scriptureTags || []).filter(
+      (tag: any) => typeof tag === "string" && extractScripturesFromText(tag).length > 0
+    );
     const combinedVerses = Array.from(
-      new Set([...(n.scriptureTags || []), ...contentScriptures])
+      new Set([...validScriptureTags, ...contentScriptures])
     ).filter(Boolean);
 
     const summary = stripHtmlToPlainText(cleanNoteSummary(n.summary, plainContent));
