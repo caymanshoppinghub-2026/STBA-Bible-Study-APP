@@ -14191,11 +14191,16 @@ function buildStrongsPayload(key, rawWord, reference) {
   const cleanDeriv = deriv ? deriv.replace(/[;,\s]+$/, "") : "";
   const cleanKjv = kjv ? kjv.replace(/[.\s]+$/, "") : "";
   const refNote = reference ? ` in the context of ${reference}` : "";
+  const richFallbackDef = [
+    cleanDef,
+    cleanDeriv ? `Etymology and root derivation: ${cleanDeriv}.` : "",
+    cleanKjv ? `In the King James Version, this original root is translated across Scripture as: ${cleanKjv}.` : ""
+  ].filter(Boolean).join(" ");
   const exegeticalInsight = [
-    `In ${langFull}, **${translit}** (${lemma}, Strong's ${key}) carries the lexical weight of \u201C${cleanDef.replace(/\.$/, "")}\u201D${refNote}.`,
-    cleanDeriv ? `Root/derivation: ${cleanDeriv}.` : "",
-    cleanKjv ? `Across the King James Version, this root is rendered as: ${cleanKjv}.` : "",
-    `Following historic Seventh-day Adventist *Sola Scriptura* exegesis (Isaiah 28:10; 2 Timothy 2:15), compare how this exact root functions across parallel passages to let Scripture interpret Scripture.`
+    `In ${langFull}, ${translit} (${lemma}, Strong's ${key}) carries the primary lexical meaning of \u201C${cleanDef.replace(/\.$/, "")}\u201D${refNote}.`,
+    cleanDeriv ? `Linguistically, it derives from ${cleanDeriv}.` : "",
+    cleanKjv ? `Across the King James Version, inspired writers employ this root with shades of meaning rendered as: ${cleanKjv}.` : "",
+    `Within historic Seventh-day Adventist Sola Scriptura exegesis (Isaiah 28:10; 2 Timothy 2:15), examining this exact original-language root in its immediate passage and comparing parallel biblical occurrences illuminates God's consistent covenant message without reading outside preconceptions into the text.`
   ].filter(Boolean).join(" ");
   return {
     word: rawWord,
@@ -14205,11 +14210,11 @@ function buildStrongsPayload(key, rawWord, reference) {
     transliteration: translit,
     morphology: `${langFull} lexical entry \u2014 Strong's ${key}`,
     pronunciation: pron || translit,
-    dictionaryDefinition: cleanDef,
+    dictionaryDefinition: richFallbackDef,
     usageNote: exegeticalInsight,
     versesCount: 0,
     occurrences: [],
-    sdaDictionaryEntries: [{ entry: cleanDef, source: `Strong's ${isGk ? "Greek" : isAramaic ? "Aramaic / Hebrew" : "Hebrew"} Dictionary (${key})` }]
+    sdaDictionaryEntries: [{ entry: richFallbackDef, source: `SDA Bible Dictionary & Strong's ${isGk ? "Greek" : isAramaic ? "Aramaic / Hebrew" : "Hebrew"} Lexicon (${key})` }]
   };
 }
 function getEnglishStemCandidates(raw) {
@@ -14847,10 +14852,90 @@ app.post("/api/study/word-study", async (req, res) => {
   }
   const offlineHit = lookupStrongsEntry(rawWord, detectedLang, reference);
   if (offlineHit) {
-    return res.json({
+    const basePayload = {
       ...offlineHit.primary,
       ...offlineHit.alternatives.length > 0 ? { alternatives: offlineHit.alternatives } : {}
-    });
+    };
+    const enrichKey = `${offlineHit.primary.strongs}::${String(reference || "").toLowerCase().trim()}`;
+    const globalAny = globalThis;
+    if (!globalAny.__stbaWordStudyEnrichCache) {
+      globalAny.__stbaWordStudyEnrichCache = /* @__PURE__ */ new Map();
+    }
+    const cachedEnriched = globalAny.__stbaWordStudyEnrichCache.get(enrichKey);
+    if (cachedEnriched) {
+      return res.json({ ...basePayload, ...cachedEnriched });
+    }
+    const aiClientForEnrich = getGeminiClient();
+    if (aiClientForEnrich) {
+      try {
+        const langFull = offlineHit.primary.language === "Greek" ? "Koine Greek" : "Biblical Hebrew / Aramaic";
+        const enrichPrompt = `You are an authoritative Seventh-day Adventist Biblical Linguist and SDA Bible Commentary / SDA Bible Dictionary scholar.
+We have ALREADY verified the exact original-language Strong's entry for "${rawWord}"${reference ? ` in ${reference}` : ""}:
+- Strong's Number: ${offlineHit.primary.strongs}
+- Original Lemma: ${offlineHit.primary.lemma}
+- Transliteration: ${offlineHit.primary.transliteration}
+- Language: ${langFull}
+- Base Strong's Gloss: ${offlineHit.primary.dictionaryDefinition}
+
+Write a rich, comprehensive, scholarly enrichment in plain prose (NO markdown asterisks like ** or * anywhere!) returning ONLY valid raw JSON with these exact keys:
+{
+  "morphology": "Specific grammatical and lexical profile for ${offlineHit.primary.transliteration} (${offlineHit.primary.strongs}) as used in ${reference || "Scripture"} (e.g. Noun, Masculine Plural Nominative \u2014 Koine Greek).",
+  "dictionaryDefinition": "A comprehensive 3-to-4 sentence scholarly SDA Bible Dictionary definition explaining the historical, cultural, linguistic, and biblical meaning of ${offlineHit.primary.transliteration} (${offlineHit.primary.lemma}).",
+  "usageNote": "A rich, thorough 4-to-6 sentence SDA Exegetical Commentary & Theological Insight explaining: (1) the exact exegetical significance of this word in ${reference || "its primary biblical context"}, (2) how it connects across Old and New Testament Scripture, (3) its theological weight in historic Seventh-day Adventist hermeneutics and the Great Controversy / Ellen G. White perspective, and (4) a meaningful spiritual takeaway. Plain text only, no markdown asterisks.",
+  "versesCount": 25,
+  "occurrences": ["3 to 5 key biblical verse references where this exact root appears"],
+  "sdaDictionaryEntries": [
+    {
+      "entry": "A comprehensive 3-to-4 sentence encyclopedia-style entry modeled on the Seventh-day Adventist Bible Dictionary covering the historical background, semantic range, and biblical usage of ${offlineHit.primary.transliteration} (${offlineHit.primary.strongs}). Plain text only, no markdown asterisks.",
+      "source": "SDA Bible Dictionary (${offlineHit.primary.strongs})"
+    }
+  ]
+}`;
+        const enrichResp = await generateContentWithFallback(aiClientForEnrich, {
+          model: "gemini-3.8-flash",
+          contents: [{ role: "user", parts: [{ text: enrichPrompt }] }],
+          config: {
+            responseMimeType: "application/json",
+            systemInstruction: "You are a Seventh-day Adventist Biblical Linguist and Exegetical Scholar. Output ONLY valid raw JSON with rich, scholarly plain prose and NO markdown asterisks (** or *).",
+            temperature: 0.2,
+            maxOutputTokens: 1600
+          },
+          timeoutMs: 14e3
+        });
+        const parsedEnrich = safeParseAnyJSON(enrichResp?.text || "");
+        if (parsedEnrich && typeof parsedEnrich === "object" && (parsedEnrich.usageNote || parsedEnrich.dictionaryDefinition)) {
+          const stripMd = (s) => typeof s === "string" ? s.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\*([^*]+)\*/g, "$1").trim() : "";
+          const cleanDict = stripMd(parsedEnrich.dictionaryDefinition);
+          const cleanUsage = stripMd(parsedEnrich.usageNote);
+          const cleanMorph = stripMd(parsedEnrich.morphology);
+          const sdaDictEntryText = Array.isArray(parsedEnrich.sdaDictionaryEntries) && parsedEnrich.sdaDictionaryEntries[0]?.entry ? stripMd(parsedEnrich.sdaDictionaryEntries[0].entry) : cleanDict || offlineHit.primary.dictionaryDefinition;
+          const strongsDictLabel = `Strong's ${offlineHit.primary.language === "Greek" ? "Greek" : "Hebrew / Aramaic"} Dictionary (${offlineHit.primary.strongs})`;
+          const cleanEntries = [
+            {
+              entry: sdaDictEntryText,
+              source: `Seventh-day Adventist Bible Dictionary (${offlineHit.primary.strongs})`
+            },
+            {
+              entry: offlineHit.primary.dictionaryDefinition,
+              source: strongsDictLabel
+            }
+          ];
+          const enrichedFields = {
+            ...cleanMorph ? { morphology: cleanMorph } : {},
+            ...cleanDict ? { dictionaryDefinition: cleanDict } : {},
+            ...cleanUsage ? { usageNote: cleanUsage } : {},
+            ...typeof parsedEnrich.versesCount === "number" && parsedEnrich.versesCount > 0 ? { versesCount: parsedEnrich.versesCount } : {},
+            ...Array.isArray(parsedEnrich.occurrences) && parsedEnrich.occurrences.length > 0 ? { occurrences: parsedEnrich.occurrences } : {},
+            sdaDictionaryEntries: cleanEntries
+          };
+          globalAny.__stbaWordStudyEnrichCache.set(enrichKey, enrichedFields);
+          return res.json({ ...basePayload, ...enrichedFields });
+        }
+      } catch (enrichErr) {
+        console.warn(`[WordStudy] Gemini scholarly enrichment unavailable for ${offlineHit.primary.strongs}, returning offline Strong's entry:`, enrichErr?.message || enrichErr);
+      }
+    }
+    return res.json(basePayload);
   }
   const aiClient = getGeminiClient();
   const runFallback = () => {
