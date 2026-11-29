@@ -5470,10 +5470,10 @@ export const WordStudy: React.FC<ToolProps> = ({
                 <span>{studyData.morphology}</span>
               </div>
 
-              {/* Biblical Dictionary Definition */}
+              {/* SDA Dictionary Definition */}
               <div className="space-y-1.5 mb-4">
                 <h4 className="text-xs font-mono font-bold tracking-wider text-[#C9973A] uppercase block">
-                  Biblical Dictionary Definition
+                  SDA Dictionary Definition
                 </h4>
                 {studyData.sdaDictionaryEntries && studyData.sdaDictionaryEntries.length > 0 ? (
                   <div className="space-y-2">
