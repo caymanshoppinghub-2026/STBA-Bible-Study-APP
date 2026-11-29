@@ -4796,8 +4796,8 @@ export const WordStudy: React.FC<ToolProps> = ({
     const expectedPrefix = isNT ? "G" : "H";
     const expectedLanguage = isNT ? "Greek" : isAram ? "Aramaic" : "Hebrew";
     const cacheKey = hasExplicitScript
-      ? `v4:${trimmed.toLowerCase()}`
-      : `v4:${isNT ? "greek" : isAram ? "aramaic" : "hebrew"}:${trimmed.toLowerCase()}`;
+      ? `v5:${trimmed.toLowerCase()}`
+      : `v5:${isNT ? "greek" : isAram ? "aramaic" : "hebrew"}:${activeRef.toLowerCase().trim()}:${trimmed.toLowerCase()}`;
 
     // 1. Check IndexedDB persistent study resource cache (< 2ms), scoped by canonical language (Hebrew, Aramaic, or Greek)
     try {

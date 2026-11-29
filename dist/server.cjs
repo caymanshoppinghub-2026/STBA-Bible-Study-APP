@@ -14528,6 +14528,435 @@ function getEnglishStemCandidates(raw) {
   }
   return Array.from(out);
 }
+var CANONICAL_THEOLOGICAL_STRONGS_ANCHORS = {
+  // Daniel 12:4 "many shall run to and fro (H7751 shuwṭ), and knowledge (H1847 da'ath) shall be increased (H7235 rabah)"
+  increased: {
+    Hebrew: "H7235",
+    Aramaic: "H7680",
+    Greek: "G837",
+    passageOverrides: [{ match: /\bdan(?:iel)?\s+12:4\b/i, key: "H7235" }]
+  },
+  increase: {
+    Hebrew: "H7235",
+    Aramaic: "H7680",
+    Greek: "G837",
+    passageOverrides: [{ match: /\bdan(?:iel)?\s+12:4\b/i, key: "H7235" }]
+  },
+  knowledge: {
+    Hebrew: "H1847",
+    Aramaic: "H4486",
+    Greek: "G1108",
+    passageOverrides: [{ match: /\bdan(?:iel)?\s+12:4\b/i, key: "H1847" }]
+  },
+  run: {
+    Hebrew: "H7323",
+    Greek: "G5143",
+    passageOverrides: [{ match: /\bdan(?:iel)?\s+12:4\b/i, key: "H7751" }]
+  },
+  seal: {
+    Hebrew: "H2856",
+    Aramaic: "H2857",
+    Greek: "G4973",
+    passageOverrides: [{ match: /\bdan(?:iel)?\s+12\b/i, key: "H2856" }]
+  },
+  shut: {
+    Hebrew: "H5640",
+    Greek: "G2808",
+    passageOverrides: [{ match: /\bdan(?:iel)?\s+12:4\b/i, key: "H5640" }]
+  },
+  time: {
+    Hebrew: "H6256",
+    Aramaic: "H5732",
+    Greek: "G5550",
+    passageOverrides: [
+      { match: /\bdan(?:iel)?\s+(?:8|11|12)\b/i, key: "H6256" },
+      { match: /\bdan(?:iel)?\s+7:25\b/i, key: "H5732" },
+      { match: /\brev(?:elation)?\s+14:7\b/i, key: "G5610" }
+    ]
+  },
+  times: {
+    Hebrew: "H6256",
+    Aramaic: "H5732",
+    Greek: "G2540",
+    passageOverrides: [{ match: /\bdan(?:iel)?\s+7:25\b/i, key: "H5732" }]
+  },
+  end: {
+    Hebrew: "H7093",
+    Aramaic: "H5491",
+    Greek: "G5056",
+    passageOverrides: [{ match: /\bdan(?:iel)?\s+(?:8|11|12)\b/i, key: "H7093" }]
+  },
+  wise: {
+    Hebrew: "H7919",
+    Aramaic: "H2445",
+    Greek: "G4680",
+    passageOverrides: [{ match: /\bdan(?:iel)?\s+12:(?:3|10)\b/i, key: "H7919" }]
+  },
+  understand: {
+    Hebrew: "H995",
+    Aramaic: "H3046",
+    Greek: "G4920",
+    passageOverrides: [{ match: /\bdan(?:iel)?\s+12:10\b/i, key: "H995" }]
+  },
+  cleansed: {
+    Hebrew: "H6663",
+    Greek: "G2511",
+    passageOverrides: [{ match: /\bdan(?:iel)?\s+8:14\b/i, key: "H6663" }]
+  },
+  sanctuary: {
+    Hebrew: "H4720",
+    Greek: "G39",
+    passageOverrides: [
+      { match: /\bdan(?:iel)?\s+8:(?:11|13|14)\b/i, key: "H6944" },
+      { match: /\bexod(?:us)?\s+25:8\b/i, key: "H4720" },
+      { match: /\bheb(?:rews)?\s+(?:8|9)\b/i, key: "G39" }
+    ]
+  },
+  holy: {
+    Hebrew: "H6918",
+    Aramaic: "H6922",
+    Greek: "G40"
+  },
+  saints: {
+    Hebrew: "H2623",
+    Aramaic: "H6922",
+    Greek: "G40",
+    passageOverrides: [
+      { match: /\bdan(?:iel)?\s+7\b/i, key: "H6922" },
+      { match: /\brev(?:elation)?\s+14:12\b/i, key: "G40" }
+    ]
+  },
+  god: {
+    Hebrew: "H430",
+    Aramaic: "H426",
+    Greek: "G2316"
+  },
+  lord: {
+    Hebrew: "H3068",
+    Aramaic: "H4756",
+    Greek: "G2962"
+  },
+  kingdom: {
+    Hebrew: "H4467",
+    Aramaic: "H4437",
+    Greek: "G932"
+  },
+  king: {
+    Hebrew: "H4428",
+    Aramaic: "H4430",
+    Greek: "G935"
+  },
+  heaven: {
+    Hebrew: "H8064",
+    Aramaic: "H8065",
+    Greek: "G3772"
+  },
+  earth: {
+    Hebrew: "H776",
+    Aramaic: "H772",
+    Greek: "G1093"
+  },
+  sabbath: {
+    Hebrew: "H7676",
+    Greek: "G4521"
+  },
+  rest: {
+    Hebrew: "H7673",
+    Greek: "G2663",
+    passageOverrides: [{ match: /\bgen(?:esis)?\s+2:(?:2|3)\b/i, key: "H7673" }]
+  },
+  rested: {
+    Hebrew: "H7673",
+    Greek: "G2664",
+    passageOverrides: [
+      { match: /\bgen(?:esis)?\s+2:(?:2|3)\b/i, key: "H7673" },
+      { match: /\bexod(?:us)?\s+20:11\b/i, key: "H5117" }
+    ]
+  },
+  remember: {
+    Hebrew: "H2142",
+    Greek: "G3421"
+  },
+  create: {
+    Hebrew: "H1254",
+    Greek: "G2936"
+  },
+  created: {
+    Hebrew: "H1254",
+    Greek: "G2936"
+  },
+  covenant: {
+    Hebrew: "H1285",
+    Greek: "G1242"
+  },
+  law: {
+    Hebrew: "H8451",
+    Aramaic: "H1882",
+    Greek: "G3551"
+  },
+  commandment: {
+    Hebrew: "H4687",
+    Greek: "G1785"
+  },
+  commandments: {
+    Hebrew: "H4687",
+    Greek: "G1785"
+  },
+  keep: {
+    Hebrew: "H8104",
+    Greek: "G5083"
+  },
+  faith: {
+    Hebrew: "H530",
+    Greek: "G4102"
+  },
+  grace: {
+    Hebrew: "H2580",
+    Greek: "G5485"
+  },
+  mercy: {
+    Hebrew: "H2617",
+    Greek: "G1656"
+  },
+  lovingkindness: {
+    Hebrew: "H2617",
+    Greek: "G1656"
+  },
+  truth: {
+    Hebrew: "H571",
+    Aramaic: "H7187",
+    Greek: "G225"
+  },
+  righteousness: {
+    Hebrew: "H6666",
+    Aramaic: "H6665",
+    Greek: "G1343"
+  },
+  righteous: {
+    Hebrew: "H6662",
+    Greek: "G1342"
+  },
+  judgment: {
+    Hebrew: "H4941",
+    Aramaic: "H1780",
+    Greek: "G2920",
+    passageOverrides: [
+      { match: /\bdan(?:iel)?\s+7:(?:10|22|26)\b/i, key: "H1780" },
+      { match: /\brev(?:elation)?\s+14:7\b/i, key: "G2920" }
+    ]
+  },
+  hour: {
+    Aramaic: "H8160",
+    Greek: "G5610"
+  },
+  worship: {
+    Hebrew: "H7812",
+    Aramaic: "H5457",
+    Greek: "G4352"
+  },
+  fear: {
+    Hebrew: "H3372",
+    Aramaic: "H1763",
+    Greek: "G5399"
+  },
+  glory: {
+    Hebrew: "H3519",
+    Aramaic: "H3367",
+    Greek: "G1391"
+  },
+  spirit: {
+    Hebrew: "H7307",
+    Aramaic: "H7308",
+    Greek: "G4151"
+  },
+  soul: {
+    Hebrew: "H5315",
+    Greek: "G5590"
+  },
+  breath: {
+    Hebrew: "H5397",
+    Greek: "G4157"
+  },
+  sleep: {
+    Hebrew: "H3462",
+    Aramaic: "H8139",
+    Greek: "G2837"
+  },
+  death: {
+    Hebrew: "H4194",
+    Aramaic: "H4193",
+    Greek: "G2288"
+  },
+  life: {
+    Hebrew: "H2416",
+    Aramaic: "H2417",
+    Greek: "G2222"
+  },
+  atonement: {
+    Hebrew: "H3722",
+    Greek: "G2643"
+  },
+  blood: {
+    Hebrew: "H1818",
+    Greek: "G129"
+  },
+  priest: {
+    Hebrew: "H3548",
+    Aramaic: "H3549",
+    Greek: "G749"
+  },
+  prophet: {
+    Hebrew: "H5030",
+    Aramaic: "H5029",
+    Greek: "G4396"
+  },
+  prophecy: {
+    Hebrew: "H5016",
+    Aramaic: "H5017",
+    Greek: "G4394"
+  },
+  testimony: {
+    Hebrew: "H5715",
+    Greek: "G3141"
+  },
+  remnant: {
+    Hebrew: "H7611",
+    Greek: "G3062"
+  },
+  patience: {
+    Hebrew: "H750",
+    Greek: "G5281"
+  },
+  gospel: {
+    Hebrew: "H1319",
+    Greek: "G2098"
+  },
+  preach: {
+    Hebrew: "H1319",
+    Greek: "G2097"
+  },
+  angel: {
+    Hebrew: "H4397",
+    Aramaic: "H4398",
+    Greek: "G32"
+  },
+  word: {
+    Hebrew: "H1697",
+    Aramaic: "H4406",
+    Greek: "G3056"
+  },
+  scripture: {
+    Hebrew: "H3791",
+    Aramaic: "H3792",
+    Greek: "G1124"
+  },
+  dividing: {
+    Hebrew: "H914",
+    Greek: "G3718"
+  },
+  study: {
+    Hebrew: "H1875",
+    Greek: "G4704",
+    passageOverrides: [{ match: /\b2\s*tim(?:othy)?\s+2:15\b/i, key: "G4704" }]
+  },
+  approved: {
+    Hebrew: "H7521",
+    Greek: "G1384",
+    passageOverrides: [{ match: /\b2\s*tim(?:othy)?\s+2:15\b/i, key: "G1384" }]
+  },
+  inspired: {
+    Hebrew: "H5397",
+    Greek: "G2315"
+  },
+  peace: {
+    Hebrew: "H7965",
+    Aramaic: "H8001",
+    Greek: "G1515"
+  },
+  love: {
+    Hebrew: "H160",
+    Greek: "G26"
+  },
+  sin: {
+    Hebrew: "H2403",
+    Aramaic: "H2408",
+    Greek: "G266"
+  },
+  repent: {
+    Hebrew: "H7725",
+    Greek: "G3340"
+  },
+  salvation: {
+    Hebrew: "H3444",
+    Greek: "G4991"
+  },
+  redeem: {
+    Hebrew: "H1350",
+    Greek: "G3084"
+  },
+  redeemer: {
+    Hebrew: "H1350",
+    Greek: "G3086"
+  },
+  hope: {
+    Hebrew: "H8615",
+    Greek: "G1680"
+  },
+  resurrection: {
+    Hebrew: "H6965",
+    Greek: "G386"
+  }
+};
+function resolveCanonicalTheologicalAnchor(cleanWord, preferLang, reference) {
+  const entry = CANONICAL_THEOLOGICAL_STRONGS_ANCHORS[cleanWord];
+  if (!entry) return null;
+  if (reference && Array.isArray(entry.passageOverrides)) {
+    for (const ov of entry.passageOverrides) {
+      if (ov.match.test(reference)) {
+        const expectedPrefix = preferLang === "Greek" ? "G" : "H";
+        if (ov.key[0] === expectedPrefix) return ov.key;
+      }
+    }
+  }
+  return entry[preferLang] || null;
+}
+function scoreContextualTheologicalFit(store, key, cleanQuery, preferLang, reference, verseText) {
+  const row = (key[0] === "G" ? store.g : store.h)[key.slice(1)];
+  if (!row) return 999;
+  const [, , , def, , kjv] = row;
+  const defLower = String(def || "").toLowerCase();
+  const kjvLower = String(kjv || "").toLowerCase();
+  const vLower = String(verseText || "").toLowerCase();
+  let score = 0;
+  const canonicalKey = resolveCanonicalTheologicalAnchor(cleanQuery, preferLang, reference);
+  if (canonicalKey && key === canonicalKey) {
+    score -= 500;
+  }
+  const exactKjvRx = new RegExp(`\\b${escapeRegexLiteral(cleanQuery)}\\b`, "i");
+  if (exactKjvRx.test(kjvLower)) {
+    score -= 60;
+    const firstKjvClause = kjvLower.split(/[,;]/)[0] || "";
+    if (exactKjvRx.test(firstKjvClause)) {
+      score -= 35;
+    }
+  }
+  if (vLower) {
+    const contextTokens = (vLower.match(/[a-z]{4,}/g) || []).filter(
+      (w) => w !== cleanQuery && !["shall", "unto", "that", "with", "from", "this", "they", "them", "have", "were", "said"].includes(w)
+    );
+    let overlap = 0;
+    for (const tok of contextTokens) {
+      if (defLower.includes(tok) || kjvLower.includes(tok)) {
+        overlap += 1;
+      }
+    }
+    score -= Math.min(overlap * 12, 48);
+  }
+  if (/\bcrunch the bones\b|\bobscure\b|\bdoubtful\b/i.test(defLower) && !/\bbone/i.test(vLower)) {
+    score += 45;
+  }
+  return score;
+}
 function lookupStrongsEntry(rawWord, preferLang, reference) {
   const store = loadStrongsStore();
   if (!store) return null;
@@ -14543,6 +14972,8 @@ function lookupStrongsEntry(rawWord, preferLang, reference) {
   }
   const folded = foldStrongsText(q);
   if (!folded) return null;
+  const cleanEnglish = q.toLowerCase().replace(/[^a-z]/g, "");
+  const verseHit = lookupKjvVerseTextForRef(reference);
   const pickPreferred = (keys) => {
     if (!keys || !keys.length) return null;
     const prefixMatches = keys.filter((k) => k[0] === preferPrefix);
@@ -14562,6 +14993,14 @@ function lookupStrongsEntry(rawWord, preferLang, reference) {
   const candidates = getEnglishStemCandidates(q);
   const collected = [];
   const seenKeys = /* @__PURE__ */ new Set();
+  const canonicalAnchorKey = resolveCanonicalTheologicalAnchor(cleanEnglish, preferLang, reference);
+  if (canonicalAnchorKey && canonicalAnchorKey[0] === preferPrefix) {
+    const existsInStore = canonicalAnchorKey[0] === "G" ? Boolean(store.g[canonicalAnchorKey.slice(1)]) : Boolean(store.h[canonicalAnchorKey.slice(1)]);
+    if (existsInStore) {
+      seenKeys.add(canonicalAnchorKey);
+      collected.push({ key: canonicalAnchorKey, pos: 0, n: 1, stemRank: 0 });
+    }
+  }
   candidates.forEach((cand, stemRank) => {
     const hits = store.byEnglish.get(cand);
     if (!hits) return;
@@ -14590,6 +15029,15 @@ function lookupStrongsEntry(rawWord, preferLang, reference) {
   }
   if (collected.length) {
     const wantAramaic = preferLang === "Aramaic";
+    const scoreCache = /* @__PURE__ */ new Map();
+    const getContextScore = (k) => {
+      let s = scoreCache.get(k);
+      if (s === void 0) {
+        s = scoreContextualTheologicalFit(store, k, cleanEnglish, preferLang, reference, verseHit?.text);
+        scoreCache.set(k, s);
+      }
+      return s;
+    };
     const ranked = collected.sort((a, b) => {
       const prefixA = a.key[0] === preferPrefix ? 0 : 1;
       const prefixB = b.key[0] === preferPrefix ? 0 : 1;
@@ -14601,6 +15049,8 @@ function lookupStrongsEntry(rawWord, preferLang, reference) {
         const dialectRankB = aramB === wantAramaic ? 0 : 1;
         if (dialectRankA !== dialectRankB) return dialectRankA - dialectRankB;
       }
+      const ctxDiff = getContextScore(a.key) - getContextScore(b.key);
+      if (ctxDiff !== 0) return ctxDiff;
       return a.stemRank - b.stemRank || a.pos - b.pos || a.n - b.n || Number(a.key.slice(1)) - Number(b.key.slice(1));
     });
     const primary = buildStrongsPayload(ranked[0].key, rawWord, reference, preferLang);
@@ -15171,26 +15621,30 @@ app.post("/api/study/word-study", async (req, res) => {
         const langFull = offlineHit.primary.language === "Greek" ? "Koine Greek" : offlineHit.primary.language === "Aramaic" ? "Biblical Aramaic" : "Biblical Hebrew";
         const verseContextHit = lookupKjvVerseTextForRef(reference);
         const verseContextLine = verseContextHit ? `- Exact Passage Text (${verseContextHit.refLabel}): "${verseContextHit.text}"` : "";
-        const enrichPrompt = `You are an authoritative Seventh-day Adventist Biblical Linguist and SDA Bible Commentary / SDA Bible Dictionary scholar.
-We have ALREADY verified the exact original-language Strong's entry for "${rawWord}"${reference ? ` in ${reference}` : ""}:
-- Strong's Number: ${offlineHit.primary.strongs}
-- Original Lemma: ${offlineHit.primary.lemma}
-- Transliteration: ${offlineHit.primary.transliteration}
-- Language: ${langFull}
-- Base Strong's Gloss: ${offlineHit.primary.dictionaryDefinition}
-${verseContextLine}
+        const candidatesBlock = [offlineHit.primary, ...offlineHit.alternatives.slice(0, 4)].map(
+          (c, idx) => `  ${idx === 0 ? "[Primary Contextual Match]" : `[Alternative ${idx}]`} ${c.strongs} \u2014 ${c.lemma} (${c.transliteration}): ${c.dictionaryDefinition || c.definition || ""}`
+        ).join("\n");
+        const enrichPrompt = `You are an authoritative Seventh-day Adventist Biblical Linguist and Seventh-day Adventist Bible Dictionary / SDA Bible Commentary scholar.
+Guiding Hermeneutical Directive:
+"When analyzing any biblical passage, dynamically evaluate the original language lexicon\u2014Hebrew, Aramaic, or Greek\u2014and contextually select the Strong's lexical entry that most accurately aligns with the deeper theological meaning, incorporating insights from the Seventh-day Adventist Bible Dictionary for accuracy."
 
-Write a rich, comprehensive, scholarly enrichment in plain prose (NO markdown asterisks like ** or * anywhere!) returning ONLY valid raw JSON with these exact keys:
+We are analyzing "${rawWord}"${reference ? ` in ${reference}` : ""} (${langFull} lexicon):
+${verseContextLine}
+Verified ${langFull} Strong's Lexical Candidates:
+${candidatesBlock}
+
+Select the candidate Strong's entry above (defaulting to ${offlineHit.primary.strongs} unless one of the verified alternatives above is the exact root used in ${reference || "this passage"} and better aligns with the deeper theological meaning in the Seventh-day Adventist Bible Dictionary) and write a rich, comprehensive, scholarly analysis in plain prose (NO markdown asterisks like ** or * anywhere!) returning ONLY valid raw JSON with these exact keys:
 {
-  "morphology": "Specific grammatical and lexical profile for ${offlineHit.primary.transliteration} (${offlineHit.primary.strongs}) as used in ${reference || "Scripture"} (e.g. Noun, Masculine Plural Nominative \u2014 ${langFull}).",
-  "dictionaryDefinition": "A comprehensive 3-to-4 sentence scholarly SDA Bible Dictionary definition explaining the historical, cultural, linguistic, and biblical meaning of ${offlineHit.primary.transliteration} (${offlineHit.primary.lemma}) in ${langFull}.",
-  "usageNote": "A deep, passage-specific 4-to-6 sentence SDA Exegetical Commentary & Theological Insight that MUST NOT repeat the dictionary definition or use generic filler. Explain: (1) what THIS specific ${langFull} word reveals inside ${reference || "its passage"} (and why the biblical writer chose it there), (2) how it connects to parallel Scripture passages, (3) a specific Seventh-day Adventist theological & Great Controversy insight (including an authentic Ellen G. White Spirit of Prophecy insight citing her book title, such as The Great Controversy, Desire of Ages, Patriarchs and Prophets, Prophets and Kings, or Steps to Christ), and (4) the practical spiritual application. Plain text only, no markdown asterisks.",
+  "selectedStrongs": "${offlineHit.primary.strongs}",
+  "morphology": "Specific grammatical and lexical profile for the selected ${langFull} root as used in ${reference || "Scripture"} (e.g. Verb, Qal Imperfect 3rd Person Feminine Singular \u2014 ${langFull}).",
+  "dictionaryDefinition": "A comprehensive 3-to-4 sentence scholarly Seventh-day Adventist Bible Dictionary definition explaining the historical, cultural, linguistic, and deeper theological meaning of this ${langFull} root in Scripture.",
+  "usageNote": "A deep, passage-specific 4-to-6 sentence SDA Exegetical Commentary & Theological Insight that MUST NOT repeat the dictionary definition or use generic filler. Explain: (1) what THIS specific ${langFull} root reveals inside ${reference || "its passage"} and how it aligns with the passage's deeper theological meaning, (2) how it connects to parallel Scripture passages, (3) a specific Seventh-day Adventist theological & Great Controversy insight incorporating the Seventh-day Adventist Bible Dictionary and an authentic Ellen G. White Spirit of Prophecy insight citing her book title (such as The Great Controversy, Desire of Ages, Patriarchs and Prophets, Prophets and Kings, or Steps to Christ), and (4) the practical spiritual application. Plain text only, no markdown asterisks.",
   "versesCount": 25,
   "occurrences": ["3 to 5 key biblical verse references where this exact root appears"],
   "sdaDictionaryEntries": [
     {
-      "entry": "A comprehensive 3-to-4 sentence encyclopedia-style entry modeled on the Seventh-day Adventist Bible Dictionary covering the historical background, semantic range, and biblical usage of ${offlineHit.primary.transliteration} (${offlineHit.primary.strongs}). Plain text only, no markdown asterisks.",
-      "source": "SDA Bible Dictionary (${offlineHit.primary.strongs})"
+      "entry": "A comprehensive 3-to-4 sentence encyclopedia-style entry incorporating insights from the Seventh-day Adventist Bible Dictionary covering the historical background, semantic range, and deeper theological meaning of this ${langFull} root. Plain text only, no markdown asterisks.",
+      "source": "Seventh-day Adventist Bible Dictionary (${offlineHit.primary.strongs})"
     }
   ]
 }`;
@@ -15199,7 +15653,7 @@ Write a rich, comprehensive, scholarly enrichment in plain prose (NO markdown as
           contents: [{ role: "user", parts: [{ text: enrichPrompt }] }],
           config: {
             responseMimeType: "application/json",
-            systemInstruction: "You are a Seventh-day Adventist Biblical Linguist and Exegetical Scholar. Output ONLY valid raw JSON with rich, scholarly plain prose and NO markdown asterisks (** or *).",
+            systemInstruction: "You are a Seventh-day Adventist Biblical Linguist and Exegetical Scholar. When analyzing any biblical passage, dynamically evaluate the original language lexicon\u2014Hebrew, Aramaic, or Greek\u2014and contextually select the Strong's lexical entry that most accurately aligns with the deeper theological meaning, incorporating insights from the Seventh-day Adventist Bible Dictionary for accuracy. Output ONLY valid raw JSON with rich, scholarly plain prose and NO markdown asterisks (** or *).",
             temperature: 0.2,
             maxOutputTokens: 1600
           },
@@ -15208,16 +15662,24 @@ Write a rich, comprehensive, scholarly enrichment in plain prose (NO markdown as
         const parsedEnrich = safeParseAnyJSON(enrichResp?.text || "");
         if (parsedEnrich && typeof parsedEnrich === "object" && (parsedEnrich.usageNote || parsedEnrich.dictionaryDefinition)) {
           const stripMd = (s) => typeof s === "string" ? s.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\*([^*]+)\*/g, "$1").trim() : "";
+          let activePrimary = offlineHit.primary;
+          const modelSelectedKey = String(parsedEnrich.selectedStrongs || "").trim().toUpperCase();
+          if (modelSelectedKey && modelSelectedKey !== offlineHit.primary.strongs && modelSelectedKey[0] === offlineHit.primary.strongs[0] && offlineHit.alternatives.some((a) => a.strongs === modelSelectedKey)) {
+            const promoted = buildStrongsPayload(modelSelectedKey, rawWord, reference, detectedLang);
+            if (promoted) {
+              activePrimary = promoted;
+            }
+          }
           const cleanDict = stripMd(parsedEnrich.dictionaryDefinition);
           const cleanUsage = stripMd(parsedEnrich.usageNote);
           const cleanMorph = stripMd(parsedEnrich.morphology);
-          const sdaDictEntryText = Array.isArray(parsedEnrich.sdaDictionaryEntries) && parsedEnrich.sdaDictionaryEntries[0]?.entry ? stripMd(parsedEnrich.sdaDictionaryEntries[0].entry) : cleanDict || offlineHit.primary.dictionaryDefinition;
-          const strongsDictLabel = `Strong's ${offlineHit.primary.language === "Greek" ? "Greek" : offlineHit.primary.language === "Aramaic" ? "Aramaic" : "Hebrew"} Lexicon (${offlineHit.primary.strongs})`;
-          const exactStrongsFallback = offlineHit.primary.sdaDictionaryEntries?.[1]?.entry || offlineHit.primary.dictionaryDefinition;
+          const sdaDictEntryText = Array.isArray(parsedEnrich.sdaDictionaryEntries) && parsedEnrich.sdaDictionaryEntries[0]?.entry ? stripMd(parsedEnrich.sdaDictionaryEntries[0].entry) : cleanDict || activePrimary.dictionaryDefinition;
+          const strongsDictLabel = `Strong's ${activePrimary.language === "Greek" ? "Greek" : activePrimary.language === "Aramaic" ? "Aramaic" : "Hebrew"} Lexicon (${activePrimary.strongs})`;
+          const exactStrongsFallback = activePrimary.sdaDictionaryEntries?.[1]?.entry || activePrimary.dictionaryDefinition;
           const cleanEntries = [
             {
               entry: sdaDictEntryText,
-              source: `Seventh-day Adventist Bible Dictionary (${offlineHit.primary.strongs})`
+              source: `Seventh-day Adventist Bible Dictionary (${activePrimary.strongs})`
             },
             {
               entry: exactStrongsFallback,
@@ -15225,6 +15687,11 @@ Write a rich, comprehensive, scholarly enrichment in plain prose (NO markdown as
             }
           ];
           const enrichedFields = {
+            strongs: activePrimary.strongs,
+            lemma: activePrimary.lemma,
+            transliteration: activePrimary.transliteration,
+            pronunciation: activePrimary.pronunciation,
+            language: activePrimary.language,
             ...cleanMorph ? { morphology: cleanMorph } : {},
             ...cleanDict ? { dictionaryDefinition: cleanDict } : {},
             ...cleanUsage ? { usageNote: cleanUsage } : {},
