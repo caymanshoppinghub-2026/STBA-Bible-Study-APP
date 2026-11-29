@@ -14144,13 +14144,21 @@ function loadStrongsStore() {
           const key = `${lang}${num}`;
           add(store.byLemma, foldStrongsText(row[0]), key);
           add(store.byTranslit, foldStrongsText(row[1]), key);
-          const words = (row[5] || "").toLowerCase().match(/[a-z]{3,}/g) || [];
           const seen = /* @__PURE__ */ new Set();
-          words.forEach((w, pos) => {
+          const kjvWords = (row[5] || "").toLowerCase().match(/[a-z]{3,}/g) || [];
+          kjvWords.forEach((w, pos) => {
             if (STOP.has(w) || seen.has(w)) return;
             seen.add(w);
             const arr = store.byEnglish.get(w) || [];
-            arr.push({ key, pos, n: words.length });
+            arr.push({ key, pos, n: kjvWords.length });
+            store.byEnglish.set(w, arr);
+          });
+          const defWords = (row[3] || "").toLowerCase().match(/[a-z]{3,}/g) || [];
+          defWords.forEach((w, pos) => {
+            if (STOP.has(w) || seen.has(w)) return;
+            seen.add(w);
+            const arr = store.byEnglish.get(w) || [];
+            arr.push({ key, pos: pos + 100, n: defWords.length + 50 });
             store.byEnglish.set(w, arr);
           });
         }
@@ -14254,6 +14262,33 @@ function getEnglishStemCandidates(raw) {
   }
   if (base.endsWith("s") && !base.endsWith("ss") && base.length > 3) add(base.slice(0, -1));
   if (base.endsWith("ly") && base.length > 5) add(base.slice(0, -2));
+  if (base.endsWith("ness") && base.length > 6) add(base.slice(0, -4));
+  if (base.endsWith("ment") && base.length > 6) add(base.slice(0, -4));
+  if (base.endsWith("ation") && base.length > 7) {
+    add(base.slice(0, -5));
+    add(base.slice(0, -5) + "e");
+  }
+  if (base.endsWith("tion") && base.length > 6) {
+    add(base.slice(0, -4));
+    add(base.slice(0, -3) + "e");
+  }
+  if (base.endsWith("ful") && base.length > 5) add(base.slice(0, -3));
+  if (base.endsWith("less") && base.length > 6) add(base.slice(0, -4));
+  if (base.endsWith("ous") && base.length > 5) add(base.slice(0, -3));
+  if (base.endsWith("ive") && base.length > 5) {
+    add(base.slice(0, -3));
+    add(base.slice(0, -3) + "e");
+  }
+  if (base.endsWith("er") && base.length > 4) {
+    add(base.slice(0, -2));
+    add(base.slice(0, -1));
+  }
+  if (base.endsWith("or") && base.length > 4) {
+    add(base.slice(0, -2));
+    add(base.slice(0, -2) + "e");
+  }
+  if (base.endsWith("al") && base.length > 4) add(base.slice(0, -2));
+  if (base.endsWith("ic") && base.length > 4) add(base.slice(0, -2));
   if (base.endsWith("en") && base.length > 5) {
     const stem = base.slice(0, -2);
     add(stem);
@@ -14262,6 +14297,40 @@ function getEnglishStemCandidates(raw) {
       add(stem.slice(0, -1));
       add(stem.slice(0, -1) + "e");
     }
+  }
+  const SYNONYMS = {
+    sinful: ["sin", "sinner", "wicked"],
+    scripture: ["writing", "scripture", "book"],
+    prophetic: ["prophet", "prophesy", "prophecy"],
+    authority: ["power", "rule", "dominion"],
+    sanctification: ["holy", "sanctify", "hallow"],
+    repentance: ["repent", "turn"],
+    redemption: ["redeem", "ransom"],
+    creator: ["create", "maker"],
+    messiah: ["anointed", "christ"],
+    sabbath: ["sabbath", "rest"],
+    baptism: ["baptize", "wash"],
+    resurrection: ["arise", "rise", "resurrection"],
+    fellowship: ["communion", "fellowship"],
+    stewardship: ["steward", "dispensation"],
+    obedience: ["obey", "hearken"],
+    disobedience: ["disobey", "rebel"],
+    righteousness: ["righteous", "justice"],
+    forgiveness: ["forgive", "pardon", "remission"],
+    atonement: ["atonement", "reconcile", "cover"],
+    eternal: ["everlasting", "forever"],
+    savior: ["saviour", "save", "salvation"],
+    saviour: ["saviour", "save", "salvation"],
+    gospel: ["gospel", "tidings"],
+    disciple: ["disciple", "taught"],
+    apostle: ["apostle", "sent", "messenger"],
+    covenant: ["covenant", "league", "testament"],
+    sanctuary: ["sanctuary", "holy", "tabernacle"],
+    commandment: ["commandment", "command", "precept"],
+    commandments: ["commandment", "command", "precept"]
+  };
+  if (SYNONYMS[base]) {
+    SYNONYMS[base].forEach((syn) => add(syn));
   }
   return Array.from(out);
 }
@@ -14298,6 +14367,21 @@ function lookupStrongsEntry(rawWord, preferLang, reference) {
       collected.push({ ...h, stemRank });
     }
   });
+  if (!collected.length && candidates.length > 0) {
+    const rootPrefix = candidates[0].slice(0, Math.min(candidates[0].length, 5));
+    if (rootPrefix.length >= 4) {
+      for (const [engWord, hits] of store.byEnglish.entries()) {
+        if (engWord.startsWith(rootPrefix)) {
+          for (const h of hits) {
+            if (seenKeys.has(h.key)) continue;
+            seenKeys.add(h.key);
+            collected.push({ ...h, stemRank: 10 });
+          }
+          if (collected.length >= 25) break;
+        }
+      }
+    }
+  }
   if (collected.length) {
     const ranked = collected.sort((a, b) => {
       const langA = a.key[0] === prefer ? 0 : 1;
