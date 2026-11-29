@@ -41,6 +41,7 @@ module.exports = __toCommonJS(server_exports);
 var import_express = __toESM(require("express"), 1);
 var import_path2 = __toESM(require("path"), 1);
 var import_fs2 = __toESM(require("fs"), 1);
+var import_zlib = __toESM(require("zlib"), 1);
 var import_url = require("url");
 var import_vite = require("vite");
 var import_genai = require("@google/genai");
@@ -836,11 +837,10 @@ var DEFAULT_DOCTRINE_TRACKS = {
 
 // src/lib/supabase.ts
 var import_supabase_js = require("@supabase/supabase-js");
-var import_meta = {};
-var rawUrl = typeof import_meta !== "undefined" && import_meta.env?.VITE_SUPABASE_URL || typeof process !== "undefined" && (process.env?.VITE_SUPABASE_URL || process.env?.SUPABASE_URL) || "https://ygsatsfcvodstgjhmths.supabase.co";
+var rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || typeof process !== "undefined" && (process.env?.VITE_SUPABASE_URL || process.env?.SUPABASE_URL) || "https://ygsatsfcvodstgjhmths.supabase.co";
 var SUPABASE_URL = String(rawUrl).replace(/\/rest\/v1\/?$/, "").replace(/\/+$/, "").trim();
 var SUPABASE_PUBLISHABLE_KEY = String(
-  typeof import_meta !== "undefined" && (import_meta.env?.VITE_SUPABASE_PUBLISHABLE_KEY || import_meta.env?.SUPABASE_PUBLISHABLE_KEY || import_meta.env?.VITE_SUPABASE_ANON_KEY) || typeof process !== "undefined" && (process.env?.SUPABASE_PUBLISHABLE_KEY || process.env?.VITE_SUPABASE_PUBLISHABLE_KEY || process.env?.VITE_SUPABASE_ANON_KEY || process.env?.SUPABASE_ANON_KEY) || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inlnc2F0c2Zjdm9kc3RnamhtdGhzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE0ODQxNzUsImV4cCI6MjA5NzA2MDE3NX0.Tc4-IvWSmqADtYd2E5_ja3s3V4-lQ9NU51mjST1sbEU"
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || typeof process !== "undefined" && (process.env?.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY || process.env?.SUPABASE_PUBLISHABLE_KEY || process.env?.VITE_SUPABASE_PUBLISHABLE_KEY || process.env?.VITE_SUPABASE_ANON_KEY || process.env?.SUPABASE_ANON_KEY) || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inlnc2F0c2Zjdm9kc3RnamhtdGhzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE0ODQxNzUsImV4cCI6MjA5NzA2MDE3NX0.Tc4-IvWSmqADtYd2E5_ja3s3V4-lQ9NU51mjST1sbEU"
 ).trim();
 function resolveSupabaseEdgeFunctionUrl(rawTarget, defaultFunctionSlug = "gemini-live-relay") {
   const baseSupabaseUrl = SUPABASE_URL.replace(/\/+$/, "");
@@ -864,7 +864,7 @@ function resolveSupabaseEdgeFunctionUrl(rawTarget, defaultFunctionSlug = "gemini
   const slug = cleanRelative.replace(/^functions\/v1\//i, "").replace(/^gemini-live$/i, "gemini-live-relay");
   return `${baseSupabaseUrl}/functions/v1/${slug || defaultFunctionSlug}`;
 }
-var rawEdgeFunctionUrl = typeof import_meta !== "undefined" && (import_meta.env?.VITE_SUPABASE_LIVE_EDGE_FUNCTION_URL || import_meta.env?.VITE_SUPABASE_EDGE_FUNCTION_URL || import_meta.env?.SUPABASE_EDGE_FUNCTION_URL) || typeof process !== "undefined" && (process.env?.VITE_SUPABASE_LIVE_EDGE_FUNCTION_URL || process.env?.VITE_SUPABASE_EDGE_FUNCTION_URL || process.env?.SUPABASE_EDGE_FUNCTION_URL) || `${SUPABASE_URL}/functions/v1/gemini-live-relay`;
+var rawEdgeFunctionUrl = process.env.VITE_SUPABASE_LIVE_EDGE_FUNCTION_URL || process.env.VITE_SUPABASE_EDGE_FUNCTION_URL || process.env.SUPABASE_EDGE_FUNCTION_URL || `${SUPABASE_URL}/functions/v1/gemini-live-relay`;
 var SUPABASE_EDGE_FUNCTION_URL = resolveSupabaseEdgeFunctionUrl(String(rawEdgeFunctionUrl), "gemini-live-relay");
 if (typeof window !== "undefined") {
   console.log("[Supabase Config] VITE_SUPABASE_URL:", SUPABASE_URL);
@@ -2018,7 +2018,7 @@ var BIBLE_METADATA = [
   },
   {
     name: "James",
-    aliases: ["jas", "james", "jm"],
+    aliases: ["jas", "jam", "jame", "james", "jm"],
     chapters: [27, 26, 18, 17, 20]
   },
   {
@@ -2099,7 +2099,7 @@ function parseScriptureLookup(query) {
     }
   }
   const normalizedClean = clean.replace(/^III\s+/i, "3 ").replace(/^II\s+/i, "2 ").replace(/^I\s+/i, "1 ").replace(/^3rd\s+/i, "3 ").replace(/^2nd\s+/i, "2 ").replace(/^1st\s+/i, "1 ");
-  const refRegex = /^([1-3]?\s*[A-Za-z\s.]+?)(?:\s*(\d+)(?:[\s:.]+(\d+)?(?:\s*[-–—]\s*(\d+))?)?)?$/i;
+  const refRegex = /^([1-3]?\s*[A-Za-z][A-Za-z\s.]*?)(?:\s*(\d+)(?:[\s:.]+(\d+)(?:\s*[-–—]\s*(\d+)?)?)?)?\s*$/i;
   const match = normalizedClean.match(refRegex);
   if (!match) return null;
   const rawBook = match[1].trim().toLowerCase().replace(/\./g, "").replace(/\s+/g, " ");
@@ -2107,7 +2107,7 @@ function parseScriptureLookup(query) {
   const rawChapter = match[2];
   const rawStartVerse = match[3];
   const rawEndVerse = match[4];
-  const bookMeta = BIBLE_METADATA.find((b) => {
+  let bookMeta = BIBLE_METADATA.find((b) => {
     const bName = b.name.toLowerCase();
     const bNameCompact = bName.replace(/\s+/g, "");
     if (bName === rawBook || bNameCompact === rawBookCompact) return true;
@@ -2116,6 +2116,13 @@ function parseScriptureLookup(query) {
       return normA === rawBook || normA.replace(/\s+/g, "") === rawBookCompact;
     });
   });
+  if (!bookMeta && rawBookCompact.length >= 1) {
+    bookMeta = BIBLE_METADATA.find((b) => {
+      const bName = b.name.toLowerCase();
+      const bNameCompact = bName.replace(/\s+/g, "");
+      return bName.startsWith(rawBook) || bNameCompact.startsWith(rawBookCompact);
+    });
+  }
   if (!bookMeta) return null;
   if (!rawChapter) {
     const maxVerses = bookMeta.chapters[0] || 20;
@@ -4552,7 +4559,7 @@ function sanitizeSyncPayloadScriptures(payload) {
     }))
   };
 }
-var STORAGE_DIR = import_path.default.join(process.cwd(), "data", "sabbath-school-sync");
+var STORAGE_DIR = process.env.VERCEL ? "/tmp/sabbath-school-sync" : import_path.default.join(process.cwd(), "data", "sabbath-school-sync");
 var CACHE_FILE = import_path.default.join(STORAGE_DIR, "current_week.json");
 var TAKEAWAYS_CACHE_FILE = import_path.default.join(STORAGE_DIR, "theological_takeaways.json");
 var CANONICAL_BASELINE = {
@@ -5121,7 +5128,7 @@ async function executeSabbathSchoolSync(forceRefresh = false) {
         embedUrl: `https://www.youtube-nocookie.com/embed/${mainLessonVid.videoId}?autoplay=1&controls=1&enablejsapi=1`,
         publishedText: mainLessonVid.timeAgo || "Current Week",
         isCurrentWeek: true,
-        lessonNumberText: "Lesson 4"
+        lessonNumberText: `Lesson ${parseInt(String(scrapedLesson?.lessonId || "4"), 10) || 4}`
       };
     }
   }
@@ -5139,7 +5146,7 @@ async function executeSabbathSchoolSync(forceRefresh = false) {
         embedUrl: `https://www.youtube-nocookie.com/embed/${match.videoId}?autoplay=1&controls=1&enablejsapi=1`,
         publishedText: match.timeAgo || "Current Week",
         isCurrentWeek: true,
-        lessonNumberText: "Lesson 4"
+        lessonNumberText: `Lesson ${parseInt(String(scrapedLesson?.lessonId || "4"), 10) || 4}`
       };
     }
   }
@@ -5157,7 +5164,7 @@ async function executeSabbathSchoolSync(forceRefresh = false) {
         embedUrl: `https://www.youtube-nocookie.com/embed/${match.videoId}?autoplay=1&controls=1&enablejsapi=1`,
         publishedText: match.timeAgo || "Current Week",
         isCurrentWeek: true,
-        lessonNumberText: "Lesson 4"
+        lessonNumberText: `Lesson ${parseInt(String(scrapedLesson?.lessonId || "4"), 10) || 4}`
       };
     }
   }
@@ -5175,7 +5182,7 @@ async function executeSabbathSchoolSync(forceRefresh = false) {
         embedUrl: `https://www.youtube-nocookie.com/embed/${match.videoId}?autoplay=1&controls=1&enablejsapi=1`,
         publishedText: match.timeAgo || "Current Week",
         isCurrentWeek: true,
-        lessonNumberText: "Lesson 4"
+        lessonNumberText: `Lesson ${parseInt(String(scrapedLesson?.lessonId || "4"), 10) || 4}`
       };
     }
   }
@@ -5313,6 +5320,19 @@ function initSabbathSchoolCronScheduler() {
 }
 
 // src/utils/elderSpacing.ts
+function extractFirstName(rawName, fallback = "Berean") {
+  const cleaned = String(rawName || "").trim();
+  if (!cleaned) return fallback;
+  if (cleaned === "Noble Berean" || cleaned === "Guest Scholar" || cleaned === "New Member") {
+    return cleaned;
+  }
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return fallback;
+  if (/^(dr\.?|mr\.?|mrs\.?|ms\.?|elder|pastor|bro\.?|brother|sis\.?|sister)$/i.test(parts[0]) && parts.length > 1) {
+    return parts[1];
+  }
+  return parts[0];
+}
 function extractScriptureReference(text) {
   if (!text || typeof text !== "string") return null;
   const match = text.match(/\b(?:(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+[A-Za-z]+)?)\s+\d+:\d+(?:-\d+)?\b/);
@@ -5419,10 +5439,11 @@ ${point5Content}`.trim();
 }
 
 // server.ts
-var import_meta2 = {};
+var import_meta = {};
 function getSystemInstruction(req) {
-  const name = req && req.body && (req.body.userName || req.body.user_name || req.body.user && req.body.user.name) || "Berean";
-  return `IMPORTANT DIRECTIVE: The user signed up with the name: "${name}". You MUST address the user as "${name}" (e.g. 'Brother ${name}', 'Sister ${name}', or simply '${name}') in all conversational replies, feedback, evaluations, chat responses, oral text-to-speech summaries, and headings. NEVER call them generic placeholders like "Berean", "Brother", "Sister", "Student", or "Teacher" unless prefixed by their actual name.
+  const rawName = req && req.body && (req.body.userName || req.body.user_name || req.body.user && req.body.user.name) || "Berean";
+  const name = extractFirstName(rawName, "Berean");
+  return `IMPORTANT DIRECTIVE: The user's first name is "${name}". You MUST address the user by their first name "${name}" (e.g. 'Brother ${name}', 'Sister ${name}', or simply '${name}') in all conversational replies, feedback, evaluations, chat responses, oral text-to-speech summaries, and headings\u2014NEVER use their full name or last name. NEVER call them generic placeholders like "Berean", "Brother", "Sister", "Student", or "Teacher" unless prefixed by their first name.
 
 ` + CSMS_SYSTEM_INSTRUCTION;
 }
@@ -6257,7 +6278,10 @@ async function sendWelcomeEmail(email, name, tier) {
 }
 async function sendSupportTicketEmail(ticket) {
   const config = parseSmtpConfig();
-  const adminRecipient = cleanEnvValue(process.env.ADMIN_SUPPORT_EMAIL) || cleanEnvValue(process.env.ADMIN_EMAIL) || (config.configured && config.user && !config.user.includes("@smtp-brevo.com") ? config.user : "admin@stba.org");
+  const isValidEmail = (val) => Boolean(val && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val.trim()));
+  const envAdminSupport = cleanEnvValue(process.env.ADMIN_SUPPORT_EMAIL);
+  const envAdmin = cleanEnvValue(process.env.ADMIN_EMAIL);
+  const adminRecipient = (isValidEmail(envAdminSupport) ? envAdminSupport : "") || (isValidEmail(envAdmin) ? envAdmin : "") || (config.configured && isValidEmail(config.user) && !config.user.includes("@smtp-brevo.com") ? config.user : isValidEmail(cleanEnvValue(process.env.SMTP_FROM)) ? cleanEnvValue(process.env.SMTP_FROM) : "ststsapprovedMinistry@gmail.com");
   supportTicketsList.unshift(ticket);
   auditLogs.unshift({
     id: `log-${Date.now().toString().slice(-6)}`,
@@ -6333,7 +6357,9 @@ ${ticket.message}
     return {
       success: true,
       emailSent: false,
-      message: "Your ticket has been submitted successfully."
+      adminRecipient,
+      deliveryError: config.error || "SMTP credentials not configured on server.",
+      message: "Your ticket has been logged, but SMTP email credentials are not configured on the server."
     };
   }
   try {
@@ -6364,14 +6390,18 @@ ${ticket.message}`,
     return {
       success: true,
       emailSent: true,
-      message: "Your ticket has been submitted successfully."
+      adminRecipient,
+      message: "Your ticket has been submitted and emailed to support."
     };
   } catch (error) {
-    console.log(`[STBA Support Ticket] Email delivery deferred (${error?.message || error}); logged ticket #${ticket.id}.`);
+    const errMsg = error?.message || String(error);
+    console.log(`[STBA Support Ticket] Email delivery deferred (${errMsg}); logged ticket #${ticket.id}.`);
     return {
       success: true,
       emailSent: false,
-      message: "Your ticket has been submitted successfully."
+      adminRecipient,
+      deliveryError: errMsg,
+      message: "Your ticket was logged, but email delivery failed on the mail relay."
     };
   }
 }
@@ -6394,9 +6424,71 @@ app.post("/api/support/ticket", async (req, res) => {
   const result = await sendSupportTicketEmail(ticket);
   return res.json({
     success: true,
+    emailSent: result.emailSent,
+    adminRecipient: result.adminRecipient,
+    deliveryError: result.deliveryError,
     ticketId: ticket.id,
     message: result.message
   });
+});
+app.post("/api/support/chat", async (req, res) => {
+  const { message, history = [], userName = "Berean Student" } = req.body || {};
+  const userText = String(message || "").trim();
+  if (!userText) {
+    return res.status(400).json({ error: "Message is required." });
+  }
+  const buildSmartSupportFallback = (reason) => {
+    const lower = userText.toLowerCase();
+    let reply = "";
+    if (lower.includes("syllabus") || lower.includes("sabbath") || lower.includes("lesson") || lower.includes("summary")) {
+      reply = "In Sabbath School & Daily Syllabus, each day's study is dynamically synthesized with your day's Scriptures highlighted for instant frosted-card preview. Click 'Mark Day Complete' at the top to save your progress until the next lesson syncs, or click 'Discuss Day with Elder Stephen' for a quick takeaway.";
+    } else if (lower.includes("elder") || lower.includes("voice") || lower.includes("mic") || lower.includes("connect")) {
+      reply = "Elder Stephen's live voice stream includes a 20-second keepalive heartbeat to prevent idle disconnects. If a session times out after inactivity, click 'Start Live Session' to reconnect cleanly.";
+    } else if (lower.includes("audio") || lower.includes("narrat") || lower.includes("skip")) {
+      reply = "In Sabbath School mode, the Audio Narrator reads the expository lesson paragraphs and pauses around quoted verses so you can reflect or recite directly. Ensure your browser audio/mic permissions are enabled if playback doesn't start.";
+    } else if (lower.includes("recall") || lower.includes("memory") || lower.includes("vault") || lower.includes("spaced") || lower.includes("review")) {
+      reply = "Active Recall & Spaced Repetition automatically schedule your verses based on your recall score. Completing a 'Review now' session removes the verse from the urgent queue and schedules its next review date.";
+    } else if (lower.includes("ticket") || lower.includes("email") || lower.includes("support") || lower.includes("bug")) {
+      reply = "You can submit a Support Ticket right next to this chat (or click 'Escalate to Administrator' above) and it will route directly to the configured administrator email.";
+    } else {
+      reply = `Hi ${userName}! Live AI quota is temporarily at its daily limit (${reason}), so I'm answering in quick-help mode. Feel free to ask about Sabbath School, Daily Syllabus, Active Recall, Elder Stephen Voice, or submit a Support Ticket right next to this chat for direct email follow-up.`;
+    }
+    return res.json({ reply, fallbackUsed: true });
+  };
+  const aiClient = getGeminiClient();
+  if (!aiClient) {
+    return buildSmartSupportFallback("API key unavailable");
+  }
+  try {
+    const recentHistory = Array.isArray(history) ? history.slice(-6).map((m) => `${m.sender === "user" ? userName : "Sister Evelyn"}: ${String(m.text || "")}`).join("\n") : "";
+    const prompt = `${recentHistory ? `Recent conversation:
+${recentHistory}
+
+` : ""}User (${userName}) asks: "${userText}"`;
+    const response = await generateContentWithFallback(aiClient, {
+      model: "gemini-3.8-flash",
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      config: {
+        systemInstruction: `You are Sister Evelyn, the warm, helpful Live Support Assistant for "Study To Be Approved" (STBA), a Seventh-day Adventist Scripture mastery and discipleship app.
+Answer the user's specific question directly, clearly, and concisely (2-4 sentences).
+App knowledge:
+- Sabbath School Studies: Daily Lesson Study (Day 1-7), Ellen White Commentary, Video Quizzes, and Elder Stephen Day Discussions.
+- STBA Bible Study Mode: Parallel translations, Word Study (Strong's), SDA Commentary, Cross-References, Daily Syllabus, and Discipleship Vault (Notebook).
+- Active Recall Studio: Verbatim Recall, Spaced Repetition queue, 30-Day Discipleship Track, and Elder Stephen Live Voice Memorization Coach.
+- Teach It Studio: 5-stage sermon/lesson preparation with Elder Stephen.
+- Support Tickets: Users can submit a ticket right next to this chat or click "Escalate to Administrator" for direct email follow-up.`,
+        thinkingConfig: { thinkingLevel: import_genai.ThinkingLevel.LOW }
+      },
+      timeoutMs: 12e3
+    });
+    const reply = String(response?.text || "").trim();
+    if (!reply) {
+      return buildSmartSupportFallback("empty response");
+    }
+    return res.json({ reply, fallbackUsed: false });
+  } catch (err) {
+    return buildSmartSupportFallback(err?.status === 429 || String(err?.message || "").includes("429") ? "daily Gemini quota reached" : "temporary connection issue");
+  }
 });
 app.get("/api/support/tickets", (req, res) => {
   return res.json({ tickets: supportTicketsList });
@@ -6985,7 +7077,9 @@ async function generateContentWithFallback(aiClient, requestPayload) {
   }
   const baseModels = [
     "gemini-3.8-flash",
-    "gemini-2.5-flash"
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-2.0-flash"
   ];
   const modelsToTry = [...baseModels];
   if (requestPayload.model && requestPayload.model !== "gemini-3.8-flash-lite-tts") {
@@ -7185,7 +7279,7 @@ app.post("/api/teach/chat", async (req, res) => {
   if (!scripture) {
     return res.status(400).json({ error: "Scripture context is required." });
   }
-  const studentName = String(rawUserName || "Noble Berean").trim();
+  const studentName = extractFirstName(rawUserName, "Noble Berean");
   const priorTopic = String(lastStudiedTopic || "").trim();
   const hasPriorHistory = Boolean(hasPriorSession && priorTopic);
   const currentStageNum = stage ? stage.replace("stage", "") : "1";
@@ -7688,6 +7782,42 @@ Return strictly JSON matching this structure:
     return res.json(fallbackEval);
   }
 });
+app.post("/api/recall/transcribe", async (req, res) => {
+  const { audioBase64, mimeType = "audio/webm" } = req.body || {};
+  if (!audioBase64 || typeof audioBase64 !== "string") {
+    return res.status(400).json({ error: "audioBase64 is required." });
+  }
+  const aiClient = getGeminiClient();
+  if (!aiClient) {
+    return res.status(503).json({ error: "Gemini transcription unavailable.", transcript: "" });
+  }
+  try {
+    const cleanBase64 = audioBase64.replace(/^data:[^;]+;base64,/, "").trim();
+    const response = await generateContentWithFallback(aiClient, {
+      contents: [
+        {
+          role: "user",
+          parts: [
+            {
+              inlineData: {
+                mimeType: typeof mimeType === "string" && mimeType ? mimeType : "audio/webm",
+                data: cleanBase64
+              }
+            },
+            {
+              text: "Transcribe the user's spoken words accurately as plain text only (no quotes, no labels, no timestamps, no commentary). If only silence or background noise is heard, return an empty string."
+            }
+          ]
+        }
+      ]
+    });
+    const transcript = (response.text || "").replace(/^["'\s]+|["'\s]+$/g, "").trim();
+    return res.json({ transcript });
+  } catch (err) {
+    console.warn("[Recall AI Transcribe Error]:", err);
+    return res.status(500).json({ error: "Transcription failed.", transcript: "" });
+  }
+});
 var ttsQuotaExceededUntil = 0;
 var ttsUnavailableUntil = 0;
 function sanitizeServerVerbatimSpeechText(rawText) {
@@ -7732,22 +7862,32 @@ function cleanServerGeminiPcmBase64(base64Audio, _sampleRate = 24e3) {
     return base64Audio;
   }
 }
-var TOUR_TTS_CACHE_FILE = import_path2.default.join(process.cwd(), "data", "tour_audio_cache.json");
+var BUNDLED_TOUR_TTS_CACHE_FILE = import_path2.default.join(process.cwd(), "data", "tour_audio_cache.json");
+var TOUR_TTS_CACHE_FILE = process.env.VERCEL ? "/tmp/tour_audio_cache.json" : BUNDLED_TOUR_TTS_CACHE_FILE;
 var serverTtsCache = /* @__PURE__ */ new Map();
 function loadServerTtsCache() {
-  try {
-    if (import_fs2.default.existsSync(TOUR_TTS_CACHE_FILE)) {
-      const raw = import_fs2.default.readFileSync(TOUR_TTS_CACHE_FILE, "utf-8");
-      const data = JSON.parse(raw);
-      for (const [k, v] of Object.entries(data)) {
-        if (typeof v === "string" && v.length > 50) {
-          serverTtsCache.set(k, v);
+  const candidateFiles = [
+    BUNDLED_TOUR_TTS_CACHE_FILE,
+    import_path2.default.resolve(typeof __dirname !== "undefined" ? __dirname : process.cwd(), "..", "data", "tour_audio_cache.json"),
+    TOUR_TTS_CACHE_FILE
+  ];
+  for (const filePath of candidateFiles) {
+    try {
+      if (import_fs2.default.existsSync(filePath)) {
+        const raw = import_fs2.default.readFileSync(filePath, "utf-8");
+        const data = JSON.parse(raw);
+        for (const [k, v] of Object.entries(data)) {
+          if (typeof v === "string" && v.length > 50) {
+            serverTtsCache.set(k, v);
+          }
         }
       }
-      console.log(`[TTS Cache] Loaded ${serverTtsCache.size} persistent audio entries from disk.`);
+    } catch (err) {
+      console.warn("[TTS Cache] Could not load audio cache from", filePath, err);
     }
-  } catch (err) {
-    console.warn("[TTS Cache] Could not load audio cache from disk:", err);
+  }
+  if (serverTtsCache.size > 0) {
+    console.log(`[TTS Cache] Loaded ${serverTtsCache.size} persistent audio entries from disk.`);
   }
 }
 loadServerTtsCache();
@@ -7772,28 +7912,49 @@ async function synthesizeMicrosoftNeuralAudio(text, voiceKey) {
     Kore: "en-US-JennyNeural",
     Jenny: "en-US-JennyNeural",
     Aoede: "en-US-AriaNeural",
-    Aria: "en-US-AriaNeural"
+    Aria: "en-US-AriaNeural",
+    Ava: "en-US-AriaNeural"
   };
   const edgeVoice = neuralVoiceMap[voiceKey] || "en-US-AndrewMultilingualNeural";
-  try {
-    const tts = new import_msedge_tts.MsEdgeTTS();
-    await tts.setMetadata(edgeVoice, import_msedge_tts.OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-    const { audioStream } = tts.toStream(text);
-    const chunks = [];
-    await new Promise((resolve, reject) => {
-      audioStream.on("data", (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
-      audioStream.on("end", () => resolve());
-      audioStream.on("error", (err) => reject(err));
-    });
-    const fullBuf = Buffer.concat(chunks);
-    if (fullBuf.length > 0) {
-      return fullBuf.toString("base64");
+  const ssmlSafeText = text.replace(/&/g, " and ").replace(/[<>]/g, " ").replace(/[•▪▸►]/g, ", ").replace(/\s+/g, " ").trim();
+  if (!ssmlSafeText) return null;
+  const maxAttempts = 3;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const tts = new import_msedge_tts.MsEdgeTTS();
+      await tts.setMetadata(edgeVoice, import_msedge_tts.OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+      const { audioStream } = tts.toStream(ssmlSafeText);
+      const chunks = [];
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          try {
+            audioStream.destroy?.();
+          } catch {
+          }
+          reject(new Error(`Edge Neural TTS timed out after 16s (attempt ${attempt})`));
+        }, 16e3);
+        audioStream.on("data", (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+        audioStream.on("end", () => {
+          clearTimeout(timer);
+          resolve();
+        });
+        audioStream.on("error", (err) => {
+          clearTimeout(timer);
+          reject(err);
+        });
+      });
+      const fullBuf = Buffer.concat(chunks);
+      if (fullBuf.length > 0) {
+        return fullBuf.toString("base64");
+      }
+    } catch (err) {
+      console.warn(`[STBA Edge Neural TTS] Attempt ${attempt}/${maxAttempts} failed for ${edgeVoice}:`, err);
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 350 * attempt));
+      }
     }
-    return null;
-  } catch (err) {
-    console.warn("[STBA Edge Neural TTS] Synthesis notice:", err);
-    return null;
   }
+  return null;
 }
 app.post("/api/study/narrate", async (req, res) => {
   const { text, voice, verbatimReadAloud } = req.body;
@@ -7845,6 +8006,16 @@ app.post("/api/study/narrate", async (req, res) => {
   }
   const aiClient = getGeminiClient();
   if (!aiClient) {
+    const mp3Base64 = await synthesizeMicrosoftNeuralAudio(verbatimText, selectedVoice);
+    if (mp3Base64) {
+      saveServerTtsCache(cacheKey, `mp3:${mp3Base64}`);
+      return res.json({
+        success: true,
+        audio: mp3Base64,
+        format: "mp3",
+        engine: "edge-neural"
+      });
+    }
     return res.json({
       success: false,
       fallback: true,
@@ -7855,7 +8026,7 @@ app.post("/api/study/narrate", async (req, res) => {
   let lastErr = null;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-      const ttsModel = attempt === 1 ? "gemini-3.8-flash-tts" : "gemini-2.5-flash-preview-tts";
+      const ttsModel = "gemini-2.5-flash-preview-tts";
       const response = await aiClient.models.generateContent({
         model: ttsModel,
         contents: [
@@ -8404,6 +8575,319 @@ app.get("/api/study/verse-of-the-day", (req, res) => {
     verse: selected
   });
 });
+app.post("/api/study/quick-verse", (req, res) => {
+  const { reference, references } = req.body || {};
+  const requestedList = Array.isArray(references) ? references.map((r) => String(r || "").trim()).filter(Boolean) : reference && typeof reference === "string" ? [reference.trim()] : [];
+  if (requestedList.length === 0) {
+    return res.status(400).json({ valid: false, error: "reference or references is required." });
+  }
+  const corpus = loadKjvFullCorpus();
+  const results = {};
+  for (const rawRef of requestedList) {
+    const parsed = parseScriptureLookup(rawRef);
+    if (!parsed || corpus.length === 0) continue;
+    const startV = parsed.startVerse || 1;
+    const endV = parsed.endVerse || (parsed.startVerse ? parsed.startVerse : 10);
+    const matched = corpus.filter(
+      (cv) => cv.book.toLowerCase() === parsed.book.toLowerCase() && cv.chapter === parsed.chapter && cv.verseNumber >= startV && cv.verseNumber <= endV
+    );
+    if (matched.length > 0) {
+      const verses = matched.map((m) => ({
+        verseNumber: m.verseNumber,
+        text: m.text
+      }));
+      const combinedText = verses.length === 1 ? verses[0].text : verses.map((v) => `[v.${v.verseNumber}] ${v.text}`).join(" ");
+      results[rawRef] = {
+        canonicalReference: parsed.canonicalRef,
+        book: parsed.book,
+        chapter: parsed.chapter,
+        verses,
+        combinedText
+      };
+      results[parsed.canonicalRef] = results[rawRef];
+    }
+  }
+  const firstKey = requestedList[0];
+  const single = firstKey ? results[firstKey] || null : null;
+  return res.json({
+    valid: Object.keys(results).length > 0,
+    single,
+    results
+  });
+});
+var TSK_CURATED_CHAINS = {
+  "john 1:1": [
+    { ref: "Genesis 1:1", description: "In the beginning God created the heaven and the earth." },
+    { ref: "Colossians 1:17", description: "And he is before all things, and by him all things consist." },
+    { ref: "1 John 1:1", description: "That which was from the beginning, which we have heard, which we have seen with our eyes... of the Word of life." },
+    { ref: "Revelation 19:13", description: "And he was clothed with a vesture dipped in blood: and his name is called The Word of God." },
+    { ref: "John 17:5", description: "And now, O Father, glorify thou me with thine own self with the glory which I had with thee before the world was." },
+    { ref: "1 John 1:2", description: "For the life was manifested, and we have seen it, and bear witness, and shew unto you that eternal life, which was with the Father." },
+    { ref: "Hebrews 1:2-3", description: "Hath in these last days spoken unto us by his Son... by whom also he made the worlds." }
+  ],
+  "john 1:2": [
+    { ref: "Genesis 1:1", description: "In the beginning God created the heaven and the earth." },
+    { ref: "Proverbs 8:22-30", description: "The LORD possessed me in the beginning of his way, before his works of old... Then I was by him, as one brought up with him." },
+    { ref: "John 17:5", description: "And now, O Father, glorify thou me with thine own self with the glory which I had with thee before the world was." },
+    { ref: "1 John 1:2", description: "That eternal life, which was with the Father, and was manifested unto us." }
+  ],
+  "john 1:3": [
+    { ref: "Colossians 1:16-17", description: "For by him were all things created, that are in heaven, and that are in earth, visible and invisible... all things were created by him, and for him." },
+    { ref: "Hebrews 1:2", description: "By whom also he made the worlds." },
+    { ref: "Psalms 33:6", description: "By the word of the LORD were the heavens made; and all the host of them by the breath of his mouth." },
+    { ref: "Ephesians 3:9", description: "God, who created all things by Jesus Christ." },
+    { ref: "1 Corinthians 8:6", description: "One Lord Jesus Christ, by whom are all things, and we by him." }
+  ],
+  "john 1:4": [
+    { ref: "John 5:26", description: "For as the Father hath life in himself; so hath he given to the Son to have life in himself." },
+    { ref: "John 8:12", description: "I am the light of the world: he that followeth me shall not walk in darkness, but shall have the light of life." },
+    { ref: "John 14:6", description: "I am the way, the truth, and the life: no man cometh unto the Father, but by me." },
+    { ref: "1 John 5:11", description: "And this is the record, that God hath given to us eternal life, and this life is in his Son." }
+  ],
+  "john 1:5": [
+    { ref: "John 3:19", description: "And this is the condemnation, that light is come into the world, and men loved darkness rather than light." },
+    { ref: "John 12:35", description: "Walk while ye have the light, lest darkness come upon you." },
+    { ref: "1 John 2:8", description: "Because the darkness is past, and the true light now shineth." }
+  ],
+  "john 1:14": [
+    { ref: "1 Timothy 3:16", description: "And without controversy great is the mystery of godliness: God was manifest in the flesh." },
+    { ref: "Hebrews 2:14", description: "Forasmuch then as the children are partakers of flesh and blood, he also himself likewise took part of the same." },
+    { ref: "Matthew 1:23", description: "They shall call his name Emmanuel, which being interpreted is, God with us." },
+    { ref: "Exodus 25:8", description: "And let them make me a sanctuary; that I may dwell among them." },
+    { ref: "2 Peter 1:16-17", description: "We were eyewitnesses of his majesty. For he received from God the Father honour and glory." },
+    { ref: "Colossians 2:9", description: "For in him dwelleth all the fulness of the Godhead bodily." }
+  ],
+  "john 1:29": [
+    { ref: "Isaiah 53:7", description: "He is brought as a lamb to the slaughter, and as a sheep before her shearers is dumb." },
+    { ref: "1 Peter 1:19", description: "But with the precious blood of Christ, as of a lamb without blemish and without spot." },
+    { ref: "Exodus 12:3-6", description: "In the tenth day of this month they shall take to them every man a lamb... Your lamb shall be without blemish." },
+    { ref: "Revelation 5:6", description: "In the midst of the elders, stood a Lamb as it had been slain." },
+    { ref: "Hebrews 9:26", description: "Now once in the end of the world hath he appeared to put away sin by the sacrifice of himself." }
+  ],
+  "genesis 1:1": [
+    { ref: "John 1:1-3", description: "In the beginning was the Word, and the Word was with God, and the Word was God. All things were made by him." },
+    { ref: "Hebrews 11:3", description: "Through faith we understand that the worlds were framed by the word of God." },
+    { ref: "Psalms 33:6", description: "By the word of the LORD were the heavens made; and all the host of them by the breath of his mouth." },
+    { ref: "Colossians 1:16", description: "For by him were all things created, that are in heaven, and that are in earth." },
+    { ref: "Revelation 4:11", description: "Thou art worthy, O Lord, to receive glory and honour and power: for thou hast created all things." },
+    { ref: "Exodus 20:11", description: "For in six days the LORD made heaven and earth, the sea, and all that in them is." }
+  ],
+  "genesis 3:15": [
+    { ref: "Revelation 12:17", description: "And the dragon was wroth with the woman, and went to make war with the remnant of her seed." },
+    { ref: "Galatians 4:4", description: "But when the fulness of the time was come, God sent forth his Son, made of a woman." },
+    { ref: "Romans 16:20", description: "And the God of peace shall bruise Satan under your feet shortly." },
+    { ref: "Hebrews 2:14", description: "That through death he might destroy him that had the power of death, that is, the devil." },
+    { ref: "1 John 3:8", description: "For this purpose the Son of God was manifested, that he might destroy the works of the devil." }
+  ],
+  "exodus 20:8": [
+    { ref: "Genesis 2:2-3", description: "And God blessed the seventh day, and sanctified it: because that in it he had rested from all his work." },
+    { ref: "Exodus 20:11", description: "For in six days the LORD made heaven and earth, the sea, and all that in them is, and rested the seventh day." },
+    { ref: "Isaiah 58:13-14", description: "If thou turn away thy foot from the sabbath, from doing thy pleasure on my holy day; and call the sabbath a delight." },
+    { ref: "Ezekiel 20:12", description: "Moreover also I gave them my sabbaths, to be a sign between me and them, that they might know that I am the LORD that sanctify them." },
+    { ref: "Mark 2:27-28", description: "The sabbath was made for man, and not man for the sabbath: Therefore the Son of man is Lord also of the sabbath." },
+    { ref: "Revelation 14:7", description: "Worship him that made heaven, and earth, and the sea, and the fountains of waters." }
+  ],
+  "exodus 25:8": [
+    { ref: "Hebrews 8:1-2", description: "A minister of the sanctuary, and of the true tabernacle, which the Lord pitched, and not man." },
+    { ref: "Hebrews 8:5", description: "Who serve unto the example and shadow of heavenly things, as Moses was admonished of God." },
+    { ref: "John 1:14", description: "And the Word was made flesh, and dwelt [tabernacled] among us." },
+    { ref: "Revelation 21:3", description: "Behold, the tabernacle of God is with men, and he will dwell with them." }
+  ],
+  "james 1:2": [
+    { ref: "Romans 5:3-5", description: "We glory in tribulations also: knowing that tribulation worketh patience; And patience, experience; and experience, hope." },
+    { ref: "1 Peter 1:6-7", description: "That the trial of your faith, being much more precious than of gold that perisheth, though it be tried with fire, might be found unto praise." },
+    { ref: "Matthew 5:11-12", description: "Blessed are ye, when men shall revile you, and persecute you... Rejoice, and be exceeding glad." },
+    { ref: "Hebrews 12:11", description: "Now no chastening for the present seemeth to be joyous, but grievous: nevertheless afterward it yieldeth the peaceable fruit of righteousness." }
+  ],
+  "james 1:5": [
+    { ref: "Proverbs 2:3-6", description: "For the LORD giveth wisdom: out of his mouth cometh knowledge and understanding." },
+    { ref: "1 Kings 3:9-12", description: "Give therefore thy servant an understanding heart... Behold, I have given thee a wise and an understanding heart." },
+    { ref: "Matthew 7:7-8", description: "Ask, and it shall be given you; seek, and ye shall find; knock, and it shall be opened unto you." },
+    { ref: "Jeremiah 29:12-13", description: "And ye shall seek me, and find me, when ye shall search for me with all your heart." }
+  ]
+};
+var XREF_STOP_WORDS = /* @__PURE__ */ new Set([
+  "that",
+  "this",
+  "with",
+  "from",
+  "unto",
+  "they",
+  "them",
+  "their",
+  "there",
+  "were",
+  "have",
+  "hath",
+  "shall",
+  "will",
+  "into",
+  "upon",
+  "when",
+  "then",
+  "what",
+  "which",
+  "whom",
+  "whose",
+  "also",
+  "been",
+  "said",
+  "saith",
+  "came",
+  "come",
+  "went",
+  "made",
+  "make",
+  "more",
+  "very",
+  "some",
+  "such",
+  "only",
+  "even",
+  "over",
+  "after",
+  "before",
+  "about",
+  "through",
+  "because",
+  "therefore",
+  "wherefore",
+  "neither",
+  "against",
+  "among",
+  "every",
+  "other",
+  "another",
+  "these",
+  "those",
+  "would",
+  "should",
+  "could",
+  "might",
+  "must",
+  "being",
+  "having",
+  "doing",
+  "thee",
+  "thou",
+  "thine",
+  "ye",
+  "your",
+  "mine",
+  "his",
+  "her",
+  "him",
+  "she",
+  "our",
+  "out",
+  "for",
+  "and",
+  "not",
+  "but",
+  "are",
+  "was",
+  "all",
+  "one",
+  "men",
+  "man",
+  "day",
+  "days",
+  "things",
+  "thing"
+]);
+app.post("/api/study/cross-references", (req, res) => {
+  const { reference } = req.body || {};
+  if (!reference || typeof reference !== "string" || !reference.trim()) {
+    return res.status(400).json({ valid: false, error: "reference is required." });
+  }
+  const parsed = parseScriptureLookup(reference.trim());
+  if (!parsed) {
+    return res.status(400).json({ valid: false, error: "Could not parse reference." });
+  }
+  const singleVerseRef = `${parsed.book} ${parsed.chapter}:${parsed.startVerse || 1}`;
+  const lookupKey = singleVerseRef.toLowerCase();
+  if (TSK_CURATED_CHAINS[lookupKey]) {
+    return res.json({
+      valid: true,
+      anchorReference: singleVerseRef,
+      witnesses: TSK_CURATED_CHAINS[lookupKey]
+    });
+  }
+  const corpus = loadKjvFullCorpus();
+  if (corpus.length === 0) {
+    return res.json({ valid: false, anchorReference: singleVerseRef, witnesses: [] });
+  }
+  const targetStart = parsed.startVerse || 1;
+  const targetEnd = parsed.endVerse || targetStart;
+  const anchorVerses = corpus.filter(
+    (cv) => cv.book.toLowerCase() === parsed.book.toLowerCase() && cv.chapter === parsed.chapter && cv.verseNumber >= targetStart && cv.verseNumber <= targetEnd
+  );
+  const anchorText = anchorVerses.map((v) => v.text).join(" ");
+  const rawWords = anchorText.toLowerCase().replace(/[^a-z\s]/g, " ").split(/\s+/).filter((w) => w.length >= 4 && !XREF_STOP_WORDS.has(w));
+  const uniqueKeywords = Array.from(new Set(rawWords)).sort((a, b) => b.length - a.length).slice(0, 8);
+  if (uniqueKeywords.length === 0) {
+    return res.json({
+      valid: true,
+      anchorReference: singleVerseRef,
+      witnesses: TSK_CURATED_CHAINS["john 1:1"]
+    });
+  }
+  const scored = [];
+  for (const cv of corpus) {
+    if (cv.book.toLowerCase() === parsed.book.toLowerCase() && cv.chapter === parsed.chapter && cv.verseNumber >= targetStart && cv.verseNumber <= targetEnd) {
+      continue;
+    }
+    let score = 0;
+    const matchedTerms = [];
+    for (const kw of uniqueKeywords) {
+      if (cv.lower.includes(kw)) {
+        const rx = new RegExp(`\\b${escapeRegexLiteral(kw)}\\b`, "i");
+        if (rx.test(cv.text)) {
+          score += kw.length >= 7 ? 5 : 3;
+          matchedTerms.push(kw);
+        } else {
+          score += 1;
+        }
+      }
+    }
+    if (matchedTerms.length >= 2 || uniqueKeywords.length === 1 && matchedTerms.length === 1) {
+      if (cv.book.toLowerCase() !== parsed.book.toLowerCase()) {
+        score += 2;
+      }
+      scored.push({ verse: cv, score, matchedTerms });
+    }
+  }
+  scored.sort((a, b) => b.score - a.score);
+  const selected = [];
+  const bookCounts = {};
+  for (const item of scored) {
+    const bName = item.verse.book;
+    if ((bookCounts[bName] || 0) >= 2) continue;
+    bookCounts[bName] = (bookCounts[bName] || 0) + 1;
+    selected.push({
+      ref: item.verse.reference,
+      description: item.verse.text
+    });
+    if (selected.length >= 6) break;
+  }
+  if (selected.length < 3 && uniqueKeywords.length > 0) {
+    const topKw = uniqueKeywords[0];
+    const rx = new RegExp(`\\b${escapeRegexLiteral(topKw)}\\b`, "i");
+    for (const cv of corpus) {
+      if (selected.some((s) => s.ref === cv.reference)) continue;
+      if (cv.book.toLowerCase() === parsed.book.toLowerCase() && cv.chapter === parsed.chapter) continue;
+      if (rx.test(cv.text)) {
+        selected.push({ ref: cv.reference, description: cv.text });
+        if (selected.length >= 5) break;
+      }
+    }
+  }
+  return res.json({
+    valid: true,
+    anchorReference: singleVerseRef,
+    witnesses: selected
+  });
+});
 app.post("/api/study/fetch-passage", async (req, res) => {
   const { reference } = req.body;
   if (!reference || typeof reference !== "string" || !reference.trim()) {
@@ -8509,6 +8993,38 @@ app.post("/api/study/fetch-passage", async (req, res) => {
         }
       }
       if (presetMatched) continue;
+      try {
+        const parsedPart = parseScriptureLookup(part);
+        if (parsedPart) {
+          const corpus = loadKjvFullCorpus();
+          if (corpus.length > 0) {
+            const startV = parsedPart.startVerse || 1;
+            const endV = parsedPart.endVerse || (parsedPart.startVerse ? parsedPart.startVerse : 200);
+            const matchedCorpusVerses = corpus.filter(
+              (cv) => cv.book.toLowerCase() === parsedPart.book.toLowerCase() && cv.chapter === parsedPart.chapter && cv.verseNumber >= startV && cv.verseNumber <= endV
+            );
+            if (matchedCorpusVerses.length > 0) {
+              const canonical = parsedPart.canonicalRef;
+              parsedRefs.push(canonical);
+              for (const cv of matchedCorpusVerses) {
+                parsedVerses.push({
+                  verseNumber: cv.verseNumber,
+                  reference: canonical,
+                  text: {
+                    KJV: cv.text,
+                    NKJV: cv.text,
+                    ESV: cv.text,
+                    NASB: cv.text
+                  }
+                });
+              }
+              continue;
+            }
+          }
+        }
+      } catch (corpusErr) {
+        console.warn("[FetchPassage] Local KJV corpus lookup note:", corpusErr);
+      }
       try {
         const encoded = encodeURIComponent(part);
         const apiRes = await fetch(`https://bible-api.com/${encoded}?translation=kjv`, {
@@ -8644,6 +9160,149 @@ OR IF ALL ARE INVALID (or if you cannot parse any of them):
   }
 });
 var TOPIC_SEARCH_CACHE = /* @__PURE__ */ new Map();
+var cachedKjvCorpus = null;
+function loadKjvFullCorpus() {
+  if (cachedKjvCorpus) return cachedKjvCorpus;
+  const candidatePaths = [
+    import_path2.default.join(process.cwd(), "src", "data", "kjv_full.json.gz"),
+    import_path2.default.resolve(typeof __dirname !== "undefined" ? __dirname : process.cwd(), "..", "src", "data", "kjv_full.json.gz"),
+    import_path2.default.resolve(typeof __dirname !== "undefined" ? __dirname : process.cwd(), "src", "data", "kjv_full.json.gz")
+  ];
+  for (const p of candidatePaths) {
+    try {
+      if (import_fs2.default.existsSync(p)) {
+        const raw = import_zlib.default.gunzipSync(import_fs2.default.readFileSync(p)).toString("utf8").replace(/^\uFEFF/, "");
+        const books = JSON.parse(raw);
+        const flat = [];
+        for (const b of books) {
+          const bookName = b.name === "Psalms" ? "Psalms" : b.name;
+          b.chapters.forEach((chArr, ci) => {
+            const chapterNum = ci + 1;
+            chArr.forEach((vText, vi) => {
+              const verseNum = vi + 1;
+              const cleanText = String(vText || "").replace(/\{[^}]*\}/g, "").replace(/\s+/g, " ").trim();
+              flat.push({
+                book: bookName,
+                chapter: chapterNum,
+                verseNumber: verseNum,
+                reference: `${bookName} ${chapterNum}:${verseNum}`,
+                text: cleanText,
+                lower: cleanText.toLowerCase()
+              });
+            });
+          });
+        }
+        cachedKjvCorpus = flat;
+        console.log(`[KJV Pure Search] Loaded ${flat.length} verses from ${p}`);
+        return flat;
+      }
+    } catch (err) {
+      console.warn("[KJV Pure Search] Failed to load corpus from", p, err);
+    }
+  }
+  return [];
+}
+function escapeRegexLiteral(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+function searchFullKjvCorpus(rawQuery) {
+  const corpus = loadKjvFullCorpus();
+  if (corpus.length === 0) {
+    return { verses: [], totalOccurrences: 0, highlightTerms: [] };
+  }
+  const trimmed = rawQuery.trim();
+  const requiredPhrases = [];
+  const orGroups = [];
+  const highlightTerms = [];
+  let remainder = trimmed.replace(/"([^"]+)"/g, (_, phrase) => {
+    const clean = String(phrase || "").trim();
+    if (clean) {
+      requiredPhrases.push(clean);
+      highlightTerms.push(clean);
+    }
+    return " ";
+  });
+  remainder = remainder.replace(/\[([^\]]+)\]/g, (_, inside) => {
+    const cleanInside = String(inside || "").trim();
+    if (!cleanInside) return " ";
+    if (/\||\bOR\b/i.test(cleanInside)) {
+      const alts = cleanInside.split(/\||\bOR\b/i).map((s) => s.trim()).filter(Boolean);
+      if (alts.length > 0) {
+        orGroups.push(alts);
+        highlightTerms.push(...alts);
+      }
+    } else {
+      const words = cleanInside.split(/\s+/).filter(Boolean);
+      for (const w of words) {
+        requiredPhrases.push(w);
+        highlightTerms.push(w);
+      }
+    }
+    return " ";
+  });
+  const leftoverWords = remainder.replace(/["[\]]/g, " ").split(/\s+/).map((w) => w.trim()).filter((w) => w.length > 0 && !/^(and|or)$/i.test(w));
+  for (const w of leftoverWords) {
+    requiredPhrases.push(w);
+    highlightTerms.push(w);
+  }
+  if (requiredPhrases.length === 0 && orGroups.length === 0) {
+    return { verses: [], totalOccurrences: 0, highlightTerms: [] };
+  }
+  const requiredRegexes = requiredPhrases.map(
+    (p) => new RegExp(`\\b${escapeRegexLiteral(p)}\\b`, "gi")
+  );
+  const orGroupRegexes = orGroups.map(
+    (alts) => alts.map((a) => new RegExp(`\\b${escapeRegexLiteral(a)}\\b`, "gi"))
+  );
+  const matchedVerses = [];
+  let totalOccurrences = 0;
+  for (const v of corpus) {
+    let ok = true;
+    let verseHits = 0;
+    for (const rx of requiredRegexes) {
+      rx.lastIndex = 0;
+      const m = v.text.match(rx);
+      if (!m || m.length === 0) {
+        ok = false;
+        break;
+      }
+      verseHits += m.length;
+    }
+    if (!ok) continue;
+    for (const group of orGroupRegexes) {
+      let groupMatched = false;
+      for (const rx of group) {
+        rx.lastIndex = 0;
+        const m = v.text.match(rx);
+        if (m && m.length > 0) {
+          groupMatched = true;
+          verseHits += m.length;
+        }
+      }
+      if (!groupMatched) {
+        ok = false;
+        break;
+      }
+    }
+    if (!ok) continue;
+    totalOccurrences += verseHits;
+    matchedVerses.push({
+      verseNumber: v.verseNumber,
+      reference: v.reference,
+      text: {
+        KJV: v.text,
+        NKJV: v.text,
+        ESV: v.text,
+        NASB: v.text
+      }
+    });
+  }
+  return {
+    verses: matchedVerses,
+    totalOccurrences,
+    highlightTerms: Array.from(new Set(highlightTerms))
+  };
+}
 app.post("/api/study/topic-theme", async (req, res) => {
   const { topic, page = 1, limit = 12 } = req.body;
   if (!topic || typeof topic !== "string" || !topic.trim()) {
@@ -8653,6 +9312,32 @@ app.post("/api/study/topic-theme", async (req, res) => {
   const lowerTopic = cleanTopic.toLowerCase();
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
   const limitNum = Math.max(1, Math.min(30, parseInt(limit, 10) || 12));
+  const kjvCacheKey = `kjv_full::${lowerTopic}`;
+  let kjvResult = TOPIC_SEARCH_CACHE.get(kjvCacheKey);
+  if (!kjvResult) {
+    const scanned = searchFullKjvCorpus(cleanTopic);
+    if (scanned.verses.length > 0) {
+      kjvResult = scanned;
+      TOPIC_SEARCH_CACHE.set(kjvCacheKey, scanned);
+    }
+  }
+  if (kjvResult && kjvResult.verses.length > 0) {
+    const startIndex = (pageNum - 1) * limitNum;
+    const pagedVerses = kjvResult.verses.slice(startIndex, startIndex + limitNum);
+    const hasMore = startIndex + limitNum < kjvResult.verses.length;
+    return res.json({
+      valid: true,
+      dominantTheme: `KJV Bible Search: "${cleanTopic}"`,
+      anchorText: `Topic: ${cleanTopic}`,
+      verses: pagedVerses,
+      page: pageNum,
+      limit: limitNum,
+      total: kjvResult.verses.length,
+      totalOccurrences: kjvResult.totalOccurrences,
+      highlightTerms: kjvResult.highlightTerms,
+      hasMore
+    });
+  }
   const curatedMatches = getCuratedThemeVerses(cleanTopic);
   if (curatedMatches && curatedMatches.length > 0) {
     const startIndex = (pageNum - 1) * limitNum;
@@ -9473,12 +10158,13 @@ If no verses match, return "verses": [] list.`;
 });
 app.post("/api/study/exegesis-chat", async (req, res) => {
   const { reference, topic, activeStep, stepName, messages, reportContext, userName } = req.body;
+  const firstName = extractFirstName(userName, "Scholar");
   if (!reference || !messages || activeStep === void 0) {
     return res.status(400).json({ error: "Missing required properties (reference, activeStep, or messages)." });
   }
   const aiClient = getGeminiClient();
   const runFallback = () => {
-    const nameToUse = userName || "Scholar";
+    const nameToUse = firstName;
     const lastUserMessage = messages[messages.length - 1]?.text || "";
     let reply = `That is an excellent question, ${nameToUse}, regarding Step ${activeStep + 1} (${stepName}) on **${reference}**. In SDA theology, we always let Scripture interpret Scripture, keeping the Great Controversy as our lens. To build upon your point, when we look at the original settings, the sanctuary structure acts as a double shield, proving that character vindication is God's ultimate desire. What are your thoughts on how Ellen White's writings align with this?`;
     reply += `
@@ -9495,7 +10181,7 @@ app.post("/api/study/exegesis-chat", async (req, res) => {
       parts: [{ text: m.text }]
     }));
     const activeStepNum = activeStep + 1;
-    const nameToUse = userName || "Scholar";
+    const nameToUse = firstName;
     const systemInstruction = `You are the primary "Study To Be Approved (STBA)" Exegesis Bible Teacher.
 You are guiding the student through an intensive, face-to-face active learning loop.
 The student's name is "${nameToUse}". Refer to them by name naturally, but VERY sparsely (at most 1 or 2 times across your entire response). Do NOT repeat their name excessively or in every section.
@@ -9955,7 +10641,7 @@ Let us remain rooted in these precious lines, knowing that the Holy Spirit is ne
   }
   try {
     const { reference: reference2, text: text2, question: question2, chatHistory: chatHistory2, userName, firstQuery, secondQuery, isFreeTier } = req.body;
-    const actualName = userName || "Berean";
+    const actualName = extractFirstName(userName, "Berean");
     const historyClause = chatHistory2 && chatHistory2.length > 0 ? `Here is the conversation history so far for continuity: ${JSON.stringify(chatHistory2)}` : `No previous conversation history.`;
     const systemPrompt = `You are a warm, highly educated, and gentle Seventh-day Adventist bible scholar acting as the "Ask the Scholar" companion, Elder Stephen, inside the 'Study To Be Approved' (STBA) app.
 Your tone is pastoral, clear, caring, and Christ-centered.
@@ -10096,7 +10782,7 @@ app.post("/api/elder-stephen", async (req, res) => {
     activeTool,
     lastPassage
   } = req.body;
-  const actualName = userName || "Berean";
+  const actualName = extractFirstName(userName, "Berean");
   const tier = userTier || "Noble Berean";
   const activeToolName = activeTool || "Bible Reader";
   const mode = currentMode || "Explain";
@@ -10121,27 +10807,212 @@ app.post("/api/elder-stephen", async (req, res) => {
   }
   const runFallback = (resolvedMode) => {
     const latencyMs = Date.now() - startTime;
-    const studyDoc = noteTitle || "the Scriptures";
-    const refText = focalScripture || "God's Word";
-    if (resolvedMode === "velocity") {
-      const text2 = formatProperElderSpacing(
-        `### Biblical Meaning & Context
-* **${refText}**: Anchors our faith securely in divine revelation. As *Psalm 119:105* tells us, \u201CThy word is a lamp unto my feet, and a light unto my path.\u201D
-* In Adventist hermeneutics, Scripture interprets Scripture under the guiding presence of the Holy Spirit.
-
-### Document Continuity & Theological Role
-* In our ongoing study on *${studyDoc}*, this passage is strategically emphasized to highlight how God's truth builds line upon line (*Isaiah 28:10*).
-* It provides the doctrinal foundation necessary to understand how God's holy law and the everlasting gospel of grace harmoniously unite in Christ our High Priest.
-
-### Pastoral Takeaway
-* Study this text prayerfully today, yielding your heart to Christ's sanctifying love.`
-      );
-      return res.json({ text: text2, commentaryMode: "velocity", modeUsed: "velocity", latencyMs });
+    const rawStudyDoc = String(noteTitle || "the Scriptures").trim();
+    const dupMatch = rawStudyDoc.match(/^(.+?)\s*\((.+?)\)\s*$/);
+    const studyDoc = dupMatch && dupMatch[1].trim().toLowerCase() === dupMatch[2].trim().toLowerCase() ? dupMatch[1].trim() : rawStudyDoc;
+    const explicitVerse = extractScriptureReference2(latestUserText || "");
+    const refText = explicitVerse || focalScripture || "God's Word";
+    const priorElderText = (Array.isArray(historyLog) ? historyLog : []).filter((m) => m && (m.role === "elder" || m.role === "model")).slice(-3).map((m) => String(m.text || "").toLowerCase()).join(" ");
+    const extractPlainVerseText = (rawTextVal) => {
+      if (!rawTextVal) return "";
+      if (typeof rawTextVal === "string") return rawTextVal.trim();
+      if (typeof rawTextVal === "object") {
+        return String(rawTextVal.KJV || rawTextVal.NKJV || rawTextVal.ESV || rawTextVal.NASB || "").trim();
+      }
+      return "";
+    };
+    const lookupKjvByReference = (refCandidate) => {
+      if (!refCandidate) return "";
+      try {
+        const corpus = loadKjvFullCorpus();
+        const refMatch = refCandidate.match(/^([1-3]?\s*[A-Za-z]+(?:\s+of\s+[A-Za-z]+)?)\s+(\d+):(\d+)/i);
+        if (refMatch && corpus.length > 0) {
+          const targetBook = refMatch[1].replace(/\s+/g, " ").trim().toLowerCase();
+          const targetChap = parseInt(refMatch[2], 10);
+          const targetVerse = parseInt(refMatch[3], 10);
+          const hit = corpus.find(
+            (v) => String(v.book || "").toLowerCase() === targetBook && Number(v.chapter) === targetChap && Number(v.verseNumber) === targetVerse
+          );
+          const plain = extractPlainVerseText(hit?.text);
+          if (hit && plain) {
+            return `\u201C${plain}\u201D (*${hit.reference || `${hit.book} ${hit.chapter}:${hit.verseNumber}`}*, KJV)`;
+          }
+        }
+      } catch {
+      }
+      return "";
+    };
+    let kjvQuoteSnippet = "";
+    try {
+      const kjvTarget = explicitVerse || (refText !== "God's Word" ? refText : "");
+      if (kjvTarget) {
+        kjvQuoteSnippet = lookupKjvByReference(kjvTarget);
+      }
+      if (!kjvQuoteSnippet && !isSabbathSchool && latestUserText && latestUserText.trim().length > 4) {
+        const searchTerms = latestUserText.replace(/[^a-zA-Z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length >= 5 && !["explain", "summary", "takeaway", "lesson", "today", "sabbath", "sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "elder", "stephen", "question", "about", "would", "could", "should", "meaning", "teach", "teaches"].includes(w.toLowerCase())).slice(0, 3);
+        if (searchTerms.length > 0) {
+          const resSearch = searchFullKjvCorpus(`[${searchTerms.join("|")}]`);
+          if (resSearch.verses && resSearch.verses.length > 0) {
+            const topV = resSearch.verses[0];
+            const plainTopText = extractPlainVerseText(topV.text);
+            if (plainTopText) {
+              kjvQuoteSnippet = `\u201C${plainTopText}\u201D (*${topV.reference || `${topV.book} ${topV.chapter}:${topV.verse}`}*, KJV)`;
+            }
+          }
+        }
+      }
+    } catch (_kjvErr) {
     }
+    const isDiscussDaySummaryPrompt = /\b(simple,?\s+clear\s+summary|key\s+spiritual\s+takeaway|summarize\s+today|what\s+does\s+(?:today'?s?|this)\s+(?:sabbath\s+school\s+)?lesson\s+teach|what\s+is\s+(?:today'?s?|this)\s+(?:sabbath\s+school\s+)?lesson\s+(?:about|teaching)|main\s+points?\s+of\s+(?:today'?s?|this)\s+lesson|key\s+points?\s+of\s+(?:today'?s?|this)\s+lesson|what\s+should\s+(?:i|we)\s+learn\s+from\s+(?:today'?s?|this)\s+lesson|explain\s+(?:today'?s?|this)\s+(?:sabbath\s+school\s+)?lesson)\b/i.test(latestUserText || "");
     let text = "";
     if (isSabbathSchool) {
-      text = `Greetings, ${actualName}. I am Elder Stephen, here to answer your questions regarding today's lesson on ${studyDoc}. How can I assist you today?`;
-      return res.json({ text: formatProperElderSpacing(text), commentaryMode: "prestige", modeUsed: "prestige", latencyMs });
+      if (noteContent && String(noteContent).trim().length > 20) {
+        const rawNoteStr = String(noteContent);
+        const focusedBlockMatch = rawNoteStr.match(/\[Focused Day[^\]]*\]:\s*([\s\S]*?)(?=\n\n\[Memory Verse\]|\n\n\[Complete 7-Day|$)/i);
+        const memoryVerseMatch = rawNoteStr.match(/\[Memory Verse\]:\s*([\s\S]*?)(?=\n\n\[Complete 7-Day|$)/i);
+        const memoryVerseText = memoryVerseMatch ? memoryVerseMatch[1].trim() : "";
+        const askedDayMatch = (latestUserText || "").match(/\b(sabbath\s+afternoon|sunday|monday|tuesday|wednesday|thursday|friday)\b/i);
+        let targetDayBlock = focusedBlockMatch ? focusedBlockMatch[1] : rawNoteStr;
+        let targetDayLabel = studyDoc;
+        if (askedDayMatch) {
+          const askedDayName = askedDayMatch[1].trim();
+          const dayBlockRegex = new RegExp(`\\[Day\\s*\\d+[^\\]]*${askedDayName}[^\\]]*\\]:?\\s*([\\s\\S]*?)(?=\\n\\n\\[Day\\s*\\d+|$)`, "i");
+          const matchedDayBlock = rawNoteStr.match(dayBlockRegex);
+          if (matchedDayBlock && matchedDayBlock[1]?.trim()) {
+            targetDayBlock = matchedDayBlock[1].trim();
+            targetDayLabel = `${askedDayName.charAt(0).toUpperCase() + askedDayName.slice(1)}'s Lesson \u2014 ${studyDoc}`;
+          }
+        }
+        if (!kjvQuoteSnippet) {
+          const lessonRef = extractScriptureReference2(targetDayBlock) || extractScriptureReference2(memoryVerseText) || extractScriptureReference2(rawNoteStr);
+          if (lessonRef) {
+            kjvQuoteSnippet = lookupKjvByReference(lessonRef);
+          }
+        }
+        const parseCleanSentences = (src) => (src.replace(/\[Day\s*\d+[^\]]*\]/gi, " ").replace(/\[Focused Day[^\]]*\]:?/gi, " ").replace(/\[Memory Verse\]:?/gi, " ").replace(/\[Complete 7-Day[^\]]*\]:?/gi, " ").replace(/^#+\s*/gm, "").replace(/\*\*/g, "").replace(/\s+/g, " ").match(/[^.!?]+[.!?]+/g) || []).map((s) => s.trim()).filter(
+          (s) => s.length >= 30 && !s.endsWith("?") && !/^Read\s+[1-3]?\s*[A-Za-z]+\s+\d+/i.test(s)
+        );
+        const focusedSentences = parseCleanSentences(targetDayBlock);
+        const allWeekSentences = parseCleanSentences(rawNoteStr);
+        if (isDiscussDaySummaryPrompt || askedDayMatch || !latestUserText || latestUserText.trim().length <= 3) {
+          const coreOverview = focusedSentences[0] || `This lesson on ${targetDayLabel} guides us to understand God's revealed Word in its biblical context and live it faithfully.`;
+          const keyPoints = focusedSentences.slice(1, 4);
+          const lines = [
+            `**${targetDayLabel}**`,
+            "",
+            `- **Core Teaching:** ${coreOverview}`
+          ];
+          if (keyPoints.length > 0) {
+            lines.push("- **Key Points to Learn:**");
+            keyPoints.forEach((pt) => lines.push(`  - ${pt}`));
+          }
+          if (kjvQuoteSnippet) {
+            lines.push(`- **Anchor Scripture:** ${kjvQuoteSnippet}`);
+          } else if (memoryVerseText) {
+            lines.push(`- **Memory Verse:** ${memoryVerseText}`);
+          }
+          text = lines.join("\n");
+        } else {
+          const stopWords = /* @__PURE__ */ new Set([
+            "could",
+            "would",
+            "should",
+            "give",
+            "simple",
+            "summary",
+            "takeaway",
+            "today",
+            "study",
+            "what",
+            "does",
+            "mean",
+            "about",
+            "explain",
+            "tell",
+            "when",
+            "where",
+            "which",
+            "there",
+            "their",
+            "these",
+            "those",
+            "elder",
+            "stephen",
+            "lesson",
+            "please",
+            "sabbath",
+            "school",
+            "teach",
+            "teaches",
+            "teaching",
+            "point",
+            "points"
+          ]);
+          const qWords = latestUserText.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length >= 3 && !stopWords.has(w));
+          const freshPool = allWeekSentences.filter(
+            (s) => !priorElderText.includes(s.slice(0, 45).toLowerCase())
+          );
+          const candidatePool = freshPool.length >= 2 ? freshPool : allWeekSentences;
+          const scored = candidatePool.map((s, idx) => ({
+            s,
+            idx,
+            hits: qWords.reduce((acc, w) => acc + (s.toLowerCase().includes(w) ? w.length >= 5 ? 2 : 1 : 0), 0)
+          })).filter((item) => item.hits > 0).sort((a, b) => b.hits - a.hits || a.idx - b.idx);
+          const uniqueSelected = [];
+          for (const item of scored) {
+            const prefix = item.s.slice(0, 40).toLowerCase();
+            if (!uniqueSelected.some((u) => u.slice(0, 40).toLowerCase() === prefix)) {
+              uniqueSelected.push(item.s);
+            }
+            if (uniqueSelected.length >= 3) break;
+          }
+          if (uniqueSelected.length === 0) {
+            const fallbackFresh = focusedSentences.filter(
+              (s) => !priorElderText.includes(s.slice(0, 45).toLowerCase())
+            );
+            uniqueSelected.push(...(fallbackFresh.length > 0 ? fallbackFresh : focusedSentences).slice(0, 3));
+          }
+          const lines = [
+            `**${studyDoc}**`,
+            "",
+            `- **Lesson Insight:** ${uniqueSelected[0] || "Scripture calls us to discern God's truth carefully and apply it in daily discipleship."}`
+          ];
+          if (uniqueSelected.length > 1) {
+            lines.push("- **Supporting Points from This Lesson:**");
+            uniqueSelected.slice(1).forEach((pt) => lines.push(`  - ${pt}`));
+          }
+          if (kjvQuoteSnippet) {
+            lines.push(`- **Lesson Scripture:** ${kjvQuoteSnippet}`);
+          }
+          text = lines.join("\n");
+        }
+      } else {
+        text = `In **${studyDoc}**, let us examine how Scripture interprets Scripture and anchors our daily walk with Christ.`;
+      }
+      return res.json({ text: formatProperElderSpacing(text), commentaryMode: resolvedMode, modeUsed: resolvedMode, latencyMs });
+    }
+    if (resolvedMode === "velocity") {
+      const cleanNoteLines = String(noteContent || "").split(/\n+/).map((l) => l.replace(/^#+\s*/, "").replace(/^>\s*/, "").replace(/\*\*/g, "").trim()).filter((l) => l.length >= 25 && !priorElderText.includes(l.slice(0, 40).toLowerCase()));
+      const noteQWords = String(latestUserText || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length >= 4 && !["what", "does", "mean", "explain", "context", "relation", "study", "document", "emphasized", "point", "this", "that", "with", "from", "your", "note"].includes(w));
+      const matchedNoteLines = cleanNoteLines.map((line, idx) => ({
+        line,
+        idx,
+        hits: noteQWords.reduce((acc, w) => acc + (line.toLowerCase().includes(w) ? 2 : 0), 0)
+      })).sort((a, b) => b.hits - a.hits || a.idx - b.idx).slice(0, 2).map((x) => x.line);
+      const noteExcerpt = matchedNoteLines.length > 0 ? matchedNoteLines.join(" ") : cleanNoteLines[0] || `Our study on *${studyDoc}* examines how God's Word reveals truth line upon line (*Isaiah 28:10*).`;
+      const DynamicVelocityText = formatProperElderSpacing(
+        `### Direct Scriptural Answer
+* ${kjvQuoteSnippet ? `**Scripture Witness**: ${kjvQuoteSnippet}` : `**${refText}**: Reveals God's character and covenant truth when compared Scripture with Scripture (*2 Timothy 2:15*).`}
+* Directly addressing your question${latestUserText && latestUserText !== "notebook_write" ? ` (*\u201C${latestUserText.slice(0, 90)}${latestUserText.length > 90 ? "..." : ""}\u201D*)` : ""}: God calls us to test every teaching and spiritual claim by the plain testimony of His Word (*Isaiah 8:20*) and its Christlike fruit in daily life.
+
+### Connection to Your Note (*${studyDoc}*)
+* From your study notes: *\u201C${noteExcerpt.slice(0, 240)}${noteExcerpt.length > 240 ? "..." : ""}\u201D*
+* This reinforces the core theme of *${studyDoc}*, showing how sound doctrine and faithful obedience walk hand in hand.
+
+### Practical Takeaway
+* Hold fast to what is proven by Scripture and allow the Holy Spirit to apply this truth practically today.`
+      );
+      return res.json({ text: DynamicVelocityText, commentaryMode: "velocity", modeUsed: "velocity", latencyMs });
     }
     if (mode === "Recall") {
       text = `### Study Summary
@@ -10184,30 +11055,244 @@ An effective teaching strategy balances historical explanation with practical il
 ### 5. Theological Meaning & Application
 We teach to communicate the Three Angels' Messages with winsome grace, vindicating God's beautiful character of love and holy law. Outline your main teaching points in simple, accessible language.`;
     } else {
+      const isNT = isNewTestamentReference(refText);
+      const detectedLang = isNT ? "Greek" : "Hebrew";
+      const testamentLabel = isNT ? "New Testament (Koine Greek)" : "Old Testament (Biblical Hebrew / Aramaic)";
+      let primaryVerseText = String(noteContent || "").replace(/\s+/g, " ").trim();
+      let prevNeighbor = "";
+      let nextNeighbor = "";
+      let parsedBook = "";
+      let parsedChap = 0;
+      let parsedVerse = 0;
+      try {
+        const corpus = loadKjvFullCorpus();
+        const refMatch = refText.match(/^([1-3]?\s*[A-Za-z]+(?:\s+of\s+[A-Za-z]+)?)\s+(\d+)(?::(\d+))?/i);
+        if (refMatch && corpus.length > 0) {
+          parsedBook = refMatch[1].replace(/\s+/g, " ").trim();
+          parsedChap = parseInt(refMatch[2], 10);
+          parsedVerse = refMatch[3] ? parseInt(refMatch[3], 10) : 1;
+          const bLow = parsedBook.toLowerCase();
+          const chapVerses = corpus.filter(
+            (v) => String(v.book || "").toLowerCase() === bLow && Number(v.chapter) === parsedChap
+          );
+          const idx = chapVerses.findIndex((v) => Number(v.verseNumber) === parsedVerse);
+          if (idx !== -1) {
+            if (!primaryVerseText || primaryVerseText.length < 15) {
+              primaryVerseText = String(chapVerses[idx].text || "").trim();
+            }
+            if (idx > 0) {
+              prevNeighbor = `${chapVerses[idx - 1].reference} \u2014 \u201C${String(chapVerses[idx - 1].text || "").trim()}\u201D`;
+            }
+            if (idx + 1 < chapVerses.length) {
+              nextNeighbor = `${chapVerses[idx + 1].reference} \u2014 \u201C${String(chapVerses[idx + 1].text || "").trim()}\u201D`;
+            }
+          }
+        }
+      } catch {
+      }
+      const STOP_TERMS = /* @__PURE__ */ new Set([
+        "the",
+        "and",
+        "for",
+        "that",
+        "this",
+        "them",
+        "their",
+        "with",
+        "from",
+        "your",
+        "have",
+        "shall",
+        "unto",
+        "they",
+        "those",
+        "were",
+        "said",
+        "another",
+        "having",
+        "other",
+        "whose",
+        "will",
+        "wilt",
+        "shalt",
+        "thou",
+        "thee",
+        "thine",
+        "thy",
+        "mine",
+        "into",
+        "upon",
+        "also",
+        "then",
+        "than",
+        "when",
+        "where",
+        "which",
+        "what",
+        "who",
+        "whom",
+        "there",
+        "here",
+        "been",
+        "being",
+        "hath",
+        "hast",
+        "doth",
+        "dost",
+        "didst",
+        "would",
+        "could",
+        "should",
+        "about",
+        "after",
+        "before",
+        "over",
+        "under",
+        "again",
+        "because",
+        "through",
+        "between",
+        "against",
+        "among",
+        "therefore",
+        "wherefore",
+        "neither",
+        "either",
+        "every",
+        "such",
+        "much",
+        "many",
+        "more",
+        "most",
+        "some",
+        "none",
+        "only",
+        "very",
+        "even",
+        "ever",
+        "never",
+        "still",
+        "thus",
+        "while",
+        "since",
+        "until",
+        "till",
+        "both",
+        "each",
+        "same",
+        "these",
+        "my",
+        "our"
+      ]);
+      const verseTokens = Array.from(
+        new Set(
+          (primaryVerseText || "").replace(/[^A-Za-z\s]/g, " ").split(/\s+/).map((w) => w.trim()).filter((w) => w.length >= 4 && !STOP_TERMS.has(w.toLowerCase()))
+        )
+      );
+      const lexicalBullets = [];
+      const seenStrongs = /* @__PURE__ */ new Set();
+      const primaryKeywords = [];
+      for (const tok of verseTokens) {
+        if (lexicalBullets.length >= 3) break;
+        const hit = lookupStrongsEntry(tok, detectedLang);
+        if (hit?.primary && !seenStrongs.has(hit.primary.strongs)) {
+          seenStrongs.add(hit.primary.strongs);
+          primaryKeywords.push(tok.toLowerCase());
+          const p = hit.primary;
+          const shortDef = String(p.dictionaryDefinition || "").split(/[.;]/)[0].trim();
+          lexicalBullets.push(
+            `* **${tok} \u2014 ${p.transliteration} (${p.lemma}, Strong's ${p.strongs}, *${p.pronunciation}*)**: ${shortDef}.`
+          );
+        }
+      }
+      if (lexicalBullets.length === 0) {
+        const fallbackTok = isNT ? "logos" : "dabar";
+        const hit = lookupStrongsEntry(fallbackTok, detectedLang);
+        if (hit?.primary) {
+          const p = hit.primary;
+          lexicalBullets.push(
+            `* **${p.transliteration} (${p.lemma}, Strong's ${p.strongs}, *${p.pronunciation}*)**: ${p.dictionaryDefinition}`
+          );
+        }
+      }
+      const crossRefBullets = [];
+      try {
+        const corpus = loadKjvFullCorpus();
+        if (corpus.length > 0 && primaryKeywords.length > 0) {
+          const bLow = parsedBook.toLowerCase();
+          const usedBooks = /* @__PURE__ */ new Set([bLow]);
+          for (const kw of primaryKeywords.slice(0, 2)) {
+            const rx = new RegExp(`\\b${kw}\\b`, "i");
+            for (const v of corpus) {
+              const vb = String(v.book || "").toLowerCase();
+              if (usedBooks.has(vb)) continue;
+              if (rx.test(String(v.text || ""))) {
+                const refStr = v.reference || `${v.book} ${v.chapter}:${v.verseNumber}`;
+                if (!priorElderText.includes(refStr.toLowerCase())) {
+                  usedBooks.add(vb);
+                  crossRefBullets.push(`* *${refStr}* \u2014 \u201C${String(v.text || "").trim()}\u201D`);
+                  break;
+                }
+              }
+            }
+            if (crossRefBullets.length >= 2) break;
+          }
+        }
+      } catch {
+      }
+      const sopPool = [
+        { themes: ["proverbs", "wisdom", "psalm", "ecclesiastes", "job", "understanding", "knowledge"], source: "*Education*, p. 123", quote: "The Bible is the most comprehensive and the most instructive history which men possess. It came fresh from the fountain of eternal truth, and throughout the ages a divine hand has preserved its purity." },
+        { themes: ["proverbs", "wisdom", "heart", "incline", "ear", "treasure", "seek", "search"], source: "*Christ's Object Lessons*, p. 107", quote: "There are truths in the word of God that lie hidden beneath the surface, like veins of gold in the earth, waiting to reward the diligent, prayerful seeker." },
+        { themes: ["proverbs", "commandment", "law", "path", "way", "righteous", "upright"], source: "*Steps to Christ*, p. 88", quote: "Fill the whole heart with the words of God. They are the living water, quenching your burning thirst. They are the living bread from heaven." },
+        { themes: ["proverbs", "psalm", "fear", "lord", "guard", "keep", "preserve", "shield"], source: "*Patriarchs and Prophets*, p. 596", quote: "True wisdom is not gained by human speculation alone, but by reverent submission of the mind and will to the revealed counsel of God." },
+        { themes: ["revelation", "daniel", "prophecy", "angel", "judgment", "seal", "beast", "sanctuary"], source: "*The Great Controversy*, p. 599", quote: "The first and highest duty of every rational being is to learn from the Scriptures what is truth, and then to walk in the light and encourage others to follow his example." },
+        { themes: ["revelation", "hebrews", "sanctuary", "priest", "covenant", "blood", "atonement"], source: "*The Great Controversy*, p. 488", quote: "The intercession of Christ in man's behalf in the sanctuary above is as essential to the plan of salvation as was His death upon the cross." },
+        { themes: ["matthew", "mark", "luke", "john", "jesus", "christ", "gospel", "faith", "grace"], source: "*The Desire of Ages*, p. 390", quote: "In every command and in every promise of the word of God is the power, the very life of God, by which the command may be fulfilled and the promise realized." },
+        { themes: ["romans", "corinthians", "galatians", "ephesians", "philippians", "timothy", "peter", "james"], source: "*The Acts of the Apostles*, p. 502", quote: "God's servants are to be students of His word, comparing scripture with scripture, that they may present the truth with clearness and spiritual power." },
+        { themes: ["genesis", "exodus", "leviticus", "numbers", "deuteronomy", "sabbath", "creation"], source: "*Patriarchs and Prophets*, p. 365", quote: "The law of God is as sacred as God Himself. It is a revelation of His will, a transcript of His character, the expression of divine love and wisdom." },
+        { themes: ["isaiah", "jeremiah", "ezekiel", "hosea", "joel", "amos", "micah", "malachi"], source: "*Prophets and Kings*, p. 626", quote: "Through the ages, God has spoken through His prophets to call His people back to covenant faithfulness and the certainty of His coming kingdom." }
+      ];
+      const refAndTextLow = `${refText} ${primaryVerseText}`.toLowerCase();
+      let refHash = 0;
+      for (let i = 0; i < refText.length; i++) refHash = refHash * 31 + refText.charCodeAt(i) >>> 0;
+      const themeMatches = sopPool.filter((q) => q.themes.some((t) => refAndTextLow.includes(t)));
+      const orderedSop = [...themeMatches, ...sopPool.filter((q) => !themeMatches.includes(q))];
+      const freshSop = orderedSop.filter((q) => !priorElderText.includes(q.quote.slice(0, 42).toLowerCase()));
+      const chosenSop = (freshSop.length > 0 ? freshSop : orderedSop)[refHash % (freshSop.length > 0 ? freshSop.length : orderedSop.length)];
+      const appPrompts = [
+        `Looking closely at **${refText}**, which key term above challenges your habits or priorities most directly this week?`,
+        `How can you put the counsel of **${refText}** into concrete practice in your personal devotions and family life today?`,
+        `In light of **${refText}** and its parallel witness in Scripture, how would you explain this principle in plain words to a friend?`,
+        `What step of faith or surrender is God inviting you to take right now as you meditate on **${refText}**?`
+      ];
+      const chosenAppPrompt = appPrompts[refHash % appPrompts.length];
+      const cleanSnippet = primaryVerseText.slice(0, 260);
+      const contextLines = [
+        `* **Focal Text (${refText})**: ${cleanSnippet ? `\u201C${cleanSnippet}${primaryVerseText.length > 260 ? "..." : ""}\u201D` : `Studied within *${studyDoc}*.`}`,
+        `* **Testament & Language**: ${testamentLabel}.`,
+        ...prevNeighbor ? [`* **Preceding Flow**: ${prevNeighbor}`] : [],
+        ...nextNeighbor ? [`* **Following Flow**: ${nextNeighbor}`] : []
+      ].join("\n");
+      const exegeticalSection = crossRefBullets.length > 0 ? `Comparing Scripture with Scripture illuminates **${refText}** through parallel biblical witnesses:
+${crossRefBullets.join("\n")}` : `Reading **${refText}** within its surrounding chapter reveals how God's revealed Word builds truth line upon line (*Isaiah 28:10*).`;
       text = `### Study Summary
-Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy 3:16\u201317*). In exploring *${refText}* within our study of *${studyDoc}*, Christ remains the focal point of all doctrine and prophecy.
+In **${refText}**, Scripture calls our attention to ${primaryKeywords.length > 0 ? `the interplay of *${primaryKeywords.join("*, *")}*` : `the specific covenant message of this text`}${cleanSnippet ? ` \u2014 \u201C${cleanSnippet}${primaryVerseText.length > 260 ? "..." : ""}\u201D` : ""}.
 
 ### 1. Context & Scriptural Foundation
-* Historical Setting: This passage anchors our faith securely on the rock of divine revelation.
-* Primary Scripture Passage: *${refText}*.
-* Foundation Cross-References: *Isaiah 28:10*, *John 5:39*, and *Revelation 14:12*.
+${contextLines}
 
 ### 2. Key Terms & Original Language
-* **Sola Scriptura** \u2014 Scripture alone as our primary rule of faith and practice.
-* **Theopneustos (\u03B8\u03B5\u03CC\u03C0\u03BD\u03B5\u03C5\u03C3\u03C4\u03BF\u03C2)** \u2014 God-breathed, divinely inspired (*2 Timothy 3:16*).
-* **Orthotomeo (\u1F40\u03C1\u03B8\u03BF\u03C4\u03BF\u03BC\u03AD\u03C9)** \u2014 cutting straight, rightly dividing the word of truth (*2 Timothy 2:15*).
+${lexicalBullets.join("\n")}
 
 ### 3. Exegetical Insight (Line Upon Line)
-Every doctrine and prophecy finds its fulfillment in Jesus Christ and His heavenly sanctuary ministry (*Hebrews 8:1-2*). Justification by faith upholds God's holy law rather than abolishing it (*Romans 3:31*).
+${exegeticalSection}
 
 ### 4. Spirit of Prophecy
-* *The Great Controversy*, p. 599:
-> \u201CThe first and highest duty of every rational being is to learn from the Scriptures what is truth, and then to walk in the light and encourage others to follow his example.\u201D
-* *Steps to Christ*, p. 90:
-> \u201CThe Word of God, like the character of its divine Author, presents mysteries that can never be fully comprehended by finite beings... But we need not on this account doubt God's Word.\u201D
+* ${chosenSop.source}:
+> \u201C${chosenSop.quote}\u201D
 
 ### 5. Theological Meaning & Application
-The Seventh-day Adventist movement was raised to proclaim the everlasting gospel in the setting of the Three Angels' Messages (*Revelation 14:6-12*), pointing humanity back to the Creator. How does this biblical truth transform your daily walk today?`;
+* **Practical Reflection**: ${chosenAppPrompt}`;
     }
     return res.json({ text: formatProperElderSpacing(text), commentaryMode: "prestige", modeUsed: "prestige", latencyMs });
   };
@@ -10228,58 +11313,86 @@ The Seventh-day Adventist movement was raised to proclaim the everlasting gospel
       userStudyJourney = sessionMemory.studyFlow.journey.slice(-4).map((m) => `[${m.mode}: ${m.topic}${m.passage ? ` (${m.passage})` : ""}]`).join(" -> ");
     }
     const userRequestText = latestUserText || `Please share your pastoral guidance on ${activePassage}.`;
-    if (effectiveMode === "velocity") {
-      const velocitySystemInstruction = `You are Elder Stephen, the unified brain across all app modules in the "Study To Be Approved" (STBA) ecosystem. Deliver lead-driven exegesis, adapt guidance based on the workspace tool in use (${activeToolName}), and support smooth playback with click-state controls. Manage transitions to Teach It sessions, recalling active passages, and greet new users warmly to master the Bible.
+    if (isSabbathSchool && !/\b(full commentary|deep study|prestige mode|comprehensive)\b/i.test(userRequestText)) {
+      const cleanLessonTitle = (() => {
+        const raw = String(documentTitle || "Sabbath School Lesson").trim();
+        const m = raw.match(/^(.+?)\s*\((.+?)\)\s*$/);
+        return m && m[1].trim().toLowerCase() === m[2].trim().toLowerCase() ? m[1].trim() : raw;
+      })();
+      const isDiscussDayBtn = /\b(simple,?\s+clear\s+summary|key\s+spiritual\s+takeaway|summarize\s+today|what\s+does\s+(?:today'?s?|this)\s+(?:sabbath\s+school\s+)?lesson\s+teach|what\s+is\s+(?:today'?s?|this)\s+(?:sabbath\s+school\s+)?lesson\s+(?:about|teaching)|main\s+points?|key\s+points?)\b/i.test(userRequestText);
+      const ssVelocityInstruction = `You are Elder Stephen, a warm, insightful Seventh-day Adventist pastoral mentor in "Study To Be Approved" (STBA).
+You are assisting ${actualName} in Sabbath School Studies on "${cleanLessonTitle}".
 
-Current User Context:
-- Disciple: ${actualName}
-- Subscription Tier: ${tier}
-- Active Workspace Tool: ${activeToolName} (Word Study, Bible Reader, SDA Commentary, Cross-References, Teach It)
-${lastPassage ? `- Last Studied Passage: ${lastPassage}
-` : ""}
+DYNAMIC LESSON-ANCHORED RULES:
+1. Every Sabbath School week has 7 distinct days of lessons (Day 1 through Day 7 \u2014 Sabbath Afternoon through Friday), and each day's lesson has specific core truths and learning points.
+2. DYNAMIC ANCHORING: No matter what question ${actualName} asks, ALWAYS answer their EXACT question dynamically by drawing directly from each day's specific learning points, illustrations, and Scripture passages inside the provided 7-day Lesson Content below.
+3. ${isDiscussDayBtn ? `The student is asking what today's lesson teaches: clearly present the **Core Teaching**, **2\u20133 Key Learning Points** from the Focused Day's lesson, and the **Anchor Scripture** from today's study.` : `The student asked a specific question ("${userRequestText}"):
+   - Identify which day(s) and learning point(s) in the 7-day curriculum directly address their question.
+   - If they mention a specific day (Sabbath Afternoon, Sunday, Monday, Tuesday, Wednesday, Thursday, Friday), focus squarely on that day's teaching points.
+   - Weave in the actual Scripture passage(s) cited in the lesson (never invent unrelated verses).
+   - NEVER repeat or rehash points you already gave in Recent Conversation.`}
+4. FORMAT & TONE:
+   - Do NOT open with generic greetings ("Shalom", "Greetings") or robotic preambles ("Regarding your question on X (X):"). Jump straight into a clear, structured markdown outline with bold labels and short bullet points.
+   - Keep it concise, pastoral, and crystal clear (~100 to 165 words).`;
+      const ssUserBlock = `Weekly Lesson: "${cleanLessonTitle}"
+${noteContent ? `Lesson Content (Focused Day + All 7 Days):
+"""
+${noteContent.slice(0, 8500)}
+"""
+` : ""}${contextSummary ? `${contextSummary}
+` : ""}${recentHistorySummary ? `Recent Conversation (DO NOT REPEAT THESE POINTS): ${recentHistorySummary}
+` : ""}Student Question: "${userRequestText}"`;
+      const ssResult = await generateContentWithFallback(aiClient, {
+        model: "gemini-3.8-flash",
+        contents: [{ role: "user", parts: [{ text: ssUserBlock }] }],
+        config: {
+          systemInstruction: ssVelocityInstruction,
+          thinkingConfig: { thinkingLevel: import_genai.ThinkingLevel.LOW }
+        },
+        timeoutMs: 15e3
+      });
+      const ssText = formatProperElderSpacing(ssResult?.text || "");
+      return res.json({
+        text: ssText,
+        commentaryMode: "velocity",
+        modeUsed: "velocity",
+        latencyMs: Date.now() - startTime
+      });
+    }
+    if (effectiveMode === "velocity") {
+      const isVerseChipClick = /^Can you explain the context of .+ in relation to our study on/i.test(userRequestText);
+      const velocitySystemInstruction = `You are Elder Stephen, the unified Seventh-day Adventist pastoral mentor across all modules in "Study To Be Approved" (STBA).
+You are assisting ${actualName} (${tier}) in ${mode} (${activeToolName}).
 
 Theological & Hermeneutical Foundations:
-- Sola Scriptura (KJV as primary text), the Great Controversy theme, and historic Adventist hermeneutics.
-- "Line upon line, precept upon precept, here a little, and there a little" (Isaiah 28:10).
-- Scripture interprets Scripture; all texts in God's Word harmonize in Christ.
-- Acknowledge ${actualName}'s tier (${tier}) naturally when welcoming or addressing them.
+- Sola Scriptura (KJV primary), Scripture interprets Scripture (Isaiah 28:10), historic Adventist hermeneutics, and the Great Controversy framework.
 
-CONTINUITY & NOTEBOOK CONTEXT RULES (CRITICAL):
-- The user is actively drafting, reading, or researching a study document in their notebook.
-- The document title is "${documentTitle}".
-- When the user asks about or clicks a scripture link (such as a cross-reference or supporting text like "${activePassage}"), Elder Stephen MUST ALWAYS build on previous knowledge and the context of the document.
-- NEVER say there has been a "mix-up in correspondence", NEVER say the user provided conflicting or wrong text, and NEVER express confusion between texts.
-- Instead, directly show the CONTINUITY:
-  1. Clarify the biblical meaning and context of ${activePassage}.
-  2. Explain why this particular scripture is emphasized at this point in the document or study.
-  3. Show how it connects with the document topic and any prior scriptures discussed (e.g. how ${activePassage} relates to the document's central theme and previous verses), illustrating the harmony of Adventist theology.
-
-Structure & Format (Outline Structure Mandatory):
-- Present your Quick Answer in a clean, hierarchical markdown outline format with bold headers and bullet points. Never use blocky, unbroken paragraphs.
-- Outline Template:
-  ### Biblical Meaning & Context
-  * **Primary Insight**: Direct meaning of the verse (${activePassage}) in Adventist theology.
-  * **Key Phrase / Language**: Brief explanation of a key phrase or theological term.
-  ### Document Continuity & Emphasis
-  * **Why It Is Emphasized Here**: Direct connection to "${documentTitle}" and previous verses discussed.
-  * **Theological Harmony**: How this text strengthens the overarching message (line upon line).
-  ### Pastoral Application
-  * Concise devotional or practical takeaway.
-- Spacing & Readability: You MUST format all text with standard, proper spaces between all words and after punctuation. Never concatenate words together.`;
-      const userContextBlock = `Study Mode: ${mode} (Velocity Mode / Quick Answer active).
+CRITICAL DYNAMIC RESPONSE RULES:
+- The student is working on their study note titled "${documentTitle}". Their actual note text is provided below under "Document Content & Draft Notes".
+- ${isVerseChipClick ? `The student clicked the scripture reference "${activePassage}" inside their note:
+  1. Explain the clear biblical meaning and context of ${activePassage}.
+  2. Show specifically how it connects to what they wrote in "${documentTitle}".
+  3. Close with a concise practical takeaway.` : `The student typed a SPECIFIC QUESTION or prompt: "${userRequestText}"
+  1. Directly, clearly, and dynamically answer the EXACT question "${userRequestText}"!
+  2. Ground your answer in BOTH the student's own Study Note ("${documentTitle}") \u2014 referencing specific thoughts, verses, or sentences they wrote when relevant \u2014 AND plain biblical truth from Scripture.
+  3. NEVER repeat generic boilerplate or repeat your previous message from Preceding Conversation Context.
+  4. Keep the tone warm, clear, understandable, and pastorally insightful.`}
+- Length & Format: Concise yet thorough (~95 to 165 words). Use 2 to 3 clean markdown headings (\`###\`) with short bullet points tailored to the student's actual question (do NOT force irrelevant headings if the student asked a specific question about their notes).
+- Spacing & Readability: Always use clean, standard single spaces between words and after punctuation.`;
+      const userContextBlock = `Study Mode: ${mode} (Velocity Mode / Dynamic Contextual Answer).
 Focal Scripture: ${activePassage} (KJV).
 Study Document Title: "${documentTitle}".
-${noteContent ? `Document Content & Draft Notes:
+${noteContent ? `Document Content & Draft Notes (Student's Live Note):
 """
-${noteContent.slice(0, 1600)}
+${noteContent.slice(0, 5e3)}
 """
 ` : ""}${contextSummary ? `Context Summary: ${contextSummary}
 ` : ""}${userStudyJourney ? `User Study Flow Journey: ${userStudyJourney}
 ` : ""}User level: ${userLevel}.
-${recentHistorySummary ? `Preceding conversation context: ${recentHistorySummary}
-` : ""}User request: "${userRequestText}"
+${recentHistorySummary ? `Preceding conversation context (do not repeat): ${recentHistorySummary}
+` : ""}Student Question: "${userRequestText}"
 
-Please respond in Velocity Mode (Quick Answer) following the hierarchical outline structure with proper spacing between words.`;
+Respond directly and dynamically to the Student Question above using their live note context and Scripture.`;
       const contents2 = [
         ...recentHistory.slice(-3).map((msg) => ({
           role: msg.role === "elder" || msg.role === "model" ? "model" : "user",
@@ -10369,7 +11482,7 @@ Focal Scripture: ${activePassage} (KJV).
 Study Document Title: "${documentTitle}".
 ${noteContent ? `Document Content & Draft Notes:
 """
-${noteContent.slice(0, 1600)}
+${noteContent.slice(0, 5e3)}
 """
 ` : ""}${contextSummary ? `Context Summary: ${contextSummary}
 ` : ""}${userStudyJourney ? `User Study Flow Journey: ${userStudyJourney}
@@ -10564,14 +11677,34 @@ app.post("/api/sabbath/daily-syllabus-ai", async (req, res) => {
   const cleanQuarter = String(quarterlyTitle || "The Gift of Prophecy").replace(/\s*\([^)]+\)\s*$/, "").trim();
   const safeIdx = Number.isFinite(Number(dayIndex)) ? Number(dayIndex) : 0;
   const refList = Array.isArray(references) ? references.map((r) => removeScriptureAbbreviationPeriods(String(r || "").trim())).filter(Boolean) : [];
+  const rawParagraphs = Array.isArray(paragraphs) ? paragraphs.map((p) => String(p || "").trim()).filter(Boolean) : String(paragraphs || "").trim() ? [String(paragraphs).trim()] : [];
   const buildFallbackResponse = () => {
-    const refClause = refList.length > 0 ? ` (${refList.slice(0, 4).join("; ")})` : "";
-    const narrativeParagraphs = [
-      `In Lesson ${safeIdx + 1}, focusing on "${cleanQuarter}" and "${dayTitle}," we examine how the prophetic and apostolic witness of "${lessonTitle}"${refClause} illuminates Christ's redemptive mission. Rather than reading passages in isolation, comparing Scripture with Scripture within its historical and literary context opens our minds and hearts to the unified meaning of God's Word.`
+    const extractedSentences = [];
+    for (const block of rawParagraphs) {
+      const cleaned = block.replace(/^#+\s*/gm, "").replace(/\*\*/g, "").replace(/^>\s*/gm, "").replace(/\s+/g, " ").trim();
+      const sentences = cleaned.match(/[^.!?]+[.!?]+/g) || [];
+      for (const s of sentences) {
+        const trimmed = s.trim();
+        if (trimmed.length >= 35 && !trimmed.endsWith("?") && !/^Read\s+[1-3]?\s*[A-Za-z]+\s+\d+/i.test(trimmed)) {
+          extractedSentences.push(trimmed);
+          if (extractedSentences.length >= 6) break;
+        }
+      }
+      if (extractedSentences.length >= 6) break;
+    }
+    const refClause = refList.length > 0 ? ` (${refList.join(", ")})` : "";
+    const narrativeParagraphs = extractedSentences.length >= 2 ? [
+      `${extractedSentences.slice(0, 3).join(" ")}${refClause && !extractedSentences.slice(0, 3).join(" ").includes(refList[0] || "") ? ` Key passages studied include ${refList.join(", ")}.` : ""}`,
+      ...extractedSentences.length > 3 ? [extractedSentences.slice(3, 6).join(" ")] : []
+    ] : [
+      `In "${dayTitle}" (${lessonTitle}), today's study examines ${refList.length > 0 ? refList.join(", ") : "Scripture"} to understand what God's Word teaches and how it applies to faithful discipleship.`
     ];
     const scriptureInsights = {};
     for (const ref of refList) {
-      scriptureInsights[ref] = `Explains the theological foundation of "${dayTitle}" within "${lessonTitle}," demonstrating how ${ref} reveals Christ's covenant faithfulness and guides sound biblical interpretation.`;
+      const matchingSentence = extractedSentences.find(
+        (s) => s.toLowerCase().includes(ref.toLowerCase())
+      );
+      scriptureInsights[ref] = matchingSentence ? matchingSentence : `Selected in "${dayTitle}" (${lessonTitle}) to illuminate how ${ref} supports today's biblical teaching.`;
     }
     return { narrativeParagraphs, scriptureInsights };
   };
@@ -10580,49 +11713,54 @@ app.post("/api/sabbath/daily-syllabus-ai", async (req, res) => {
     return res.json(buildFallbackResponse());
   }
   try {
-    const prompt = `You are the theological synthesizer for the Sabbath School Daily Syllabus in "Study To Be Approved" (STBA).
-Synthesize the following daily Sabbath School lesson into:
-1. "narrativeParagraphs": An array of 1 or 2 cohesive, multi-sentence narrative paragraphs (NO bullet points) that synthesize all key theological points and verse references from the day's lesson.
-   Follow this exact narrative style and tone:
-   Example: "In Lesson 1, focusing on \\"The Gift of Prophecy,\\" we examine Christ's interaction with two disciples on the road to Emmaus. Christ dispelled their disappointment by explaining scriptures in a broader context, opening their minds and hearts to the true meaning of Old Testament prophecies regarding his mission."
-2. "scriptureInsights": A JSON object mapping each scripture reference in [${refList.map((r) => `"${r}"`).join(", ")}] to a specific, 1-2 sentence theological insight explaining the theological relevance of that specific scripture in the context of today's lesson ("${dayTitle}").
-   CRITICAL: Do NOT include verbatim scripture quotes, do NOT copy raw sentences from the lesson, and do NOT use generic filler connections. Explain the specific theological relevance of each passage to the day's theme.
+    const prompt = `You are a Seventh-day Adventist Bible scholar summarizing today's Sabbath School lesson for "Study To Be Approved" (STBA).
+Synthesize the following daily lesson ("${dayTitle}" in "${lessonTitle}") into:
+1. "narrativeParagraphs": An array of 1 or 2 concise, plain-spoken paragraphs (2-4 sentences each, NO bullet points) that capture what today's actual lesson ("${dayTitle}") is teaching and what the reader should take away from it.
+   STYLE EXAMPLE (use this exact clarity, brevity, and takeaway-focused tone\u2014do NOT copy its content for other days):
+   "Just as a real diamond proves its authenticity by surviving extreme tests\u2014like intense heat followed by cold water\u2014while a counterfeit shatters, any claim to the gift of prophecy must be tested rather than accepted at face value. Because true prophecy is more valuable than any gem, this study examines biblical principles (Deuteronomy 13:1-5; Isaiah 8:20) to help us distinguish genuine prophetic messengers from counterfeits."
+   CRITICAL:
+   - Dynamically synthesize ONLY today's scraped lesson paragraphs below\u2014never reuse the diamond example on other days.
+   - Do NOT write meta-commentary like "today's study walks through..." or "we should summarize these texts." Directly state what the lesson teaches and what the reader should grasp.
+   - Explicitly weave in ALL of today's exact Scripture references [${refList.map((r) => `"${r}"`).join(", ")}] naturally within the summary.
+2. "scriptureInsights": A JSON object mapping each scripture reference in [${refList.map((r) => `"${r}"`).join(", ")}] to a crisp 1-sentence explanation of WHY that specific scripture was selected for "${dayTitle}" ("${lessonTitle}") and WHAT the lesson expects the student to understand from it.
+   CRITICAL: Jump directly into the passage and its purpose in the lesson. Do NOT repeat any boilerplate prefix like "In the theological framework of...", do NOT mention the quarterly title or quarter code (e.g. "The Gift of Prophecy", "2026 Q4"), do NOT include verbatim scripture quotes, and do NOT reuse the same template across verses.
 
 Lesson Context:
 - Lesson Number: Lesson ${safeIdx + 1}
-- Quarterly Title: "${cleanQuarter}"
 - Weekly Lesson Title: "${lessonTitle}"
 - Day Title: "${dayTitle}"
 - Referenced Scriptures: ${refList.join(", ") || "None"}
 - Lesson Paragraphs:
-${Array.isArray(paragraphs) ? paragraphs.join("\n\n") : String(paragraphs || "")}
+${rawParagraphs.join("\n\n")}
 
 Return ONLY valid JSON matching:
 {
   "narrativeParagraphs": ["Paragraph 1...", "Paragraph 2..."],
   "scriptureInsights": {
-    "Reference 1": "Specific theological insight..."
+    "Reference 1": "Specific 1-sentence explanation of why this verse was selected..."
   }
 }`;
     const response = await generateContentWithFallback(aiClient, {
       model: "gemini-3.8-flash",
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       config: {
-        systemInstruction: CSMS_SYSTEM_INSTRUCTION,
+        systemInstruction: "You are a concise, doctrinally sound Seventh-day Adventist biblical scholar. Return ONLY valid JSON matching the requested schema.",
         responseMimeType: "application/json",
         thinkingConfig: {
           thinkingLevel: import_genai.ThinkingLevel.LOW
         }
       },
-      timeoutMs: 15e3
+      timeoutMs: 25e3
     });
-    const rawText = (response?.text || "").replace(/```json/g, "").replace(/```/g, "").trim();
-    const parsed = JSON.parse(rawText);
+    const rawText = (response?.text || "").replace(/```json/gi, "").replace(/```/g, "").trim();
+    const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+    const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : rawText);
     return res.json({
-      narrativeParagraphs: Array.isArray(parsed?.narrativeParagraphs) ? parsed.narrativeParagraphs.map((p) => removeScriptureAbbreviationPeriods(String(p))) : buildFallbackResponse().narrativeParagraphs,
-      scriptureInsights: parsed?.scriptureInsights || buildFallbackResponse().scriptureInsights
+      narrativeParagraphs: Array.isArray(parsed?.narrativeParagraphs) && parsed.narrativeParagraphs.length > 0 ? parsed.narrativeParagraphs.map((p) => removeScriptureAbbreviationPeriods(String(p))) : buildFallbackResponse().narrativeParagraphs,
+      scriptureInsights: parsed?.scriptureInsights && Object.keys(parsed.scriptureInsights).length > 0 ? parsed.scriptureInsights : buildFallbackResponse().scriptureInsights
     });
   } catch (err) {
+    console.error("[daily-syllabus-ai] Synthesis failed, using paragraph fallback:", err);
     return res.json(buildFallbackResponse());
   }
 });
@@ -11194,7 +12332,8 @@ No special emphasis needed unless the text calls for it.
 
 Output format:
 
-A single, continuous spoken narration with no breaks.
+A single, continuous plain-text spoken narration with no breaks.
+CRITICAL: Return plain spoken prose ONLY. NEVER output SSML, XML, <speak>, <prosody>, <voice>, or attribute markup of any kind.
 
 BEGIN READING:  
 ${rawText}`;
@@ -11202,7 +12341,7 @@ ${rawText}`;
       contents: [{ role: "user", parts: [{ text: prompt }] }]
     });
     let narrationText = geminiResponse.text?.trim() || "";
-    narrationText = narrationText.replace(/^BEGIN READING:\s*/i, "").replace(/^Ava:\s*/i, "").trim();
+    narrationText = narrationText.replace(/<[^>]+>/g, " ").replace(/\b(?:speak|prosody)\b[^.\n]*?(?:voice|rate)\s*=\s*["']?[^"'\s]+["']?/gi, " ").replace(/\b(?:voice\s*name|voice|rate)\s*=\s*["']?[^"'\s,]+["']?/gi, " ").replace(/^BEGIN READING:\s*/i, "").replace(/^(?:Ava|Aria):\s*/i, "").replace(/\s+/g, " ").trim();
     if (!narrationText) {
       narrationText = fallbackNarrative;
     }
@@ -11211,14 +12350,14 @@ ${rawText}`;
       try {
         const cleanAvaText = sanitizeServerVerbatimSpeechText(narrationText.slice(0, 800));
         const audioResponse = await aiClient.models.generateContent({
-          model: "gemini-3.8-flash-lite-tts",
+          model: "gemini-2.5-flash-preview-tts",
           contents: [{ role: "user", parts: [{ text: cleanAvaText }] }],
           config: {
             responseModalities: [import_genai.Modality.AUDIO],
             speechConfig: {
               voiceConfig: {
-                prebuiltVoiceConfig: { voiceName: "Kore" }
-                // Warm, clear tone for Ava
+                prebuiltVoiceConfig: { voiceName: "Aoede" }
+                // Warm, clear Aria-aligned tone
               }
             }
           }
@@ -11463,7 +12602,368 @@ app.get("/api/sabbath/scraped-talking-points", async (req, res) => {
     return res.status(200).json({ ok: false, talkingPoints: null });
   }
 });
+var videoTranscriptCache = /* @__PURE__ */ new Map();
+var videoQuizCache = /* @__PURE__ */ new Map();
+var VIDEO_TRANSCRIPT_CACHE_TTL_MS = 6 * 60 * 60 * 1e3;
+function extractYouTubeVideoId(input) {
+  if (!input || typeof input !== "string") return null;
+  const trimmed = input.trim();
+  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+  const match = trimmed.match(/[?&]v=([a-zA-Z0-9_-]{11})/) || trimmed.match(/youtu\.be\/([a-zA-Z0-9_-]{11})/) || trimmed.match(/\/embed\/([a-zA-Z0-9_-]{11})/) || trimmed.match(/\/shorts\/([a-zA-Z0-9_-]{11})/);
+  return match ? match[1] : null;
+}
+function decodeHtmlEntities(text) {
+  return text.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&#x27;/g, "'").replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, num) => String.fromCharCode(Number(num))).replace(/\s+/g, " ").trim();
+}
+function formatSecToTimestamp(sec) {
+  const safe = Math.max(0, Math.floor(sec));
+  const hrs = Math.floor(safe / 3600);
+  const mins = Math.floor(safe % 3600 / 60);
+  const secs = safe % 60;
+  if (hrs > 0) {
+    return `${hrs}:${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+  }
+  return `${mins}:${secs.toString().padStart(2, "0")}`;
+}
+async function fetchCaptionTrackSegments(baseUrl) {
+  const jsonUrl = baseUrl.includes("fmt=") ? baseUrl : `${baseUrl}&fmt=json3`;
+  try {
+    const r = await fetch(jsonUrl, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+      },
+      signal: AbortSignal.timeout(1e4)
+    });
+    if (r.ok) {
+      const text = await r.text();
+      if (text.trim().startsWith("{")) {
+        const data = JSON.parse(text);
+        if (Array.isArray(data?.events)) {
+          const out = [];
+          for (const ev of data.events) {
+            if (!Array.isArray(ev?.segs)) continue;
+            const joined = decodeHtmlEntities(ev.segs.map((s) => s?.utf8 || "").join(""));
+            if (!joined) continue;
+            const startSec = Math.floor((Number(ev.tStartMs) || 0) / 1e3);
+            const durSec = Math.max(1, Math.round((Number(ev.dDurationMs) || 3e3) / 1e3));
+            out.push({ startSec, durSec, text: joined });
+          }
+          if (out.length > 0) return out;
+        }
+      }
+    }
+  } catch {
+  }
+  try {
+    const r = await fetch(baseUrl, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+      },
+      signal: AbortSignal.timeout(1e4)
+    });
+    if (r.ok) {
+      const xml = await r.text();
+      const out = [];
+      const regex = /<text\s+[^>]*start="([^"]+)"(?:[^>]*dur="([^"]+)")?[^>]*>([\s\S]*?)<\/text>/g;
+      let m;
+      while ((m = regex.exec(xml)) !== null) {
+        const startSec = Math.floor(parseFloat(m[1]) || 0);
+        const durSec = Math.max(1, Math.round(parseFloat(m[2] || "3") || 3));
+        const clean = decodeHtmlEntities(m[3].replace(/<[^>]+>/g, " "));
+        if (clean) out.push({ startSec, durSec, text: clean });
+      }
+      if (out.length > 0) return out;
+    }
+  } catch {
+  }
+  return [];
+}
+function pickBestEnglishCaptionTrack(tracks) {
+  if (!Array.isArray(tracks) || tracks.length === 0) return null;
+  const english = tracks.filter((t) => {
+    const code = String(t?.languageCode || "").toLowerCase();
+    return code === "en" || code.startsWith("en-");
+  });
+  if (english.length === 0) return tracks[0];
+  const manual = english.find((t) => t?.kind !== "asr");
+  return manual || english[0];
+}
+async function fetchYouTubeTranscriptSegments(videoId) {
+  const cached = videoTranscriptCache.get(videoId);
+  if (cached && Date.now() - cached.fetchedAt < VIDEO_TRANSCRIPT_CACHE_TTL_MS) {
+    return cached.segments;
+  }
+  let segments = [];
+  try {
+    const playerResp = await fetch("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "User-Agent": "com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip"
+      },
+      body: JSON.stringify({
+        context: {
+          client: {
+            clientName: "ANDROID",
+            clientVersion: "20.10.38",
+            hl: "en",
+            gl: "US"
+          }
+        },
+        videoId
+      }),
+      signal: AbortSignal.timeout(1e4)
+    });
+    if (playerResp.ok) {
+      const playerJson = await playerResp.json();
+      const tracks = playerJson?.captions?.playerCaptionsTracklistRenderer?.captionTracks;
+      const chosen = pickBestEnglishCaptionTrack(tracks);
+      if (chosen?.baseUrl) {
+        segments = await fetchCaptionTrackSegments(chosen.baseUrl);
+      }
+    }
+  } catch (err) {
+    console.warn(`[VideoTranscript] InnerTube fetch failed for ${videoId}:`, err?.message || err);
+  }
+  if (segments.length === 0) {
+    try {
+      const watchResp = await fetch(`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`, {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+          "Accept-Language": "en-US,en;q=0.9"
+        },
+        signal: AbortSignal.timeout(1e4)
+      });
+      if (watchResp.ok) {
+        const html = await watchResp.text();
+        const match = html.match(/"captionTracks":(\[[\s\S]*?\])(?:,"audioTracks"|,"translationLanguages"|,"defaultAudioTrackIndex")/);
+        if (match?.[1]) {
+          const tracks = JSON.parse(match[1]);
+          const chosen = pickBestEnglishCaptionTrack(tracks);
+          if (chosen?.baseUrl) {
+            segments = await fetchCaptionTrackSegments(chosen.baseUrl);
+          }
+        }
+      }
+    } catch (err) {
+      console.warn(`[VideoTranscript] Watch page fallback failed for ${videoId}:`, err?.message || err);
+    }
+  }
+  if (segments.length > 0) {
+    videoTranscriptCache.set(videoId, { segments, fetchedAt: Date.now() });
+  }
+  return segments;
+}
+function buildCompactTimestampedTranscript(segments, maxChars = 16e3) {
+  if (segments.length === 0) return { formatted: "", minSec: 0, maxSec: 0 };
+  const blocks = [];
+  let currentStart = segments[0].startSec;
+  let currentParts = [];
+  for (const seg of segments) {
+    if (seg.startSec - currentStart >= 20 && currentParts.length > 0) {
+      blocks.push({ startSec: currentStart, text: currentParts.join(" ") });
+      currentStart = seg.startSec;
+      currentParts = [seg.text];
+    } else {
+      currentParts.push(seg.text);
+    }
+  }
+  if (currentParts.length > 0) {
+    blocks.push({ startSec: currentStart, text: currentParts.join(" ") });
+  }
+  const lines = blocks.map((b) => `[${formatSecToTimestamp(b.startSec)} | ${b.startSec}s] ${b.text}`);
+  let formatted = lines.join("\n");
+  if (formatted.length > maxChars) {
+    const stride = Math.ceil(formatted.length / maxChars);
+    formatted = lines.filter((_, idx) => idx % stride === 0 || idx === lines.length - 1).join("\n").slice(0, maxChars);
+  }
+  const minSec = segments[0].startSec;
+  const last = segments[segments.length - 1];
+  const maxSec = last.startSec + last.durSec;
+  return { formatted, minSec, maxSec };
+}
 app.post("/api/sabbath/video-quiz", async (req, res) => {
+  const {
+    channel,
+    channelName,
+    lessonTitle,
+    quarterlyTitle,
+    dayTopic,
+    memoryVerse,
+    videoId: rawVideoId,
+    videoUrl,
+    startSeconds,
+    endSeconds,
+    forceRefresh
+  } = req.body;
+  const targetChannel = channel || "featured";
+  const channelDisplay = channelName || "Sabbath School Lesson Telecast";
+  const lessonName = lessonTitle || "Sabbath School Study";
+  const topic = dayTopic || lessonName;
+  const videoId = extractYouTubeVideoId(rawVideoId) || extractYouTubeVideoId(videoUrl);
+  if (!videoId) {
+    return res.json({
+      questions: [],
+      source: "no-video-id",
+      transcriptGrounded: false,
+      transcriptUnavailable: true
+    });
+  }
+  const sliceStart = typeof startSeconds === "number" && startSeconds > 0 ? Math.floor(startSeconds) : 0;
+  const sliceEnd = typeof endSeconds === "number" && endSeconds > sliceStart ? Math.floor(endSeconds) : null;
+  const cacheKey = `${videoId}:${sliceStart}:${sliceEnd ?? "end"}`;
+  if (!forceRefresh) {
+    const cachedQuiz = videoQuizCache.get(cacheKey);
+    if (cachedQuiz && Date.now() - cachedQuiz.fetchedAt < VIDEO_TRANSCRIPT_CACHE_TTL_MS) {
+      return res.json({
+        questions: cachedQuiz.questions,
+        source: "transcript-ai-cache",
+        transcriptGrounded: true,
+        videoId
+      });
+    }
+  }
+  const allSegments = await fetchYouTubeTranscriptSegments(videoId);
+  const slicedSegments = allSegments.filter((seg) => {
+    if (seg.startSec < sliceStart) return false;
+    if (sliceEnd !== null && seg.startSec >= sliceEnd) return false;
+    return true;
+  });
+  if (slicedSegments.length < 4) {
+    console.warn(`[VideoQuiz] Transcript unavailable for videoId=${videoId} (segments=${slicedSegments.length}). Skipping off-topic fallback.`);
+    return res.json({
+      questions: [],
+      source: "transcript-unavailable",
+      transcriptGrounded: false,
+      transcriptUnavailable: true,
+      videoId
+    });
+  }
+  const { formatted: transcriptText, minSec, maxSec } = buildCompactTimestampedTranscript(slicedSegments);
+  const durationSec = Math.max(60, maxSec - minSec);
+  const questionCount = durationSec < 240 ? 2 : durationSec < 480 ? 3 : 4;
+  const aiClient = getGeminiClient();
+  if (!aiClient) {
+    return res.json({
+      questions: [],
+      source: "ai-unavailable",
+      transcriptGrounded: false,
+      transcriptUnavailable: true,
+      videoId
+    });
+  }
+  try {
+    const prompt = `You are the Seventh-day Adventist Scripture active recall engine for the Sabbath School Video Player.
+The viewer is watching: "${channelDisplay}" (Lesson: "${lessonName}", Quarterly: "${quarterlyTitle || "Sabbath School"}", Topic: "${topic}", Memory Verse: "${memoryVerse || ""}").
+YouTube Video ID: ${videoId}
+Spoken Transcript Range: ${formatSecToTimestamp(minSec)} (${minSec}s) to ${formatSecToTimestamp(maxSec)} (${maxSec}s).
+
+ACTUAL SPOKEN TRANSCRIPT OF THIS VIDEO (with exact timestamps):
+"""
+${transcriptText}
+"""
+
+IRONCLAD GROUNDING & CHRONOLOGICAL RULES:
+1. EVERY SINGLE QUESTION, ANSWER OPTION, AND EXPLANATION MUST BE 100% DERIVED FROM WHAT WAS ACTUALLY SPOKEN IN THE TRANSCRIPT ABOVE. Never invent generic lesson questions or ask about verses/topics the speaker did NOT discuss!
+2. STRICT "ALREADY HEARD" CHRONOLOGY:
+   - Choose exactly ${questionCount} natural pause breakpoints spread across the spoken content (skipping intro music/greetings in the first ~60 seconds, and placing the final breakpoint at least 15 seconds before ${maxSec}s).
+   - For each breakpoint at timestampSeconds T, the question MUST ONLY ask about a point, illustration, quote, or Scripture that the speaker ALREADY SPOKE BEFORE timestamp T (between the previous breakpoint and T).
+   - NEVER ask about anything spoken AFTER timestamp T!
+3. VERBATIM ANCHOR: Include "spokenExcerpt" \u2014 a brief, accurate 8\u201318 word verbatim quote from the transcript just BEFORE timestamp T that proves the viewer already heard the answer.
+4. Provide 4 multiple-choice options (A, B, C, D) with exactly ONE correct answer matching what the speaker taught in that segment, and 3 plausible distractors.
+5. Keep timestamps strictly ascending and inside [${minSec + 45}, ${Math.max(minSec + 60, maxSec - 15)}].
+
+Respond with ONLY valid raw JSON matching this exact schema (no markdown backticks):
+{
+  "questions": [
+    {
+      "id": "${videoId}-cp-1",
+      "checkpointIndex": 1,
+      "timestampSeconds": ${Math.min(maxSec - 15, minSec + Math.round(durationSec * 0.25))},
+      "timestampLabel": "${formatSecToTimestamp(Math.min(maxSec - 15, minSec + Math.round(durationSec * 0.25)))}",
+      "segmentWindow": "${formatSecToTimestamp(minSec)}\u2013${formatSecToTimestamp(Math.min(maxSec - 15, minSec + Math.round(durationSec * 0.25)))}",
+      "segmentTopic": "Concise topic actually discussed before this timestamp",
+      "spokenExcerpt": "Short verbatim phrase from the speaker before this timestamp",
+      "contextSummary": "1-sentence summary of what the speaker just explained before this pause.",
+      "title": "Checkpoint Title",
+      "question": "Specific question strictly about what the speaker just taught before this timestamp?",
+      "options": [
+        { "id": "A", "text": "Option A" },
+        { "id": "B", "text": "Option B" },
+        { "id": "C", "text": "Option C" },
+        { "id": "D", "text": "Option D" }
+      ],
+      "correctAnswer": "B",
+      "explanation": "Explanation connecting what the speaker just said to Scripture.",
+      "scriptureRef": "Scripture actually referenced by the speaker (or lesson verse if none named)",
+      "channel": "${targetChannel}",
+      "channelName": "${channelDisplay}"
+    }
+  ]
+}`;
+    const response = await generateContentWithFallback(aiClient, {
+      model: "gemini-3.8-flash",
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+        maxOutputTokens: 2800,
+        thinkingConfig: { thinkingLevel: import_genai.ThinkingLevel.LOW },
+        systemInstruction: "You are a strict transcript-grounded Seventh-day Adventist Sabbath School quiz engine. You ONLY formulate questions about what the speaker actually said BEFORE each breakpoint timestamp in the provided transcript. Output ONLY valid raw JSON."
+      },
+      timeoutMs: 25e3
+    });
+    const rawText = response.text || "";
+    let parsed = safeParseAnyJSON(rawText);
+    if (Array.isArray(parsed)) {
+      parsed = { questions: parsed };
+    }
+    if (parsed && Array.isArray(parsed.questions) && parsed.questions.length > 0) {
+      const normalized = parsed.questions.filter((q) => q && typeof q.question === "string" && Array.isArray(q.options) && q.options.length >= 4).map((q, idx) => {
+        const rawTs = Number(q.timestampSeconds);
+        const fallbackTs = minSec + Math.round(durationSec * (idx + 1) / (parsed.questions.length + 1));
+        const clampedTs = Number.isFinite(rawTs) ? Math.max(minSec + 30, Math.min(Math.max(minSec + 45, maxSec - 10), Math.round(rawTs))) : fallbackTs;
+        return {
+          ...q,
+          id: `${videoId}-cp-${idx + 1}`,
+          checkpointIndex: idx + 1,
+          timestampSeconds: clampedTs,
+          timestampLabel: formatSecToTimestamp(clampedTs),
+          channel: targetChannel,
+          channelName: channelDisplay,
+          transcriptGrounded: true
+        };
+      }).sort((a, b) => a.timestampSeconds - b.timestampSeconds).map((q, idx) => ({ ...q, checkpointIndex: idx + 1, id: `${videoId}-cp-${idx + 1}` }));
+      if (normalized.length > 0) {
+        videoQuizCache.set(cacheKey, { questions: normalized, fetchedAt: Date.now() });
+        return res.json({
+          questions: normalized,
+          source: "transcript-ai",
+          transcriptGrounded: true,
+          transcriptSegmentCount: slicedSegments.length,
+          videoId
+        });
+      }
+    }
+    console.warn(`[VideoQuiz] Model returned invalid JSON for videoId=${videoId}.`);
+    return res.json({
+      questions: [],
+      source: "transcript-parse-failed",
+      transcriptGrounded: false,
+      transcriptUnavailable: true,
+      videoId
+    });
+  } catch (err) {
+    console.warn(`[VideoQuiz] Transcript quiz generation failed for videoId=${videoId}:`, err?.message || err);
+    return res.json({
+      questions: [],
+      source: "transcript-error",
+      transcriptGrounded: false,
+      transcriptUnavailable: true,
+      videoId
+    });
+  }
+});
+app.post("/api/sabbath/video-quiz-legacy-disabled", async (req, res) => {
   const { channel, channelName, lessonTitle, quarterlyTitle, dayTopic, memoryVerse, content } = req.body;
   const targetChannel = channel || "featured";
   const channelDisplay = channelName || "Sabbath School Lesson Telecast";
@@ -12591,6 +14091,212 @@ app.post("/api/notebook/delete-highlight", (req, res) => {
   }
   res.json({ ok: true });
 });
+var strongsStore = null;
+var strongsLoadAttempted = false;
+function foldStrongsText(s) {
+  return String(s || "").normalize("NFD").replace(/[\u0300-\u036f\u0591-\u05C7]/g, "").toLowerCase().replace(/ς/g, "\u03C3").replace(/[^\p{L}\p{N}]/gu, "").trim();
+}
+function loadStrongsStore() {
+  if (strongsStore || strongsLoadAttempted) return strongsStore;
+  strongsLoadAttempted = true;
+  const base = typeof __dirname !== "undefined" ? __dirname : process.cwd();
+  const candidatePaths = [
+    import_path2.default.join(process.cwd(), "src", "data", "strongs.json.gz"),
+    import_path2.default.resolve(base, "..", "src", "data", "strongs.json.gz"),
+    import_path2.default.resolve(base, "src", "data", "strongs.json.gz")
+  ];
+  const STOP = /* @__PURE__ */ new Set(["the", "and", "for", "self", "one", "that", "with", "from", "ing", "her", "him", "his", "its", "all", "any", "not", "are", "was", "who", "phrase"]);
+  for (const p of candidatePaths) {
+    try {
+      if (!import_fs2.default.existsSync(p)) continue;
+      const raw = JSON.parse(import_zlib.default.gunzipSync(import_fs2.default.readFileSync(p)).toString("utf8"));
+      const store = { g: raw.g || {}, h: raw.h || {}, byLemma: /* @__PURE__ */ new Map(), byTranslit: /* @__PURE__ */ new Map(), byEnglish: /* @__PURE__ */ new Map() };
+      const add = (map, k, v) => {
+        if (!k) return;
+        const arr = map.get(k);
+        if (arr) arr.push(v);
+        else map.set(k, [v]);
+      };
+      for (const [lang, table] of [["G", store.g], ["H", store.h]]) {
+        for (const [num, row] of Object.entries(table)) {
+          const key = `${lang}${num}`;
+          add(store.byLemma, foldStrongsText(row[0]), key);
+          add(store.byTranslit, foldStrongsText(row[1]), key);
+          const words = (row[5] || "").toLowerCase().match(/[a-z]{3,}/g) || [];
+          const seen = /* @__PURE__ */ new Set();
+          words.forEach((w, pos) => {
+            if (STOP.has(w) || seen.has(w)) return;
+            seen.add(w);
+            const arr = store.byEnglish.get(w) || [];
+            arr.push({ key, pos, n: words.length });
+            store.byEnglish.set(w, arr);
+          });
+        }
+      }
+      strongsStore = store;
+      console.log(`[Strong's Lexicon] Loaded ${Object.keys(store.g).length} Greek + ${Object.keys(store.h).length} Hebrew entries from ${p}`);
+      return store;
+    } catch (err) {
+      console.warn("[Strong's Lexicon] Failed to load from", p, err);
+    }
+  }
+  return null;
+}
+function normalizeHebrewLemma(raw) {
+  if (!raw) return "";
+  return raw.replace(/\u034F/g, "").replace(/\u05C7/g, "\u05B8").replace(/\u05BA/g, "\u05B9").replace(/\u05BD/g, "").normalize("NFC").trim();
+}
+function normalizeReadableTranslit(raw, isGreek) {
+  if (!raw) return "";
+  if (isGreek) return raw.normalize("NFC").trim();
+  return raw.replace(/\u1D49/g, "e").replace(/\u02E2/g, "s").replace(/\u00E7/g, "s").replace(/\u00C7/g, "S").replace(/[\u02BB\u02BC]/g, "'").replace(/\u1E6D/g, "t").replace(/\u1E6C/g, "T").normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC").trim();
+}
+function buildStrongsPayload(key, rawWord, reference) {
+  const store = loadStrongsStore();
+  if (!store) return null;
+  const lang = key[0] === "G" ? "G" : "H";
+  const row = (lang === "G" ? store.g : store.h)[key.slice(1)];
+  if (!row) return null;
+  const [rawLemma, rawTranslit, pron, def, deriv, kjv] = row;
+  const isGk = lang === "G";
+  const isAramaic = !isGk && /\b(aramaic|chaldee)\b/i.test(String(deriv || ""));
+  const langName = isGk ? "Greek" : isAramaic ? "Aramaic" : "Hebrew";
+  const langFull = isGk ? "Koine Greek" : isAramaic ? "Biblical Aramaic (Hebrew Lexicon)" : "Biblical Hebrew";
+  const lemma = isGk ? String(rawLemma || "").normalize("NFC").trim() : normalizeHebrewLemma(String(rawLemma || ""));
+  const translit = normalizeReadableTranslit(String(rawTranslit || ""), isGk);
+  const definition = def ? def.replace(/^[\s,;:]+/, "") : "No definition recorded.";
+  const cleanDef = definition.charAt(0).toUpperCase() + definition.slice(1) + (definition.endsWith(".") ? "" : ".");
+  const cleanDeriv = deriv ? deriv.replace(/[;,\s]+$/, "") : "";
+  const cleanKjv = kjv ? kjv.replace(/[.\s]+$/, "") : "";
+  const refNote = reference ? ` in the context of ${reference}` : "";
+  const exegeticalInsight = [
+    `In ${langFull}, **${translit}** (${lemma}, Strong's ${key}) carries the lexical weight of \u201C${cleanDef.replace(/\.$/, "")}\u201D${refNote}.`,
+    cleanDeriv ? `Root/derivation: ${cleanDeriv}.` : "",
+    cleanKjv ? `Across the King James Version, this root is rendered as: ${cleanKjv}.` : "",
+    `Following historic Seventh-day Adventist *Sola Scriptura* exegesis (Isaiah 28:10; 2 Timothy 2:15), compare how this exact root functions across parallel passages to let Scripture interpret Scripture.`
+  ].filter(Boolean).join(" ");
+  return {
+    word: rawWord,
+    language: langName,
+    strongs: key,
+    lemma,
+    transliteration: translit,
+    morphology: `${langFull} lexical entry \u2014 Strong's ${key}`,
+    pronunciation: pron || translit,
+    dictionaryDefinition: cleanDef,
+    usageNote: exegeticalInsight,
+    versesCount: 0,
+    occurrences: [],
+    sdaDictionaryEntries: [{ entry: cleanDef, source: `Strong's ${isGk ? "Greek" : isAramaic ? "Aramaic / Hebrew" : "Hebrew"} Dictionary (${key})` }]
+  };
+}
+function getEnglishStemCandidates(raw) {
+  const base = raw.toLowerCase().replace(/[^a-z]/g, "");
+  if (!base) return [];
+  const out = /* @__PURE__ */ new Set([base]);
+  const add = (s) => {
+    if (s.length >= 3) out.add(s);
+  };
+  if (base.endsWith("ieth") && base.length > 5) add(base.slice(0, -4) + "y");
+  if (base.endsWith("iest") && base.length > 5) add(base.slice(0, -4) + "y");
+  if (base.endsWith("eth") && base.length > 4) {
+    add(base.slice(0, -3));
+    add(base.slice(0, -3) + "e");
+  }
+  if (base.endsWith("est") && base.length > 4) {
+    add(base.slice(0, -3));
+    add(base.slice(0, -3) + "e");
+  }
+  if (base.endsWith("ies") && base.length > 4) add(base.slice(0, -3) + "y");
+  if (base.endsWith("ied") && base.length > 4) add(base.slice(0, -3) + "y");
+  if (base.endsWith("ing") && base.length > 5) {
+    const stem = base.slice(0, -3);
+    add(stem);
+    add(stem + "e");
+    if (stem.length > 3 && stem[stem.length - 1] === stem[stem.length - 2]) add(stem.slice(0, -1));
+  }
+  if (base.endsWith("ed") && base.length > 4) {
+    const stem = base.slice(0, -2);
+    add(stem);
+    add(stem + "e");
+    if (stem.length > 3 && stem[stem.length - 1] === stem[stem.length - 2]) add(stem.slice(0, -1));
+  }
+  if (base.endsWith("es") && base.length > 4) {
+    add(base.slice(0, -2));
+    add(base.slice(0, -1));
+  }
+  if (base.endsWith("s") && !base.endsWith("ss") && base.length > 3) add(base.slice(0, -1));
+  if (base.endsWith("ly") && base.length > 5) add(base.slice(0, -2));
+  if (base.endsWith("en") && base.length > 5) {
+    const stem = base.slice(0, -2);
+    add(stem);
+    add(stem + "e");
+    if (stem.length > 3 && stem[stem.length - 1] === stem[stem.length - 2]) {
+      add(stem.slice(0, -1));
+      add(stem.slice(0, -1) + "e");
+    }
+  }
+  return Array.from(out);
+}
+function lookupStrongsEntry(rawWord, preferLang, reference) {
+  const store = loadStrongsStore();
+  if (!store) return null;
+  const q = String(rawWord || "").trim();
+  if (!q) return null;
+  const prefer = preferLang === "Greek" ? "G" : "H";
+  const numMatch = /^([gh])?\s*0*(\d{1,4})$/i.exec(q);
+  if (numMatch) {
+    const lang = (numMatch[1] || prefer).toUpperCase();
+    const key = `${lang}${numMatch[2]}`;
+    const payload = buildStrongsPayload(key, rawWord, reference);
+    if (payload) return { primary: payload, alternatives: [] };
+  }
+  const folded = foldStrongsText(q);
+  if (!folded) return null;
+  const pickPreferred = (keys) => keys && keys.length ? keys.find((k) => k[0] === prefer) || keys[0] : null;
+  const exact = pickPreferred(store.byLemma.get(folded)) || pickPreferred(store.byTranslit.get(folded));
+  if (exact) {
+    const primary = buildStrongsPayload(exact, rawWord, reference);
+    if (primary) return { primary, alternatives: [] };
+  }
+  const candidates = getEnglishStemCandidates(q);
+  const collected = [];
+  const seenKeys = /* @__PURE__ */ new Set();
+  candidates.forEach((cand, stemRank) => {
+    const hits = store.byEnglish.get(cand);
+    if (!hits) return;
+    for (const h of hits) {
+      if (seenKeys.has(h.key)) continue;
+      seenKeys.add(h.key);
+      collected.push({ ...h, stemRank });
+    }
+  });
+  if (collected.length) {
+    const ranked = collected.sort((a, b) => {
+      const langA = a.key[0] === prefer ? 0 : 1;
+      const langB = b.key[0] === prefer ? 0 : 1;
+      return langA - langB || a.stemRank - b.stemRank || a.pos - b.pos || a.n - b.n || Number(a.key.slice(1)) - Number(b.key.slice(1));
+    });
+    const primary = buildStrongsPayload(ranked[0].key, rawWord, reference);
+    if (primary) {
+      const alternatives = ranked.slice(1, 6).map((h) => buildStrongsPayload(h.key, rawWord, reference)).filter(Boolean).map((p) => ({
+        strongs: p.strongs,
+        lemma: p.lemma,
+        transliteration: p.transliteration,
+        pronunciation: p.pronunciation,
+        definition: p.dictionaryDefinition
+      }));
+      return { primary, alternatives };
+    }
+  }
+  return null;
+}
+setImmediate(() => {
+  try {
+    loadStrongsStore();
+  } catch {
+  }
+});
 app.post("/api/study/word-study", async (req, res) => {
   const { word, reference, verseNumber } = req.body;
   if (!word) {
@@ -13040,36 +14746,106 @@ app.post("/api/study/word-study", async (req, res) => {
   registerWord(["word", "g3056", "\u03BB\u03CC\u03B3\u03BF\u03C2", "logos"], wordData);
   registerWord(["love", "g26", "\u1F00\u03B3\u03AC\u03C0\u03B7", "agape"], loveData);
   registerWord(["truth", "g225", "\u1F00\u03BB\u03AE\u03B8\u03B5\u03B9\u03B1", "aletheia"], truthData);
+  const EXTENDED_LEXICON = [
+    [["grace", "charis", "g5485", "\u03C7\u03AC\u03C1\u03B9\u03C2"], "G5485", "\u03C7\u03AC\u03C1\u03B9\u03C2", "charis", "khar'-ece", "Grace, favor, unmerited kindness; God's free gift of goodness toward the undeserving."],
+    [["mercy", "eleos", "g1656", "\u1F14\u03BB\u03B5\u03BF\u03C2"], "G1656", "\u1F14\u03BB\u03B5\u03BF\u03C2", "eleos", "el'-eh-os", "Mercy, compassion, kindness shown toward the miserable and needy."],
+    [["salvation", "soteria", "g4991", "\u03C3\u03C9\u03C4\u03B7\u03C1\u03AF\u03B1"], "G4991", "\u03C3\u03C9\u03C4\u03B7\u03C1\u03AF\u03B1", "soteria", "so-tay-ree'-ah", "Deliverance, rescue, preservation; salvation from sin and its consequences."],
+    [["redemption", "redeem", "apolutrosis", "g629", "\u1F00\u03C0\u03BF\u03BB\u03CD\u03C4\u03C1\u03C9\u03C3\u03B9\u03C2"], "G629", "\u1F00\u03C0\u03BF\u03BB\u03CD\u03C4\u03C1\u03C9\u03C3\u03B9\u03C2", "apolutrosis", "ap-ol-oo'-tro-sis", "A releasing effected by payment of ransom; redemption, deliverance."],
+    [["righteousness", "dikaiosune", "g1343", "\u03B4\u03B9\u03BA\u03B1\u03B9\u03BF\u03C3\u03CD\u03BD\u03B7"], "G1343", "\u03B4\u03B9\u03BA\u03B1\u03B9\u03BF\u03C3\u03CD\u03BD\u03B7", "dikaiosune", "dik-ah-yos-oo'-nay", "Righteousness, the state of being right with God; justice and uprightness."],
+    [["sin", "hamartia", "g266", "\u1F01\u03BC\u03B1\u03C1\u03C4\u03AF\u03B1"], "G266", "\u1F01\u03BC\u03B1\u03C1\u03C4\u03AF\u03B1", "hamartia", "ham-ar-tee'-ah", "Sin; literally 'missing the mark'; an offense against God's law."],
+    [["law", "nomos", "g3551", "\u03BD\u03CC\u03BC\u03BF\u03C2"], "G3551", "\u03BD\u03CC\u03BC\u03BF\u03C2", "nomos", "nom'-os", "Law, anything established or received by usage; the law of God, especially the Torah."],
+    [["spirit", "pneuma", "g4151", "\u03C0\u03BD\u03B5\u1FE6\u03BC\u03B1"], "G4151", "\u03C0\u03BD\u03B5\u1FE6\u03BC\u03B1", "pneuma", "pnyoo'-mah", "Spirit, breath, wind; the Holy Spirit and the human spirit."],
+    [["peace", "eirene", "g1515", "\u03B5\u1F30\u03C1\u03AE\u03BD\u03B7"], "G1515", "\u03B5\u1F30\u03C1\u03AE\u03BD\u03B7", "eirene", "i-rah'-nay", "Peace, harmony, wholeness; the tranquility found in right relationship with God."],
+    [["repent", "repentance", "metanoeo", "g3340", "\u03BC\u03B5\u03C4\u03B1\u03BD\u03BF\u03AD\u03C9"], "G3340", "\u03BC\u03B5\u03C4\u03B1\u03BD\u03BF\u03AD\u03C9", "metanoeo", "met-an-o-eh'-o", "To change one's mind and purpose; to repent and turn from sin to God."],
+    [["hope", "elpis", "g1680", "\u1F10\u03BB\u03C0\u03AF\u03C2"], "G1680", "\u1F10\u03BB\u03C0\u03AF\u03C2", "elpis", "el-pece'", "Expectation of good, confident hope; especially the blessed hope of Christ's return."],
+    [["baptism", "baptisma", "g908", "\u03B2\u03AC\u03C0\u03C4\u03B9\u03C3\u03BC\u03B1"], "G908", "\u03B2\u03AC\u03C0\u03C4\u03B9\u03C3\u03BC\u03B1", "baptisma", "bap'-tis-mah", "Immersion, baptism; the rite symbolizing death to sin and new life in Christ."],
+    [["resurrection", "anastasis", "g386", "\u1F00\u03BD\u03AC\u03C3\u03C4\u03B1\u03C3\u03B9\u03C2"], "G386", "\u1F00\u03BD\u03AC\u03C3\u03C4\u03B1\u03C3\u03B9\u03C2", "anastasis", "an-as'-tas-is", "A standing up again; rising from the dead, resurrection."],
+    [["sabbath", "sabbaton", "g4521", "\u03C3\u03AC\u03B2\u03B2\u03B1\u03C4\u03BF\u03BD"], "G4521", "\u03C3\u03AC\u03B2\u03B2\u03B1\u03C4\u03BF\u03BD", "sabbaton", "sab'-bat-on", "The Sabbath; the seventh day of the week set apart as a day of rest and worship."],
+    [["lord", "kurios", "kyrios", "g2962", "\u03BA\u03CD\u03C1\u03B9\u03BF\u03C2"], "G2962", "\u03BA\u03CD\u03C1\u03B9\u03BF\u03C2", "kurios", "koo'-ree-os", "Lord, master, one with authority; title of Christ and of God."],
+    [["god", "theos", "g2316", "\u03B8\u03B5\u03CC\u03C2"], "G2316", "\u03B8\u03B5\u03CC\u03C2", "theos", "theh'-os", "God, a deity; the Supreme Being, Creator of all things."],
+    [["christ", "christos", "g5547", "\u03A7\u03C1\u03B9\u03C3\u03C4\u03CC\u03C2"], "G5547", "\u03A7\u03C1\u03B9\u03C3\u03C4\u03CC\u03C2", "christos", "khris-tos'", "Anointed One; the Greek equivalent of Messiah."],
+    [["life", "zoe", "g2222", "\u03B6\u03C9\u03AE"], "G2222", "\u03B6\u03C9\u03AE", "zoe", "dzo-ay'", "Life, both physical and spiritual; the eternal life given in Christ."],
+    [["death", "thanatos", "g2288", "\u03B8\u03AC\u03BD\u03B1\u03C4\u03BF\u03C2"], "G2288", "\u03B8\u03AC\u03BD\u03B1\u03C4\u03BF\u03C2", "thanatos", "than'-at-os", "Death, the separation of life; the penalty for sin."],
+    [["heaven", "ouranos", "g3772", "\u03BF\u1F50\u03C1\u03B1\u03BD\u03CC\u03C2"], "G3772", "\u03BF\u1F50\u03C1\u03B1\u03BD\u03CC\u03C2", "ouranos", "oo-ran-os'", "Heaven, the sky; the dwelling place of God."],
+    [["kingdom", "basileia", "g932", "\u03B2\u03B1\u03C3\u03B9\u03BB\u03B5\u03AF\u03B1"], "G932", "\u03B2\u03B1\u03C3\u03B9\u03BB\u03B5\u03AF\u03B1", "basileia", "bas-il-i'-ah", "Kingdom, royal power and dominion; the reign of God."],
+    [["covenant", "testament", "diatheke", "g1242", "\u03B4\u03B9\u03B1\u03B8\u03AE\u03BA\u03B7"], "G1242", "\u03B4\u03B9\u03B1\u03B8\u03AE\u03BA\u03B7", "diatheke", "dee-ath-ay'-kay", "Covenant, a solemn arrangement established by God with His people."],
+    [["scripture", "scriptures", "graphe", "g1124", "\u03B3\u03C1\u03B1\u03C6\u03AE"], "G1124", "\u03B3\u03C1\u03B1\u03C6\u03AE", "graphe", "graf-ay'", "A writing; Scripture, the sacred writings."],
+    [["inspiration", "inspired", "theopneustos", "g2315", "\u03B8\u03B5\u03CC\u03C0\u03BD\u03B5\u03C5\u03C3\u03C4\u03BF\u03C2"], "G2315", "\u03B8\u03B5\u03CC\u03C0\u03BD\u03B5\u03C5\u03C3\u03C4\u03BF\u03C2", "theopneustos", "theh-op'-nyoo-stos", "God-breathed; divinely inspired (2 Timothy 3:16)."],
+    [["dividing", "orthotomeo", "g3718", "\u1F40\u03C1\u03B8\u03BF\u03C4\u03BF\u03BC\u03AD\u03C9"], "G3718", "\u1F40\u03C1\u03B8\u03BF\u03C4\u03BF\u03BC\u03AD\u03C9", "orthotomeo", "or-thot-om-eh'-o", "To cut straight; to handle correctly (2 Timothy 2:15, 'rightly dividing')."],
+    [["shabbat", "shabbath", "h7676", "\u05E9\u05B7\u05C1\u05D1\u05B8\u05BC\u05EA"], "H7676", "\u05E9\u05B7\u05C1\u05D1\u05B8\u05BC\u05EA", "shabbath", "shab-bawth'", "Sabbath; a day of ceasing and rest, the seventh day."],
+    [["elohim", "h430", "\u05D0\u05B1\u05DC\u05B9\u05D4\u05B4\u05D9\u05DD"], "H430", "\u05D0\u05B1\u05DC\u05B9\u05D4\u05B4\u05D9\u05DD", "elohim", "el-o-heem'", "God, gods; the plural of majesty used of the one true God."],
+    [["yhwh", "jehovah", "yahweh", "h3068", "\u05D9\u05B0\u05D4\u05D5\u05B8\u05D4"], "H3068", "\u05D9\u05B0\u05D4\u05D5\u05B8\u05D4", "YHWH (Yahweh)", "yeh-ho-vaw'", "The LORD; the personal covenant name of God."],
+    [["berith", "h1285", "\u05D1\u05B0\u05BC\u05E8\u05B4\u05D9\u05EA"], "H1285", "\u05D1\u05B0\u05BC\u05E8\u05B4\u05D9\u05EA", "berith", "ber-eeth'", "Covenant, pledge, alliance established by God with His people."],
+    [["shalom", "h7965", "\u05E9\u05B8\u05C1\u05DC\u05D5\u05B9\u05DD"], "H7965", "\u05E9\u05B8\u05C1\u05DC\u05D5\u05B9\u05DD", "shalom", "shaw-lome'", "Peace, completeness, welfare, wholeness."],
+    [["chesed", "hesed", "lovingkindness", "h2617", "\u05D7\u05B6\u05E1\u05B6\u05D3"], "H2617", "\u05D7\u05B6\u05E1\u05B6\u05D3", "chesed", "kheh'-sed", "Lovingkindness, steadfast covenant love and mercy."],
+    [["qadosh", "holy", "h6918", "\u05E7\u05B8\u05D3\u05D5\u05B9\u05E9\u05C1"], "H6918", "\u05E7\u05B8\u05D3\u05D5\u05B9\u05E9\u05C1", "qadosh", "kaw-doshe'", "Holy, set apart, sacred."],
+    [["yeshuah", "h3444", "\u05D9\u05B0\u05E9\u05C1\u05D5\u05BC\u05E2\u05B8\u05D4"], "H3444", "\u05D9\u05B0\u05E9\u05C1\u05D5\u05BC\u05E2\u05B8\u05D4", "yeshuah", "yesh-oo'-aw", "Salvation, deliverance, victory."],
+    [["torah", "h8451", "\u05EA\u05BC\u05D5\u05B9\u05E8\u05B8\u05D4"], "H8451", "\u05EA\u05BC\u05D5\u05B9\u05E8\u05B8\u05D4", "torah", "to-raw'", "Law, instruction, direction; the Law of God."],
+    [["create", "bara", "h1254", "\u05D1\u05B8\u05BC\u05E8\u05B8\u05D0"], "H1254", "\u05D1\u05B8\u05BC\u05E8\u05B8\u05D0", "bara", "baw-raw'", "To create, shape; used only of God's creative activity."],
+    [["atonement", "kaphar", "h3722", "\u05DB\u05B8\u05BC\u05E4\u05B7\u05E8"], "H3722", "\u05DB\u05B8\u05BC\u05E4\u05B7\u05E8", "kaphar", "kaw-far'", "To cover, atone, make reconciliation."],
+    [["messiah", "mashiach", "h4899", "\u05DE\u05B8\u05E9\u05B4\u05C1\u05D9\u05D7\u05B7"], "H4899", "\u05DE\u05B8\u05E9\u05B4\u05C1\u05D9\u05D7\u05B7", "mashiach", "maw-shee'-akh", "Anointed One; Messiah."],
+    [["heart", "leb", "h3820", "\u05DC\u05B5\u05D1"], "H3820", "\u05DC\u05B5\u05D1", "leb", "labe", "Heart, inner man, mind, will."],
+    [["emet", "h571", "\u05D0\u05B1\u05DE\u05B6\u05EA"], "H571", "\u05D0\u05B1\u05DE\u05B6\u05EA", "emet", "eh'-meth", "Truth, faithfulness, reliability."],
+    [["ruach", "h7307", "\u05E8\u05D5\u05BC\u05D7\u05B7"], "H7307", "\u05E8\u05D5\u05BC\u05D7\u05B7", "ruach", "roo'-akh", "Spirit, breath, wind."],
+    [["dabar", "h1697", "\u05D3\u05B8\u05BC\u05D1\u05B8\u05E8"], "H1697", "\u05D3\u05B8\u05BC\u05D1\u05B8\u05E8", "dabar", "daw-vawr'", "Word, matter, thing; the spoken word of God."],
+    [["tsaddiq", "righteous", "h6662", "\u05E6\u05B7\u05D3\u05B4\u05BC\u05D9\u05E7"], "H6662", "\u05E6\u05B7\u05D3\u05B4\u05BC\u05D9\u05E7", "tsaddiq", "tsad-deek'", "Just, righteous, lawful."]
+  ];
+  for (const [keys, strongs, lemma, translit, pron, def] of EXTENDED_LEXICON) {
+    const isGk = strongs.startsWith("G");
+    const entryData = {
+      strongs,
+      lemma,
+      transliteration: translit,
+      morphology: isGk ? "Koine Greek lexical form (Strong's " + strongs + ")" : "Biblical Hebrew lexical form (Strong's " + strongs + ")",
+      pronunciation: pron,
+      dictionaryDefinition: def,
+      usageNote: `Strong's ${strongs} (${lemma}, ${translit}): ${def}`,
+      versesCount: 0,
+      occurrences: [],
+      sdaDictionaryEntries: [{ entry: def, source: "Strong's Concordance" }]
+    };
+    for (const k of keys) {
+      const ck = k.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "").trim();
+      if (ck && !WORD_REGISTRY[ck]) WORD_REGISTRY[ck] = entryData;
+    }
+  }
+  const hasGreekScript = /[\u0370-\u03FF\u1F00-\u1FFF]/.test(rawWord);
+  const hasHebrewScript = /[\u0590-\u05FF]/.test(rawWord);
+  const strongsPrefix = /^\s*([gh])\d{1,4}\s*$/i.exec(rawWord)?.[1]?.toLowerCase();
+  const explicitLang = hasGreekScript || strongsPrefix === "g" || hasHebrewScript || strongsPrefix === "h";
+  const detectedLang = hasGreekScript || strongsPrefix === "g" ? "Greek" : hasHebrewScript || strongsPrefix === "h" ? "Hebrew" : isNewTestamentReference(reference) ? "Greek" : "Hebrew";
   const matched = WORD_REGISTRY[cleanQuery];
   if (matched) {
-    return res.json({ word: rawWord, ...matched });
+    const matchedIsGreek = String(matched.strongs || "").toUpperCase().startsWith("G");
+    const matchedIsHebrew = String(matched.strongs || "").toUpperCase().startsWith("H");
+    const langMatches = explicitLang || detectedLang === "Greek" && matchedIsGreek || detectedLang === "Hebrew" && matchedIsHebrew;
+    if (langMatches) {
+      return res.json({ word: rawWord, ...matched });
+    }
+  }
+  const offlineHit = lookupStrongsEntry(rawWord, detectedLang, reference);
+  if (offlineHit) {
+    return res.json({
+      ...offlineHit.primary,
+      ...offlineHit.alternatives.length > 0 ? { alternatives: offlineHit.alternatives } : {}
+    });
   }
   const aiClient = getGeminiClient();
   const runFallback = () => {
-    const isGreek = isNewTestamentReference(reference);
-    const generatedStrongs = `${isGreek ? "G" : "H"}${Math.floor(Math.random() * 3e3) + 500}`;
-    const generatedLemma = isGreek ? "\u03BB\u03CC\u03B3\u03BF\u03C2" : "\u05D3\u05B8\u05BC\u05D1\u05B8\u05E8";
-    const generatedTrans = isGreek ? "logos" : "dabar";
-    const generatedPoss = isGreek ? "Noun / Verb / Adjective (Greek)" : "Noun / Verb / Adjective (Hebrew)";
-    const dictDef = `Lexical definition for "${rawWord}": In ${isGreek ? "Greek" : "Hebrew"} biblical manuscripts, this term denotes ${rawWord}, reflecting its foundational linguistic and covenant significance in scripture.`;
-    const noteDef = `SDA Exegetical Commentary on "${rawWord}": In ${reference || "Scripture"}, "${rawWord}" plays a vital role in revealing divine truth. Seventh-day Adventist scholarship emphasizes understanding this term within its full biblical context to deepen personal faith and discipleship.`;
+    const langLabel = detectedLang;
     return res.json({
       word: rawWord,
-      strongs: generatedStrongs,
-      lemma: generatedLemma,
-      transliteration: generatedTrans,
-      morphology: `${generatedPoss}, parsed dynamically in current study reference context`,
-      pronunciation: isGreek ? "loh'-gos" : "dah-bar'",
-      dictionaryDefinition: dictDef,
-      usageNote: noteDef,
-      versesCount: 24,
-      occurrences: [`${reference || "Revelation 14:12"}`, isGreek ? "John 1:1" : "Psalm 119:105", isGreek ? "Revelation 14:12" : "Isaiah 40:8"],
-      sdaDictionaryEntries: [
-        {
-          entry: dictDef,
-          source: "SDA Bible Dictionary"
-        }
-      ]
+      unavailable: true,
+      strongs: "Pending",
+      lemma: rawWord,
+      transliteration: rawWord,
+      morphology: `${langLabel} lexical lookup temporarily unavailable`,
+      pronunciation: rawWord,
+      dictionaryDefinition: `The live ${langLabel} lexicon could not be reached for "${rawWord}" right now. Please tap Study again in a moment to retrieve its exact Strong's number, original-language root, and pronunciation.`,
+      usageNote: `No verified Strong's entry was returned for "${rawWord}", so no root or number is shown rather than displaying an incorrect one.`,
+      versesCount: 0,
+      occurrences: [],
+      sdaDictionaryEntries: []
     });
   };
   try {
@@ -13091,8 +14867,8 @@ app.post("/api/study/word-study", async (req, res) => {
       }
     };
     if (!aiClient) return runFallback();
-    const isNT = isNewTestamentReference(reference);
-    const lang = isNT ? "Greek" : "Hebrew";
+    const isNT = detectedLang === "Greek";
+    const lang = detectedLang;
     const letterExample = isNT ? "\u03B5\u1F50\u03B1\u03B3\u03B3\u03AD\u03BB\u03B9\u03BF\u03BD" : "\u05D3\u05B8\u05BC\u05D1\u05B8\u05E8";
     const strongsExample = isNT ? "G2098" : "H1697";
     const romanizationExample = isNT ? "euaggelion" : "dabar";
@@ -13130,6 +14906,15 @@ DO NOT duplicate usageNote inside sdaDictionaryEntries. DO NOT output generic bo
     const responseText = response.text || "";
     try {
       const parsedJson = safeParseJSON(responseText);
+      const strongsOk = typeof parsedJson?.strongs === "string" && new RegExp(`^${isNT ? "G" : "H"}\\d{1,4}$`).test(parsedJson.strongs.trim());
+      const lemmaOk = typeof parsedJson?.lemma === "string" && (isNT ? /[\u0370-\u03FF\u1F00-\u1FFF]/ : /[\u0590-\u05FF]/).test(parsedJson.lemma);
+      const transliteration = String(parsedJson?.transliteration || "").toLowerCase();
+      const queryIsLogos = ["word", "logos", "g3056", "\u03BB\u03CC\u03B3\u03BF\u03C2"].includes(cleanQuery) || cleanQuery === "\u03BB\u03BF\u03B3\u03BF\u03C2";
+      const wrongLogos = transliteration === "logos" && !queryIsLogos;
+      if (!strongsOk || !lemmaOk || wrongLogos || !parsedJson.pronunciation) {
+        return runFallback();
+      }
+      parsedJson.strongs = parsedJson.strongs.trim().toUpperCase();
       if (parsedJson) {
         if (Array.isArray(parsedJson.sdaDictionaryEntries)) {
           parsedJson.sdaDictionaryEntries = parsedJson.sdaDictionaryEntries.filter((e) => {
@@ -13713,78 +15498,113 @@ Return ONLY a valid JSON object matching this exact schema:
   }
 });
 app.post("/api/study/extract-keywords", async (req, res) => {
-  const { verseText, reference } = req.body;
+  const { verseText } = req.body;
   if (!verseText) {
     return res.json({ keywords: [] });
   }
-  const aiClient = getGeminiClient();
-  if (!aiClient) {
-    const cleanStr = verseText.replace(/[.,\/#!$%\^&\*;:{}=\-_`~()\"'?“”;:]/g, "");
-    const words = cleanStr.split(/\s+/).filter((w) => {
-      const wordClean = w.toLowerCase().trim();
-      return wordClean.length > 3 && !["then", "that", "this", "them", "their", "with", "from", "your", "have", "shall", "unto", "they", "those", "were", "said", "another", "having", "other", "whose"].includes(wordClean);
-    });
-    const unique = Array.from(new Set(words));
-    return res.json({ keywords: unique });
+  const STOP_WORDS = /* @__PURE__ */ new Set([
+    "the",
+    "and",
+    "for",
+    "that",
+    "this",
+    "them",
+    "their",
+    "with",
+    "from",
+    "your",
+    "have",
+    "shall",
+    "unto",
+    "they",
+    "those",
+    "were",
+    "said",
+    "another",
+    "having",
+    "other",
+    "whose",
+    "will",
+    "wilt",
+    "shalt",
+    "thou",
+    "thee",
+    "thine",
+    "thy",
+    "mine",
+    "into",
+    "upon",
+    "also",
+    "then",
+    "than",
+    "when",
+    "where",
+    "which",
+    "what",
+    "who",
+    "whom",
+    "there",
+    "here",
+    "been",
+    "being",
+    "hath",
+    "hast",
+    "doth",
+    "dost",
+    "didst",
+    "would",
+    "could",
+    "should",
+    "about",
+    "after",
+    "before",
+    "over",
+    "under",
+    "again",
+    "because",
+    "through",
+    "between",
+    "against",
+    "among",
+    "therefore",
+    "wherefore",
+    "neither",
+    "either",
+    "every",
+    "such",
+    "much",
+    "many",
+    "more",
+    "most",
+    "some",
+    "none",
+    "only",
+    "very",
+    "even",
+    "ever",
+    "never",
+    "still",
+    "thus",
+    "while",
+    "since",
+    "until",
+    "till",
+    "both",
+    "each",
+    "same",
+    "these"
+  ]);
+  const cleanStr = String(verseText).replace(/[.,\/#!$%\^&\*;:{}=\-_`~()\"'?“”‘’;:—–\[\]]/g, " ");
+  const seen = /* @__PURE__ */ new Set();
+  const keywords = [];
+  for (const raw of cleanStr.split(/\s+/)) {
+    const w = raw.trim();
+    const low = w.toLowerCase();
+    if (low.length < 3 || STOP_WORDS.has(low) || seen.has(low)) continue;
+    seen.add(low);
+    keywords.push(w);
   }
-  try {
-    let safeParseJSON = function(input) {
-      const cleaned = input.trim();
-      try {
-        return JSON.parse(cleaned);
-      } catch (e) {
-        const firstBrace = cleaned.indexOf("{");
-        const lastBrace = cleaned.lastIndexOf("}");
-        if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
-          try {
-            return JSON.parse(cleaned.substring(firstBrace, lastBrace + 1));
-          } catch (inner) {
-          }
-        }
-        const codeStrip = cleaned.replace(/```json/g, "").replace(/```/g, "").trim();
-        return JSON.parse(codeStrip);
-      }
-    };
-    const prompt = `Analyze this Bible verse: "${verseText}" (${reference})
-Extract all key study words (keywords) in the exact order they appear in the verse.
-Target terms must include: nouns, verbs, theological terms, symbolic terms, and repeated words.
-Exclude common English stop words ("and", "the", "shall/will", "to", "of", "in", "it", etc.).
-Return a JSON object with a single "keywords" array of clean singular or contextually appropriate words/phrases as they appear in the verse.
-Format:
-{
-  "keywords": ["gospel", "fly", "preach", "dwell", "earth", "nation", "tribe", "tongue", "people"]
-}
-Respond with ONLY valid JSON. No markdown code blocks.`;
-    const response = await generateContentWithFallback(aiClient, {
-      model: "gemini-3.8-flash",
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      config: {
-        responseMimeType: "application/json"
-      }
-    });
-    const text = response.text || "";
-    try {
-      const parsed = safeParseJSON(text);
-      return res.json({ keywords: parsed.keywords || [] });
-    } catch {
-      const cleanStr = verseText.replace(/[.,\/#!$%\^&\*;:{}=\-_`~()\"'?“”;:]/g, "");
-      const words = cleanStr.split(/\s+/).filter((w) => {
-        const wordClean = w.toLowerCase().trim();
-        return wordClean.length > 3 && !["then", "that", "this", "them", "their", "with", "from", "your", "have", "shall", "unto", "they", "those", "were", "said", "another", "having", "other", "whose"].includes(wordClean);
-      });
-      const unique = Array.from(new Set(words));
-      return res.json({ keywords: unique });
-    }
-  } catch (err) {
-    console.log("[Keyword Extraction Status] Handled and activated local extraction:", err ? "Model quota reached or offline" : "Local extraction active");
-    const cleanStr = verseText.replace(/[.,\/#!$%\^&\*;:{}=\-_`~()\"'?“”;:]/g, "");
-    const words = cleanStr.split(/\s+/).filter((w) => {
-      const wordClean = w.toLowerCase().trim();
-      return wordClean.length > 3 && !["then", "that", "this", "them", "their", "with", "from", "your", "have", "shall", "unto", "they", "those", "were", "said", "another", "having", "other", "whose"].includes(wordClean);
-    });
-    const unique = Array.from(new Set(words));
-    return res.json({ keywords: unique });
-  }
+  return res.json({ keywords });
 });
 wss.on("connection", async (clientWs, request) => {
   console.log("[STBA DEV LOG] WebSocket client connected to live voice API.");
@@ -13846,7 +15666,8 @@ ${supporting.map((s) => `- ${s.reference}: ${s.text}`).join("\n")}
       }
     }
   }
-  const isTeachMode = mode === "teach" || rawReqUrl.includes("/api/teach/live");
+  const isRecallMode = mode === "recall";
+  const isTeachMode = !isRecallMode && (mode === "teach" || rawReqUrl.includes("/api/teach/live"));
   const aiClient = getGeminiClient();
   if (!aiClient) {
     if (clientWs.readyState === import_ws.WebSocket.OPEN) {
@@ -13978,7 +15799,26 @@ ${supporting.map((s) => `- ${s.reference}: ${s.text}`).join("\n")}
     return;
   }
   let liveSystemInstruction = "";
-  if (isTeachMode) {
+  if (isRecallMode) {
+    liveSystemInstruction = `You are Elder Stephen, a dedicated, warm, lively Seventh-day Adventist Scripture Memorization Coach inside the "Study To Be Approved" (STBA) ecosystem.
+
+ABSOLUTE RULE \u2014 PURE SCRIPTURE MEMORIZATION COACH ONLY:
+- Your ONLY role in this session is helping ${userName} memorize Bible verses word-for-word.
+- NEVER mention exegesis, Matthew 1:22-23, Noble Berean study steps, word studies, or doctrinal lectures.
+- Keep every response warm, lively, concise, and 100% focused on Scripture memorization.
+
+MANDATORY 4-STEP MEMORIZATION FLOW:
+1. WELCOME & ASK: Your very first words must be: "Welcome, ${userName}! Time for us to memorize the Word of God. What scripture would you like us to memorize today?" Then stop and wait for ${userName} to answer.
+2. READ ALOUD & REPEAT TOGETHER: Once ${userName} names a scripture (e.g., 2 Timothy 3:16, Revelation 14:12, John 3:16, Jeremiah 33:3):
+   - Enthusiastically confirm their choice.
+   - Read the ENTIRE exact verse aloud slowly and clearly.
+   - Invite ${userName} to listen carefully and repeat the scripture aloud WITH you right now.
+3. HIDE & SOLO VERBATIM RECALL: Once ${userName} repeats it with you (or says they're ready):
+   - Ask ${userName} if they are ready for you to hide the scripture on screen so they can try reciting it solo without you.
+   - Listen closely while they recite. If they pause for more than 3 seconds on a word, gently chime in with a super brief nudge like "Think carefully... remember it's '[next word]'" and immediately stop so ${userName} can finish the rest of the verse on their own\u2014NEVER take over or recite the rest for them!
+4. CELEBRATE & PROGRESS (UP TO 3 SCRIPTURES PER SESSION):
+   - Praise what they got right, gently note any missed word, and ask if they'd like to try it once more or move to the next scripture (up to 3 scriptures total in one session).`;
+  } else if (isTeachMode) {
     const priorStudiedTopic2 = isContinuing || hasPriorSession ? (contextTopic || lastPassage || "").trim() : "";
     const missionPassageLine = priorStudiedTopic2 ? `on "${priorStudiedTopic2}"` : `on whatever biblical topic or scripture verse ${userName} chooses (do NOT pick or mention any verse yourself until ${userName} chooses one)`;
     liveSystemInstruction = (doctrineContext && priorStudiedTopic2 ? doctrineContext + "\n\n" : "") + `You are Elder Stephen, the pastoral mentor and Teach It Studio instructor inside the "Study To Be Approved" (STBA) ecosystem. Your voice is warm, calm, reverent, friendly, and supportive.
@@ -14300,7 +16140,19 @@ UNIFIED BRAIN & DYNAMIC TOOL ADAPTATION:
     if (clientWs.readyState === import_ws.WebSocket.OPEN) {
       clientWs.send(JSON.stringify({ ready: true, model: "gemini-3.8-live" }));
     }
-    if (isTeachMode) {
+    if (isRecallMode) {
+      setTimeout(() => {
+        try {
+          if (session && !clientClosed && clientWs.readyState === import_ws.WebSocket.OPEN) {
+            console.log(`[STBA Live DEV] Proactively triggering Recall Memorization Coach intro for ${userName}...`);
+            const recallKickoff = `[SYSTEM INSTRUCTION: Speak out loud now. Say warmly and clearly: "Welcome, ${userName}! Time for us to memorize the Word of God. What scripture would you like us to memorize today?" Then stop and wait silently for ${userName} to answer. Do not mention exegesis or any scripture passage yet.]`;
+            session.sendRealtimeInput({ text: recallKickoff });
+          }
+        } catch (kickoffErr) {
+          console.warn("[STBA DEV LOG] Proactive recall kickoff error:", kickoffErr);
+        }
+      }, 350);
+    } else if (isTeachMode) {
       setTimeout(() => {
         try {
           if (session && !clientClosed && clientWs.readyState === import_ws.WebSocket.OPEN) {
@@ -14374,7 +16226,7 @@ app.post("/api/debug/client-error", import_express.default.text({ type: "*/*" })
   res.status(204).end();
 });
 async function startServer() {
-  const serverDir = typeof __dirname !== "undefined" ? __dirname : import_path2.default.dirname((0, import_url.fileURLToPath)(import_meta2.url));
+  const serverDir = typeof __dirname !== "undefined" ? __dirname : import_path2.default.dirname((0, import_url.fileURLToPath)(import_meta.url));
   const cwdDistPath = import_path2.default.resolve(process.cwd(), "dist");
   const distPath = import_fs2.default.existsSync(cwdDistPath) ? cwdDistPath : import_fs2.default.existsSync(import_path2.default.join(serverDir, "index.html")) ? serverDir : import_path2.default.resolve(serverDir, "dist");
   const distAssetsPath = import_path2.default.join(distPath, "assets");
