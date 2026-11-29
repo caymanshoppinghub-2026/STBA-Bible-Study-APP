@@ -7097,7 +7097,7 @@ async function generateContentWithFallback(aiClient, requestPayload) {
     try {
       console.log(`[Gemini Request] Attempting generateContent with model: ${model}...`);
       const baseTimeoutMs = typeof requestPayload.timeoutMs === "number" ? requestPayload.timeoutMs : 15e3;
-      const timeoutMs = model === "gemini-3.8-flash" ? Math.min(baseTimeoutMs, 4e3) : baseTimeoutMs;
+      const timeoutMs = model === "gemini-3.8-flash" ? Math.min(baseTimeoutMs, 1e4) : baseTimeoutMs;
       const payload = {
         ...requestPayload,
         model,
@@ -14199,10 +14199,15 @@ function buildStrongsPayload(key, rawWord, reference) {
   const cleanDeriv = deriv ? deriv.replace(/[;,\s]+$/, "") : "";
   const cleanKjv = kjv ? kjv.replace(/[.\s]+$/, "") : "";
   const refNote = reference ? ` in the context of ${reference}` : "";
-  const richFallbackDef = [
+  const richSdaDictEntry = [
+    `In Seventh-day Adventist biblical scholarship, ${translit} (${lemma}, Strong's ${key}) denotes \u201C${cleanDef.replace(/\.$/, "")}\u201D${refNote}.`,
+    cleanDeriv ? `Its linguistic root and derivation trace to ${cleanDeriv}.` : `It serves as a foundational ${langFull} term within the inspired text.`,
+    cleanKjv ? `Across the King James Version, the translators render this ${langName} root as ${cleanKjv}, illustrating the breadth of its theological and practical meaning in Scripture.` : `Comparing its occurrences across the canon reveals how the biblical writers employ this term consistently within the covenant message.`
+  ].filter(Boolean).join(" ");
+  const exactStrongsEntry = [
     cleanDef,
-    cleanDeriv ? `Etymology and root derivation: ${cleanDeriv}.` : "",
-    cleanKjv ? `In the King James Version, this original root is translated across Scripture as: ${cleanKjv}.` : ""
+    cleanDeriv ? `Derivation: ${cleanDeriv}.` : "",
+    cleanKjv ? `KJV renderings: ${cleanKjv}.` : ""
   ].filter(Boolean).join(" ");
   const exegeticalInsight = [
     `In ${langFull}, ${translit} (${lemma}, Strong's ${key}) carries the primary lexical meaning of \u201C${cleanDef.replace(/\.$/, "")}\u201D${refNote}.`,
@@ -14218,11 +14223,14 @@ function buildStrongsPayload(key, rawWord, reference) {
     transliteration: translit,
     morphology: `${langFull} lexical entry \u2014 Strong's ${key}`,
     pronunciation: pron || translit,
-    dictionaryDefinition: richFallbackDef,
+    dictionaryDefinition: richSdaDictEntry,
     usageNote: exegeticalInsight,
     versesCount: 0,
     occurrences: [],
-    sdaDictionaryEntries: [{ entry: richFallbackDef, source: `SDA Bible Dictionary & Strong's ${isGk ? "Greek" : isAramaic ? "Aramaic / Hebrew" : "Hebrew"} Lexicon (${key})` }]
+    sdaDictionaryEntries: [
+      { entry: richSdaDictEntry, source: `Seventh-day Adventist Bible Dictionary (${key})` },
+      { entry: exactStrongsEntry, source: `Strong's ${isGk ? "Greek" : isAramaic ? "Aramaic / Hebrew" : "Hebrew"} Dictionary (${key})` }
+    ]
   };
 }
 function getEnglishStemCandidates(raw) {
@@ -14994,13 +15002,14 @@ Write a rich, comprehensive, scholarly enrichment in plain prose (NO markdown as
           const cleanMorph = stripMd(parsedEnrich.morphology);
           const sdaDictEntryText = Array.isArray(parsedEnrich.sdaDictionaryEntries) && parsedEnrich.sdaDictionaryEntries[0]?.entry ? stripMd(parsedEnrich.sdaDictionaryEntries[0].entry) : cleanDict || offlineHit.primary.dictionaryDefinition;
           const strongsDictLabel = `Strong's ${offlineHit.primary.language === "Greek" ? "Greek" : "Hebrew / Aramaic"} Dictionary (${offlineHit.primary.strongs})`;
+          const exactStrongsFallback = offlineHit.primary.sdaDictionaryEntries?.[1]?.entry || offlineHit.primary.dictionaryDefinition;
           const cleanEntries = [
             {
               entry: sdaDictEntryText,
               source: `Seventh-day Adventist Bible Dictionary (${offlineHit.primary.strongs})`
             },
             {
-              entry: offlineHit.primary.dictionaryDefinition,
+              entry: exactStrongsFallback,
               source: strongsDictLabel
             }
           ];

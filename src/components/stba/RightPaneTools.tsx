@@ -4771,10 +4771,19 @@ export const WordStudy: React.FC<ToolProps> = ({
       const cachedStrongs = String((cached as any)?.strongs || "").toUpperCase();
       const wrongTestament = !hasExplicitScript && cachedStrongs && !cachedStrongs.startsWith(expectedPrefix);
       // Ignore stale/poisoned cache entries: placeholder results, wrong testament, or "logos" returned for an unrelated word
+      const primarySdaEntry = String((cached as any)?.sdaDictionaryEntries?.[0]?.entry || "");
+      const cachedUsageNote = String((cached as any)?.usageNote || "");
+      const isLegacyShortCache =
+        !Array.isArray((cached as any)?.sdaDictionaryEntries) ||
+        (cached as any).sdaDictionaryEntries.length < 2 ||
+        primarySdaEntry.length < 130 ||
+        cachedUsageNote.length < 180 ||
+        cachedUsageNote.includes("**");
       const isPoisoned =
         !!cached &&
         ((cached as any).unavailable === true ||
           wrongTestament ||
+          isLegacyShortCache ||
           (String((cached as any).transliteration || "").toLowerCase() === "logos" && !isLogosQuery));
       if (cached && !isPoisoned) {
         if (lookupReqIdRef.current !== reqId) return;
