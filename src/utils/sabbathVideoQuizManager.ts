@@ -25,6 +25,9 @@ export interface VideoQuizQuestion {
   channelName: string;
   segmentTopic?: string;
   contextSummary?: string;
+  spokenExcerpt?: string;
+  segmentWindow?: string;
+  transcriptGrounded?: boolean;
 }
 
 export const CHANNEL_NAMES: Record<string, string> = {
@@ -981,20 +984,29 @@ export function getCuratedQuestionsForChannel(channel: string, egwDayIndex?: num
 }
 
 /**
- * Fetch dynamic AI-generated video quiz questions from the backend API,
- * falling back gracefully to the curated local questions.
+ * Fetch strictly transcript-linked AI video quiz questions from the backend API.
+ * Never silently falls back to unrelated hardcoded questions from a different program.
  */
 export async function fetchVideoQuizQuestions(params: {
   channel: string;
+  videoId?: string;
+  videoUrl?: string;
+  startSeconds?: number;
+  endSeconds?: number;
+  forceRefresh?: boolean;
   lessonTitle?: string;
   quarterlyTitle?: string;
   dayTopic?: string;
   memoryVerse?: string;
   content?: string;
   egwDayIndex?: number;
-}): Promise<VideoQuizQuestion[]> {
+}): Promise<{
+  questions: VideoQuizQuestion[];
+  transcriptGrounded: boolean;
+  transcriptUnavailable?: boolean;
+  videoId?: string;
+}> {
   const channelKey = params.channel === "ssPM" ? "threeABN" : params.channel;
-  const fallbackList = getCuratedQuestionsForChannel(channelKey, params.egwDayIndex);
 
   try {
     const res = await apiFetch("/api/sabbath/video-quiz", {
@@ -1003,6 +1015,11 @@ export async function fetchVideoQuizQuestions(params: {
       body: JSON.stringify({
         channel: channelKey,
         channelName: CHANNEL_NAMES[channelKey] || "Sabbath School Telecast",
+        videoId: params.videoId,
+        videoUrl: params.videoUrl,
+        startSeconds: params.startSeconds,
+        endSeconds: params.endSeconds,
+        forceRefresh: params.forceRefresh,
         lessonTitle: params.lessonTitle,
         quarterlyTitle: params.quarterlyTitle,
         dayTopic: params.dayTopic,
@@ -1014,15 +1031,29 @@ export async function fetchVideoQuizQuestions(params: {
 
     if (res.ok) {
       const data = await res.json();
-      if (Array.isArray(data.questions) && data.questions.length > 0) {
-        return data.questions;
+      if (data.transcriptGrounded && Array.isArray(data.questions) && data.questions.length > 0) {
+        return {
+          questions: data.questions,
+          transcriptGrounded: true,
+          videoId: data.videoId
+        };
       }
+      return {
+        questions: [],
+        transcriptGrounded: false,
+        transcriptUnavailable: Boolean(data.transcriptUnavailable),
+        videoId: data.videoId
+      };
     }
   } catch (err) {
-    console.warn("[VideoQuiz] API fetch failed, using curated SDA questions:", err);
+    console.warn("[VideoQuiz] Transcript quiz API fetch failed:", err);
   }
 
-  return fallbackList;
+  return {
+    questions: [],
+    transcriptGrounded: false,
+    transcriptUnavailable: true
+  };
 }
 
 export interface SavedVideoQuizAttempt {

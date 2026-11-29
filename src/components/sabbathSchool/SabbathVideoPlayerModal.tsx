@@ -102,10 +102,9 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
   const [showReflectionOverlay, setShowReflectionOverlay] = useState<boolean>(false);
   const [triggeredBreakpoints, setTriggeredBreakpoints] = useState<Set<number>>(new Set());
 
-  // Interactive Quiz state
-  const [questions, setQuestions] = useState<VideoQuizQuestion[]>(
-    CURATED_CHANNEL_QUIZZES.percy || CURATED_CHANNEL_QUIZZES.featured || CURATED_CHANNEL_QUIZZES.itiswritten
-  );
+  // Interactive Quiz state — strictly populated from the active video's spoken transcript
+  const [questions, setQuestions] = useState<VideoQuizQuestion[]>([]);
+  const [transcriptStatus, setTranscriptStatus] = useState<"loading" | "synced" | "unavailable">("loading");
   const [activeQuestionIndex, setActiveQuestionIndex] = useState<number>(0);
   const [selectedAnswer, setSelectedAnswer] = useState<"A" | "B" | "C" | "D" | null>(null);
   const [isAnswerCorrect, setIsAnswerCorrect] = useState<boolean>(false);
@@ -237,28 +236,57 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
 
   const currentFeed = videoFeeds[selectedChannel] || videoFeeds.featured;
 
-  // Load questions for the selected channel with synchronized key concept analysis
-  const loadChannelQuestions = useCallback(async (channelKey: string, egwDay?: number) => {
+  // Load strictly transcript-linked questions for the active video & timestamp window
+  const loadChannelQuestions = useCallback(async (channelKey: string, egwDay?: number, forceRefresh = false) => {
     const normKey = channelKey === "featured" ? "percy" : (channelKey === "ssPM" ? "threeABN" : channelKey);
-    const initialLocal = getCuratedQuestionsForChannel(normKey, egwDay);
-    setQuestions(initialLocal);
+    const feed = videoFeeds[channelKey] || videoFeeds.featured;
+    const videoUrl = feed?.directUrl || feed?.embedUrl;
+
+    // For Ellen White Notes daily segments, slice transcript to the exact selected day's time window
+    let startSeconds: number | undefined;
+    let endSeconds: number | undefined;
+    if (channelKey === "egwNotes" && typeof egwDay === "number") {
+      const dayStart = egwSec;
+      const nextDayKey = daysKeys[egwDay + 1];
+      const nextSynced = nextDayKey && egwDailyBreakdown ? egwDailyBreakdown[nextDayKey] : null;
+      const nextFallback = EGW_NOTES_LESSON_8.days[egwDay + 1]?.timestampSeconds;
+      const nextStart = nextSynced?.seconds ?? nextFallback;
+      startSeconds = dayStart;
+      if (typeof nextStart === "number" && nextStart > dayStart) {
+        endSeconds = nextStart;
+      }
+    }
+
+    // Clear stale questions immediately so off-topic questions from another video NEVER pop up
+    setQuestions([]);
+    setTranscriptStatus("loading");
 
     try {
-      const dynamicQuestions = await fetchVideoQuizQuestions({
+      const result = await fetchVideoQuizQuestions({
         channel: normKey,
+        videoUrl,
+        startSeconds,
+        endSeconds,
+        forceRefresh,
         lessonTitle: activeLessonTitle,
         quarterlyTitle,
         dayTopic: activeDay?.title || activeDay?.label,
         memoryVerse,
         egwDayIndex: egwDay
       });
-      if (dynamicQuestions && dynamicQuestions.length > 0) {
-        setQuestions(dynamicQuestions);
+      if (result.transcriptGrounded && result.questions.length > 0) {
+        setQuestions(result.questions);
+        setTranscriptStatus("synced");
+      } else {
+        setQuestions([]);
+        setTranscriptStatus("unavailable");
       }
     } catch (e) {
-      console.warn("Using curated Sabbath School quiz:", e);
+      console.warn("Transcript-linked Sabbath School quiz unavailable:", e);
+      setQuestions([]);
+      setTranscriptStatus("unavailable");
     }
-  }, [activeLessonTitle, quarterlyTitle, activeDay, memoryVerse]);
+  }, [activeLessonTitle, quarterlyTitle, activeDay, memoryVerse, currentFeed.directUrl, currentFeed.embedUrl, egwSec, egwDailyBreakdown]);
 
   // Channel & reset logic
   useEffect(() => {
@@ -573,24 +601,17 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
 
   const handleRegenerateAIQuiz = async () => {
     setIsRegenerating(true);
-    showToast("AI analyzing lesson material to formulate questions...");
+    showToast("Analyzing this video's spoken transcript to generate synced questions...");
     try {
-      const normKey = selectedChannel === "featured" ? "percy" : selectedChannel;
-      const dynamic = await fetchVideoQuizQuestions({
-        channel: normKey,
-        lessonTitle: activeLessonTitle,
-        quarterlyTitle,
-        dayTopic: activeDay?.title || activeDay?.label,
-        memoryVerse,
-        egwDayIndex: selectedChannel === "egwNotes" ? selectedEgwDayIdx : undefined
-      });
-      if (dynamic && dynamic.length > 0) {
-        setQuestions(dynamic);
-        showToast("New AI lesson reflection questionnaire ready!");
-      }
+      await loadChannelQuestions(
+        selectedChannel,
+        selectedChannel === "egwNotes" ? selectedEgwDayIdx : undefined,
+        true
+      );
+      showToast("Transcript-synced video checkpoints refreshed!");
     } catch (err) {
-      console.warn("Failed to refresh AI quiz:", err);
-      showToast("Refreshed with curated Sabbath School questions.");
+      console.warn("Failed to refresh transcript-linked AI quiz:", err);
+      showToast("Could not sync transcript checkpoints for this video.");
     } finally {
       setIsRegenerating(false);
     }
@@ -1311,27 +1332,38 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
             <div className="w-full max-w-4xl mx-auto flex flex-col items-center justify-center text-center pb-4 border-b border-[#1B2B48] shrink-0 space-y-2">
               <div className="inline-flex items-center justify-center gap-2 px-4 py-1.5 rounded-full border border-amber-400 bg-amber-500/15 text-amber-300 text-xs font-sans font-bold tracking-wider uppercase shadow-sm">
                 <Sparkles className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
-                <span>Video Paused for Study Reflection</span>
+                <span>Video Paused • Transcript-Synced Reflection</span>
               </div>
               <div className="text-xs sm:text-sm font-sans text-amber-400 font-bold tracking-wide">
-                Breakpoint {activeQuestionIndex + 1} of {questions.length}
+                Breakpoint {activeQuestionIndex + 1} of {questions.length} • At {currentQuestion.timestampLabel}
               </div>
             </div>
 
             {/* Main Question Body */}
             <div className="w-full max-w-3xl mx-auto my-auto py-6 space-y-6">
-              {/* Context / Segment Focus Callout (NO italics) */}
-              {(currentQuestion.segmentTopic || currentQuestion.contextSummary) && (
-                <div className="p-4 rounded-2xl bg-[#091533] border border-amber-500/35 text-xs sm:text-sm space-y-1.5">
+              {/* Context / Segment Focus & Spoken Excerpt Callout */}
+              {(currentQuestion.segmentTopic || currentQuestion.contextSummary || currentQuestion.spokenExcerpt) && (
+                <div className="p-4 rounded-2xl bg-[#091533] border border-amber-500/35 text-xs sm:text-sm space-y-2">
                   {currentQuestion.segmentTopic && (
-                    <div className="text-amber-300 font-bold font-sans text-xs uppercase tracking-wider flex items-center gap-2">
+                    <div className="text-amber-300 font-bold font-sans text-xs uppercase tracking-wider flex items-center gap-2 flex-wrap">
                       <span className="text-amber-400/80">Segment Focus:</span>
                       <span className="text-white">{currentQuestion.segmentTopic}</span>
+                      {currentQuestion.segmentWindow && (
+                        <span className="ml-auto text-[11px] font-mono text-amber-300/90 bg-amber-500/10 border border-amber-400/30 px-2 py-0.5 rounded-full">
+                          Heard {currentQuestion.segmentWindow}
+                        </span>
+                      )}
                     </div>
                   )}
+                  {currentQuestion.spokenExcerpt && (
+                    <p className="text-amber-100/95 font-sans text-xs sm:text-sm leading-relaxed border-l-2 border-amber-400 pl-3">
+                      <span className="text-amber-400 font-semibold uppercase text-[10px] tracking-wider mr-1.5">From Speaker:</span>
+                      “{currentQuestion.spokenExcerpt}”
+                    </p>
+                  )}
                   {currentQuestion.contextSummary && (
-                    <p className="text-slate-200 font-sans text-xs sm:text-sm leading-relaxed">
-                      “{currentQuestion.contextSummary}”
+                    <p className="text-slate-300 font-sans text-xs sm:text-sm leading-relaxed">
+                      {currentQuestion.contextSummary}
                     </p>
                   )}
                 </div>

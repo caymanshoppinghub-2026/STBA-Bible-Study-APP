@@ -8076,8 +8076,435 @@ app.get("/api/sabbath/scraped-talking-points", async (req, res) => {
   }
 });
 
-// Endpoint to formulate AI lesson reflection questionnaires for the Sabbath School Video Telecast player
+// ---------------------------------------------------------------------------
+// REAL YOUTUBE TIMESTAMPED TRANSCRIPT FETCHER FOR SABBATH SCHOOL VIDEO QUIZZES
+// ---------------------------------------------------------------------------
+interface YouTubeTranscriptSegment {
+  startSec: number;
+  durSec: number;
+  text: string;
+}
+
+const videoTranscriptCache = new Map<string, { segments: YouTubeTranscriptSegment[]; fetchedAt: number }>();
+const videoQuizCache = new Map<string, { questions: any[]; fetchedAt: number }>();
+const VIDEO_TRANSCRIPT_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+
+function extractYouTubeVideoId(input?: string | null): string | null {
+  if (!input || typeof input !== "string") return null;
+  const trimmed = input.trim();
+  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+  const match =
+    trimmed.match(/[?&]v=([a-zA-Z0-9_-]{11})/) ||
+    trimmed.match(/youtu\.be\/([a-zA-Z0-9_-]{11})/) ||
+    trimmed.match(/\/embed\/([a-zA-Z0-9_-]{11})/) ||
+    trimmed.match(/\/shorts\/([a-zA-Z0-9_-]{11})/);
+  return match ? match[1] : null;
+}
+
+function decodeHtmlEntities(text: string): string {
+  return text
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&#x27;/g, "'")
+    .replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, num) => String.fromCharCode(Number(num)))
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function formatSecToTimestamp(sec: number): string {
+  const safe = Math.max(0, Math.floor(sec));
+  const hrs = Math.floor(safe / 3600);
+  const mins = Math.floor((safe % 3600) / 60);
+  const secs = safe % 60;
+  if (hrs > 0) {
+    return `${hrs}:${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+  }
+  return `${mins}:${secs.toString().padStart(2, "0")}`;
+}
+
+async function fetchCaptionTrackSegments(baseUrl: string): Promise<YouTubeTranscriptSegment[]> {
+  const jsonUrl = baseUrl.includes("fmt=") ? baseUrl : `${baseUrl}&fmt=json3`;
+  try {
+    const r = await fetch(jsonUrl, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+      },
+      signal: AbortSignal.timeout(10000)
+    });
+    if (r.ok) {
+      const text = await r.text();
+      if (text.trim().startsWith("{")) {
+        const data = JSON.parse(text);
+        if (Array.isArray(data?.events)) {
+          const out: YouTubeTranscriptSegment[] = [];
+          for (const ev of data.events) {
+            if (!Array.isArray(ev?.segs)) continue;
+            const joined = decodeHtmlEntities(ev.segs.map((s: any) => s?.utf8 || "").join(""));
+            if (!joined) continue;
+            const startSec = Math.floor((Number(ev.tStartMs) || 0) / 1000);
+            const durSec = Math.max(1, Math.round((Number(ev.dDurationMs) || 3000) / 1000));
+            out.push({ startSec, durSec, text: joined });
+          }
+          if (out.length > 0) return out;
+        }
+      }
+    }
+  } catch {}
+
+  try {
+    const r = await fetch(baseUrl, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+      },
+      signal: AbortSignal.timeout(10000)
+    });
+    if (r.ok) {
+      const xml = await r.text();
+      const out: YouTubeTranscriptSegment[] = [];
+      const regex = /<text\s+[^>]*start="([^"]+)"(?:[^>]*dur="([^"]+)")?[^>]*>([\s\S]*?)<\/text>/g;
+      let m: RegExpExecArray | null;
+      while ((m = regex.exec(xml)) !== null) {
+        const startSec = Math.floor(parseFloat(m[1]) || 0);
+        const durSec = Math.max(1, Math.round(parseFloat(m[2] || "3") || 3));
+        const clean = decodeHtmlEntities(m[3].replace(/<[^>]+>/g, " "));
+        if (clean) out.push({ startSec, durSec, text: clean });
+      }
+      if (out.length > 0) return out;
+    }
+  } catch {}
+
+  return [];
+}
+
+function pickBestEnglishCaptionTrack(tracks: any[]): any | null {
+  if (!Array.isArray(tracks) || tracks.length === 0) return null;
+  const english = tracks.filter((t) => {
+    const code = String(t?.languageCode || "").toLowerCase();
+    return code === "en" || code.startsWith("en-");
+  });
+  if (english.length === 0) return tracks[0];
+  const manual = english.find((t) => t?.kind !== "asr");
+  return manual || english[0];
+}
+
+async function fetchYouTubeTranscriptSegments(videoId: string): Promise<YouTubeTranscriptSegment[]> {
+  const cached = videoTranscriptCache.get(videoId);
+  if (cached && Date.now() - cached.fetchedAt < VIDEO_TRANSCRIPT_CACHE_TTL_MS) {
+    return cached.segments;
+  }
+
+  let segments: YouTubeTranscriptSegment[] = [];
+
+  // Strategy 1: YouTube InnerTube ANDROID player API
+  try {
+    const playerResp = await fetch("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "User-Agent": "com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip"
+      },
+      body: JSON.stringify({
+        context: {
+          client: {
+            clientName: "ANDROID",
+            clientVersion: "20.10.38",
+            hl: "en",
+            gl: "US"
+          }
+        },
+        videoId
+      }),
+      signal: AbortSignal.timeout(10000)
+    });
+    if (playerResp.ok) {
+      const playerJson: any = await playerResp.json();
+      const tracks = playerJson?.captions?.playerCaptionsTracklistRenderer?.captionTracks;
+      const chosen = pickBestEnglishCaptionTrack(tracks);
+      if (chosen?.baseUrl) {
+        segments = await fetchCaptionTrackSegments(chosen.baseUrl);
+      }
+    }
+  } catch (err: any) {
+    console.warn(`[VideoTranscript] InnerTube fetch failed for ${videoId}:`, err?.message || err);
+  }
+
+  // Strategy 2: Watch page ytInitialPlayerResponse captionTracks fallback
+  if (segments.length === 0) {
+    try {
+      const watchResp = await fetch(`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`, {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+          "Accept-Language": "en-US,en;q=0.9"
+        },
+        signal: AbortSignal.timeout(10000)
+      });
+      if (watchResp.ok) {
+        const html = await watchResp.text();
+        const match = html.match(/"captionTracks":(\[[\s\S]*?\])(?:,"audioTracks"|,"translationLanguages"|,"defaultAudioTrackIndex")/);
+        if (match?.[1]) {
+          const tracks = JSON.parse(match[1]);
+          const chosen = pickBestEnglishCaptionTrack(tracks);
+          if (chosen?.baseUrl) {
+            segments = await fetchCaptionTrackSegments(chosen.baseUrl);
+          }
+        }
+      }
+    } catch (err: any) {
+      console.warn(`[VideoTranscript] Watch page fallback failed for ${videoId}:`, err?.message || err);
+    }
+  }
+
+  if (segments.length > 0) {
+    videoTranscriptCache.set(videoId, { segments, fetchedAt: Date.now() });
+  }
+  return segments;
+}
+
+function buildCompactTimestampedTranscript(
+  segments: YouTubeTranscriptSegment[],
+  maxChars = 16000
+): { formatted: string; minSec: number; maxSec: number } {
+  if (segments.length === 0) return { formatted: "", minSec: 0, maxSec: 0 };
+
+  const blocks: Array<{ startSec: number; text: string }> = [];
+  let currentStart = segments[0].startSec;
+  let currentParts: string[] = [];
+
+  for (const seg of segments) {
+    if (seg.startSec - currentStart >= 20 && currentParts.length > 0) {
+      blocks.push({ startSec: currentStart, text: currentParts.join(" ") });
+      currentStart = seg.startSec;
+      currentParts = [seg.text];
+    } else {
+      currentParts.push(seg.text);
+    }
+  }
+  if (currentParts.length > 0) {
+    blocks.push({ startSec: currentStart, text: currentParts.join(" ") });
+  }
+
+  const lines = blocks.map((b) => `[${formatSecToTimestamp(b.startSec)} | ${b.startSec}s] ${b.text}`);
+  let formatted = lines.join("\n");
+
+  if (formatted.length > maxChars) {
+    const stride = Math.ceil(formatted.length / maxChars);
+    formatted = lines.filter((_, idx) => idx % stride === 0 || idx === lines.length - 1).join("\n").slice(0, maxChars);
+  }
+
+  const minSec = segments[0].startSec;
+  const last = segments[segments.length - 1];
+  const maxSec = last.startSec + last.durSec;
+  return { formatted, minSec, maxSec };
+}
+
+// Endpoint to formulate STRICTLY TRANSCRIPT-LINKED AI lesson reflection questionnaires for the Sabbath School Video Player
 app.post("/api/sabbath/video-quiz", async (req, res) => {
+  const {
+    channel,
+    channelName,
+    lessonTitle,
+    quarterlyTitle,
+    dayTopic,
+    memoryVerse,
+    videoId: rawVideoId,
+    videoUrl,
+    startSeconds,
+    endSeconds,
+    forceRefresh
+  } = req.body;
+  const targetChannel = channel || "featured";
+  const channelDisplay = channelName || "Sabbath School Lesson Telecast";
+  const lessonName = lessonTitle || "Sabbath School Study";
+  const topic = dayTopic || lessonName;
+  const videoId = extractYouTubeVideoId(rawVideoId) || extractYouTubeVideoId(videoUrl);
+
+  if (!videoId) {
+    return res.json({
+      questions: [],
+      source: "no-video-id",
+      transcriptGrounded: false,
+      transcriptUnavailable: true
+    });
+  }
+
+  const sliceStart = typeof startSeconds === "number" && startSeconds > 0 ? Math.floor(startSeconds) : 0;
+  const sliceEnd = typeof endSeconds === "number" && endSeconds > sliceStart ? Math.floor(endSeconds) : null;
+  const cacheKey = `${videoId}:${sliceStart}:${sliceEnd ?? "end"}`;
+
+  if (!forceRefresh) {
+    const cachedQuiz = videoQuizCache.get(cacheKey);
+    if (cachedQuiz && Date.now() - cachedQuiz.fetchedAt < VIDEO_TRANSCRIPT_CACHE_TTL_MS) {
+      return res.json({
+        questions: cachedQuiz.questions,
+        source: "transcript-ai-cache",
+        transcriptGrounded: true,
+        videoId
+      });
+    }
+  }
+
+  const allSegments = await fetchYouTubeTranscriptSegments(videoId);
+  const slicedSegments = allSegments.filter((seg) => {
+    if (seg.startSec < sliceStart) return false;
+    if (sliceEnd !== null && seg.startSec >= sliceEnd) return false;
+    return true;
+  });
+
+  if (slicedSegments.length < 4) {
+    console.warn(`[VideoQuiz] Transcript unavailable for videoId=${videoId} (segments=${slicedSegments.length}). Skipping off-topic fallback.`);
+    return res.json({
+      questions: [],
+      source: "transcript-unavailable",
+      transcriptGrounded: false,
+      transcriptUnavailable: true,
+      videoId
+    });
+  }
+
+  const { formatted: transcriptText, minSec, maxSec } = buildCompactTimestampedTranscript(slicedSegments);
+  const durationSec = Math.max(60, maxSec - minSec);
+  const questionCount = durationSec < 240 ? 2 : durationSec < 480 ? 3 : 4;
+
+  const aiClient = getGeminiClient();
+  if (!aiClient) {
+    return res.json({
+      questions: [],
+      source: "ai-unavailable",
+      transcriptGrounded: false,
+      transcriptUnavailable: true,
+      videoId
+    });
+  }
+
+  try {
+    const prompt = `You are the Seventh-day Adventist Scripture active recall engine for the Sabbath School Video Player.
+The viewer is watching: "${channelDisplay}" (Lesson: "${lessonName}", Quarterly: "${quarterlyTitle || "Sabbath School"}", Topic: "${topic}", Memory Verse: "${memoryVerse || ""}").
+YouTube Video ID: ${videoId}
+Spoken Transcript Range: ${formatSecToTimestamp(minSec)} (${minSec}s) to ${formatSecToTimestamp(maxSec)} (${maxSec}s).
+
+ACTUAL SPOKEN TRANSCRIPT OF THIS VIDEO (with exact timestamps):
+"""
+${transcriptText}
+"""
+
+IRONCLAD GROUNDING & CHRONOLOGICAL RULES:
+1. EVERY SINGLE QUESTION, ANSWER OPTION, AND EXPLANATION MUST BE 100% DERIVED FROM WHAT WAS ACTUALLY SPOKEN IN THE TRANSCRIPT ABOVE. Never invent generic lesson questions or ask about verses/topics the speaker did NOT discuss!
+2. STRICT "ALREADY HEARD" CHRONOLOGY:
+   - Choose exactly ${questionCount} natural pause breakpoints spread across the spoken content (skipping intro music/greetings in the first ~60 seconds, and placing the final breakpoint at least 15 seconds before ${maxSec}s).
+   - For each breakpoint at timestampSeconds T, the question MUST ONLY ask about a point, illustration, quote, or Scripture that the speaker ALREADY SPOKE BEFORE timestamp T (between the previous breakpoint and T).
+   - NEVER ask about anything spoken AFTER timestamp T!
+3. VERBATIM ANCHOR: Include "spokenExcerpt" — a brief, accurate 8–18 word verbatim quote from the transcript just BEFORE timestamp T that proves the viewer already heard the answer.
+4. Provide 4 multiple-choice options (A, B, C, D) with exactly ONE correct answer matching what the speaker taught in that segment, and 3 plausible distractors.
+5. Keep timestamps strictly ascending and inside [${minSec + 45}, ${Math.max(minSec + 60, maxSec - 15)}].
+
+Respond with ONLY valid raw JSON matching this exact schema (no markdown backticks):
+{
+  "questions": [
+    {
+      "id": "${videoId}-cp-1",
+      "checkpointIndex": 1,
+      "timestampSeconds": ${Math.min(maxSec - 15, minSec + Math.round(durationSec * 0.25))},
+      "timestampLabel": "${formatSecToTimestamp(Math.min(maxSec - 15, minSec + Math.round(durationSec * 0.25)))}",
+      "segmentWindow": "${formatSecToTimestamp(minSec)}–${formatSecToTimestamp(Math.min(maxSec - 15, minSec + Math.round(durationSec * 0.25)))}",
+      "segmentTopic": "Concise topic actually discussed before this timestamp",
+      "spokenExcerpt": "Short verbatim phrase from the speaker before this timestamp",
+      "contextSummary": "1-sentence summary of what the speaker just explained before this pause.",
+      "title": "Checkpoint Title",
+      "question": "Specific question strictly about what the speaker just taught before this timestamp?",
+      "options": [
+        { "id": "A", "text": "Option A" },
+        { "id": "B", "text": "Option B" },
+        { "id": "C", "text": "Option C" },
+        { "id": "D", "text": "Option D" }
+      ],
+      "correctAnswer": "B",
+      "explanation": "Explanation connecting what the speaker just said to Scripture.",
+      "scriptureRef": "Scripture actually referenced by the speaker (or lesson verse if none named)",
+      "channel": "${targetChannel}",
+      "channelName": "${channelDisplay}"
+    }
+  ]
+}`;
+
+    const response = await generateContentWithFallback(aiClient, {
+      model: "gemini-3.8-flash",
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+        maxOutputTokens: 2800,
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        systemInstruction: "You are a strict transcript-grounded Seventh-day Adventist Sabbath School quiz engine. You ONLY formulate questions about what the speaker actually said BEFORE each breakpoint timestamp in the provided transcript. Output ONLY valid raw JSON."
+      },
+      timeoutMs: 25000
+    });
+
+    const rawText = response.text || "";
+    let parsed: any = safeParseAnyJSON(rawText);
+    if (Array.isArray(parsed)) {
+      parsed = { questions: parsed };
+    }
+
+    if (parsed && Array.isArray(parsed.questions) && parsed.questions.length > 0) {
+      const normalized = parsed.questions
+        .filter((q: any) => q && typeof q.question === "string" && Array.isArray(q.options) && q.options.length >= 4)
+        .map((q: any, idx: number) => {
+          const rawTs = Number(q.timestampSeconds);
+          const fallbackTs = minSec + Math.round((durationSec * (idx + 1)) / (parsed.questions.length + 1));
+          const clampedTs = Number.isFinite(rawTs)
+            ? Math.max(minSec + 30, Math.min(Math.max(minSec + 45, maxSec - 10), Math.round(rawTs)))
+            : fallbackTs;
+          return {
+            ...q,
+            id: `${videoId}-cp-${idx + 1}`,
+            checkpointIndex: idx + 1,
+            timestampSeconds: clampedTs,
+            timestampLabel: formatSecToTimestamp(clampedTs),
+            channel: targetChannel,
+            channelName: channelDisplay,
+            transcriptGrounded: true
+          };
+        })
+        .sort((a: any, b: any) => a.timestampSeconds - b.timestampSeconds)
+        .map((q: any, idx: number) => ({ ...q, checkpointIndex: idx + 1, id: `${videoId}-cp-${idx + 1}` }));
+
+      if (normalized.length > 0) {
+        videoQuizCache.set(cacheKey, { questions: normalized, fetchedAt: Date.now() });
+        return res.json({
+          questions: normalized,
+          source: "transcript-ai",
+          transcriptGrounded: true,
+          transcriptSegmentCount: slicedSegments.length,
+          videoId
+        });
+      }
+    }
+
+    console.warn(`[VideoQuiz] Model returned invalid JSON for videoId=${videoId}.`);
+    return res.json({
+      questions: [],
+      source: "transcript-parse-failed",
+      transcriptGrounded: false,
+      transcriptUnavailable: true,
+      videoId
+    });
+  } catch (err: any) {
+    console.warn(`[VideoQuiz] Transcript quiz generation failed for videoId=${videoId}:`, err?.message || err);
+    return res.json({
+      questions: [],
+      source: "transcript-error",
+      transcriptGrounded: false,
+      transcriptUnavailable: true,
+      videoId
+    });
+  }
+});
+
+// Legacy handler (kept unreachable below only if referenced)
+app.post("/api/sabbath/video-quiz-legacy-disabled", async (req, res) => {
   const { channel, channelName, lessonTitle, quarterlyTitle, dayTopic, memoryVerse, content } = req.body;
   const targetChannel = channel || "featured";
   const channelDisplay = channelName || "Sabbath School Lesson Telecast";
