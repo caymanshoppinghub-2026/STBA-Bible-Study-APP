@@ -315,6 +315,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const { completedVerseIds = [], favoriteScriptures = [], userTier, openUpgradeModal } = useApp();
   const [isExegesisDownloadOpen, setIsExegesisDownloadOpen] = useState(false);
   const [exegesisSavedToNotebook, setExegesisSavedToNotebook] = useState(false);
+  const [savedExegesisNoteId, setSavedExegesisNoteId] = useState<string | null>(null);
 
   // Weekly Study Recap State
   const [isGeneratingRecap, setIsGeneratingRecap] = useState(false);
@@ -1141,6 +1142,10 @@ Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy
   };
 
   const handleSaveExegesisToNotebook = () => {
+    if (exegesisSavedToNotebook) {
+      navigate("/notebook", savedExegesisNoteId ? { state: { selectedNoteId: savedExegesisNoteId } } : undefined);
+      return;
+    }
     if (!aiResponse) return;
     const title = activePromptTopic ? `Exegesis: ${activePromptTopic}` : "Elder Stephen Exegesis Study";
     const refTags = activeAnswerItem?.reference
@@ -1149,16 +1154,22 @@ Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy
     const headerMeta = activeAnswerItem?.reference
       ? `**Primary Reference:** ${activeAnswerItem.reference}\n\n`
       : "";
-    saveResponseAsNewNote({
+    const createdNote = saveResponseAsNewNote({
       title,
       content: `${headerMeta}${aiResponse}`,
       summary: aiResponse.replace(/[#>*_`]/g, "").replace(/\s+/g, " ").trim().slice(0, 220),
       category: "theology",
       scriptureTags: refTags
     });
+    setSavedExegesisNoteId(createdNote?.id || null);
     setExegesisSavedToNotebook(true);
-    setTimeout(() => setExegesisSavedToNotebook(false), 3000);
   };
+
+  // Reset Save to Notebook button whenever a different Exegesis study loads
+  useEffect(() => {
+    setExegesisSavedToNotebook(false);
+    setSavedExegesisNoteId(null);
+  }, [activePromptTopic, aiResponse]);
 
   // Adaptive Ask AI Button handler on the Dashboard (General Assistant)
   const handleAskAiButton = () => {
@@ -2482,21 +2493,25 @@ Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy
                             )}
                           </div>
 
-                          {/* Save Study to Notebook Button */}
+                          {/* Save Study to Notebook -> View Notebook Button */}
                           <button
                             type="button"
                             onClick={handleSaveExegesisToNotebook}
                             className={`min-h-[44px] sm:min-h-[38px] flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl font-mono text-xs font-semibold transition-all cursor-pointer active:scale-95 shadow-xs shrink-0 border ${
                               exegesisSavedToNotebook
-                                ? "bg-[#DFC57B]/20 text-[#FDF0BE] border-[#F3CF65]"
+                                ? "bg-[#DFC57B]/20 hover:bg-[#DFC57B]/30 text-[#FDF0BE] border-[#F3CF65]"
                                 : "bg-[#06162c] hover:bg-[#0d3060] text-[#F3CF65] border-[#DFC57B]/40 hover:border-[#F3CF65]"
                             }`}
-                            title="Save this exegesis study to your Notebook"
+                            title={
+                              exegesisSavedToNotebook
+                                ? "Open this saved study in your Notebook"
+                                : "Save this exegesis study to your Notebook"
+                            }
                           >
                             {exegesisSavedToNotebook ? (
                               <>
-                                <Check className="w-3.5 h-3.5" />
-                                <span>Saved</span>
+                                <ExternalLink className="w-3.5 h-3.5" />
+                                <span>View Notebook</span>
                               </>
                             ) : (
                               <>
