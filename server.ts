@@ -10141,6 +10141,8 @@ function getEnglishStemCandidates(raw: string): string[] {
     creator: ["create", "maker"],
     messiah: ["anointed", "christ"],
     sabbath: ["sabbath", "rest"],
+    increased: ["increase", "multiply", "abundantly"],
+    increase: ["increase", "multiply", "abundantly"],
     baptism: ["baptize", "wash"],
     resurrection: ["arise", "rise", "resurrection"],
     fellowship: ["communion", "fellowship"],
