@@ -13937,6 +13937,34 @@ function isNewTestamentReference(reference) {
   }
   return false;
 }
+function isBiblicalAramaicReference(reference, fallbackVerseNumber) {
+  if (!reference) return false;
+  const clean = String(reference).trim().toLowerCase().replace(/\s+/g, " ");
+  const m = clean.match(/^([1-3]?\s*[a-z.]+)\s+(\d+)(?::(\d+))?/i);
+  if (!m) return false;
+  const bookRaw = m[1].replace(/\./g, "").trim();
+  const chapter = parseInt(m[2], 10);
+  const verse = m[3] ? parseInt(m[3], 10) : typeof fallbackVerseNumber === "number" && fallbackVerseNumber > 0 ? fallbackVerseNumber : 1;
+  if (bookRaw === "daniel" || bookRaw === "dan" || bookRaw === "da") {
+    if (chapter === 2) return m[3] ? verse >= 4 : true;
+    if (chapter >= 3 && chapter <= 7) return true;
+    return false;
+  }
+  if (bookRaw === "ezra" || bookRaw === "ezr") {
+    if (chapter === 4) return m[3] ? verse >= 8 : true;
+    if (chapter === 5) return true;
+    if (chapter === 6) return m[3] ? verse <= 18 : true;
+    if (chapter === 7) return m[3] ? verse >= 12 && verse <= 26 : false;
+    return false;
+  }
+  if (bookRaw === "jeremiah" || bookRaw === "jer" || bookRaw === "je") {
+    return chapter === 10 && verse === 11;
+  }
+  if (bookRaw === "genesis" || bookRaw === "gen" || bookRaw === "ge") {
+    return chapter === 31 && verse === 47;
+  }
+  return false;
+}
 var NOTEBOOK_DB_FILE = import_path2.default.join(process.cwd(), "data", "stba_notebook_db.json");
 function loadNotebookStorage() {
   try {
@@ -14325,7 +14353,15 @@ function buildPassageExegeticalInsight(params) {
   parts.push(egwQuote || bookInsight.egw);
   return parts.filter(Boolean).join(" ");
 }
-function buildStrongsPayload(key, rawWord, reference) {
+function isAramaicStrongsRow(row) {
+  if (!row) return false;
+  return /\b(aramaic|chaldee)\b/i.test(`${String(row[4] || "")} ${String(row[3] || "")}`);
+}
+function isAramaicStrongsKey(store, key) {
+  if (!key || key[0] !== "H") return false;
+  return isAramaicStrongsRow(store.h[key.slice(1)]);
+}
+function buildStrongsPayload(key, rawWord, reference, preferredLang) {
   const store = loadStrongsStore();
   if (!store) return null;
   const lang = key[0] === "G" ? "G" : "H";
@@ -14333,9 +14369,9 @@ function buildStrongsPayload(key, rawWord, reference) {
   if (!row) return null;
   const [rawLemma, rawTranslit, pron, def, deriv, kjv] = row;
   const isGk = lang === "G";
-  const isAramaic = !isGk && /\b(aramaic|chaldee)\b/i.test(String(deriv || ""));
+  const isAramaic = !isGk && (isAramaicStrongsRow(row) || preferredLang === "Aramaic");
   const langName = isGk ? "Greek" : isAramaic ? "Aramaic" : "Hebrew";
-  const langFull = isGk ? "Koine Greek" : isAramaic ? "Biblical Aramaic (Hebrew Lexicon)" : "Biblical Hebrew";
+  const langFull = isGk ? "Koine Greek" : isAramaic ? "Biblical Aramaic" : "Biblical Hebrew";
   const lemma = isGk ? String(rawLemma || "").normalize("NFC").trim() : normalizeHebrewLemma(String(rawLemma || ""));
   const translit = normalizeReadableTranslit(String(rawTranslit || ""), isGk);
   const definition = def ? def.replace(/^[\s,;:]+/, "") : "No definition recorded.";
@@ -14377,7 +14413,7 @@ function buildStrongsPayload(key, rawWord, reference) {
     occurrences: [],
     sdaDictionaryEntries: [
       { entry: richSdaDictEntry, source: `Seventh-day Adventist Bible Dictionary (${key})` },
-      { entry: exactStrongsEntry, source: `Strong's ${isGk ? "Greek" : isAramaic ? "Aramaic / Hebrew" : "Hebrew"} Dictionary (${key})` }
+      { entry: exactStrongsEntry, source: `Strong's ${isGk ? "Greek" : isAramaic ? "Aramaic" : "Hebrew"} Lexicon (${key})` }
     ]
   };
 }
@@ -14497,20 +14533,30 @@ function lookupStrongsEntry(rawWord, preferLang, reference) {
   if (!store) return null;
   const q = String(rawWord || "").trim();
   if (!q) return null;
-  const prefer = preferLang === "Greek" ? "G" : "H";
+  const preferPrefix = preferLang === "Greek" ? "G" : "H";
   const numMatch = /^([gh])?\s*0*(\d{1,4})$/i.exec(q);
   if (numMatch) {
-    const lang = (numMatch[1] || prefer).toUpperCase();
+    const lang = (numMatch[1] || preferPrefix).toUpperCase();
     const key = `${lang}${numMatch[2]}`;
-    const payload = buildStrongsPayload(key, rawWord, reference);
+    const payload = buildStrongsPayload(key, rawWord, reference, preferLang);
     if (payload) return { primary: payload, alternatives: [] };
   }
   const folded = foldStrongsText(q);
   if (!folded) return null;
-  const pickPreferred = (keys) => keys && keys.length ? keys.find((k) => k[0] === prefer) || keys[0] : null;
+  const pickPreferred = (keys) => {
+    if (!keys || !keys.length) return null;
+    const prefixMatches = keys.filter((k) => k[0] === preferPrefix);
+    const pool = prefixMatches.length ? prefixMatches : keys;
+    if (preferPrefix === "H" && pool.length > 1) {
+      const wantAramaic = preferLang === "Aramaic";
+      const dialectMatch = pool.find((k) => isAramaicStrongsKey(store, k) === wantAramaic);
+      if (dialectMatch) return dialectMatch;
+    }
+    return pool[0];
+  };
   const exact = pickPreferred(store.byLemma.get(folded)) || pickPreferred(store.byTranslit.get(folded));
   if (exact) {
-    const primary = buildStrongsPayload(exact, rawWord, reference);
+    const primary = buildStrongsPayload(exact, rawWord, reference, preferLang);
     if (primary) return { primary, alternatives: [] };
   }
   const candidates = getEnglishStemCandidates(q);
@@ -14520,6 +14566,7 @@ function lookupStrongsEntry(rawWord, preferLang, reference) {
     const hits = store.byEnglish.get(cand);
     if (!hits) return;
     for (const h of hits) {
+      if (h.key[0] !== preferPrefix) continue;
       if (seenKeys.has(h.key)) continue;
       seenKeys.add(h.key);
       collected.push({ ...h, stemRank });
@@ -14527,10 +14574,11 @@ function lookupStrongsEntry(rawWord, preferLang, reference) {
   });
   if (!collected.length && candidates.length > 0) {
     const rootPrefix = candidates[0].slice(0, Math.min(candidates[0].length, 5));
-    if (rootPrefix.length >= 4) {
+    if (rootPrefix.length >= 3) {
       for (const [engWord, hits] of store.byEnglish.entries()) {
         if (engWord.startsWith(rootPrefix)) {
           for (const h of hits) {
+            if (h.key[0] !== preferPrefix) continue;
             if (seenKeys.has(h.key)) continue;
             seenKeys.add(h.key);
             collected.push({ ...h, stemRank: 10 });
@@ -14541,14 +14589,23 @@ function lookupStrongsEntry(rawWord, preferLang, reference) {
     }
   }
   if (collected.length) {
+    const wantAramaic = preferLang === "Aramaic";
     const ranked = collected.sort((a, b) => {
-      const langA = a.key[0] === prefer ? 0 : 1;
-      const langB = b.key[0] === prefer ? 0 : 1;
-      return langA - langB || a.stemRank - b.stemRank || a.pos - b.pos || a.n - b.n || Number(a.key.slice(1)) - Number(b.key.slice(1));
+      const prefixA = a.key[0] === preferPrefix ? 0 : 1;
+      const prefixB = b.key[0] === preferPrefix ? 0 : 1;
+      if (prefixA !== prefixB) return prefixA - prefixB;
+      if (preferPrefix === "H") {
+        const aramA = isAramaicStrongsKey(store, a.key);
+        const aramB = isAramaicStrongsKey(store, b.key);
+        const dialectRankA = aramA === wantAramaic ? 0 : 1;
+        const dialectRankB = aramB === wantAramaic ? 0 : 1;
+        if (dialectRankA !== dialectRankB) return dialectRankA - dialectRankB;
+      }
+      return a.stemRank - b.stemRank || a.pos - b.pos || a.n - b.n || Number(a.key.slice(1)) - Number(b.key.slice(1));
     });
-    const primary = buildStrongsPayload(ranked[0].key, rawWord, reference);
+    const primary = buildStrongsPayload(ranked[0].key, rawWord, reference, preferLang);
     if (primary) {
-      const alternatives = ranked.slice(1, 6).map((h) => buildStrongsPayload(h.key, rawWord, reference)).filter(Boolean).map((p) => ({
+      const alternatives = ranked.slice(1, 6).map((h) => buildStrongsPayload(h.key, rawWord, reference, preferLang)).filter(Boolean).map((p) => ({
         strongs: p.strongs,
         lemma: p.lemma,
         transliteration: p.transliteration,
@@ -15082,14 +15139,15 @@ app.post("/api/study/word-study", async (req, res) => {
   const hasHebrewScript = /[\u0590-\u05FF]/.test(rawWord);
   const strongsPrefix = /^\s*([gh])\d{1,4}\s*$/i.exec(rawWord)?.[1]?.toLowerCase();
   const explicitLang = hasGreekScript || strongsPrefix === "g" || hasHebrewScript || strongsPrefix === "h";
-  const detectedLang = hasGreekScript || strongsPrefix === "g" ? "Greek" : hasHebrewScript || strongsPrefix === "h" ? "Hebrew" : isNewTestamentReference(reference) ? "Greek" : "Hebrew";
+  const isAramaicPassage = isBiblicalAramaicReference(reference, typeof verseNumber === "number" ? verseNumber : void 0);
+  const detectedLang = hasGreekScript || strongsPrefix === "g" ? "Greek" : hasHebrewScript || strongsPrefix === "h" ? isAramaicPassage ? "Aramaic" : "Hebrew" : isNewTestamentReference(reference) ? "Greek" : isAramaicPassage ? "Aramaic" : "Hebrew";
   const matched = WORD_REGISTRY[cleanQuery];
-  if (matched) {
+  if (matched && explicitLang && detectedLang !== "Aramaic") {
     const matchedIsGreek = String(matched.strongs || "").toUpperCase().startsWith("G");
     const matchedIsHebrew = String(matched.strongs || "").toUpperCase().startsWith("H");
-    const langMatches = explicitLang || detectedLang === "Greek" && matchedIsGreek || detectedLang === "Hebrew" && matchedIsHebrew;
-    if (langMatches) {
-      return res.json({ word: rawWord, ...matched });
+    const langMatches = detectedLang === "Greek" && matchedIsGreek || detectedLang === "Hebrew" && matchedIsHebrew;
+    if (langMatches && Array.isArray(matched.sdaDictionaryEntries) && matched.sdaDictionaryEntries.length >= 2) {
+      return res.json({ word: rawWord, language: matchedIsGreek ? "Greek" : "Hebrew", ...matched });
     }
   }
   const offlineHit = lookupStrongsEntry(rawWord, detectedLang, reference);
@@ -15098,7 +15156,7 @@ app.post("/api/study/word-study", async (req, res) => {
       ...offlineHit.primary,
       ...offlineHit.alternatives.length > 0 ? { alternatives: offlineHit.alternatives } : {}
     };
-    const enrichKey = `${offlineHit.primary.strongs}::${String(reference || "").toLowerCase().trim()}`;
+    const enrichKey = `${offlineHit.primary.strongs}::${offlineHit.primary.language}::${String(reference || "").toLowerCase().trim()}`;
     const globalAny = globalThis;
     if (!globalAny.__stbaWordStudyEnrichCache) {
       globalAny.__stbaWordStudyEnrichCache = /* @__PURE__ */ new Map();
@@ -15110,7 +15168,7 @@ app.post("/api/study/word-study", async (req, res) => {
     const aiClientForEnrich = getGeminiClient();
     if (aiClientForEnrich) {
       try {
-        const langFull = offlineHit.primary.language === "Greek" ? "Koine Greek" : "Biblical Hebrew / Aramaic";
+        const langFull = offlineHit.primary.language === "Greek" ? "Koine Greek" : offlineHit.primary.language === "Aramaic" ? "Biblical Aramaic" : "Biblical Hebrew";
         const verseContextHit = lookupKjvVerseTextForRef(reference);
         const verseContextLine = verseContextHit ? `- Exact Passage Text (${verseContextHit.refLabel}): "${verseContextHit.text}"` : "";
         const enrichPrompt = `You are an authoritative Seventh-day Adventist Biblical Linguist and SDA Bible Commentary / SDA Bible Dictionary scholar.
@@ -15124,9 +15182,9 @@ ${verseContextLine}
 
 Write a rich, comprehensive, scholarly enrichment in plain prose (NO markdown asterisks like ** or * anywhere!) returning ONLY valid raw JSON with these exact keys:
 {
-  "morphology": "Specific grammatical and lexical profile for ${offlineHit.primary.transliteration} (${offlineHit.primary.strongs}) as used in ${reference || "Scripture"} (e.g. Noun, Masculine Plural Nominative \u2014 Koine Greek).",
-  "dictionaryDefinition": "A comprehensive 3-to-4 sentence scholarly SDA Bible Dictionary definition explaining the historical, cultural, linguistic, and biblical meaning of ${offlineHit.primary.transliteration} (${offlineHit.primary.lemma}).",
-  "usageNote": "A deep, passage-specific 4-to-6 sentence SDA Exegetical Commentary & Theological Insight that MUST NOT repeat the dictionary definition or use generic filler. Explain: (1) what THIS specific word reveals inside ${reference || "its passage"} (and why the prophet/apostle chose it there), (2) how it connects to parallel Scripture passages, (3) a specific Seventh-day Adventist theological & Great Controversy insight (including an authentic Ellen G. White Spirit of Prophecy insight citing her book title, such as The Great Controversy, Desire of Ages, Patriarchs and Prophets, or Steps to Christ), and (4) the practical spiritual application. Plain text only, no markdown asterisks.",
+  "morphology": "Specific grammatical and lexical profile for ${offlineHit.primary.transliteration} (${offlineHit.primary.strongs}) as used in ${reference || "Scripture"} (e.g. Noun, Masculine Plural Nominative \u2014 ${langFull}).",
+  "dictionaryDefinition": "A comprehensive 3-to-4 sentence scholarly SDA Bible Dictionary definition explaining the historical, cultural, linguistic, and biblical meaning of ${offlineHit.primary.transliteration} (${offlineHit.primary.lemma}) in ${langFull}.",
+  "usageNote": "A deep, passage-specific 4-to-6 sentence SDA Exegetical Commentary & Theological Insight that MUST NOT repeat the dictionary definition or use generic filler. Explain: (1) what THIS specific ${langFull} word reveals inside ${reference || "its passage"} (and why the biblical writer chose it there), (2) how it connects to parallel Scripture passages, (3) a specific Seventh-day Adventist theological & Great Controversy insight (including an authentic Ellen G. White Spirit of Prophecy insight citing her book title, such as The Great Controversy, Desire of Ages, Patriarchs and Prophets, Prophets and Kings, or Steps to Christ), and (4) the practical spiritual application. Plain text only, no markdown asterisks.",
   "versesCount": 25,
   "occurrences": ["3 to 5 key biblical verse references where this exact root appears"],
   "sdaDictionaryEntries": [
@@ -15154,7 +15212,7 @@ Write a rich, comprehensive, scholarly enrichment in plain prose (NO markdown as
           const cleanUsage = stripMd(parsedEnrich.usageNote);
           const cleanMorph = stripMd(parsedEnrich.morphology);
           const sdaDictEntryText = Array.isArray(parsedEnrich.sdaDictionaryEntries) && parsedEnrich.sdaDictionaryEntries[0]?.entry ? stripMd(parsedEnrich.sdaDictionaryEntries[0].entry) : cleanDict || offlineHit.primary.dictionaryDefinition;
-          const strongsDictLabel = `Strong's ${offlineHit.primary.language === "Greek" ? "Greek" : "Hebrew / Aramaic"} Dictionary (${offlineHit.primary.strongs})`;
+          const strongsDictLabel = `Strong's ${offlineHit.primary.language === "Greek" ? "Greek" : offlineHit.primary.language === "Aramaic" ? "Aramaic" : "Hebrew"} Lexicon (${offlineHit.primary.strongs})`;
           const exactStrongsFallback = offlineHit.primary.sdaDictionaryEntries?.[1]?.entry || offlineHit.primary.dictionaryDefinition;
           const cleanEntries = [
             {

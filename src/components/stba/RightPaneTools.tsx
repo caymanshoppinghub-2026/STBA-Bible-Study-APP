@@ -128,6 +128,38 @@ export function isNewTestamentReference(reference: string): boolean {
   return ntKeys.some(key => clean.startsWith(key));
 }
 
+// Helper to check if an Old Testament reference belongs to the canonical Biblical Aramaic corpus
+// (Daniel 2:4–7:28, Ezra 4:8–6:18, Ezra 7:12–26, Jeremiah 10:11, Genesis 31:47)
+export function isAramaicReference(reference: string, activeVerseIndex?: number | null): boolean {
+  if (!reference) return false;
+  const clean = reference.trim().toLowerCase().replace(/\s+/g, " ");
+  const m = clean.match(/^([1-3]?\s*[a-z.]+)\s+(\d+)(?::(\d+))?/i);
+  if (!m) return false;
+  const bookRaw = m[1].replace(/\./g, "").trim();
+  const chapter = parseInt(m[2], 10);
+  const verse = m[3] ? parseInt(m[3], 10) : (typeof activeVerseIndex === "number" && activeVerseIndex > 0 ? activeVerseIndex : 1);
+
+  if (bookRaw === "daniel" || bookRaw === "dan" || bookRaw === "da") {
+    if (chapter === 2) return m[3] ? verse >= 4 : (typeof activeVerseIndex === "number" ? activeVerseIndex >= 4 : true);
+    if (chapter >= 3 && chapter <= 7) return true;
+    return false;
+  }
+  if (bookRaw === "ezra" || bookRaw === "ezr") {
+    if (chapter === 4) return m[3] ? verse >= 8 : (typeof activeVerseIndex === "number" ? activeVerseIndex >= 8 : true);
+    if (chapter === 5) return true;
+    if (chapter === 6) return m[3] ? verse <= 18 : (typeof activeVerseIndex === "number" ? activeVerseIndex <= 18 : true);
+    if (chapter === 7) return m[3] ? verse >= 12 && verse <= 26 : (typeof activeVerseIndex === "number" ? activeVerseIndex >= 12 && activeVerseIndex <= 26 : false);
+    return false;
+  }
+  if (bookRaw === "jeremiah" || bookRaw === "jer" || bookRaw === "je") {
+    return chapter === 10 && verse === 11;
+  }
+  if (bookRaw === "genesis" || bookRaw === "gen" || bookRaw === "ge") {
+    return chapter === 31 && verse === 47;
+  }
+  return false;
+}
+
 // ==========================================
 // AUTO-RETRACT TOOLBAR COMPONENT (MOBILE TAP & DESKTOP HOVER AUTO-HIDE)
 // ==========================================
@@ -4759,17 +4791,25 @@ export const WordStudy: React.FC<ToolProps> = ({
 
     const activeRef = report?.reference || "Revelation 14:6-12";
     const isNT = isNewTestamentReference(activeRef);
+    const isAram = !isNT && isAramaicReference(activeRef, activeVerseIndex);
     const hasExplicitScript = /[\u0370-\u03FF\u1F00-\u1FFF\u0590-\u05FF]/.test(trimmed) || /^\s*[gh]\d{1,4}\s*$/i.test(trimmed);
     const expectedPrefix = isNT ? "G" : "H";
-    const cacheKey = hasExplicitScript ? `v3:${trimmed.toLowerCase()}` : `v3:${isNT ? "greek" : "hebrew"}:${trimmed.toLowerCase()}`;
+    const expectedLanguage = isNT ? "Greek" : isAram ? "Aramaic" : "Hebrew";
+    const cacheKey = hasExplicitScript
+      ? `v4:${trimmed.toLowerCase()}`
+      : `v4:${isNT ? "greek" : isAram ? "aramaic" : "hebrew"}:${trimmed.toLowerCase()}`;
 
-    // 1. Check IndexedDB persistent study resource cache (< 2ms), scoped by testament language
+    // 1. Check IndexedDB persistent study resource cache (< 2ms), scoped by canonical language (Hebrew, Aramaic, or Greek)
     try {
       const cached = await stbaStorage.getStudyResource("word_study", cacheKey);
       const q = trimmed.toLowerCase();
       const isLogosQuery = ["word", "logos", "g3056", "λόγος"].includes(q);
       const cachedStrongs = String((cached as any)?.strongs || "").toUpperCase();
-      const wrongTestament = !hasExplicitScript && cachedStrongs && !cachedStrongs.startsWith(expectedPrefix);
+      const cachedLang = String((cached as any)?.language || "");
+      const wrongTestament =
+        !hasExplicitScript &&
+        ((cachedStrongs && !cachedStrongs.startsWith(expectedPrefix)) ||
+          (cachedLang && cachedLang !== expectedLanguage));
       // Ignore stale/poisoned cache entries: placeholder results, wrong testament, or "logos" returned for an unrelated word
       const primarySdaEntry = String((cached as any)?.sdaDictionaryEntries?.[0]?.entry || "");
       const cachedUsageNote = String((cached as any)?.usageNote || "");
@@ -5430,13 +5470,17 @@ export const WordStudy: React.FC<ToolProps> = ({
                 <span className="text-[10px] font-mono font-bold text-gray-400 uppercase tracking-wider block mb-0.5">
                   {studyData.language === "Aramaic"
                     ? "ARAMAIC"
-                    : String(studyData.strongs || "").toUpperCase().startsWith("G")
+                    : studyData.language === "Greek"
                       ? "GREEK"
-                      : String(studyData.strongs || "").toUpperCase().startsWith("H")
+                      : studyData.language === "Hebrew"
                         ? "HEBREW"
-                        : isNewTestamentReference(report?.reference || "Revelation 14:12")
+                        : String(studyData.strongs || "").toUpperCase().startsWith("G")
                           ? "GREEK"
-                          : "HEBREW"} LEXICAL CORE WORD
+                          : isAramaicReference(report?.reference || "", activeVerseIndex)
+                            ? "ARAMAIC"
+                            : isNewTestamentReference(report?.reference || "Revelation 14:12")
+                              ? "GREEK"
+                              : "HEBREW"} LEXICAL CORE WORD
                 </span>
                 <div className="flex items-center gap-2 mb-1">
                   <span
