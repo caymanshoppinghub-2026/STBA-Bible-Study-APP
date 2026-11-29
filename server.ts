@@ -1948,9 +1948,7 @@ async function generateContentWithFallback(aiClient: any, requestPayload: any): 
 
   const baseModels = [
     "gemini-3.8-flash",
-    "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
-    "gemini-2.0-flash"
+    "gemini-2.5-flash"
   ];
 
   const modelsToTry = [...baseModels];
@@ -9838,6 +9836,180 @@ function normalizeReadableTranslit(raw: string, isGreek: boolean): string {
     .trim();
 }
 
+function lookupKjvVerseTextForRef(reference?: string): { refLabel: string; text: string; book: string; chapter: number; verse: number } | null {
+  if (!reference) return null;
+  try {
+    const m = String(reference).trim().match(/^([1-3]?\s*[A-Za-z]+(?:\s+of\s+[A-Za-z]+)?)\s+(\d+):(\d+)/i);
+    if (!m) return null;
+    const book = m[1].replace(/\s+/g, " ").trim();
+    const chapter = parseInt(m[2], 10);
+    const verse = parseInt(m[3], 10);
+    const corpus = loadKjvFullCorpus();
+    const hit = corpus.find(
+      (v: any) =>
+        String(v.book || "").toLowerCase() === book.toLowerCase() &&
+        Number(v.chapter) === chapter &&
+        Number(v.verseNumber) === verse
+    );
+    if (!hit) return null;
+    const plain = typeof hit.text === "string" ? hit.text.trim() : String(hit.text?.KJV || "").trim();
+    return plain ? { refLabel: hit.reference || `${book} ${chapter}:${verse}`, text: plain, book, chapter, verse } : null;
+  } catch {
+    return null;
+  }
+}
+
+function findParallelKjvUses(term: string, excludeBook?: string, limit = 2): string[] {
+  const cleanTerm = String(term || "").toLowerCase().replace(/[^a-z]/g, "");
+  if (cleanTerm.length < 3) return [];
+  try {
+    const corpus = loadKjvFullCorpus();
+    const rx = new RegExp(`\\b${escapeRegexLiteral(cleanTerm)}\\b`, "i");
+    const out: string[] = [];
+    const usedBooks = new Set<string>(excludeBook ? [excludeBook.toLowerCase()] : []);
+    for (const v of corpus) {
+      const vb = String(v.book || "").toLowerCase();
+      if (usedBooks.has(vb)) continue;
+      const txt = typeof v.text === "string" ? v.text : String(v.text?.KJV || "");
+      if (rx.test(txt)) {
+        usedBooks.add(vb);
+        out.push(`${v.reference || `${v.book} ${v.chapter}:${v.verseNumber}`} (“${txt.trim().slice(0, 110)}${txt.trim().length > 110 ? "…" : ""}”)`);
+        if (out.length >= limit) break;
+      }
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+function getBookTheologicalAndEgwInsight(book: string, chapter: number, verse: number, rawWord: string): { theme: string; egw: string } {
+  const b = book.toLowerCase();
+  if (b === "daniel") {
+    if (chapter === 12) {
+      return {
+        theme: "Daniel 12 unveils the climax of the Great Controversy—the unsealing of prophetic light at the 'time of the end' (after 1798), Michael standing up to deliver His people, and the final vindication of the wise who understand.",
+        egw: `Ellen G. White notes in The Great Controversy (p. 356) that when the book of Daniel was unsealed at the time of the end, earnest students running "to and fro" through the Scriptures saw prophetic knowledge wonderfully "increased," awakening the Advent movement to proclaim the judgment hour.`
+      };
+    }
+    return {
+      theme: "The book of Daniel traces the rise and fall of earthly empires alongside Christ's pre-advent judgment and everlasting kingdom, proving that God's sovereignty governs human history.",
+      egw: `Ellen G. White writes in Prophets and Kings (p. 547) that the light God gave Daniel was preserved especially for the church living in the closing scenes of earth's history.`
+    };
+  }
+  if (b === "revelation") {
+    return {
+      theme: "Revelation presents the risen Christ ministering in the heavenly sanctuary and calling His end-time remnant through the Three Angels' Messages (Revelation 14:6-12) to keep God's commandments and the faith of Jesus.",
+      egw: `Ellen G. White counsels in The Acts of the Apostles (p. 585) that in the Revelation all the books of the Bible meet and end, making it a special complement to Daniel for God's final-generation disciples.`
+    };
+  }
+  if (b === "romans" || b === "galatians") {
+    return {
+      theme: "Paul expounds righteousness by faith—showing that fallen humanity is justified freely by Christ's atoning grace and empowered by the Spirit to walk in loving obedience to God's law.",
+      egw: `Ellen G. White emphasizes in Steps to Christ (p. 62) that the righteousness by which we are justified is imputed, while the righteousness by which we are sanctified is imparted through union with Christ.`
+    };
+  }
+  if (b === "hebrews") {
+    return {
+      theme: "Hebrews lifts our eyes to Jesus, our Great High Priest in the true heavenly sanctuary, whose once-for-all sacrifice and ongoing intercession secure full access to the throne of grace.",
+      egw: `Ellen G. White explains in The Great Controversy (p. 488) that Christ's intercession in the sanctuary above is as essential to the plan of salvation as was His death upon the cross.`
+    };
+  }
+  if (b === "matthew" || b === "mark" || b === "luke" || b === "john") {
+    return {
+      theme: "The Gospels reveal God's character in the life, teaching, and self-sacrificing love of Jesus Christ, demonstrating how divine truth confronts religious formalism and restores broken lives.",
+      egw: `Ellen G. White observes in The Desire of Ages (p. 390) that in every command and promise of Christ's word lies the very life and power of God by which it may be fulfilled.`
+    };
+  }
+  if (b === "genesis" || b === "exodus" || b === "leviticus" || b === "numbers" || b === "deuteronomy") {
+    return {
+      theme: "The Pentateuch establishes the foundational pillars of Creation, the seventh-day Sabbath, the Fall, the Abrahamic covenant, God's moral law, and the sanctuary typology pointing directly to Calvary.",
+      egw: `Ellen G. White affirms in Patriarchs and Prophets (p. 365) that the law of God is a transcript of His own character—the immutable expression of divine love and wisdom.`
+    };
+  }
+  if (b === "psalms" || b === "proverbs" || b === "ecclesiastes") {
+    return {
+      theme: "Scripture's wisdom and worship literature anchors the believer's inner life in reverent fear of the Lord, covenant trust, and practical discernment amid daily trials.",
+      egw: `Ellen G. White notes in Education (p. 123) that the Bible came fresh from the fountain of eternal truth, guiding the mind into harmony with the Creator.`
+    };
+  }
+  if (b === "isaiah" || b === "jeremiah" || b === "ezekiel") {
+    return {
+      theme: "The major prophets call God's covenant people out of compromise back to wholehearted allegiance, pointing forward to the coming Messiah, the new covenant written on the heart, and the Sabbath restoration.",
+      egw: `Ellen G. White highlights in Prophets and Kings (p. 626) that God's prophetic messages through Isaiah and Jeremiah reveal His tender persistence to reclaim and vindicate a faithful remnant.`
+    };
+  }
+  return {
+    theme: `In ${book} ${chapter}:${verse}, this inspired passage advances Scripture's unified testimony of God's redeeming grace, covenant faithfulness, and Christ's victory in the Great Controversy.`,
+    egw: `Ellen G. White reminds believers in The Great Controversy (p. 599) that our highest duty is to learn from the Scriptures what is truth and walk faithfully in the advancing light.`
+  };
+}
+
+function buildPassageExegeticalInsight(params: {
+  rawWord: string;
+  key: string;
+  lemma: string;
+  translit: string;
+  langFull: string;
+  cleanDef: string;
+  cleanKjv: string;
+  reference?: string;
+}): string {
+  const { rawWord, key, lemma, translit, langFull, cleanDef, cleanKjv, reference } = params;
+  const verseHit = lookupKjvVerseTextForRef(reference);
+
+  // Check if PRELOADED_SDABC_DATA has a direct commentary / EGW match for this reference
+  let sdabcInsight = "";
+  let egwQuote = "";
+  if (verseHit) {
+    const bookLower = verseHit.book.toLowerCase();
+    for (const [refKey, entry] of Object.entries(PRELOADED_SDABC_DATA as Record<string, any>)) {
+      if (refKey.toLowerCase().includes(bookLower) && refKey.includes(`${verseHit.chapter}:`)) {
+        const vMatch = Array.isArray(entry?.verses)
+          ? entry.verses.find((v: any) => Number(v.verseNumber) === verseHit.verse)
+          : null;
+        if (vMatch?.commentaryText) {
+          sdabcInsight = String(vMatch.commentaryText).trim();
+        } else if (entry?.exegeticalSummary) {
+          sdabcInsight = String(entry.exegeticalSummary).trim();
+        }
+        if (Array.isArray(entry?.egwComments) && entry.egwComments[0]?.quote) {
+          egwQuote = `Ellen G. White (${entry.egwComments[0].source}): “${entry.egwComments[0].quote}”`;
+        }
+        break;
+      }
+    }
+  }
+
+  const bookInsight = verseHit
+    ? getBookTheologicalAndEgwInsight(verseHit.book, verseHit.chapter, verseHit.verse, rawWord)
+    : getBookTheologicalAndEgwInsight("Scripture", 1, 1, rawWord);
+
+  const searchToken = rawWord.replace(/[^a-zA-Z]/g, "") || cleanKjv.split(",")[0]?.trim() || "";
+  const parallelUses = findParallelKjvUses(searchToken, verseHit?.book, 2);
+
+  const parts: string[] = [];
+  if (verseHit) {
+    parts.push(
+      `In ${verseHit.refLabel} (“${verseHit.text}”), the ${langFull} term ${translit} (${lemma}, Strong's ${key})—meaning “${cleanDef.replace(/\.$/, "")}”—carries direct theological weight for the passage's message.`
+    );
+  } else {
+    parts.push(
+      `The ${langFull} root ${translit} (${lemma}, Strong's ${key}) highlights “${cleanDef.replace(/\.$/, "")}” as a purposeful doctrinal thread in God's Word.`
+    );
+  }
+
+  parts.push(sdabcInsight || bookInsight.theme);
+
+  if (parallelUses.length > 0) {
+    parts.push(`Parallel witnesses in Scripture reinforce this meaning, such as ${parallelUses.join(" and ")}.`);
+  }
+
+  parts.push(egwQuote || bookInsight.egw);
+
+  return parts.filter(Boolean).join(" ");
+}
+
 function buildStrongsPayload(key: string, rawWord: string, reference?: string): any | null {
   const store = loadStrongsStore();
   if (!store) return null;
@@ -9870,12 +10042,16 @@ function buildStrongsPayload(key: string, rawWord: string, reference?: string): 
     cleanKjv ? `KJV renderings: ${cleanKjv}.` : ""
   ].filter(Boolean).join(" ");
 
-  const exegeticalInsight = [
-    `In ${langFull}, ${translit} (${lemma}, Strong's ${key}) carries the primary lexical meaning of “${cleanDef.replace(/\.$/, "")}”${refNote}.`,
-    cleanDeriv ? `Linguistically, it derives from ${cleanDeriv}.` : "",
-    cleanKjv ? `Across the King James Version, inspired writers employ this root with shades of meaning rendered as: ${cleanKjv}.` : "",
-    `Within historic Seventh-day Adventist Sola Scriptura exegesis (Isaiah 28:10; 2 Timothy 2:15), examining this exact original-language root in its immediate passage and comparing parallel biblical occurrences illuminates God's consistent covenant message without reading outside preconceptions into the text.`
-  ].filter(Boolean).join(" ");
+  const exegeticalInsight = buildPassageExegeticalInsight({
+    rawWord,
+    key,
+    lemma,
+    translit,
+    langFull,
+    cleanDef,
+    cleanKjv,
+    reference
+  });
 
   return {
     word: rawWord,
@@ -10665,6 +10841,10 @@ app.post("/api/study/word-study", async (req, res) => {
     if (aiClientForEnrich) {
       try {
         const langFull = offlineHit.primary.language === "Greek" ? "Koine Greek" : "Biblical Hebrew / Aramaic";
+        const verseContextHit = lookupKjvVerseTextForRef(reference);
+        const verseContextLine = verseContextHit
+          ? `- Exact Passage Text (${verseContextHit.refLabel}): "${verseContextHit.text}"`
+          : "";
         const enrichPrompt = `You are an authoritative Seventh-day Adventist Biblical Linguist and SDA Bible Commentary / SDA Bible Dictionary scholar.
 We have ALREADY verified the exact original-language Strong's entry for "${rawWord}"${reference ? ` in ${reference}` : ""}:
 - Strong's Number: ${offlineHit.primary.strongs}
@@ -10672,12 +10852,13 @@ We have ALREADY verified the exact original-language Strong's entry for "${rawWo
 - Transliteration: ${offlineHit.primary.transliteration}
 - Language: ${langFull}
 - Base Strong's Gloss: ${offlineHit.primary.dictionaryDefinition}
+${verseContextLine}
 
 Write a rich, comprehensive, scholarly enrichment in plain prose (NO markdown asterisks like ** or * anywhere!) returning ONLY valid raw JSON with these exact keys:
 {
   "morphology": "Specific grammatical and lexical profile for ${offlineHit.primary.transliteration} (${offlineHit.primary.strongs}) as used in ${reference || "Scripture"} (e.g. Noun, Masculine Plural Nominative — Koine Greek).",
   "dictionaryDefinition": "A comprehensive 3-to-4 sentence scholarly SDA Bible Dictionary definition explaining the historical, cultural, linguistic, and biblical meaning of ${offlineHit.primary.transliteration} (${offlineHit.primary.lemma}).",
-  "usageNote": "A rich, thorough 4-to-6 sentence SDA Exegetical Commentary & Theological Insight explaining: (1) the exact exegetical significance of this word in ${reference || "its primary biblical context"}, (2) how it connects across Old and New Testament Scripture, (3) its theological weight in historic Seventh-day Adventist hermeneutics and the Great Controversy / Ellen G. White perspective, and (4) a meaningful spiritual takeaway. Plain text only, no markdown asterisks.",
+  "usageNote": "A deep, passage-specific 4-to-6 sentence SDA Exegetical Commentary & Theological Insight that MUST NOT repeat the dictionary definition or use generic filler. Explain: (1) what THIS specific word reveals inside ${reference || "its passage"} (and why the prophet/apostle chose it there), (2) how it connects to parallel Scripture passages, (3) a specific Seventh-day Adventist theological & Great Controversy insight (including an authentic Ellen G. White Spirit of Prophecy insight citing her book title, such as The Great Controversy, Desire of Ages, Patriarchs and Prophets, or Steps to Christ), and (4) the practical spiritual application. Plain text only, no markdown asterisks.",
   "versesCount": 25,
   "occurrences": ["3 to 5 key biblical verse references where this exact root appears"],
   "sdaDictionaryEntries": [

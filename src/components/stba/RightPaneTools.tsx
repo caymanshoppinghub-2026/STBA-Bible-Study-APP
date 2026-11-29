@@ -4778,7 +4778,9 @@ export const WordStudy: React.FC<ToolProps> = ({
         (cached as any).sdaDictionaryEntries.length < 2 ||
         primarySdaEntry.length < 130 ||
         cachedUsageNote.length < 180 ||
-        cachedUsageNote.includes("**");
+        cachedUsageNote.includes("**") ||
+        cachedUsageNote.includes("without reading outside preconceptions") ||
+        cachedUsageNote.includes("comparing parallel biblical occurrences");
       const isPoisoned =
         !!cached &&
         ((cached as any).unavailable === true ||
@@ -5481,9 +5483,6 @@ export const WordStudy: React.FC<ToolProps> = ({
 
               {/* SDA Dictionary Definition */}
               <div className="space-y-1.5 mb-4">
-                <h4 className="text-xs font-mono font-bold tracking-wider text-[#C9973A] uppercase block">
-                  SDA Dictionary Definition
-                </h4>
                 {studyData.sdaDictionaryEntries && studyData.sdaDictionaryEntries.length > 0 ? (
                   <div className="space-y-2">
                     {/* Primary Entry */}
@@ -5491,7 +5490,7 @@ export const WordStudy: React.FC<ToolProps> = ({
                       theme === "dark" ? "bg-[#1C2028] border-[#2C3545] text-gray-200" : "bg-white border-gray-200 text-gray-800"
                     }`}>
                       <span className="font-mono text-[9px] font-bold text-emerald-500 uppercase block mb-1">
-                        SDA Dictionary — {studyData.sdaDictionaryEntries[0].source || "Primary Entry"}
+                        {studyData.sdaDictionaryEntries[0].source || "SDA Bible Dictionary"}
                       </span>
                       <p className="font-sans font-medium">{studyData.sdaDictionaryEntries[0].entry}</p>
                     </div>
