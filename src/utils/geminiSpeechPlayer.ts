@@ -78,23 +78,42 @@ export function isActiveGeminiSpeechPaused(): boolean {
 }
 
 /**
- * Splits long text into natural sentence-bounded chunks (~650 chars) so
- * long study notes and commentaries start speaking quickly and never hit
- * TTS length limits or cut off mid-sentence.
+ * Splits long text into natural sentence-bounded chunks (~480 chars) so
+ * long study notes and each day's Sabbath School lesson start speaking quickly
+ * and never hit TTS length limits or cut off mid-sentence.
  */
-function splitTextIntoSpeechChunks(text: string, maxChunkLength = 650, firstChunkLength = 240): string[] {
+function splitTextIntoSpeechChunks(text: string, maxChunkLength = 480, firstChunkLength = 220): string[] {
   const cleaned = sanitizeVerbatimSpeechText(text);
   if (!cleaned) return [];
   if (cleaned.length <= firstChunkLength) return [cleaned];
 
-  const sentences = cleaned.match(/[^.!?]+[.!?]+(?:\s+|$)|[^.!?]+$/g) || [cleaned];
+  const rawSentences = cleaned.match(/[^.!?]+[.!?]+(?:\s+|$)|[^.!?]+$/g) || [cleaned];
+  // Also break any unusually long single sentence (> maxChunkLength) at natural clause punctuation
+  const sentences: string[] = [];
+  for (const s of rawSentences) {
+    const trimmed = s.trim();
+    if (!trimmed) continue;
+    if (trimmed.length <= maxChunkLength) {
+      sentences.push(trimmed);
+    } else {
+      const clauses = trimmed.split(/(?<=[,;:\u2014])\s+/).map((c) => c.trim()).filter(Boolean);
+      let acc = "";
+      for (const c of clauses) {
+        if (acc && acc.length + c.length + 1 > maxChunkLength) {
+          sentences.push(acc);
+          acc = c;
+        } else {
+          acc = acc ? `${acc} ${c}` : c;
+        }
+      }
+      if (acc) sentences.push(acc);
+    }
+  }
+
   const chunks: string[] = [];
   let current = "";
 
-  for (const rawSentence of sentences) {
-    const sentence = rawSentence.trim();
-    if (!sentence) continue;
-
+  for (const sentence of sentences) {
     const limit = chunks.length === 0 ? firstChunkLength : maxChunkLength;
     if (current && current.length + sentence.length + 1 > limit) {
       chunks.push(current.trim());
@@ -208,15 +227,23 @@ async function fetchGeminiChunkBase64(
       return null;
     };
 
-    const primaryResult = await requestNarrate(Boolean(verbatimReadAloud));
-    if (primaryResult) {
-      return primaryResult;
+    // Retry up to 2 times on transient network/WebSocket hiccups so Microsoft Aria US Neural
+    // stays consistent across the entire lesson and NEVER drops to robotic OS speechSynthesis
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const primaryResult = await requestNarrate(Boolean(verbatimReadAloud));
+      if (primaryResult) {
+        return primaryResult;
+      }
+      if (attempt < 2) {
+        await new Promise((r) => setTimeout(r, 450));
+      }
     }
 
-    // If primary Gemini TTS returned null or timed out (>8s), immediately retry with server-side
-    // Microsoft Edge Neural (Andrew US) so it NEVER drops to robotic OS speechSynthesis
+    // If primary Gemini TTS returned null or timed out, retry with server-side Microsoft Edge Neural
+    // preserving the requested voice (e.g., Aria for Sabbath School, Andrew for Elder Stephen)
     if (!verbatimReadAloud) {
-      const neuralFallbackResult = await requestNarrate(true, "Andrew");
+      const neuralVoice = voice === "Aria" || voice === "Ava" || voice === "Aoede" ? "Aria" : "Andrew";
+      const neuralFallbackResult = await requestNarrate(true, neuralVoice);
       if (neuralFallbackResult) {
         return neuralFallbackResult;
       }
@@ -410,12 +437,59 @@ export function playGeminiSpeech(
         }
 
         if (!fetched || !fetched.audio) {
-          // Last-resort offline fallback if server is completely unreachable
-          playWithBrowserFallback(chunks.slice(i), hasStarted);
-          return;
+          // Last-resort offline fallback for ONLY this chunk if server is unreachable, then continue
+          // so remaining chunks still use Microsoft Aria US Neural instead of turning robotic
+          await new Promise<void>((resolveFallback) => {
+            if (cancelled || typeof window === "undefined" || !("speechSynthesis" in window)) {
+              resolveFallback();
+              return;
+            }
+            const shortPieces = chunks[i].match(/[^.!?]+[.!?]+(?:\s+|$)|[^.!?]+$/g) || [chunks[i]];
+            let pIdx = 0;
+            const speakPiece = () => {
+              if (cancelled || pIdx >= shortPieces.length) {
+                resolveFallback();
+                return;
+              }
+              const utt = new SpeechSynthesisUtterance(shortPieces[pIdx].trim());
+              const voices = window.speechSynthesis.getVoices();
+              const ariaVoice =
+                finalVoice === "Aria"
+                  ? voices.find((v) => v.name.toLowerCase().includes("aria") && v.lang.toLowerCase().includes("en-us"))
+                  : null;
+              const chosenVoice = ariaVoice || getMicrosoftAndrewUSVoice();
+              if (chosenVoice) {
+                utt.voice = chosenVoice;
+                utt.lang = chosenVoice.lang || "en-US";
+              }
+              utt.rate = playbackRate;
+              utt.onstart = () => {
+                if (!hasStarted && !cancelled) {
+                  hasStarted = true;
+                  options.onStart?.();
+                }
+              };
+              utt.onend = () => {
+                pIdx += 1;
+                speakPiece();
+              };
+              utt.onerror = () => {
+                pIdx += 1;
+                speakPiece();
+              };
+              window.speechSynthesis.speak(utt);
+            };
+            speakPiece();
+          });
+          continue;
         }
 
         if (cancelled || !activeCtx) return;
+
+        // Ensure AudioContext wasn't auto-suspended by browser between long chunks
+        if (activeCtx.state === "suspended" && !paused) {
+          await activeCtx.resume().catch(() => {});
+        }
 
         let buffer: AudioBuffer | null = null;
         if (fetched.format === "mp3") {

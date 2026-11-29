@@ -2948,35 +2948,40 @@ async function synthesizeMicrosoftNeuralAudio(text: string, voiceKey: string): P
 
   if (!ssmlSafeText) return null;
 
-  try {
-    const tts = new MsEdgeTTS();
-    await tts.setMetadata(edgeVoice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-    const { audioStream } = tts.toStream(ssmlSafeText);
-    const chunks: Buffer[] = [];
-    await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        try { (audioStream as any).destroy?.(); } catch {}
-        reject(new Error("Edge Neural TTS timed out after 12s"));
-      }, 12000);
-      audioStream.on("data", (chunk: Buffer) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
-      audioStream.on("end", () => {
-        clearTimeout(timer);
-        resolve();
+  const maxAttempts = 3;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const tts = new MsEdgeTTS();
+      await tts.setMetadata(edgeVoice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+      const { audioStream } = tts.toStream(ssmlSafeText);
+      const chunks: Buffer[] = [];
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => {
+          try { (audioStream as any).destroy?.(); } catch {}
+          reject(new Error(`Edge Neural TTS timed out after 16s (attempt ${attempt})`));
+        }, 16000);
+        audioStream.on("data", (chunk: Buffer) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+        audioStream.on("end", () => {
+          clearTimeout(timer);
+          resolve();
+        });
+        audioStream.on("error", (err: any) => {
+          clearTimeout(timer);
+          reject(err);
+        });
       });
-      audioStream.on("error", (err: any) => {
-        clearTimeout(timer);
-        reject(err);
-      });
-    });
-    const fullBuf = Buffer.concat(chunks);
-    if (fullBuf.length > 0) {
-      return fullBuf.toString("base64");
+      const fullBuf = Buffer.concat(chunks);
+      if (fullBuf.length > 0) {
+        return fullBuf.toString("base64");
+      }
+    } catch (err) {
+      console.warn(`[STBA Edge Neural TTS] Attempt ${attempt}/${maxAttempts} failed for ${edgeVoice}:`, err);
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 350 * attempt));
+      }
     }
-    return null;
-  } catch (err) {
-    console.warn("[STBA Edge Neural TTS] Synthesis notice:", err);
-    return null;
   }
+  return null;
 }
 
 // AI Scripture Narration TTS Endpoint
@@ -6689,8 +6694,8 @@ ${exegeticalSection}
 You are assisting ${actualName} in Sabbath School Studies on "${cleanLessonTitle}".
 
 DYNAMIC LESSON-ANCHORED RULES:
-1. Every Sabbath School week has 7 distinct daily lessons (Sabbath Afternoon through Friday), each with specific core truths and learning points.
-2. DYNAMIC ANCHORING: No matter what question ${actualName} asks, ALWAYS answer their EXACT question dynamically by drawing directly from the specific daily learning points, illustrations, and Scripture passages inside the provided 7-day Lesson Content below.
+1. Every Sabbath School week has 7 distinct days of lessons (Day 1 through Day 7 — Sabbath Afternoon through Friday), and each day's lesson has specific core truths and learning points.
+2. DYNAMIC ANCHORING: No matter what question ${actualName} asks, ALWAYS answer their EXACT question dynamically by drawing directly from each day's specific learning points, illustrations, and Scripture passages inside the provided 7-day Lesson Content below.
 3. ${isDiscussDayBtn
   ? `The student is asking what today's lesson teaches: clearly present the **Core Teaching**, **2–3 Key Learning Points** from the Focused Day's lesson, and the **Anchor Scripture** from today's study.`
   : `The student asked a specific question ("${userRequestText}"):

@@ -9,7 +9,12 @@ import {
   getMicrosoftEmmaVoice,
   requestAvaLessonNarration
 } from "../utils/sabbathAudioNarrator";
-import { playGeminiSpeech, stopActiveGeminiSpeech } from "../utils/geminiSpeechPlayer";
+import {
+  playGeminiSpeech,
+  stopActiveGeminiSpeech,
+  pauseActiveGeminiSpeech,
+  resumeActiveGeminiSpeech
+} from "../utils/geminiSpeechPlayer";
 
 export interface NarratorState {
   activeDayIndex: number | null;
@@ -167,7 +172,7 @@ function pauseGlobalNarration() {
   if (globalAudioElement) {
     globalAudioElement.pause();
   } else {
-    stopActiveGeminiSpeech();
+    pauseActiveGeminiSpeech();
   }
   globalIsPaused = true;
   updateGlobalState({ isPaused: true });
@@ -235,7 +240,10 @@ function resumeGlobalNarration() {
 
   globalIsPaused = false;
   updateGlobalState({ isPaused: false, isSpeaking: true });
-  playNextSpeechClause();
+  const resumed = resumeActiveGeminiSpeech();
+  if (!resumed) {
+    playNextSpeechClause();
+  }
 }
 
 function startSpeechSynthesis(narrationScript: string) {
@@ -267,24 +275,6 @@ export function useLessonNarrator() {
   useEffect(() => {
     listeners.add(setState);
     setState(globalState);
-
-    // Detect Microsoft Emma's voice in browser and listen for voiceschanged
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      const checkVoice = () => {
-        const voices = window.speechSynthesis.getVoices();
-        const detected = getMicrosoftEmmaVoice(voices);
-        updateGlobalState({
-          narratorVoiceName: detected.isEmma ? "Microsoft Emma (Natural)" : detected.voiceName
-        });
-      };
-      checkVoice();
-      window.speechSynthesis.addEventListener("voiceschanged", checkVoice);
-      return () => {
-        window.speechSynthesis.removeEventListener("voiceschanged", checkVoice);
-        listeners.delete(setState);
-      };
-    }
-
     return () => {
       listeners.delete(setState);
     };
