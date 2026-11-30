@@ -7,7 +7,7 @@
   "readForThisWeek": "Exod 4:10–16, Luke 8:22–25, John 3:1–10, Acts 16:25–34, 1 Cor 5:1–5, Luke 7:28.",
   "startDate": "28/11/2026",
   "endDate": "04/12/2026",
-  "lastSyncedAt": "2026-11-29T00:39:37.494Z",
+  "lastSyncedAt": "2026-11-29T23:24:07.890Z",
   "nextScheduledSabbath": "2026-10-24T11:00:00-05:00",
   "timezone": "America/Cayman",
   "hasPendingRetries": false,
@@ -41,10 +41,10 @@
       "channelKey": "hope",
       "channelName": "Hope Sabbath School",
       "channelHandle": "@HopeSabbathSchool",
-      "title": "Lesson 9 - Testing the Prophets",
-      "videoId": "-fIjKiIc0nw",
-      "url": "https://www.youtube.com/watch?v=-fIjKiIc0nw",
-      "embedUrl": "https://www.youtube-nocookie.com/embed/-fIjKiIc0nw?autoplay=1&controls=1&enablejsapi=1",
+      "title": "Lesson 10 - Prophetic Authority and Relevance",
+      "videoId": "t1_R-oSJIDs",
+      "url": "https://www.youtube.com/watch?v=t1_R-oSJIDs",
+      "embedUrl": "https://www.youtube-nocookie.com/embed/t1_R-oSJIDs?autoplay=1&controls=1&enablejsapi=1",
       "publishedText": "Current Week",
       "isCurrentWeek": true,
       "lessonNumberText": "Lesson 10"
@@ -53,10 +53,10 @@
       "channelKey": "threeABN",
       "channelName": "3ABN Sabbath School Panel",
       "channelHandle": "@3ABNSabbathSchoolPanelOfficial",
-      "title": "“Prophetic Authority and Relevance” | Sabbath School Panel by 3ABN - Lesson 10 Q4 2026",
-      "videoId": "ayrmktIgdN0",
-      "url": "https://www.youtube.com/watch?v=ayrmktIgdN0",
-      "embedUrl": "https://www.youtube-nocookie.com/embed/ayrmktIgdN0?autoplay=1&controls=1&enablejsapi=1",
+      "title": "Hebrews 4:12 Explained | Prophetic Authority & Relevance | 3ABN Sabbath School Panel",
+      "videoId": "qmdj2m_W-Uk",
+      "url": "https://www.youtube.com/watch?v=qmdj2m_W-Uk",
+      "embedUrl": "https://www.youtube-nocookie.com/embed/qmdj2m_W-Uk?autoplay=1&controls=1&enablejsapi=1",
       "publishedText": "Current Week",
       "isCurrentWeek": true,
       "lessonNumberText": "Lesson 10"
@@ -283,8 +283,8 @@
     "videoLinks": {
       "featured": "https://www.youtube.com/watch?v=fPK-XacxqTU",
       "itIsWritten": "https://www.youtube.com/watch?v=3w7sufoPrrM",
-      "hopeSabbathSchool": "https://www.youtube.com/watch?v=-fIjKiIc0nw",
-      "threeABNPanel": "https://www.youtube.com/watch?v=ayrmktIgdN0"
+      "hopeSabbathSchool": "https://www.youtube.com/watch?v=t1_R-oSJIDs",
+      "threeABNPanel": "https://www.youtube.com/watch?v=qmdj2m_W-Uk"
     },
     "egwNotesDailyBreakdown": [
       "Sabbath Afternoon – https://www.youtube.com/watch?v=liqV3H2aDDw&t=0s",
