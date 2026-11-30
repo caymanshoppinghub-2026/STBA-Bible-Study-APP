@@ -59,7 +59,7 @@ export const ActiveRecallStudio: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { sabbathMode } = useSabbathMode();
-  const { user } = useApp();
+  const { user, userTier } = useApp();
 
   // Active review scripture & queue passed from Spaced Repetition or other tabs
   const [activeScripture, setActiveScripture] = useState<Scripture | undefined>(undefined);
@@ -379,7 +379,7 @@ export const ActiveRecallStudio: React.FC = () => {
             <div>
               <h4 className="text-xs font-bold text-navy">{user?.name || "Noble Berean"}</h4>
               <span className="text-[9px] font-mono font-extrabold text-[#C9973A] uppercase tracking-wider block">
-                 Mastery Level: Scholar
+                 Mastery Level: {userTier || user?.tier || "Beginner"}
               </span>
             </div>
           </div>

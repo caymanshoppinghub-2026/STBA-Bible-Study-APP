@@ -82,7 +82,7 @@ export function isActiveGeminiSpeechPaused(): boolean {
  * long study notes and each day's Sabbath School lesson start speaking quickly
  * and never hit TTS length limits or cut off mid-sentence.
  */
-function splitTextIntoSpeechChunks(text: string, maxChunkLength = 480, firstChunkLength = 220): string[] {
+function splitTextIntoSpeechChunks(text: string, maxChunkLength = 420, firstChunkLength = 100): string[] {
   const cleaned = sanitizeVerbatimSpeechText(text);
   if (!cleaned) return [];
   if (cleaned.length <= firstChunkLength) return [cleaned];
@@ -178,10 +178,13 @@ function base64ToArrayBuffer(base64: string): ArrayBuffer {
   return bytes.buffer;
 }
 
+let serverEdgeUnavailableUntil = 0;
+
 async function fetchGeminiChunkBase64(
   chunkText: string,
   voice: string,
-  verbatimReadAloud?: boolean
+  verbatimReadAloud?: boolean,
+  isFirstChunk = false
 ): Promise<FetchedAudioChunk | null> {
   if (typeof window !== "undefined") {
     const w = window as any;
@@ -191,9 +194,13 @@ async function fetchGeminiChunkBase64(
       return w.__STBA_TTS_CACHE__[cacheKey];
     }
 
+    if (Date.now() < serverEdgeUnavailableUntil) {
+      return null;
+    }
+
     const requestNarrate = async (useVerbatimEdge: boolean, overrideVoice?: string): Promise<FetchedAudioChunk | null> => {
       const controller = new AbortController();
-      const timeoutMs = 15000;
+      const timeoutMs = isFirstChunk ? 2400 : 4500;
       const timerId = setTimeout(() => controller.abort(), timeoutMs);
       try {
         const response = await apiFetch("/api/study/narrate", {
@@ -208,6 +215,7 @@ async function fetchGeminiChunkBase64(
           }),
         });
         if (!response.ok || isAuthRedirectResponse(response)) {
+          serverEdgeUnavailableUntil = Date.now() + 60_000;
           return null;
         }
         const data = await safeParseResponseJson<any>(response);
@@ -219,34 +227,22 @@ async function fetchGeminiChunkBase64(
           w.__STBA_TTS_CACHE__[cacheKey] = result;
           return result;
         }
+        if (data?.fallback) {
+          serverEdgeUnavailableUntil = Date.now() + 60_000;
+          return null;
+        }
       } catch (err) {
-        console.warn("[GeminiSpeechPlayer] Narrate fetch error:", err);
+        serverEdgeUnavailableUntil = Date.now() + 30_000;
+        console.warn("[GeminiSpeechPlayer] Narrate fetch fast-fallback:", err);
       } finally {
         clearTimeout(timerId);
       }
       return null;
     };
 
-    // Retry up to 2 times on transient network/WebSocket hiccups so Microsoft Aria US Neural
-    // stays consistent across the entire lesson and NEVER drops to robotic OS speechSynthesis
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      const primaryResult = await requestNarrate(Boolean(verbatimReadAloud));
-      if (primaryResult) {
-        return primaryResult;
-      }
-      if (attempt < 2) {
-        await new Promise((r) => setTimeout(r, 450));
-      }
-    }
-
-    // If primary Gemini TTS returned null or timed out, retry with server-side Microsoft Edge Neural
-    // preserving the requested voice (e.g., Aria for Sabbath School, Andrew for Elder Stephen)
-    if (!verbatimReadAloud) {
-      const neuralVoice = voice === "Aria" || voice === "Ava" || voice === "Aoede" ? "Aria" : "Andrew";
-      const neuralFallbackResult = await requestNarrate(true, neuralVoice);
-      if (neuralFallbackResult) {
-        return neuralFallbackResult;
-      }
+    const primaryResult = await requestNarrate(Boolean(verbatimReadAloud));
+    if (primaryResult) {
+      return primaryResult;
     }
   }
   return null;
@@ -402,9 +398,16 @@ export function playGeminiSpeech(
   };
 
   // When user chooses "browser" (Edge Speech API) OR verbatimReadAloud is requested,
-  // stream real Microsoft Edge Neural audio from server (/api/study/narrate with verbatimReadAloud: true)
-  // so Chrome, Safari, Firefox, and Edge ALL get 100% authentic Microsoft Neural voices with zero robotic fallback.
+  // if the browser already has native Microsoft Andrew (getMicrosoftAndrewUSVoice) and Andrew is requested,
+  // play IMMEDIATELY with 0ms latency so there is zero network wait.
   const useVerbatimEdgeNeural = Boolean(options.verbatimReadAloud) || savedEngine === "browser";
+  if (
+    (finalVoice === "Andrew" || finalVoice === "Charon") &&
+    (getMicrosoftAndrewUSVoice() !== null || Date.now() < serverEdgeUnavailableUntil)
+  ) {
+    playWithBrowserFallback(chunks, false);
+    return { stop, pause, resume, isPaused };
+  }
 
   // Primary path: Gemini Charon / Microsoft Edge Neural via /api/study/narrate with chunk prefetching
   (async () => {
@@ -420,7 +423,8 @@ export function playGeminiSpeech(
       let nextFetchPromise: Promise<FetchedAudioChunk | null> | null = fetchGeminiChunkBase64(
         chunks[0],
         finalVoice,
-        useVerbatimEdgeNeural
+        useVerbatimEdgeNeural,
+        true
       );
 
       for (let i = 0; i < chunks.length; i++) {
@@ -429,59 +433,17 @@ export function playGeminiSpeech(
         const fetched = await nextFetchPromise;
         if (cancelled) return;
 
-        // Immediately start prefetching the next chunk while playing this one
-        if (i + 1 < chunks.length) {
-          nextFetchPromise = fetchGeminiChunkBase64(chunks[i + 1], finalVoice, useVerbatimEdgeNeural);
-        } else {
-          nextFetchPromise = null;
+        if (!fetched || !fetched.audio) {
+          // Switch immediately to continuous browser speech for the rest of the chunks with zero gap
+          playWithBrowserFallback(chunks.slice(i), hasStarted);
+          return;
         }
 
-        if (!fetched || !fetched.audio) {
-          // Last-resort offline fallback for ONLY this chunk if server is unreachable, then continue
-          // so remaining chunks still use Microsoft Aria US Neural instead of turning robotic
-          await new Promise<void>((resolveFallback) => {
-            if (cancelled || typeof window === "undefined" || !("speechSynthesis" in window)) {
-              resolveFallback();
-              return;
-            }
-            const shortPieces = chunks[i].match(/[^.!?]+[.!?]+(?:\s+|$)|[^.!?]+$/g) || [chunks[i]];
-            let pIdx = 0;
-            const speakPiece = () => {
-              if (cancelled || pIdx >= shortPieces.length) {
-                resolveFallback();
-                return;
-              }
-              const utt = new SpeechSynthesisUtterance(shortPieces[pIdx].trim());
-              const voices = window.speechSynthesis.getVoices();
-              const ariaVoice =
-                finalVoice === "Aria"
-                  ? voices.find((v) => v.name.toLowerCase().includes("aria") && v.lang.toLowerCase().includes("en-us"))
-                  : null;
-              const chosenVoice = ariaVoice || getMicrosoftAndrewUSVoice();
-              if (chosenVoice) {
-                utt.voice = chosenVoice;
-                utt.lang = chosenVoice.lang || "en-US";
-              }
-              utt.rate = playbackRate;
-              utt.onstart = () => {
-                if (!hasStarted && !cancelled) {
-                  hasStarted = true;
-                  options.onStart?.();
-                }
-              };
-              utt.onend = () => {
-                pIdx += 1;
-                speakPiece();
-              };
-              utt.onerror = () => {
-                pIdx += 1;
-                speakPiece();
-              };
-              window.speechSynthesis.speak(utt);
-            };
-            speakPiece();
-          });
-          continue;
+        // Immediately start prefetching the next chunk while playing this one
+        if (i + 1 < chunks.length) {
+          nextFetchPromise = fetchGeminiChunkBase64(chunks[i + 1], finalVoice, useVerbatimEdgeNeural, false);
+        } else {
+          nextFetchPromise = null;
         }
 
         if (cancelled || !activeCtx) return;

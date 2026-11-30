@@ -2907,25 +2907,37 @@ function loadServerTtsCache() {
 }
 loadServerTtsCache();
 
+let ttsCacheWriteTimer: NodeJS.Timeout | null = null;
+
 function saveServerTtsCache(key: string, base64Audio: string) {
-  try {
-    serverTtsCache.set(key, base64Audio);
-    const obj: Record<string, string> = {};
-    for (const [k, v] of serverTtsCache.entries()) {
-      obj[k] = v;
+  serverTtsCache.set(key, base64Audio);
+  if (ttsCacheWriteTimer) return;
+  ttsCacheWriteTimer = setTimeout(() => {
+    ttsCacheWriteTimer = null;
+    try {
+      const obj: Record<string, string> = {};
+      for (const [k, v] of serverTtsCache.entries()) {
+        obj[k] = v;
+      }
+      fs.promises.writeFile(TOUR_TTS_CACHE_FILE, JSON.stringify(obj), "utf-8").catch(() => {});
+    } catch (err) {
+      console.warn("[TTS Cache] Could not persist audio cache to disk:", err);
     }
-    fs.writeFileSync(TOUR_TTS_CACHE_FILE, JSON.stringify(obj), "utf-8");
-  } catch (err) {
-    console.warn("[TTS Cache] Could not persist audio cache to disk:", err);
-  }
+  }, 5000);
 }
+
+let edgeNeuralCircuitOpenUntil = 0;
 
 // Helper: Synthesize 100% verbatim Microsoft Edge Neural TTS audio (MP3 base64)
 // Guarantees natural non-robotic audio across all browsers even if Gemini free-tier quota is reached.
 async function synthesizeMicrosoftNeuralAudio(text: string, voiceKey: string): Promise<string | null> {
+  if (Date.now() < edgeNeuralCircuitOpenUntil) {
+    return null;
+  }
+
   const neuralVoiceMap: Record<string, string> = {
-    Charon: "en-US-AndrewMultilingualNeural",
-    Andrew: "en-US-AndrewMultilingualNeural",
+    Charon: "en-US-AndrewNeural",
+    Andrew: "en-US-AndrewNeural",
     Fenrir: "en-US-ChristopherNeural",
     Christopher: "en-US-ChristopherNeural",
     Kore: "en-US-JennyNeural",
@@ -2934,7 +2946,7 @@ async function synthesizeMicrosoftNeuralAudio(text: string, voiceKey: string): P
     Aria: "en-US-AriaNeural",
     Ava: "en-US-AriaNeural",
   };
-  const edgeVoice = neuralVoiceMap[voiceKey] || "en-US-AndrewMultilingualNeural";
+  const edgeVoice = neuralVoiceMap[voiceKey] || "en-US-AndrewNeural";
 
   // Escape XML/SSML reserved characters and strip control chars so MsEdgeTTS never closes the WebSocket early
   const ssmlSafeText = text
@@ -2949,38 +2961,36 @@ async function synthesizeMicrosoftNeuralAudio(text: string, voiceKey: string): P
 
   if (!ssmlSafeText) return null;
 
-  const maxAttempts = 3;
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    try {
-      const tts = new MsEdgeTTS();
-      await tts.setMetadata(edgeVoice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-      const { audioStream } = tts.toStream(ssmlSafeText);
-      const chunks: Buffer[] = [];
-      await new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(() => {
-          try { (audioStream as any).destroy?.(); } catch {}
-          reject(new Error(`Edge Neural TTS timed out after 16s (attempt ${attempt})`));
-        }, 16000);
-        audioStream.on("data", (chunk: Buffer) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
-        audioStream.on("end", () => {
-          clearTimeout(timer);
-          resolve();
-        });
-        audioStream.on("error", (err: any) => {
-          clearTimeout(timer);
-          reject(err);
-        });
+  try {
+    const tts = new MsEdgeTTS({ connectionTimeoutMs: 2200, synthesisTimeoutMs: 2800 });
+    await tts.setMetadata(edgeVoice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+    const { audioStream } = tts.toStream(ssmlSafeText);
+    const chunks: Buffer[] = [];
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        try { (audioStream as any).destroy?.(); } catch {}
+        try { tts.close(); } catch {}
+        reject(new Error("Edge Neural TTS fast-timeout after 2.6s"));
+      }, 2600);
+      audioStream.on("data", (chunk: Buffer) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+      audioStream.on("end", () => {
+        clearTimeout(timer);
+        try { tts.close(); } catch {}
+        resolve();
       });
-      const fullBuf = Buffer.concat(chunks);
-      if (fullBuf.length > 0) {
-        return fullBuf.toString("base64");
-      }
-    } catch (err) {
-      console.warn(`[STBA Edge Neural TTS] Attempt ${attempt}/${maxAttempts} failed for ${edgeVoice}:`, err);
-      if (attempt < maxAttempts) {
-        await new Promise((r) => setTimeout(r, 350 * attempt));
-      }
+      audioStream.on("error", (err: any) => {
+        clearTimeout(timer);
+        try { tts.close(); } catch {}
+        reject(err);
+      });
+    });
+    const fullBuf = Buffer.concat(chunks);
+    if (fullBuf.length > 0) {
+      return fullBuf.toString("base64");
     }
+  } catch (err) {
+    edgeNeuralCircuitOpenUntil = Date.now() + 45_000;
+    console.warn(`[STBA Edge Neural TTS] Fast-fallback active for ${edgeVoice}:`, (err as any)?.message || err);
   }
   return null;
 }
