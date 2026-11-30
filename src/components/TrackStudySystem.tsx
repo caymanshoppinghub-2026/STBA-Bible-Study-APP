@@ -35,6 +35,7 @@ import { supabase } from "../lib/supabase";
 import { ensureSupabaseAuth } from "../lib/notebookSync";
 import { upsertActiveRecallMastery } from "../lib/trackSync";
 import { ElderStevenBubble } from "./mentor/ElderStevenBubble";
+import { logRecentStudySession, addStudySessionElapsedSeconds } from "../utils/recentStudiesTracker";
 
 export const getTrackTitle = (trackId: string): string => {
   const titles: Record<string, string> = {
@@ -1371,6 +1372,25 @@ export const TracksPageRedesigned: React.FC = () => {
   const { sabbathMode } = useSabbathMode();
   const { setSelectedTrackId, showConfetti } = useApp();
 
+  // Automatically log Study Tracks catalog engagement and capture elapsed duration
+  useEffect(() => {
+    const startMs = Date.now();
+    const entry = logRecentStudySession({
+      modeKey: "study-tracks",
+      reference: "2 Timothy 3:16–17",
+      topic: "28 Fundamental Beliefs & Prophecy Curricula — Study Tracks",
+      tag: "Study Tracks",
+      durationMinutes: 1,
+      targetRoute: "/tracks",
+      trackId: "fundamental-beliefs",
+      trackLabel: "28 Fundamental Beliefs"
+    });
+    return () => {
+      const elapsedSec = Math.round((Date.now() - startMs) / 1000);
+      addStudySessionElapsedSeconds(entry.id, elapsedSec, "study-tracks");
+    };
+  }, []);
+
   // Local storage track progress mapping
   const [trackProgress, setTrackProgress] = useState<Record<string, number>>(() => {
     const saved = localStorage.getItem("stba_tracks_progress");
@@ -1568,7 +1588,23 @@ export const TrackIntroPage: React.FC = () => {
 
   useEffect(() => {
     if (id) setSelectedTrackId(id);
-  }, [id, setSelectedTrackId]);
+    const primaryRef = dbTrack?.key_references?.[0]?.reference || "2 Timothy 3:16";
+    const startMs = Date.now();
+    const entry = logRecentStudySession({
+      modeKey: "study-tracks",
+      reference: primaryRef,
+      topic: `${trackTitle} Orientation — Study Tracks`,
+      tag: "Study Tracks",
+      durationMinutes: 1,
+      targetRoute: `/tracks/${id || "fundamental-beliefs"}/intro`,
+      trackId: id || "fundamental-beliefs",
+      trackLabel: trackTitle
+    });
+    return () => {
+      const elapsedSec = Math.round((Date.now() - startMs) / 1000);
+      addStudySessionElapsedSeconds(entry.id, elapsedSec, "study-tracks");
+    };
+  }, [id, setSelectedTrackId, trackTitle]);
 
   return (
     <div className="w-full text-left space-y-6 animate-fade-in" id="track-intro-container">
@@ -3141,6 +3177,33 @@ export const LessonDetailPage: React.FC = () => {
 
   const lesson = getActiveLesson();
   const trackTitle = getTrackTitle(id || "");
+
+  // Automatically log Study Tracks lesson engagement and track elapsed duration
+  useEffect(() => {
+    const primaryRef = lesson?.keyReferences?.[0]?.reference || "2 Timothy 3:16";
+    const startMs = Date.now();
+    const entry = logRecentStudySession({
+      modeKey: "study-tracks",
+      reference: primaryRef,
+      topic: `${trackTitle}: Lesson ${lesson.number} (${lesson.title})`,
+      tag: "Study Tracks",
+      durationMinutes: 1,
+      targetRoute: `/tracks/${id || "fundamental-beliefs"}/lessons/${lesson.number}`,
+      trackId: id || "fundamental-beliefs",
+      trackLabel: trackTitle
+    });
+
+    const interval = setInterval(() => {
+      const elapsedSec = Math.round((Date.now() - startMs) / 1000);
+      addStudySessionElapsedSeconds(entry.id, elapsedSec, "study-tracks");
+    }, 30000);
+
+    return () => {
+      clearInterval(interval);
+      const elapsedSec = Math.round((Date.now() - startMs) / 1000);
+      addStudySessionElapsedSeconds(entry.id, elapsedSec, "study-tracks");
+    };
+  }, [id, lesson.number, lesson.title, trackTitle]);
   const isHolyScriptures = lesson.title === "The Holy Scriptures" || (isFB && numId === 1);
   const isTrinity = lesson.title === "The Trinity" || (isFB && numId === 2);
   const isFather = lesson.title === "The Father" || (isFB && numId === 3);

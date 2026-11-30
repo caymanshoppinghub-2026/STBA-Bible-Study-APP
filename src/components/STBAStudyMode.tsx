@@ -26,6 +26,7 @@ import { BIBLE_PRESETS } from "../services/bibleService";
 import { PRELOADED_SDABC_DATA } from "./stba/SDABibleCommentary";
 import { panelSyncBus } from "../lib/storage/panelSyncChannel";
 import { useSabbathSchoolStore } from "../store/useSabbathSchoolStore";
+import { logRecentStudySession, addStudySessionElapsedSeconds } from "../utils/recentStudiesTracker";
 
 export function STBAStudyMode() {
   const { user, showConfetti } = useApp();
@@ -176,6 +177,36 @@ export function STBAStudyMode() {
   };
 
   const [storageModalOpen, setStorageModalOpen] = useState(false);
+
+  // Automatically log Bible Study Mode session and track elapsed study duration
+  const activeSessionIdRef = useRef<string>("");
+  const sessionStartMsRef = useRef<number>(Date.now());
+  const activeRefForLog = customReference || report?.reference || queryRef || "2 Timothy 2:15";
+  const activeTopicForLog = queryTopic || activeTopicSearch || report?.topic || "Parallel Bible Exegesis";
+
+  useEffect(() => {
+    sessionStartMsRef.current = Date.now();
+    const entry = logRecentStudySession({
+      modeKey: "bible-study",
+      reference: activeRefForLog,
+      topic: `${activeTopicForLog} — Bible Study Mode`,
+      tag: "Bible Study",
+      durationMinutes: 1,
+      targetRoute: `/stba?ref=${encodeURIComponent(activeRefForLog)}&topic=${encodeURIComponent(activeTopicForLog)}`
+    });
+    activeSessionIdRef.current = entry.id;
+
+    const interval = setInterval(() => {
+      const elapsedSec = Math.round((Date.now() - sessionStartMsRef.current) / 1000);
+      addStudySessionElapsedSeconds(activeSessionIdRef.current, elapsedSec, "bible-study");
+    }, 30000);
+
+    return () => {
+      clearInterval(interval);
+      const elapsedSec = Math.round((Date.now() - sessionStartMsRef.current) / 1000);
+      addStudySessionElapsedSeconds(activeSessionIdRef.current, elapsedSec, "bible-study");
+    };
+  }, [activeRefForLog, activeTopicForLog]);
 
   // Background IndexedDB theological repository pre-seeding
   useEffect(() => {

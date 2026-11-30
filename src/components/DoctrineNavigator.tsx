@@ -4,6 +4,7 @@ import { Brain } from "lucide-react";
 import { DEFAULT_DOCTRINE_TRACKS } from "../data/doctrineTracksDb";
 import { useElderStephen } from "../context/ElderStephenContext";
 import { DoctrineBlueprintEngine } from "./doctrine/DoctrineBlueprintEngine";
+import { logRecentStudySession, addStudySessionElapsedSeconds } from "../utils/recentStudiesTracker";
 
 export const DoctrineNavigator: React.FC = () => {
   const navigate = useNavigate();
@@ -19,13 +20,38 @@ export const DoctrineNavigator: React.FC = () => {
 
   useEffect(() => {
     setStudyMode("Doctrine Navigator");
+    const activeSection = activeTrack?.outline?.sections?.[0];
+    const primaryRef = activeSection?.key_references?.[0] || activeTrack?.key_references?.[0]?.reference || "2 Timothy 3:16";
+    const trackTitle = activeTrack?.title || "28 Fundamental Beliefs";
     if (activeTrack) {
-      const activeSection = activeTrack.outline.sections[0];
       updateDoctrineContext(selectedTrackId, activeSection?.title || "");
-      if (activeSection?.key_references?.[0]) {
-        setCurrentPassage(activeSection.key_references[0]);
+      if (primaryRef) {
+        setCurrentPassage(primaryRef);
       }
     }
+
+    const startMs = Date.now();
+    const entry = logRecentStudySession({
+      modeKey: "doctrine-navigator",
+      reference: primaryRef,
+      topic: `${trackTitle}${activeSection?.title ? ` • ${activeSection.title}` : ""} — Doctrine Navigator`,
+      tag: "Doctrine Navigator",
+      durationMinutes: 1,
+      targetRoute: "/doctrine",
+      trackId: selectedTrackId,
+      trackLabel: trackTitle
+    });
+
+    const interval = setInterval(() => {
+      const elapsedSec = Math.round((Date.now() - startMs) / 1000);
+      addStudySessionElapsedSeconds(entry.id, elapsedSec, "doctrine-navigator");
+    }, 30000);
+
+    return () => {
+      clearInterval(interval);
+      const elapsedSec = Math.round((Date.now() - startMs) / 1000);
+      addStudySessionElapsedSeconds(entry.id, elapsedSec, "doctrine-navigator");
+    };
   }, [selectedTrackId, activeTrack, setStudyMode, updateDoctrineContext, setCurrentPassage]);
 
   const handleLaunchBibleStudyFromBlueprint = (reference: string, topic: string) => {

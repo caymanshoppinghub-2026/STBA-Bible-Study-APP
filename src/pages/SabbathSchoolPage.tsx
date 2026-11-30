@@ -17,12 +17,18 @@ import { ElderStephenPanel } from "../components/mentor/ElderStephenPanel";
 import { LessonNarratorBar } from "../components/sabbathSchool/LessonNarratorBar";
 import { useSabbathSchoolStore } from "../store/useSabbathSchoolStore";
 import { triggerAutoUpdate } from "../api/sabbathSchoolApi";
+import { logRecentStudySession, addStudySessionElapsedSeconds } from "../utils/recentStudiesTracker";
 import { Sparkles, Calendar, BookOpen, RefreshCw, Sun, Moon, ChevronUp, ChevronDown } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
 export const SabbathSchoolPage: React.FC = () => {
   const {
     userRole,
+    quarterlyTitle,
+    lessonTitle,
+    memoryVerse,
+    dailyLessons,
+    selectedDayIndex,
     setQuarterlyTitle,
     setLessonTitle,
     setMemoryVerse,
@@ -33,6 +39,38 @@ export const SabbathSchoolPage: React.FC = () => {
     readingTheme,
     setReadingTheme
   } = useSabbathSchoolStore();
+
+  // Automatically log Sabbath School Mode study session and track elapsed study duration
+  useEffect(() => {
+    const activeDay = Array.isArray(dailyLessons) ? dailyLessons[selectedDayIndex || 0] : null;
+    const primaryScripture =
+      activeDay?.scriptures?.[0] ||
+      (memoryVerse ? (memoryVerse.match(/\b(?:[1-3]\s+)?[A-Za-z]+\s+\d+:\d+(?:-\d+)?\b/)?.[0] || "") : "") ||
+      "2 Timothy 3:16";
+    const topicTitle = activeDay?.title
+      ? `${activeDay.dayName || "Sabbath School"}: ${activeDay.title} (${lessonTitle || quarterlyTitle || "Quarterly Lesson"})`
+      : `${lessonTitle || quarterlyTitle || "Weekly Quarterly Study"} — Sabbath School Mode`;
+    const startMs = Date.now();
+    const entry = logRecentStudySession({
+      modeKey: "sabbath-school",
+      reference: primaryScripture,
+      topic: topicTitle,
+      tag: "Sabbath School",
+      durationMinutes: 1,
+      targetRoute: "/sabbath-school"
+    });
+
+    const interval = setInterval(() => {
+      const elapsedSec = Math.round((Date.now() - startMs) / 1000);
+      addStudySessionElapsedSeconds(entry.id, elapsedSec, "sabbath-school");
+    }, 30000);
+
+    return () => {
+      clearInterval(interval);
+      const elapsedSec = Math.round((Date.now() - startMs) / 1000);
+      addStudySessionElapsedSeconds(entry.id, elapsedSec, "sabbath-school");
+    };
+  }, [selectedDayIndex, lessonTitle]);
 
   const isLight = readingTheme === "light";
 

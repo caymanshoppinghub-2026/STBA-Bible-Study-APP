@@ -30,6 +30,7 @@ import { supabase } from '../lib/supabase'
 import { useApp } from '../context/AppContext'
 import { useElderStephen } from '../context/ElderStephenContext'
 import { useNavigate, useLocation } from 'react-router-dom'
+import { logRecentStudySession, addStudySessionElapsedSeconds } from '../utils/recentStudiesTracker'
 
 const SCHEMA_SQL = `create table stba_study_notes (
   id uuid default gen_random_uuid() primary key,
@@ -744,6 +745,35 @@ export const NotebookPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('')
   const [editorMode, setEditorMode] = useState<EditorMode>('read')
   const [drawerMode, setDrawerMode] = useState<DrawerMode>('closed')
+
+  // Automatically log Notebook Mode study session and track elapsed study duration
+  useEffect(() => {
+    const activeNote = notes.find((n) => n.id === selectedNoteId) || notes[0]
+    const primaryRef = activeNote?.scriptureTags?.[0] || '2 Timothy 2:15'
+    const noteTopic = activeNote?.title
+      ? `${activeNote.title} — Notebook Mode`
+      : 'Personal Theological Archive — Notebook Mode'
+    const startMs = Date.now()
+    const entry = logRecentStudySession({
+      modeKey: 'notebook',
+      reference: primaryRef,
+      topic: noteTopic,
+      tag: 'Notebook',
+      durationMinutes: 1,
+      targetRoute: '/notebook'
+    })
+
+    const interval = setInterval(() => {
+      const elapsedSec = Math.round((Date.now() - startMs) / 1000)
+      addStudySessionElapsedSeconds(entry.id, elapsedSec, 'notebook')
+    }, 30000)
+
+    return () => {
+      clearInterval(interval)
+      const elapsedSec = Math.round((Date.now() - startMs) / 1000)
+      addStudySessionElapsedSeconds(entry.id, elapsedSec, 'notebook')
+    }
+  }, [selectedNoteId])
 
   // Supabase states for cloud synchronization
   const [supabaseSyncStatus, setSupabaseSyncStatus] = useState<'checking' | 'connected' | 'table_missing' | 'error' | 'offline'>('checking')

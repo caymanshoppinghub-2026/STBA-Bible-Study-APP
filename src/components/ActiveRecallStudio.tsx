@@ -25,6 +25,7 @@ import {
 import { useSabbathMode } from "../context/SabbathMode";
 import { useApp } from "../context/AppContext";
 import { Scripture } from "../types";
+import { logRecentStudySession, addStudySessionElapsedSeconds } from "../utils/recentStudiesTracker";
 
 // Import modules
 import { RecallSession } from "./RecallSession";
@@ -125,6 +126,14 @@ export const ActiveRecallStudio: React.FC = () => {
   const handleRecallComplete = (score: number, scriptureId: string) => {
     autoCompleteThirtyDayByScripture(scriptureId, activeScripture?.reference);
     recordSpacedRepetitionReview(scriptureId, activeScripture?.reference, score);
+    logRecentStudySession({
+      modeKey: "active-recall",
+      reference: activeScripture?.reference || "2 Timothy 2:15",
+      topic: `Verbatim Recall Completed (${score}% Accuracy) — Active Recall`,
+      tag: "Active Recall",
+      durationMinutes: 5,
+      targetRoute: "/recall"
+    });
     if (activeQueue && activeQueueIndex < activeQueue.length - 1) {
       const nextIdx = activeQueueIndex + 1;
       setActiveQueueIndex(nextIdx);
@@ -137,6 +146,41 @@ export const ActiveRecallStudio: React.FC = () => {
       setActiveTab("spaced");
     }
   };
+
+  // Automatically log Active Recall session and capture elapsed duration
+  useEffect(() => {
+    const refForLog = activeScripture?.reference || belief1Scripture?.reference || "2 Timothy 2:15";
+    const tabTitle =
+      activeTab === "recall"
+        ? "Verbatim Recall"
+        : activeTab === "spaced"
+          ? "Spaced Repetition Review"
+          : activeTab === "gamepack"
+            ? "Scripture Game Pack"
+            : activeTab === "plan30"
+              ? "30-Day Discipleship Track"
+              : "Active Recall Studio";
+    const startMs = Date.now();
+    const entry = logRecentStudySession({
+      modeKey: "active-recall",
+      reference: refForLog,
+      topic: `${tabTitle} — Active Recall Mode`,
+      tag: "Active Recall",
+      durationMinutes: 1,
+      targetRoute: "/recall"
+    });
+
+    const interval = setInterval(() => {
+      const elapsedSec = Math.round((Date.now() - startMs) / 1000);
+      addStudySessionElapsedSeconds(entry.id, elapsedSec, "active-recall");
+    }, 30000);
+
+    return () => {
+      clearInterval(interval);
+      const elapsedSec = Math.round((Date.now() - startMs) / 1000);
+      addStudySessionElapsedSeconds(entry.id, elapsedSec, "active-recall");
+    };
+  }, [activeTab, activeScripture?.reference]);
 
   // Track tabs labels and icons
   const tabsList = [

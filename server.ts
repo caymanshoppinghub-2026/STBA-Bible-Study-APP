@@ -11675,6 +11675,258 @@ DO NOT duplicate usageNote inside sdaDictionaryEntries. DO NOT output generic bo
   }
 });
 
+// ===============================================
+// AI MASTERY ENGINE: WEEKLY SCRIPTURE MASTERY & DOCTRINAL RECAP API
+// ===============================================
+app.post("/api/study/weekly-recap", async (req, res) => {
+  const {
+    userName = "Noble Berean",
+    vaultVerses = [],
+    tracksProgress = {},
+    completedCount = 0,
+    recentStudies = [],
+    recentSessionObjects = [],
+    streakDays = 0,
+    totalMinutes = 0,
+    overallMastery = 0,
+    consistencyScore = 0,
+    dailyActivityStrip = []
+  } = req.body || {};
+
+  const now = new Date();
+  const startOfWeek = new Date(now.getTime() - 6 * 24 * 60 * 60 * 1000);
+  const periodStr = `${startOfWeek.toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${now.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`;
+
+  const studiedVersesCount = Math.max(
+    Number(completedCount) || 0,
+    Array.isArray(vaultVerses) ? vaultVerses.length : 0,
+    Array.isArray(recentSessionObjects) ? recentSessionObjects.length : Array.isArray(recentStudies) ? recentStudies.length : 0
+  );
+
+  const activeDaysInStrip = Array.isArray(dailyActivityStrip)
+    ? dailyActivityStrip.filter((d: any) => d?.active || Number(d?.studyMinutes) > 0).length
+    : 0;
+  const computedConsistency =
+    Number(consistencyScore) > 0
+      ? Number(consistencyScore)
+      : activeDaysInStrip > 0
+        ? Math.min(100, Math.round((activeDaysInStrip / 7) * 100))
+        : Number(overallMastery) || (studiedVersesCount > 0 ? 45 : 0);
+
+  const computedMinutes =
+    Number(totalMinutes) > 0
+      ? Number(totalMinutes)
+      : Array.isArray(recentSessionObjects) && recentSessionObjects.length > 0
+        ? recentSessionObjects.reduce((sum: number, s: any) => sum + (Number(s?.durationMinutes) || 5), 0)
+        : studiedVersesCount * 15;
+
+  const computedStreak =
+    Number(streakDays) > 0 ? Number(streakDays) : activeDaysInStrip > 0 ? activeDaysInStrip : studiedVersesCount > 0 ? 1 : 0;
+
+  const buildDeterministicRecap = () => {
+    const hasActivity = studiedVersesCount > 0 || computedMinutes > 0 || activeDaysInStrip > 0;
+    const recentSummaryNames = Array.isArray(recentSessionObjects) && recentSessionObjects.length > 0
+      ? recentSessionObjects.slice(0, 4).map((s: any) => `${s.reference} (${s.modeLabel || s.tag || "Study"})`).join(", ")
+      : Array.isArray(recentStudies) && recentStudies.length > 0
+        ? recentStudies.slice(0, 4).join(", ")
+        : "2 Timothy 2:15, Hebrews 8:1–6, Revelation 14:6–12";
+
+    const defaultMastered = [
+      {
+        concept: "The True Heavenly Sanctuary & High Priestly Mediation",
+        keyScriptures: ["Hebrews 8:1–6", "Hebrews 9:11–14", "Daniel 8:14"],
+        summary: "Anchored the truth that Christ ministers in the genuine heavenly tabernacle pitched by the Lord. The earthly sanctuary was a miniature shadow, while Christ's present intercession provides complete pardon and empowering grace.",
+        masteryTier: "Mastered"
+      },
+      {
+        concept: "The Perpetuity of the Seventh-Day Sabbath Memorial",
+        keyScriptures: ["Genesis 2:1–3", "Exodus 20:8–11", "Revelation 14:7"],
+        summary: "Solidified the Edenic origin and moral perpetuity of the Sabbath as the seal of the living Creator God, recognizing it as a sacred covenant appointment for spiritual communion.",
+        masteryTier: "Mastered"
+      },
+      {
+        concept: "The Three Angels' Messages & Remnant Calling",
+        keyScriptures: ["Revelation 14:6–12", "Revelation 18:1–4", "2 Timothy 2:15"],
+        summary: "Grasped the everlasting gospel in the critical hour of God's judgment, understanding the patience of the saints who keep the commandments of God and hold fast the faith of Jesus.",
+        masteryTier: "Proficient"
+      }
+    ];
+
+    // If the user has recent study sessions, weave their top studied passages into Mastered Concepts
+    const dynamicMastered =
+      Array.isArray(recentSessionObjects) && recentSessionObjects.length > 0
+        ? recentSessionObjects.slice(0, 2).map((s: any, idx: number) => ({
+            concept: s.topic || `${s.reference} — ${s.modeLabel || "Scripture Exegesis"}`,
+            keyScriptures: [s.reference, idx === 0 ? "2 Timothy 2:15" : "Isaiah 28:10"].filter(Boolean),
+            summary: `Engaged in ${s.modeLabel || s.tag || "Bible Study"} on ${s.reference} (${s.durationMinutes || 5} min), reinforcing line-upon-line biblical exegesis and Seventh-day Adventist doctrinal harmony.`,
+            masteryTier: idx === 0 ? "Mastered" : "Proficient"
+          }))
+        : [];
+
+    const combinedMastered = [...dynamicMastered, ...defaultMastered].slice(0, 3);
+
+    const defaultReviews = [
+      {
+        topic: "The 2,300-Day Prophetic Timeline & 1844 Baseline",
+        scriptureAnchor: "Daniel 8:14; Daniel 9:24–27",
+        reasonForReview: "Deepen chronological precision regarding the 457 B.C. decree of Artaxerxes and the day-year principle connecting the 70 prophetic weeks to the commencement of the pre-Advent Investigative Judgment in 1844.",
+        suggestedAction: "Run a Spaced Repetition Active Recall drill focusing on Daniel 8:14 and 9:24–27.",
+        targetMode: "/recall",
+        modeName: "Active Recall Mode"
+      },
+      {
+        topic: "Levitical Day of Atonement Typology & Heavenly Cleansing",
+        scriptureAnchor: "Leviticus 16:15–22; Hebrews 9:23–26",
+        reasonForReview: "Reinforce the theological distinction between Christ's once-for-all sacrifice on Calvary and His closing Day of Atonement ministration in the Most Holy Place.",
+        suggestedAction: "Inspect the Sanctuary architectural blueprint in Doctrine Navigator.",
+        targetMode: "/doctrine",
+        modeName: "Doctrine Navigator Mode"
+      },
+      {
+        topic: "Communicating Righteousness by Faith to Seekers",
+        scriptureAnchor: "Romans 8:1–4; Steps to Christ, p. 62",
+        reasonForReview: "Translate doctrinal knowledge of imputed and imparted righteousness into a clear, winsome homiletic outline.",
+        suggestedAction: "Complete a 5-stage discipleship teaching outline in Teach It Studio.",
+        targetMode: "/teach",
+        modeName: "Teach It Mode"
+      }
+    ];
+
+    return {
+      ok: true,
+      title: "Weekly Scripture Mastery & Doctrinal Recap",
+      period: periodStr,
+      overview: hasActivity
+        ? `${userName}, your discipleship telemetry this week reflects purposeful devotion across ${studiedVersesCount} studied verse${studiedVersesCount === 1 ? "" : "s"}, ${computedMinutes} minutes in God's Word, a ${computedStreak}-day study streak, and a ${computedConsistency}% consistency score. Your recent engagement across ${recentSummaryNames} shows strong alignment with Sola Scriptura exegesis and historic Seventh-day Adventist theology.`
+        : `${userName}, welcome to your AI Mastery Engine Weekly Recap. As you engage with Bible Study, Study Tracks, Doctrine Navigator, Active Recall, Teach It, Notebook, Sabbath School, or Ask STBA AI, this report synthesizes your Studied Verses, Study Streak, Time in Word, and 7-day Consistency Score into a personalized doctrinal review.`,
+      stats: {
+        studiedVersesCount,
+        masteredCount: studiedVersesCount,
+        streakDays: computedStreak,
+        totalMinutes: computedMinutes,
+        consistencyScore: computedConsistency,
+        overallMastery: computedConsistency
+      },
+      dailyActivityStrip,
+      masteredConcepts: combinedMastered,
+      suggestedReviewAreas: defaultReviews,
+      elderStephenCounsel: {
+        title: "Elder Stephen's AI Counsel",
+        scriptureRef: "2 Timothy 2:15; Hebrews 8:1–2",
+        scriptureQuote: "“Study to shew thyself approved unto God, a workman that needeth not to be ashamed, rightly dividing the word of truth.” (2 Timothy 2:15)",
+        counsel: `Beloved ${userName}, true Scripture mastery is never mere intellectual accumulation—it is allowing the Holy Spirit to write God's living law upon the tables of your heart as you behold Christ, our Great High Priest in the heavenly sanctuary (Hebrews 8:1–2). Keep comparing spiritual things with spiritual, and press forward into your recommended Study Track below.`,
+        studyTrackTitle: "Sanctuary Doctrine & 28 Fundamental Beliefs Track",
+        studyTrackRoute: "/tracks/sanctuary-doctrine/intro"
+      },
+      pastoralEncouragement: `Beloved ${userName}, true Scripture mastery is never mere intellectual accumulation—it is allowing the Holy Spirit to write God's living law upon the tables of your heart as you behold Christ, our Great High Priest in the heavenly sanctuary (Hebrews 8:1–2).`,
+      nextAction: "Continue your Sanctuary Doctrine & 28 Fundamental Beliefs Study Track to anchor your prophetic timeline."
+    };
+  };
+
+  const aiClient = getGeminiClient();
+  if (!aiClient) {
+    return res.json(buildDeterministicRecap());
+  }
+
+  try {
+    const recentText =
+      Array.isArray(recentSessionObjects) && recentSessionObjects.length > 0
+        ? recentSessionObjects
+            .slice(0, 8)
+            .map((s: any) => `- [${s.modeLabel || s.tag}] ${s.reference}: "${s.topic}" (${s.durationMinutes || 1} min)`)
+            .join("\n")
+        : Array.isArray(recentStudies) && recentStudies.length > 0
+          ? recentStudies.slice(0, 8).join("; ")
+          : "2 Timothy 2:15 (Bible Study); Hebrews 8:1-6 (Sanctuary Doctrine); Revelation 14:6-12 (Three Angels' Messages)";
+
+    const prompt = `You are Elder Stephen, the Seventh-day Adventist pastoral AI mentor for Study To Be Approved (STBA).
+Generate a personalized JSON "Weekly Scripture Mastery & Doctrinal Recap" for ${userName} (${periodStr}).
+
+User Telemetry:
+- Studied Verses Count: ${studiedVersesCount}
+- Study Streak: ${computedStreak} Days
+- Time in Word: ${computedMinutes} Minutes
+- Consistency Score: ${computedConsistency}%
+- Recent Study Sessions across the 7 Modes & Ask STBA AI:
+${recentText}
+
+Return ONLY valid raw JSON with these exact keys:
+{
+  "title": "Weekly Scripture Mastery & Doctrinal Recap",
+  "period": "${periodStr}",
+  "overview": "A personalized 3-sentence Executive Summary addressing ${userName} by name, synthesizing their recent study sessions, time in the Word (${computedMinutes} min), ${computedStreak}-day streak, and ${computedConsistency}% consistency score within an encouraging Seventh-day Adventist Sola Scriptura perspective.",
+  "masteredConcepts": [
+    {
+      "concept": "Title of mastered biblical/doctrinal concept drawn from their recent studies or SDA pillars",
+      "keyScriptures": ["2 to 3 specific scripture references"],
+      "summary": "2-sentence doctrinal summary explaining what was mastered and its Christ-centered significance.",
+      "masteryTier": "Mastered"
+    }
+  ],
+  "suggestedReviewAreas": [
+    {
+      "topic": "Specific Spaced Repetition Review topic",
+      "scriptureAnchor": "1 or 2 anchor scripture references",
+      "reasonForReview": "Why reviewing this topic strengthens long-term retention and doctrinal clarity.",
+      "suggestedAction": "Concrete study action to take next.",
+      "targetMode": "/recall",
+      "modeName": "Active Recall Mode"
+    }
+  ],
+  "elderStephenCounsel": {
+    "title": "Elder Stephen's AI Counsel",
+    "scriptureRef": "A relevant anchor scripture reference (e.g. 2 Timothy 2:15 or Hebrews 8:1-2)",
+    "scriptureQuote": "Exact KJV quote of that scripture with reference",
+    "counsel": "2-to-3 sentences of warm pastoral counsel from Elder Stephen connecting their weekly progress to Christ's ministry and daily faithfulness.",
+    "studyTrackTitle": "Name of the recommended Study Track (e.g., 28 Fundamental Beliefs Track or Sanctuary Doctrine Track)",
+    "studyTrackRoute": "/tracks/fundamental-beliefs/intro"
+  },
+  "pastoralEncouragement": "Same 2-to-3 sentences of warm pastoral counsel from Elder Stephen.",
+  "nextAction": "A concise 1-sentence focus recommendation for the coming week."
+}
+Include 3 items in masteredConcepts and 3 items in suggestedReviewAreas (using targetMode values from "/recall", "/doctrine", "/teach", "/tracks"). Plain text only, no markdown asterisks.`;
+
+    const resp = await generateContentWithFallback(aiClient, {
+      model: "gemini-3.8-flash",
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      config: {
+        responseMimeType: "application/json",
+        systemInstruction: "You are Elder Stephen, a Seventh-day Adventist pastoral scholar. Output ONLY valid JSON.",
+        temperature: 0.25,
+        maxOutputTokens: 1600
+      },
+      timeoutMs: 12000
+    });
+
+    const parsed: any = safeParseAnyJSON(resp?.text || "");
+    const base = buildDeterministicRecap();
+    if (parsed && typeof parsed === "object" && parsed.overview) {
+      return res.json({
+        ...base,
+        overview: parsed.overview || base.overview,
+        masteredConcepts:
+          Array.isArray(parsed.masteredConcepts) && parsed.masteredConcepts.length > 0
+            ? parsed.masteredConcepts
+            : base.masteredConcepts,
+        suggestedReviewAreas:
+          Array.isArray(parsed.suggestedReviewAreas) && parsed.suggestedReviewAreas.length > 0
+            ? parsed.suggestedReviewAreas
+            : base.suggestedReviewAreas,
+        elderStephenCounsel: {
+          ...base.elderStephenCounsel,
+          ...(parsed.elderStephenCounsel || {})
+        },
+        pastoralEncouragement:
+          parsed.elderStephenCounsel?.counsel || parsed.pastoralEncouragement || base.pastoralEncouragement,
+        nextAction: parsed.nextAction || base.nextAction
+      });
+    }
+    return res.json(base);
+  } catch (err) {
+    return res.json(buildDeterministicRecap());
+  }
+});
+
 
 // In-memory cache for SDABC commentary to prevent redundant AI queries and 429 quota exhaustion
 const sdabcServerCache = new Map<string, any>();

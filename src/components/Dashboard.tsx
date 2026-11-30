@@ -77,6 +77,14 @@ import { extractFirstName } from "../utils/elderSpacing";
 import { supabase } from "../lib/supabase";
 import { fetchNotesFromSupabase } from "../lib/notebookSync";
 import { resolveTrackName } from "../lib/trackSync";
+import { getCurrentWeekHeatmap } from "../utils/activityTracker";
+import {
+  getRecentStudySessions,
+  logRecentStudySession,
+  formatStudyDurationBadge,
+  type RecentStudySessionEntry,
+  type StudyModeKey
+} from "../utils/recentStudiesTracker";
 
 // Concept-art custom icons matching Study Modes Icons reference
 const RoadTrackIcon: React.FC<React.SVGProps<SVGSVGElement>> = ({ className, ...props }) => (
@@ -330,8 +338,36 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const [recapSavedToast, setRecapSavedToast] = useState(false);
   const [recapCopiedToast, setRecapCopiedToast] = useState(false);
 
-  // Recent Studies dynamic dataset: strictly fetched from Supabase track_progress & active_recall_mastery
-  const [recentStudiesList, setRecentStudiesList] = useState<{ reference: string; topic: string; date: string; tag: string }[]>([]);
+  // Recent Studies dynamic dataset: combines live logged sessions across all 7 study modes & Ask STBA AI (reverse chronological) with Supabase records
+  const [recentStudiesList, setRecentStudiesList] = useState<
+    Array<{
+      id?: string;
+      reference: string;
+      topic: string;
+      date: string;
+      tag: string;
+      modeKey?: StudyModeKey;
+      modeLabel?: string;
+      durationMinutes?: number;
+      durationSeconds?: number;
+      timestamp?: string;
+      targetRoute?: string;
+    }>
+  >(() =>
+    getRecentStudySessions().map((s) => ({
+      id: s.id,
+      reference: s.reference,
+      topic: s.topic,
+      date: s.dateLabel,
+      tag: s.tag || s.modeLabel,
+      modeKey: s.modeKey,
+      modeLabel: s.modeLabel,
+      durationMinutes: s.durationMinutes,
+      durationSeconds: s.durationSeconds,
+      timestamp: s.timestamp,
+      targetRoute: s.targetRoute
+    }))
+  );
   const [isRecentStudiesLoading, setIsRecentStudiesLoading] = useState(true);
 
   // Live Spiritual Learning Journey stats calculated strictly from Supabase live state (defaults to 0 for new user)
@@ -342,13 +378,63 @@ export const Dashboard: React.FC<DashboardProps> = ({
     teachingConfidence: 0
   });
 
-  // Strictly fetch user state & study data directly from Supabase upon login & load
+  // Listen for real-time study session logs across all 7 study modes & Ask STBA AI
+  useEffect(() => {
+    const syncLocalRecentSessions = () => {
+      const latestLocal = getRecentStudySessions().map((s) => ({
+        id: s.id,
+        reference: s.reference,
+        topic: s.topic,
+        date: s.dateLabel,
+        tag: s.tag || s.modeLabel,
+        modeKey: s.modeKey,
+        modeLabel: s.modeLabel,
+        durationMinutes: s.durationMinutes,
+        durationSeconds: s.durationSeconds,
+        timestamp: s.timestamp,
+        targetRoute: s.targetRoute
+      }));
+      setRecentStudiesList((prev) => {
+        const merged = [...latestLocal];
+        const seenKeys = new Set(merged.map((m) => `${m.reference.toLowerCase()}::${m.topic.toLowerCase()}`));
+        for (const p of prev) {
+          const k = `${p.reference.toLowerCase()}::${p.topic.toLowerCase()}`;
+          if (!seenKeys.has(k)) {
+            seenKeys.add(k);
+            merged.push(p);
+          }
+        }
+        return merged.sort(
+          (a, b) => new Date(b.timestamp || 0).getTime() - new Date(a.timestamp || 0).getTime()
+        );
+      });
+    };
+
+    window.addEventListener("stba-recent-studies-updated", syncLocalRecentSessions);
+    return () => window.removeEventListener("stba-recent-studies-updated", syncLocalRecentSessions);
+  }, []);
+
+  // Strictly fetch user state & study data directly from Supabase upon login & load, merging with local logged sessions in reverse chronological order
   useEffect(() => {
     let isMounted = true;
     const fetchLiveDashboardData = async () => {
+      const localSessions = getRecentStudySessions().map((s) => ({
+        id: s.id,
+        reference: s.reference,
+        topic: s.topic,
+        date: s.dateLabel,
+        tag: s.tag || s.modeLabel,
+        modeKey: s.modeKey,
+        modeLabel: s.modeLabel,
+        durationMinutes: s.durationMinutes,
+        durationSeconds: s.durationSeconds,
+        timestamp: s.timestamp,
+        targetRoute: s.targetRoute
+      }));
+
       if (!user) {
         if (isMounted) {
-          setRecentStudiesList([]);
+          setRecentStudiesList(localSessions);
           setIsRecentStudiesLoading(false);
           setJourneyStats({ scriptureMastery: 0, doctrineMastery: 0, activeRecall: 0, teachingConfidence: 0 });
         }
@@ -361,7 +447,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
         if (!activeUserId) {
           if (isMounted) {
-            setRecentStudiesList([]);
+            setRecentStudiesList(localSessions);
             setIsRecentStudiesLoading(false);
             setJourneyStats({ scriptureMastery: 0, doctrineMastery: 0, activeRecall: 0, teachingConfidence: 0 });
           }
@@ -382,19 +468,28 @@ export const Dashboard: React.FC<DashboardProps> = ({
           .eq("user_id", activeUserId)
           .order("updated_at", { ascending: false });
 
-        // Build live recent studies list strictly from database records (no mock data!)
-        const liveStudies: { reference: string; topic: string; date: string; tag: string }[] = [];
-        const seen = new Set<string>();
+        // Merge local logged sessions across all 7 study modes + Ask STBA AI with database records in reverse chronological order
+        const liveStudies: typeof localSessions = [...localSessions];
+        const seen = new Set<string>(
+          localSessions.map((s) => `${s.reference.toLowerCase()}::${(s.modeLabel || s.tag || "").toLowerCase()}`)
+        );
 
         if (recallRows && Array.isArray(recallRows)) {
           recallRows.forEach((r: any) => {
-            if (r.verse_reference && !seen.has(r.verse_reference)) {
-              seen.add(r.verse_reference);
+            const key = `${String(r.verse_reference || "").toLowerCase()}::active recall`;
+            if (r.verse_reference && !seen.has(key)) {
+              seen.add(key);
+              const ts = r.last_review_at || r.updated_at || new Date(0).toISOString();
               liveStudies.push({
                 reference: r.verse_reference,
-                topic: resolveTrackName(r.track_id),
-                date: formatNoteDate(r.last_review_at || r.updated_at),
-                tag: r.track_id?.includes("sanctuary") ? "Sanctuary" : r.track_id?.includes("three-angels") ? "Prophecy" : "Doctrine"
+                topic: `${resolveTrackName(r.track_id)} — Active Recall`,
+                date: formatNoteDate(ts),
+                tag: "Active Recall",
+                modeKey: "active-recall",
+                modeLabel: "Active Recall",
+                durationMinutes: Math.max(2, (r.attempts || 1) * 3),
+                timestamp: ts,
+                targetRoute: "/recall"
               });
             }
           });
@@ -404,19 +499,30 @@ export const Dashboard: React.FC<DashboardProps> = ({
           trackRows.forEach((t: any) => {
             if (Array.isArray(t.studied_texts)) {
               t.studied_texts.forEach((verse: string) => {
-                if (!seen.has(verse)) {
-                  seen.add(verse);
+                const key = `${String(verse || "").toLowerCase()}::study tracks`;
+                if (!seen.has(key)) {
+                  seen.add(key);
+                  const ts = t.updated_at || new Date(0).toISOString();
                   liveStudies.push({
                     reference: verse,
-                    topic: t.track_name || resolveTrackName(t.track_id),
-                    date: formatNoteDate(t.updated_at),
-                    tag: t.track_id?.includes("sanctuary") ? "Sanctuary" : t.track_id?.includes("three-angels") ? "Prophecy" : "Doctrine"
+                    topic: `${t.track_name || resolveTrackName(t.track_id)} — Study Tracks`,
+                    date: formatNoteDate(ts),
+                    tag: "Study Tracks",
+                    modeKey: "study-tracks",
+                    modeLabel: "Study Tracks",
+                    durationMinutes: 10,
+                    timestamp: ts,
+                    targetRoute: t.track_id ? `/tracks/${t.track_id}/intro` : "/tracks"
                   });
                 }
               });
             }
           });
         }
+
+        liveStudies.sort(
+          (a, b) => new Date(b.timestamp || 0).getTime() - new Date(a.timestamp || 0).getTime()
+        );
 
         // Compute 4 learning journey stats strictly from live database values
         let totalVersesMastered = 0;
@@ -463,7 +569,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           : 0;
 
         if (isMounted) {
-          setRecentStudiesList(liveStudies.slice(0, 6));
+          setRecentStudiesList(liveStudies.slice(0, 20));
           setIsRecentStudiesLoading(false);
           setJourneyStats({
             scriptureMastery,
@@ -475,7 +581,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
       } catch (err) {
         console.warn("Failed fetching live dashboard telemetry from Supabase:", err);
         if (isMounted) {
-          setRecentStudiesList([]);
+          setRecentStudiesList(localSessions);
           setIsRecentStudiesLoading(false);
           setJourneyStats({ scriptureMastery: 0, doctrineMastery: 0, activeRecall: 0, teachingConfidence: 0 });
         }
@@ -492,6 +598,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
     vaultList: any[] = [],
     tracksList: any[] = []
   ) => {
+    const weekHeatmap = getCurrentWeekHeatmap();
+    const recentSessions = getRecentStudySessions();
     const defaultMastered = [
       {
         concept: "The True Heavenly Sanctuary & High Priestly Mediation",
@@ -512,6 +620,15 @@ export const Dashboard: React.FC<DashboardProps> = ({
         masteryTier: "Proficient"
       }
     ];
+
+    const dynamicMastered = recentSessions.slice(0, 2).map((s, idx) => ({
+      concept: s.topic || `${s.reference} — ${s.modeLabel}`,
+      keyScriptures: [s.reference, idx === 0 ? "2 Timothy 2:15" : "Isaiah 28:10"],
+      summary: `Engaged in ${s.modeLabel} on ${s.reference} (${s.durationMinutes || 1} min), reinforcing line-upon-line biblical exegesis and Seventh-day Adventist doctrinal harmony.`,
+      masteryTier: idx === 0 ? "Mastered" : "Proficient"
+    }));
+
+    const combinedMastered = [...dynamicMastered, ...defaultMastered].slice(0, 3);
 
     const defaultReviews = [
       {
@@ -541,35 +658,53 @@ export const Dashboard: React.FC<DashboardProps> = ({
     ];
 
     const now = new Date();
-    const startOfWeek = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const startOfWeek = new Date(now.getTime() - 6 * 24 * 60 * 60 * 1000);
     const periodStr = `${startOfWeek.toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${now.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`;
 
-    const vaultCount = vaultList.length > 0 ? vaultList.length : completedVersesCount;
-    const hasActivity = vaultCount > 0 || completedVersesCount > 0;
+    const studiedVersesCount = Math.max(
+      vaultList.length,
+      completedVersesCount,
+      recentSessions.length,
+      recentStudiesList.length
+    );
+    const activeDaysCount = weekHeatmap.completedCount || (studiedVersesCount > 0 ? 1 : 0);
+    const sessionMinutes = recentSessions.reduce((acc, s) => acc + (s.durationMinutes || 1), 0);
+    const totalMinutes = Math.max(weekHeatmap.totalMinutes, sessionMinutes, completedVersesCount * 15);
+    const consistencyScore =
+      activeDaysCount > 0
+        ? Math.min(100, Math.round((activeDaysCount / 7) * 100))
+        : studiedVersesCount > 0
+          ? 40
+          : 0;
+    const hasActivity = studiedVersesCount > 0 || totalMinutes > 0 || activeDaysCount > 0;
 
     return {
       title: "Weekly Scripture Mastery & Doctrinal Recap",
       period: periodStr,
       overview: hasActivity
-        ? `Brother/Sister ${name}, your discipleship journey this week demonstrates faithful momentum across Scripture retention and historic Adventist doctrine. You have reinforced critical pillars in your Memory Vault (${vaultCount} active verses) while maintaining structured study habits across your tracks.`
-        : `Brother/Sister ${name}, welcome to your spiritual study journal. You have no recorded verse completions or active track milestones yet. Explore a theological study track or start an Active Recall session to generate your personalized weekly mastery report.`,
+        ? `Brother/Sister ${name}, your discipleship journey this week demonstrates faithful momentum across ${studiedVersesCount} studied verse${studiedVersesCount === 1 ? "" : "s"}, ${totalMinutes} minutes in God's Word, an active ${activeDaysCount}-day study streak, and a ${consistencyScore}% consistency score. You are building enduring retention across Scripture and historic Seventh-day Adventist doctrine.`
+        : `Brother/Sister ${name}, welcome to your AI Mastery Engine Weekly Recap. Explore any of the seven study modes or submit a question in Ask STBA AI to populate your Studied Verses, Study Streak, Time in Word, and 7-day Consistency Score.`,
       stats: {
-        masteredCount: vaultCount,
-        streakDays: hasActivity && user ? 1 : 0,
-        totalMinutes: completedVersesCount * 15,
-        overallMastery: completedVersesCount > 0 ? Math.min(100, completedVersesCount * 10) : 0
+        studiedVersesCount,
+        masteredCount: studiedVersesCount,
+        streakDays: activeDaysCount,
+        totalMinutes,
+        consistencyScore,
+        overallMastery: consistencyScore
       },
-      masteredConcepts: hasActivity ? defaultMastered.slice(0, Math.min(defaultMastered.length, vaultCount || 1)) : [],
-      suggestedReviewAreas: hasActivity ? defaultReviews : [],
-      scriptureMilestones: hasActivity ? [
-        { ref: "2 Timothy 2:15", desc: "Rightly dividing the word of truth as an approved workman" },
-        { ref: "Revelation 14:12", desc: "Here is the patience of the saints, keeping the commandments of God" },
-        { ref: "Daniel 8:14", desc: "Unto two thousand and three hundred days; then shall the sanctuary be cleansed" }
-      ] : [],
-      pastoralEncouragement: `“Study to shew thyself approved unto God, a workman that needeth not to be ashamed” (2 Timothy 2:15). Beloved student, true scripture mastery is not merely intellectual accumulation; it is letting the Holy Spirit write God's living law upon the fleshy tables of your heart. Continue abiding in Christ, our living High Priest in the heavenly sanctuary.`,
-      nextAction: hasActivity 
-        ? "Focus on Daniel 8–9 prophetic timeline exegesis in Bible Study Mode to solidify your sanctuary proofs."
-        : "Begin your first study in Theological Study Tracks to establish your foundational mastery."
+      dailyActivityStrip: weekHeatmap.days,
+      masteredConcepts: combinedMastered,
+      suggestedReviewAreas: defaultReviews,
+      elderStephenCounsel: {
+        title: "Elder Stephen's AI Counsel",
+        scriptureRef: "2 Timothy 2:15; Hebrews 8:1–2",
+        scriptureQuote: "“Study to shew thyself approved unto God, a workman that needeth not to be ashamed, rightly dividing the word of truth.” (2 Timothy 2:15)",
+        counsel: `Beloved ${name}, true Scripture mastery is not merely intellectual accumulation; it is letting the Holy Spirit write God's living law upon the fleshy tables of your heart as you behold Christ, our living High Priest in the heavenly sanctuary (Hebrews 8:1–2). Continue comparing spiritual things with spiritual in your Study Tracks below.`,
+        studyTrackTitle: "Sanctuary Doctrine & 28 Fundamental Beliefs Track",
+        studyTrackRoute: "/tracks/sanctuary-doctrine/intro"
+      },
+      pastoralEncouragement: `Beloved ${name}, true Scripture mastery is not merely intellectual accumulation; it is letting the Holy Spirit write God's living law upon the fleshy tables of your heart as you behold Christ, our living High Priest in the heavenly sanctuary (Hebrews 8:1–2).`,
+      nextAction: "Continue your Sanctuary Doctrine & 28 Fundamental Beliefs Study Track to solidify your prophetic timeline proofs."
     };
   };
 
@@ -580,7 +715,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     let tracksProgress: any[] = [];
     try {
       try {
-        const rawVault = localStorage.getItem("stba_memory_vault_list");
+        const rawVault = localStorage.getItem("stba_memory_vault_list_v2") || localStorage.getItem("stba_memory_vault_list");
         if (rawVault) {
           vaultVerses = JSON.parse(rawVault);
         }
@@ -593,8 +728,25 @@ export const Dashboard: React.FC<DashboardProps> = ({
         }
       } catch (e) {}
 
-      const recentPayload = recentStudiesList.map(s => `${s.reference} (${s.topic})`);
+      const weekHeatmap = getCurrentWeekHeatmap();
+      const recentSessionObjects = getRecentStudySessions();
+      const recentPayload = recentStudiesList.map(
+        (s) => `${s.reference} (${s.topic}${s.durationMinutes ? ` • ${s.durationMinutes} min` : ""})`
+      );
       const statsSnapshot = aggregateUserStats(user, completedVerseIds, favoriteScriptures);
+      const studiedVersesCount = Math.max(
+        completedVerseIds.length,
+        Array.isArray(vaultVerses) ? vaultVerses.length : 0,
+        recentStudiesList.length,
+        recentSessionObjects.length
+      );
+      const sessionMinutes = recentSessionObjects.reduce((acc, s) => acc + (s.durationMinutes || 1), 0);
+      const totalMinutes = Math.max(statsSnapshot.totalStudyMinutes, weekHeatmap.totalMinutes, sessionMinutes);
+      const streakDays = Math.max(statsSnapshot.currentStreakDays, weekHeatmap.completedCount);
+      const consistencyScore =
+        weekHeatmap.completedCount > 0
+          ? Math.min(100, Math.round((weekHeatmap.completedCount / 7) * 100))
+          : statsSnapshot.overallMasteryScore || (studiedVersesCount > 0 ? 45 : 0);
 
       const response = await apiFetch("/api/study/weekly-recap", {
         method: "POST",
@@ -603,11 +755,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
           userName,
           vaultVerses,
           tracksProgress,
-          completedCount: completedVerseIds.length,
+          completedCount: studiedVersesCount,
           recentStudies: recentPayload,
-          streakDays: statsSnapshot.currentStreakDays,
-          totalMinutes: statsSnapshot.totalStudyMinutes,
-          overallMastery: statsSnapshot.overallMasteryScore
+          recentSessionObjects,
+          streakDays,
+          totalMinutes,
+          overallMastery: consistencyScore,
+          consistencyScore,
+          dailyActivityStrip: weekHeatmap.days
         })
       });
 
@@ -616,10 +771,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
         if (!data || data.ok === false || !data.title) {
           throw new Error(data?.error || "Weekly recap endpoint returned non-JSON payload");
         }
-        setWeeklyRecap(data);
+        const enrichedData = {
+          ...data,
+          dailyActivityStrip: Array.isArray(data.dailyActivityStrip) && data.dailyActivityStrip.length === 7
+            ? data.dailyActivityStrip
+            : weekHeatmap.days
+        };
+        setWeeklyRecap(enrichedData);
         setShowRecapModal(true);
         try {
-          localStorage.setItem("stba_latest_weekly_recap", JSON.stringify(data));
+          localStorage.setItem("stba_latest_weekly_recap", JSON.stringify(enrichedData));
         } catch (e) {}
       } else {
         throw new Error("Weekly recap endpoint returned error");
@@ -639,20 +800,22 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   const handleSaveRecapToNotebook = () => {
     if (!weeklyRecap) return;
+    const counselText = weeklyRecap.elderStephenCounsel?.counsel || weeklyRecap.pastoralEncouragement || "";
+    const counselScripture = weeklyRecap.elderStephenCounsel?.scriptureQuote || "“Study to shew thyself approved unto God, a workman that needeth not to be ashamed, rightly dividing the word of truth.” (2 Timothy 2:15)";
     const content = `# ${weeklyRecap.title} (${weeklyRecap.period})\n\n` +
-      `**Overview:** ${weeklyRecap.overview}\n\n` +
+      `**Executive Summary:** ${weeklyRecap.overview}\n\n` +
       `## Mastered Concepts\n` +
       (weeklyRecap.masteredConcepts || []).map((m: any) => `### ${m.concept} (${m.masteryTier || "Mastered"})\n* **Scriptures:** ${(m.keyScriptures || []).join(", ")}\n* ${m.summary}`).join("\n\n") +
-      `\n\n## Suggested Areas for Review\n` +
+      `\n\n## Spaced Repetition Review Items\n` +
       (weeklyRecap.suggestedReviewAreas || []).map((r: any) => `### ${r.topic}\n* **Anchor:** ${r.scriptureAnchor}\n* **Why Review:** ${r.reasonForReview}\n* **Action:** ${r.suggestedAction}`).join("\n\n") +
-      `\n\n## Pastoral Encouragement\n> "${weeklyRecap.pastoralEncouragement}"\n— Elder Stephen`;
+      `\n\n## Elder Stephen's AI Counsel\n* **Scripture:** ${counselScripture}\n> "${counselText}"\n— Elder Stephen`;
 
     saveResponseAsNewNote({
       title: `Weekly Study Recap: ${weeklyRecap.period}`,
       content,
       summary: weeklyRecap.overview?.slice(0, 240) + "...",
       category: "theology",
-      scriptureTags: ["Weekly Recap", "Memory Vault", "Tracks"]
+      scriptureTags: ["2 Timothy 2:15", "Hebrews 8:1-2"]
     });
 
     setRecapSavedToast(true);
@@ -661,13 +824,15 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   const handleCopyRecap = () => {
     if (!weeklyRecap) return;
+    const counselText = weeklyRecap.elderStephenCounsel?.counsel || weeklyRecap.pastoralEncouragement || "";
+    const counselScripture = weeklyRecap.elderStephenCounsel?.scriptureQuote || "2 Timothy 2:15";
     const text = `=== WEEKLY STUDY RECAP (${weeklyRecap.period}) ===\n\n` +
-      `Overview: ${weeklyRecap.overview}\n\n` +
+      `Executive Summary: ${weeklyRecap.overview}\n\n` +
       `--- MASTERED CONCEPTS ---\n` +
       (weeklyRecap.masteredConcepts || []).map((m: any) => `* ${m.concept}: ${m.summary} (${(m.keyScriptures || []).join(", ")})`).join("\n") +
-      `\n\n--- SUGGESTED AREAS FOR REVIEW ---\n` +
+      `\n\n--- SPACED REPETITION REVIEW ITEMS ---\n` +
       (weeklyRecap.suggestedReviewAreas || []).map((r: any) => `* ${r.topic}: ${r.reasonForReview} (Action: ${r.suggestedAction})`).join("\n") +
-      `\n\nPastoral Word: "${weeklyRecap.pastoralEncouragement}"`;
+      `\n\n--- ELDER STEPHEN'S AI COUNSEL ---\nScripture: ${counselScripture}\n"${counselText}"`;
 
     navigator.clipboard.writeText(text);
     setRecapCopiedToast(true);
@@ -765,6 +930,17 @@ export const Dashboard: React.FC<DashboardProps> = ({
     setActiveAnswerItem(item);
     setShowAiModal(true);
     setIsAiLoading(false);
+
+    // Log Ask STBA AI interaction in Recent Studies (reverse chronological)
+    const refForLog = item.reference || extractScripturesFromText(`${item.question} ${item.answer}`)[0] || "2 Timothy 2:15";
+    logRecentStudySession({
+      modeKey: "ask-stba-ai",
+      reference: refForLog,
+      topic: `${item.topic || item.question} — Ask STBA AI`,
+      tag: "Ask STBA AI",
+      durationMinutes: 3,
+      targetRoute: `/stba?ref=${encodeURIComponent(refForLog)}&topic=${encodeURIComponent(item.topic || item.question)}`
+    });
   };
 
   // Handle Ask STBA AI submission & dynamically take 1 of 4 preloaded spots
@@ -790,6 +966,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
     setShowAiModal(true);
     setAiResponse(null);
     setActiveAnswerItem(null);
+
+    const queryStartMs = Date.now();
+    // Immediately log Ask STBA AI query in Recent Studies
+    const initialDetectedRef = extractScripturesFromText(question)[0] || "2 Timothy 2:15";
+    logRecentStudySession({
+      modeKey: "ask-stba-ai",
+      reference: initialDetectedRef,
+      topic: `${question} — Ask STBA AI`,
+      tag: "Ask STBA AI",
+      durationMinutes: 2,
+      targetRoute: `/stba?ref=${encodeURIComponent(initialDetectedRef)}&topic=${encodeURIComponent(question)}`
+    });
 
     try {
       const response = await callElderStephen({
@@ -835,6 +1023,21 @@ export const Dashboard: React.FC<DashboardProps> = ({
           (u) => u.question.toLowerCase().trim() === question.toLowerCase().trim()
         ) || updated[0];
       setActiveAnswerItem(savedItem);
+
+      // Update Recent Studies entry with resolved scripture reference & duration
+      const resolvedRef =
+        savedItem?.reference ||
+        extractScripturesFromText(`${question} ${fullAnswer}`)[0] ||
+        initialDetectedRef;
+      const elapsedSec = Math.max(60, Math.round((Date.now() - queryStartMs) / 1000));
+      logRecentStudySession({
+        modeKey: "ask-stba-ai",
+        reference: resolvedRef,
+        topic: `${question} — Ask STBA AI`,
+        tag: "Ask STBA AI",
+        durationSeconds: elapsedSec,
+        targetRoute: `/stba?ref=${encodeURIComponent(resolvedRef)}&topic=${encodeURIComponent(question)}`
+      });
     } catch (err) {
       const fallbackAnswer = `### Study Summary
 Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy 3:16–17*). In exploring ${question}, Christ remains the focal point of all doctrine and prophecy. As Ellen White writes in Steps to Christ, p. 62: “If you give yourself to Him, and accept Him as your Saviour, then, sinful as your life may have been, for His sake you are accounted righteous.”
@@ -1205,6 +1408,15 @@ Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy
       // Also register this in the preloaded lineup for the user!
       const updated = savePreloadedAnswer(q, text);
       setPreloadedAnswers(updated);
+      const refFromReply = extractScripturesFromText(`${q} ${text}`)[0] || "2 Timothy 2:15";
+      logRecentStudySession({
+        modeKey: "ask-stba-ai",
+        reference: refFromReply,
+        topic: `${q} — Ask STBA AI`,
+        tag: "Ask STBA AI",
+        durationMinutes: 2,
+        targetRoute: `/stba?ref=${encodeURIComponent(refFromReply)}&topic=${encodeURIComponent(q)}`
+      });
     } catch (err) {
       setGeneralAssistantResponse(
         `### STBA General Guidance\n\nWelcome! Here are the primary resources ready for your study:\n- **Bible Study Mode**: For deep, verse-by-verse exegesis with the Parallel Reader.\n- **Doctrine Navigator**: To explore the 28 Fundamental Doctrines of the Seventh-day Adventist Church.\n- **Active Recall**: For mastering Scripture verses through spaced repetition.\n- **Teach It Studio**: To organize lessons and prepare to instruct others.\n\nType any Scripture or question in the box above to study immediately.`
@@ -1651,7 +1863,27 @@ Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy
               <div
                 key={mode.id}
                 id={`study-mode-card-${mode.id}`}
-                onClick={() => navigate(mode.path)}
+                onClick={() => {
+                  const defaultRefByMode: Record<string, { ref: string; topic: string }> = {
+                    "bible-study": { ref: "2 Timothy 2:15", topic: "Rightly Dividing the Word — Bible Study Mode" },
+                    "study-tracks": { ref: "2 Timothy 3:16–17", topic: "28 Fundamental Beliefs & Prophecy Curricula — Study Tracks" },
+                    "doctrine-navigator": { ref: "2 Timothy 3:16", topic: "28 Fundamental Beliefs Blueprint — Doctrine Navigator" },
+                    "active-recall": { ref: "2 Timothy 2:15", topic: "Spaced Repetition & Verbatim Recall — Active Recall" },
+                    "teach-it": { ref: "2 Timothy 2:15", topic: "5-Stage Discipleship Teaching Studio — Teach It" },
+                    "notebook": { ref: "2 Timothy 2:15", topic: "Personal Theological Archive — Notebook Mode" },
+                    "sabbath-school": { ref: "2 Timothy 3:16", topic: "Weekly Quarterly Lesson Study — Sabbath School Mode" }
+                  };
+                  const meta = defaultRefByMode[mode.id] || { ref: "2 Timothy 2:15", topic: mode.title };
+                  logRecentStudySession({
+                    modeKey: mode.id as StudyModeKey,
+                    reference: meta.ref,
+                    topic: meta.topic,
+                    tag: mode.title.replace(/\s+Mode$/i, ""),
+                    durationMinutes: 1,
+                    targetRoute: mode.path
+                  });
+                  navigate(mode.path);
+                }}
                 className="col-span-1 p-4 sm:p-4.5 rounded-2xl bg-gradient-to-b from-[#08172c]/95 via-[#051121]/95 to-[#030914]/95 border border-[#152a4a] hover:border-[#DFC57B]/70 shadow-[0_6px_20px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,242,168,0.06)] hover:shadow-[0_10px_28px_rgba(0,0,0,0.7),0_0_20px_rgba(223,197,123,0.22)] hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col items-center justify-between text-center min-h-[195px] sm:min-h-[210px] group relative overflow-hidden"
               >
                 {/* Floating Prominent Concept Icon */}
@@ -2057,17 +2289,19 @@ Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy
 
               {weeklyRecap && (
                 <div
-                  className="p-2 sm:p-2.5 rounded-xl bg-[#06162c] border border-[#E5B842]/40 flex flex-col shadow-sm font-lato font-['Lato',sans-serif]"
+                  onClick={() => setShowRecapModal(true)}
+                  className="p-2 sm:p-2.5 rounded-xl bg-[#06162c] hover:bg-[#0d3060]/60 border border-[#E5B842]/40 flex flex-col shadow-sm font-lato font-['Lato',sans-serif] cursor-pointer transition-colors"
+                  title="Click to open Weekly Scripture Mastery & Doctrinal Recap"
                 >
                   <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-lato text-stone-300">
                     <span className="px-2 py-0.5 rounded-lg bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 font-medium">
-                      {weeklyRecap.masteredConcepts?.length ?? 0} Mastered
+                      {weeklyRecap.stats?.studiedVersesCount ?? weeklyRecap.stats?.masteredCount ?? 0} Studied Verses
                     </span>
                     <span className="px-2 py-0.5 rounded-lg bg-[#E5B842]/10 text-[#F3CF65] border border-[#E5B842]/20 font-medium">
-                      {weeklyRecap.suggestedReviewAreas?.length ?? 0} Review Areas
+                      {weeklyRecap.suggestedReviewAreas?.length ?? 0} Review Items
                     </span>
                     <span className="text-stone-300 ml-auto font-medium">
-                      {weeklyRecap.stats?.overallMastery ?? 0}% Mastery
+                      {weeklyRecap.stats?.consistencyScore ?? weeklyRecap.stats?.overallMastery ?? 0}% Consistency
                     </span>
                   </div>
                 </div>
@@ -2082,7 +2316,7 @@ Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy
                   Recent Studies:
                 </span>
                 <span className="text-[11px] font-lato text-stone-300">
-                  Resume
+                  Latest First • Resume
                 </span>
               </div>
 
@@ -2095,30 +2329,39 @@ Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy
               >
                 {recentStudiesList.length === 0 ? (
                   <div className="p-3 text-center rounded-xl bg-[#06162c]/50 border border-[#0d3060] text-stone-400 text-xs font-sans">
-                    No recent study sessions recorded yet. Start your first lesson in{" "}
-                    <Link to="/tracks" className="text-[#F3CF65] hover:underline">
-                      Study Tracks
-                    </Link>{" "}
-                    or{" "}
-                    <Link to="/stba" className="text-[#F3CF65] hover:underline">
-                      Bible Study Mode
-                    </Link>.
+                    No recent study sessions recorded yet. Engage with any of the seven study modes or{" "}
+                    <span className="text-[#F3CF65] font-semibold">Ask STBA AI</span> to automatically log your study sessions.
                   </div>
                 ) : (
-                  recentStudiesList.slice(0, 6).map((study, idx) => (
+                  recentStudiesList.slice(0, 14).map((study, idx) => (
                     <div
-                      key={idx}
-                      onClick={() => handleStartBibleStudyLesson(study.reference, study.topic)}
+                      key={study.id || `${study.reference}-${idx}`}
+                      onClick={() => {
+                        if (study.targetRoute && !study.targetRoute.startsWith("/stba")) {
+                          navigate(study.targetRoute);
+                        } else {
+                          handleStartBibleStudyLesson(study.reference, study.topic);
+                        }
+                      }}
                       className="p-2 sm:p-2.5 rounded-xl bg-[#06162c] hover:bg-[#0d3060] border border-[#0d3060] hover:border-[#E5B842]/40 transition-all cursor-pointer flex items-center justify-between gap-2 group shrink-0"
                     >
                       <div className="min-w-0 flex-1 space-y-0.5">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="font-lato font-bold text-xs sm:text-sm text-[#F3CF65] group-hover:underline truncate">
                             {study.reference}
                           </span>
                           <span className="text-[10px] font-lato px-1.5 py-0.5 rounded-full bg-[#0d3060] text-stone-200 border border-[#1b3a6b] font-medium shrink-0">
-                            {study.tag}
+                            {study.modeLabel || study.tag}
                           </span>
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/25 font-semibold shrink-0 flex items-center gap-0.5">
+                            <Clock className="w-2.5 h-2.5" />
+                            {formatStudyDurationBadge(study.durationMinutes || 1, study.durationSeconds)}
+                          </span>
+                          {study.date && (
+                            <span className="text-[9.5px] font-mono text-stone-400 ml-auto shrink-0">
+                              {study.date}
+                            </span>
+                          )}
                         </div>
                         <p className="text-[11px] sm:text-xs text-stone-300 truncate font-lato">
                           {study.topic}
@@ -3388,23 +3631,23 @@ Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy
                 </button>
               </div>
 
-              {/* Stats Overview Grid */}
+              {/* Stats Overview Grid: Studied Verses, Study Streaks, Time in Word, Consistency Score */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 <div className="p-3 rounded-2xl bg-[#06162c] border border-[#0d3060] text-center space-y-0.5">
                   <span className="text-[10px] font-mono text-stone-400 uppercase tracking-wider block">
-                    Mastered Verses
+                    Studied Verses
                   </span>
                   <div className="text-xl sm:text-2xl font-serif font-black text-[#F3CF65]">
-                    {weeklyRecap.stats?.masteredCount ?? completedVerseIds.length ?? 0}
+                    {weeklyRecap.stats?.studiedVersesCount ?? weeklyRecap.stats?.masteredCount ?? Math.max(completedVerseIds.length, recentStudiesList.length)}
                   </div>
                   <span className="text-[9px] font-mono text-emerald-400 flex items-center justify-center gap-0.5">
-                    <CheckCircle2 className="w-2.5 h-2.5" /> Memory Vault
+                    <CheckCircle2 className="w-2.5 h-2.5" /> Scripture & Vault
                   </span>
                 </div>
 
                 <div className="p-3 rounded-2xl bg-[#06162c] border border-[#0d3060] text-center space-y-0.5">
                   <span className="text-[10px] font-mono text-stone-400 uppercase tracking-wider block">
-                    Study Streak
+                    Study Streaks
                   </span>
                   <div className="text-xl sm:text-2xl font-serif font-black text-[#DFC57B]">
                     {weeklyRecap.stats?.streakDays ?? 0} Days
@@ -3428,22 +3671,82 @@ Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy
 
                 <div className="p-3 rounded-2xl bg-[#06162c] border border-[#0d3060] text-center space-y-0.5">
                   <span className="text-[10px] font-mono text-stone-400 uppercase tracking-wider block">
-                    Mastery Score
+                    Consistency Score
                   </span>
                   <div className="text-xl sm:text-2xl font-serif font-black text-emerald-400">
-                    {weeklyRecap.stats?.overallMastery ?? 0}%
+                    {weeklyRecap.stats?.consistencyScore ?? weeklyRecap.stats?.overallMastery ?? 0}%
                   </div>
                   <span className="text-[9px] font-mono text-emerald-400 flex items-center justify-center gap-0.5">
-                    <Award className="w-2.5 h-2.5" /> Approved Workman
+                    <Award className="w-2.5 h-2.5" /> Weekly Fidelity
                   </span>
                 </div>
               </div>
 
-              {/* Pastoral Overview Banner */}
+              {/* 7-Day Daily Activity Strip */}
+              {(() => {
+                const stripDays =
+                  Array.isArray(weeklyRecap.dailyActivityStrip) && weeklyRecap.dailyActivityStrip.length === 7
+                    ? weeklyRecap.dailyActivityStrip
+                    : getCurrentWeekHeatmap().days;
+                const activeCount = stripDays.filter((d: any) => d?.active || Number(d?.studyMinutes) > 0).length;
+                return (
+                  <div
+                    id="weekly-recap-7day-activity-strip"
+                    className="p-3.5 sm:p-4 rounded-2xl bg-[#06162c]/95 border border-[#0d3060] space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-[10px] font-mono uppercase tracking-widest text-[#F3CF65] font-bold flex items-center gap-1.5">
+                        <CalendarDays className="w-3.5 h-3.5 text-[#F3CF65]" />
+                        7-Day Daily Activity Strip (Sun – Sabbath)
+                      </span>
+                      <span className="text-[10px] font-mono text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 px-2 py-0.5 rounded-full">
+                        {activeCount} / 7 Days Active
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+                      {stripDays.map((day: any, dIdx: number) => {
+                        const isActive = Boolean(day?.active || Number(day?.studyMinutes) > 0);
+                        const mins = Number(day?.studyMinutes) || 0;
+                        return (
+                          <div
+                            key={day?.dateStr || dIdx}
+                            className={`p-2 rounded-xl border text-center flex flex-col items-center justify-between transition-all ${
+                              isActive
+                                ? "bg-gradient-to-b from-emerald-500/20 to-[#092242] border-emerald-400/50 text-white shadow-sm"
+                                : day?.isToday
+                                  ? "bg-[#091f3d] border-[#E5B842]/60 text-stone-200"
+                                  : "bg-[#041022] border-[#0d3060]/80 text-stone-400"
+                            }`}
+                          >
+                            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#DFC57B]">
+                              {day?.dayAbbr || ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"][dIdx]}
+                            </span>
+                            <div
+                              className={`my-1 w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold ${
+                                isActive
+                                  ? "bg-emerald-500/25 text-emerald-300 border border-emerald-400/50"
+                                  : "bg-[#06162c] text-stone-500 border border-[#0d3060]"
+                              }`}
+                            >
+                              {isActive ? <Check className="w-3.5 h-3.5" /> : "–"}
+                            </div>
+                            <span className="text-[9px] font-mono text-stone-300">
+                              {mins > 0 ? `${mins}m` : day?.formattedDate || "0m"}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Personalized Executive Summary Banner */}
               <div className="p-4 rounded-2xl bg-[#06162c]/90 border border-[#0d3060] space-y-1.5">
                 <span className="text-[10px] font-mono uppercase tracking-widest text-[#DFC57B] font-bold flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-[#F3CF65]" />
-                  Executive Discipleship Summary
+                  Executive Summary
                 </span>
                 <p className="text-xs sm:text-sm text-stone-200 font-sans leading-relaxed">
                   {weeklyRecap.overview}
@@ -3455,10 +3758,10 @@ Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy
                 <div className="flex items-center justify-between border-b border-[#0d3060]/70 pb-1.5">
                   <span className="text-xs font-mono uppercase tracking-widest text-[#F3CF65] font-bold flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                    1. Mastered Concepts & Pillars ({weeklyRecap.masteredConcepts?.length || 0})
+                    1. Mastered Concepts ({weeklyRecap.masteredConcepts?.length || 0})
                   </span>
                   <span className="text-[10px] font-mono text-stone-400">
-                    Retained in Memory Vault
+                    Retained in Memory Vault & Study Sessions
                   </span>
                 </div>
 
@@ -3513,12 +3816,12 @@ Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy
                 </div>
               </div>
 
-              {/* SECTION 2: SUGGESTED REVIEW AREAS */}
+              {/* SECTION 2: SPACED REPETITION REVIEW ITEMS */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between border-b border-[#0d3060]/70 pb-1.5">
                   <span className="text-xs font-mono uppercase tracking-widest text-[#DFC57B] font-bold flex items-center gap-2">
                     <RotateCcw className="w-4 h-4 text-[#F3CF65]" />
-                    2. Suggested Areas for Spaced Repetition Review ({weeklyRecap.suggestedReviewAreas?.length || 0})
+                    2. Spaced Repetition Review Items ({weeklyRecap.suggestedReviewAreas?.length || 0})
                   </span>
                   <span className="text-[10px] font-mono text-stone-400">
                     Reinforce Before Memory Decay
@@ -3577,34 +3880,92 @@ Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy
                 </div>
               </div>
 
-              {/* SECTION 3: SCRIPTURE MILESTONES & PASTORAL ENCOURAGEMENT */}
-              <div className="p-4 rounded-2xl bg-gradient-to-r from-[#06162c] via-[#091f3d] to-[#06162c] border border-[#E5B842]/40 space-y-3">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-full overflow-hidden border border-[#E5B842]/60 shrink-0">
-                    <img
-                      src={ELDER_STEVEN_PORTRAIT_URL}
-                      alt="Elder Stephen"
-                      className="w-full h-full object-cover"
-                    />
+              {/* SECTION 3: ELDER STEPHEN'S AI COUNSEL WITH RELEVANT SCRIPTURE & STUDY TRACK DEEP LINK */}
+              <div
+                id="elder-stephen-ai-counsel-box"
+                className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-[#06162c] via-[#091f3d] to-[#06162c] border border-[#E5B842]/45 space-y-3"
+              >
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-full overflow-hidden border border-[#E5B842]/70 shrink-0">
+                      <img
+                        src={ELDER_STEVEN_PORTRAIT_URL}
+                        alt="Elder Stephen"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div>
+                      <h5 className="font-serif font-bold text-sm text-white">
+                        Elder Stephen's AI Counsel
+                      </h5>
+                      <span className="text-[10px] font-mono text-[#F3CF65]">
+                        {weeklyRecap.elderStephenCounsel?.scriptureRef || "2 Timothy 2:15 • Hebrews 8:1–2"}
+                      </span>
+                    </div>
                   </div>
-                  <div>
-                    <h5 className="font-serif font-bold text-xs text-white">
-                      Elder Stephen's Pastoral Word & Counsel
-                    </h5>
-                    <span className="text-[10px] font-mono text-[#F3CF65]">
-                      “Study to shew thyself approved unto God” (2 Timothy 2:15)
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const trackRoute =
+                        weeklyRecap.elderStephenCounsel?.studyTrackRoute || "/tracks/fundamental-beliefs/intro";
+                      const trackTitle =
+                        weeklyRecap.elderStephenCounsel?.studyTrackTitle ||
+                        "28 Fundamental Beliefs & Sanctuary Study Track";
+                      logRecentStudySession({
+                        modeKey: "study-tracks",
+                        reference: weeklyRecap.elderStephenCounsel?.scriptureRef?.split(";")[0]?.trim() || "2 Timothy 2:15",
+                        topic: `${trackTitle} — Study Tracks`,
+                        tag: "Study Tracks",
+                        durationMinutes: 1,
+                        targetRoute: trackRoute
+                      });
+                      setShowRecapModal(false);
+                      navigate(trackRoute);
+                    }}
+                    className="px-3.5 py-1.5 rounded-xl gold-metallic-btn font-mono text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 shadow-md active:scale-95"
+                    title="Open recommended Study Track"
+                  >
+                    <Compass className="w-3.5 h-3.5 text-stone-950" />
+                    <span>
+                      Open {weeklyRecap.elderStephenCounsel?.studyTrackTitle || "Recommended Study Track"}
                     </span>
-                  </div>
+                    <ArrowRight className="w-3.5 h-3.5 text-stone-950" />
+                  </button>
                 </div>
 
-                <p className="text-xs sm:text-sm text-stone-200 font-serif italic leading-relaxed pl-1 border-l-2 border-[#E5B842] ml-2">
-                  "{weeklyRecap.pastoralEncouragement}"
+                {/* Relevant Scripture Highlight Pill */}
+                <div className="p-2.5 rounded-xl bg-[#041022]/85 border border-[#0d3060] flex items-start justify-between gap-2">
+                  <p className="text-xs text-[#F3CF65] font-serif italic leading-relaxed">
+                    {weeklyRecap.elderStephenCounsel?.scriptureQuote ||
+                      "“Study to shew thyself approved unto God, a workman that needeth not to be ashamed, rightly dividing the word of truth.” (2 Timothy 2:15)"}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const primaryRef =
+                        (weeklyRecap.elderStephenCounsel?.scriptureRef || "2 Timothy 2:15")
+                          .split(";")[0]
+                          .trim() || "2 Timothy 2:15";
+                      setShowRecapModal(false);
+                      handleStartBibleStudyLesson(primaryRef, "Elder Stephen's AI Counsel");
+                    }}
+                    className="text-[10px] font-mono font-bold px-2 py-1 rounded-lg bg-[#0d3060] hover:bg-[#E5B842] text-[#F3CF65] hover:text-[#06162c] border border-[#1b3a6b] transition-colors cursor-pointer shrink-0"
+                  >
+                    Open Verse
+                  </button>
+                </div>
+
+                <p className="text-xs sm:text-sm text-stone-200 font-serif italic leading-relaxed pl-3 border-l-2 border-[#E5B842]">
+                  "{weeklyRecap.elderStephenCounsel?.counsel || weeklyRecap.pastoralEncouragement}"
                 </p>
 
                 {weeklyRecap.nextAction && (
                   <div className="pt-1 flex items-center gap-2 text-xs font-mono text-[#DFC57B]">
                     <ArrowRight className="w-3.5 h-3.5 text-[#F3CF65] shrink-0" />
-                    <span>Next Week Focus: <strong>{weeklyRecap.nextAction}</strong></span>
+                    <span>
+                      Next Week Focus: <strong>{weeklyRecap.nextAction}</strong>
+                    </span>
                   </div>
                 )}
               </div>

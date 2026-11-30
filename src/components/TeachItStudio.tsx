@@ -57,6 +57,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { bibleService } from "../services/bibleService";
 import { VerseModal } from "./VerseModal";
 import { getScriptureRegex, formatStandardReference } from "../utils/sabbathUtils";
+import { logRecentStudySession, addStudySessionElapsedSeconds } from "../utils/recentStudiesTracker";
 import {
   supabase,
   SUPABASE_URL,
@@ -198,6 +199,32 @@ export const TeachItStudio: React.FC<TeachItStudioProps> = ({
   });
   const [targetAudience, setTargetAudience] = useState<"Child" | "New Believer" | "Mature Student">("New Believer");
   const [isGeneratingOutline, setIsGeneratingOutline] = useState(false);
+
+  // Automatically log Teach It Mode session and capture study duration
+  useEffect(() => {
+    const refForLog = scripture?.reference || customFoundationalScriptures?.[0]?.reference || "2 Timothy 2:15";
+    const topicForLog = activeTopicTitle || `Discipleship Teaching (${targetAudience}) — Teach It Mode`;
+    const startMs = Date.now();
+    const entry = logRecentStudySession({
+      modeKey: "teach-it",
+      reference: refForLog,
+      topic: topicForLog,
+      tag: "Teach It",
+      durationMinutes: 1,
+      targetRoute: "/teach"
+    });
+
+    const interval = setInterval(() => {
+      const elapsedSec = Math.round((Date.now() - startMs) / 1000);
+      addStudySessionElapsedSeconds(entry.id, elapsedSec, "teach-it");
+    }, 30000);
+
+    return () => {
+      clearInterval(interval);
+      const elapsedSec = Math.round((Date.now() - startMs) / 1000);
+      addStudySessionElapsedSeconds(entry.id, elapsedSec, "teach-it");
+    };
+  }, [scripture?.reference, activeTopicTitle, phase]);
   const [outlineFeedback, setOutlineFeedback] = useState("");
 
   const handleGenerateOutlineWithElder = async () => {
