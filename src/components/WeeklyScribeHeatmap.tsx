@@ -7,10 +7,12 @@ import React, { useState, useEffect } from "react";
 import { Activity, Sparkles, BookOpen, CheckCircle2, Clock, Flame, Info } from "lucide-react";
 import {
   getCurrentWeekHeatmap,
+  getDailyActivityMap,
   WeeklyHeatmapDay,
   recordActivity,
   toggleDayDevotional
 } from "../utils/activityTracker";
+import { getRecentStudySessions } from "../utils/recentStudiesTracker";
 
 interface WeeklyScribeHeatmapProps {
   sabbathMode?: boolean;
@@ -39,10 +41,12 @@ export const WeeklyScribeHeatmap: React.FC<WeeklyScribeHeatmapProps> = ({
     };
 
     window.addEventListener("stba-activity-recorded", handleActivityEvent);
+    window.addEventListener("stba-recent-studies-updated", handleActivityEvent);
     window.addEventListener("storage", handleActivityEvent);
 
     return () => {
       window.removeEventListener("stba-activity-recorded", handleActivityEvent);
+      window.removeEventListener("stba-recent-studies-updated", handleActivityEvent);
       window.removeEventListener("storage", handleActivityEvent);
     };
   }, []);
@@ -148,33 +152,143 @@ export const WeeklyScribeHeatmap: React.FC<WeeklyScribeHeatmapProps> = ({
           })}
         </div>
 
-        {/* Interactive Hover Tooltip details */}
-        {hoveredDay && (
-          <div className="mt-2 p-2.5 bg-[#1C2333] text-white rounded-xl text-xs space-y-1 shadow-lg border border-[#2C374D] animate-fadeIn">
-            <div className="flex items-center justify-between font-mono text-[10px] text-[#C9973A]">
-              <span className="font-bold">{hoveredDay.dayName} ({hoveredDay.formattedDate})</span>
-              <span>{hoveredDay.isToday ? "• Today" : ""}</span>
-            </div>
-            {hoveredDay.active ? (
-              <div className="text-[11px] text-stone-300 space-y-0.5">
-                <p className="font-semibold text-white">
-                  ⏱️ {hoveredDay.studyMinutes} minutes of scripture exegesis
-                </p>
-                <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-stone-400 pt-0.5">
-                  {hoveredDay.modules.bibleStudy > 0 && <span>📖 {hoveredDay.modules.bibleStudy} Bible</span>}
-                  {hoveredDay.modules.activeRecall > 0 && <span>🧠 {hoveredDay.modules.activeRecall} Recall</span>}
-                  {hoveredDay.modules.memoryVault > 0 && <span>🛡️ {hoveredDay.modules.memoryVault} Vault</span>}
-                  {hoveredDay.modules.notebook > 0 && <span>✍️ {hoveredDay.modules.notebook} Notes</span>}
-                  {hoveredDay.modules.sabbathSchool > 0 && <span>🕊️ {hoveredDay.modules.sabbathSchool} Sabbath School</span>}
+        {/* Interactive Hover Pop-Up Card with Daily Metrics & Key Activities */}
+        {hoveredDay && (() => {
+          const activityMap = getDailyActivityMap();
+          const dayRecord = activityMap[hoveredDay.dateStr];
+          const sessionsForDay = getRecentStudySessions(50).filter((s) => {
+            const d = new Date(s.timestamp);
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, "0");
+            const dayNum = String(d.getDate()).padStart(2, "0");
+            return `${y}-${m}-${dayNum}` === hoveredDay.dateStr;
+          });
+          const keyActivities: string[] = [];
+          for (const s of sessionsForDay) {
+            const label = `${s.modeLabel}: ${s.topic}${s.scriptureRef && s.scriptureRef !== s.topic ? ` (${s.scriptureRef})` : ""}`;
+            if (!keyActivities.includes(label)) keyActivities.push(label);
+          }
+          if (dayRecord?.notes) {
+            for (const n of dayRecord.notes) {
+              if (n && !keyActivities.includes(n)) keyActivities.push(n);
+            }
+          }
+          return (
+            <div className="mt-2.5 p-3.5 bg-[#1C2333] text-white rounded-2xl text-xs space-y-2.5 shadow-xl border border-[#C9973A]/40 animate-fadeIn">
+              <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-serif font-bold text-sm text-white">
+                    {hoveredDay.dayName}
+                  </span>
+                  <span className="font-mono text-[10px] text-stone-400">
+                    ({hoveredDay.formattedDate})
+                  </span>
+                  {hoveredDay.isToday && (
+                    <span className="px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase rounded bg-[#C9973A]/25 text-[#F3CF65] border border-[#C9973A]/40">
+                      Today
+                    </span>
+                  )}
+                </div>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${
+                    hoveredDay.active
+                      ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                      : "bg-stone-700/50 text-stone-400 border-stone-600"
+                  }`}
+                >
+                  {hoveredDay.active ? "Active Study" : "Rest Period"}
+                </span>
+              </div>
+
+              {/* Daily Metrics 4-Card Strip */}
+              <div className="grid grid-cols-4 gap-1.5 text-center">
+                <div className="bg-white/5 rounded-xl px-2 py-1.5 border border-white/10">
+                  <span className="text-[9px] font-mono uppercase text-stone-400 block">Minutes</span>
+                  <span className="text-xs font-mono font-bold text-[#F3CF65]">{hoveredDay.studyMinutes}m</span>
+                </div>
+                <div className="bg-white/5 rounded-xl px-2 py-1.5 border border-white/10">
+                  <span className="text-[9px] font-mono uppercase text-stone-400 block">Actions</span>
+                  <span className="text-xs font-mono font-bold text-amber-300">{hoveredDay.totalActivities}</span>
+                </div>
+                <div className="bg-white/5 rounded-xl px-2 py-1.5 border border-white/10">
+                  <span className="text-[9px] font-mono uppercase text-stone-400 block">Recalls</span>
+                  <span className="text-xs font-mono font-bold text-emerald-400">{hoveredDay.modules.activeRecall}</span>
+                </div>
+                <div className="bg-white/5 rounded-xl px-2 py-1.5 border border-white/10">
+                  <span className="text-[9px] font-mono uppercase text-stone-400 block">Notes</span>
+                  <span className="text-xs font-mono font-bold text-indigo-300">{hoveredDay.modules.notebook}</span>
                 </div>
               </div>
-            ) : (
-              <p className="text-[11px] text-stone-400 italic">
-                Rest period. Click to log study session for this day.
-              </p>
-            )}
-          </div>
-        )}
+
+              {hoveredDay.active ? (
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap gap-1.5 text-[10px] font-mono text-stone-300">
+                    {hoveredDay.modules.bibleStudy > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                        📖 {hoveredDay.modules.bibleStudy} Bible
+                      </span>
+                    )}
+                    {hoveredDay.modules.studyTracks > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                        🧭 {hoveredDay.modules.studyTracks} Tracks
+                      </span>
+                    )}
+                    {hoveredDay.modules.doctrine > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30">
+                        🏛️ {hoveredDay.modules.doctrine} Doctrine
+                      </span>
+                    )}
+                    {hoveredDay.modules.activeRecall > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                        🧠 {hoveredDay.modules.activeRecall} Recall
+                      </span>
+                    )}
+                    {hoveredDay.modules.teachIt > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30">
+                        🎙️ {hoveredDay.modules.teachIt} Teach-It
+                      </span>
+                    )}
+                    {hoveredDay.modules.notebook > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+                        ✍️ {hoveredDay.modules.notebook} Notes
+                      </span>
+                    )}
+                    {hoveredDay.modules.sabbathSchool > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-teal-500/15 text-teal-300 border border-teal-500/30">
+                        🕊️ {hoveredDay.modules.sabbathSchool} Sabbath School
+                      </span>
+                    )}
+                    {hoveredDay.modules.memoryVault > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-yellow-500/15 text-yellow-300 border border-yellow-500/30">
+                        🛡️ {hoveredDay.modules.memoryVault} Vault
+                      </span>
+                    )}
+                  </div>
+
+                  {keyActivities.length > 0 && (
+                    <div className="pt-1 border-t border-white/10 space-y-1">
+                      <span className="text-[9px] font-mono uppercase tracking-wider text-[#C9973A] font-bold block">
+                        Key Activities
+                      </span>
+                      <ul className="space-y-0.5">
+                        {keyActivities.slice(0, 3).map((act, idx) => (
+                          <li key={idx} className="text-[11px] text-stone-200 flex items-start gap-1.5">
+                            <span className="text-[#F3CF65] font-bold">•</span>
+                            <span className="truncate">{act}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <p className="text-[11px] text-stone-400 italic">
+                  Rest period. Click this day dot to log or inspect study sessions.
+                </p>
+              )}
+            </div>
+          );
+        })()}
 
         {/* Footer info: Completed Goal & Active Rank */}
         <div className="pt-2 flex justify-between items-center text-[10px] font-mono text-stone-400 border-t border-stone-100">

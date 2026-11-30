@@ -2594,9 +2594,9 @@ Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy
                             </span>
                             <button
                               type="button"
-                              onClick={() => speechReader.togglePlay(aiResponse)}
+                              onClick={() => speechReader.togglePlay(aiResponse, "male-stevens")}
                               className="p-1 rounded-lg bg-[#0d3060] hover:bg-[#153e74] text-[#F3CF65] cursor-pointer"
-                              title={speechReader.isPaused ? "Resume Audio" : "Pause Audio"}
+                              title={speechReader.isPaused ? "Resume Audio (Andrew)" : "Pause Audio (Andrew)"}
                             >
                               {speechReader.isPaused ? (
                                 <Play className="w-3 h-3 fill-current" />
@@ -2655,14 +2655,14 @@ Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy
                         <div className="flex items-center gap-2 flex-wrap">
                           <button
                             type="button"
-                            onClick={() => speechReader.togglePlay(aiResponse)}
+                            onClick={() => speechReader.togglePlay(aiResponse, "male-stevens")}
                             className="flex items-center gap-2 px-3 py-1.5 rounded-xl gold-metallic-btn text-[#06162c] font-mono text-xs font-bold transition-all cursor-pointer shadow-xs active:scale-95 shrink-0"
                             title={
                               speechReader.isSpeaking && !speechReader.isPaused
-                                ? "Pause read aloud"
+                                ? "Pause read aloud (Andrew)"
                                 : speechReader.isPaused
-                                ? "Resume read aloud"
-                                : "Listen to Elder Stevens Exegesis Guide read aloud"
+                                ? "Resume read aloud (Andrew)"
+                                : "Listen to Elder Stephen's written commentary read aloud by Andrew"
                             }
                           >
                             {speechReader.isSpeaking && !speechReader.isPaused ? (

@@ -8,7 +8,7 @@ export type CuratedVoiceId =
   | "female-aria";
 
 export const CURATED_VOICE_GEMINI_MAP: Record<CuratedVoiceId, string> = {
-  "male-stevens": "Charon",
+  "male-stevens": "Andrew",
   "male-christopher": "Fenrir",
   "female-jenny": "Kore",
   "female-aria": "Aoede",
@@ -39,14 +39,14 @@ export const CURATED_VOICES_CONFIG: {
 }[] = [
   {
     id: "male-stevens",
-    name: "Elder Stevens (Male, US)",
-    label: "Elder Stevens (Male, US)",
+    name: "Andrew — Elder Stephen (Male, US)",
+    label: "Andrew — Elder Stephen (Male, US)",
     gender: "male",
     accent: "American",
-    description: "Pastoral Baritone",
+    description: "Pastoral Baritone (Andrew)",
     defaultPitch: 0.95,
-    defaultRate: 0.92,
-    keywords: ["guy", "andrew", "david", "alex", "male"]
+    defaultRate: 0.96,
+    keywords: ["andrew", "guy", "david", "alex", "male"]
   },
   {
     id: "male-christopher",
@@ -354,7 +354,7 @@ export function useSpeechReader() {
     }
 
     const activeVoiceId = selectedVoiceIdRef.current;
-    const geminiVoice = CURATED_VOICE_GEMINI_MAP[activeVoiceId] || "Charon";
+    const geminiVoice = CURATED_VOICE_GEMINI_MAP[activeVoiceId] || "Andrew";
     const voiceCfg = CURATED_VOICES_CONFIG.find((c) => c.id === activeVoiceId);
     const playbackRate = voiceCfg ? Math.max(0.95, voiceCfg.defaultRate) : 1.0;
 
@@ -505,10 +505,18 @@ export function useSpeechReader() {
   }, [playChunk]);
 
   const speak = useCallback(
-    (text: string) => {
+    (text: string, forceVoiceId?: CuratedVoiceId) => {
       if (typeof window === "undefined" || !("speechSynthesis" in window)) {
         console.warn("Speech synthesis is not supported on this browser.");
         return;
+      }
+
+      if (forceVoiceId && CURATED_VOICES_CONFIG.some((c) => c.id === forceVoiceId)) {
+        selectedVoiceIdRef.current = forceVoiceId;
+        setSelectedVoiceId(forceVoiceId);
+        try {
+          localStorage.setItem(STORAGE_KEY_VOICE_ID, forceVoiceId);
+        } catch {}
       }
 
       window.speechSynthesis.cancel();
@@ -534,9 +542,14 @@ export function useSpeechReader() {
   );
 
   const togglePlay = useCallback(
-    (text: string) => {
+    (text: string, forceVoiceId?: CuratedVoiceId) => {
+      if (forceVoiceId && selectedVoiceIdRef.current !== forceVoiceId) {
+        speak(text, forceVoiceId);
+        return;
+      }
+
       if (text !== currentRawTextRef.current) {
-        speak(text);
+        speak(text, forceVoiceId);
         return;
       }
 
@@ -547,7 +560,7 @@ export function useSpeechReader() {
           pause();
         }
       } else {
-        speak(text);
+        speak(text, forceVoiceId);
       }
     },
     [speak, pause, resume]

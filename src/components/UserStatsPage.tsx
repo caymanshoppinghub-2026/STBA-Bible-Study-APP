@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -67,12 +67,156 @@ import {
   aggregateUserStats,
   BadgeDefinition,
   ModuleInsight,
+  StudyFrequencyDataPoint,
   UserStatsSnapshot
 } from "../utils/userStatsAggregator";
 import { WeeklyScribeHeatmap } from "./WeeklyScribeHeatmap";
 import { ScribeContributionGraph } from "./ScribeContributionGraph";
 import { DailyGoalProgressBar } from "./DailyGoalProgressBar";
 import { STBA_LOGO_URL } from "../assets/branding";
+
+export interface WeeklyRhythmHoverPopupProps {
+  active?: boolean;
+  payload?: any[];
+  label?: string;
+  dayData?: StudyFrequencyDataPoint;
+}
+
+export const WeeklyRhythmHoverPopup: React.FC<WeeklyRhythmHoverPopupProps> = ({
+  active,
+  payload,
+  dayData: directDayData
+}) => {
+  const dayData: StudyFrequencyDataPoint | undefined =
+    directDayData || (active && payload && payload.length > 0 ? payload[0]?.payload : undefined);
+
+  if (!dayData) return null;
+
+  const moduleBadges: { label: string; count: number; color: string }[] = [
+    { label: "Bible Study", count: dayData.modules?.bibleStudy || 0, color: "bg-amber-500/20 text-amber-300 border-amber-500/30" },
+    { label: "Study Tracks", count: dayData.modules?.studyTracks || 0, color: "bg-sky-500/20 text-sky-300 border-sky-500/30" },
+    { label: "Doctrine", count: dayData.modules?.doctrine || 0, color: "bg-purple-500/20 text-purple-300 border-purple-500/30" },
+    { label: "Active Recall", count: dayData.modules?.activeRecall || 0, color: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30" },
+    { label: "Teach-It", count: dayData.modules?.teachIt || 0, color: "bg-rose-500/20 text-rose-300 border-rose-500/30" },
+    { label: "Notebook", count: dayData.modules?.notebook || 0, color: "bg-indigo-500/20 text-indigo-300 border-indigo-500/30" },
+    { label: "Sabbath School", count: dayData.modules?.sabbathSchool || 0, color: "bg-teal-500/20 text-teal-300 border-teal-500/30" },
+    { label: "Memory Vault", count: dayData.modules?.memoryVault || 0, color: "bg-yellow-500/20 text-yellow-300 border-yellow-500/30" },
+  ].filter((m) => m.count > 0);
+
+  return (
+    <div className="w-72 sm:w-80 bg-[#1C2333] text-white rounded-2xl p-3.5 shadow-2xl border border-[#C9973A]/40 space-y-2.5 text-left font-sans z-50">
+      {/* Header: Day, Formatted Date & Status */}
+      <div className="flex items-center justify-between border-b border-white/10 pb-2">
+        <div>
+          <div className="flex items-center gap-1.5">
+            <span className="font-serif font-bold text-sm text-white">{dayData.day}</span>
+            {dayData.isToday && (
+              <span className="px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase rounded bg-[#C9973A]/25 text-[#F3CF65] border border-[#C9973A]/40">
+                Today
+              </span>
+            )}
+            {dayData.isSabbath && (
+              <span className="px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase rounded bg-amber-500/20 text-amber-300 border border-amber-400/30">
+                Sabbath
+              </span>
+            )}
+          </div>
+          <span className="text-[10px] font-mono text-stone-400 block">
+            {dayData.formattedDate || dayData.dateStr}
+          </span>
+        </div>
+        <span
+          className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${
+            dayData.active
+              ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+              : "bg-stone-700/50 text-stone-400 border-stone-600"
+          }`}
+        >
+          {dayData.active ? "Active Study" : "Rest / Unlogged"}
+        </span>
+      </div>
+
+      {/* Daily Metrics 4-Card Grid */}
+      <div className="grid grid-cols-2 gap-1.5">
+        <div className="bg-white/5 rounded-xl px-2.5 py-1.5 border border-white/10">
+          <span className="text-[9px] font-mono uppercase tracking-wider text-stone-400 block">
+            Time in Word
+          </span>
+          <span className="text-xs font-mono font-bold text-[#F3CF65]">
+            {dayData.studyMinutes} mins
+          </span>
+        </div>
+        <div className="bg-white/5 rounded-xl px-2.5 py-1.5 border border-white/10">
+          <span className="text-[9px] font-mono uppercase tracking-wider text-stone-400 block">
+            Verses & Exegesis
+          </span>
+          <span className="text-xs font-mono font-bold text-amber-300">
+            {dayData.versesReviewed} items
+          </span>
+        </div>
+        <div className="bg-white/5 rounded-xl px-2.5 py-1.5 border border-white/10">
+          <span className="text-[9px] font-mono uppercase tracking-wider text-stone-400 block">
+            Active Recalls
+          </span>
+          <span className="text-xs font-mono font-bold text-emerald-400">
+            {dayData.recallsCompleted} runs
+          </span>
+        </div>
+        <div className="bg-white/5 rounded-xl px-2.5 py-1.5 border border-white/10">
+          <span className="text-[9px] font-mono uppercase tracking-wider text-stone-400 block">
+            Notes Written
+          </span>
+          <span className="text-xs font-mono font-bold text-indigo-300">
+            {dayData.notesWritten} entries
+          </span>
+        </div>
+      </div>
+
+      {/* Active Module Pills */}
+      {moduleBadges.length > 0 && (
+        <div className="space-y-1">
+          <span className="text-[9px] font-mono uppercase tracking-wider text-[#C9973A] font-bold block">
+            Active Modules ({dayData.totalActivities} actions)
+          </span>
+          <div className="flex flex-wrap gap-1">
+            {moduleBadges.map((mod) => (
+              <span
+                key={mod.label}
+                className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold border ${mod.color}`}
+              >
+                {mod.label}: {mod.count}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Key Activities List */}
+      <div className="space-y-1 pt-1 border-t border-white/10">
+        <span className="text-[9px] font-mono uppercase tracking-wider text-[#C9973A] font-bold block">
+          Key Activities
+        </span>
+        {dayData.keyActivities && dayData.keyActivities.length > 0 ? (
+          <ul className="space-y-1">
+            {dayData.keyActivities.slice(0, 4).map((act, idx) => (
+              <li
+                key={`${dayData.dateStr}-act-${idx}`}
+                className="text-[11px] text-stone-200 leading-snug flex items-start gap-1.5"
+              >
+                <span className="text-[#F3CF65] font-bold mt-0.5">•</span>
+                <span className="line-clamp-2">{act}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-[11px] text-stone-400 italic">
+            No study sessions logged on {dayData.day}. Engage any study module to record daily telemetry.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+};
 
 interface UserStatsPageProps {
   isEmbedded?: boolean;
@@ -82,11 +226,26 @@ export const UserStatsPage: React.FC<UserStatsPageProps> = ({ isEmbedded = false
   const navigate = useNavigate();
   const { user, completedVerseIds = [], favoriteScriptures = [] } = useApp();
   const { sabbathMode } = useSabbathMode();
+  const [statsRefreshTick, setStatsRefreshTick] = useState(0);
 
-  // Aggregate telemetry snapshot
+  useEffect(() => {
+    const handleRefresh = () => setStatsRefreshTick((t) => t + 1);
+    window.addEventListener("stba-activity-recorded", handleRefresh);
+    window.addEventListener("stba-recent-studies-updated", handleRefresh);
+    window.addEventListener("stba_notebook_updated", handleRefresh);
+    window.addEventListener("storage", handleRefresh);
+    return () => {
+      window.removeEventListener("stba-activity-recorded", handleRefresh);
+      window.removeEventListener("stba-recent-studies-updated", handleRefresh);
+      window.removeEventListener("stba_notebook_updated", handleRefresh);
+      window.removeEventListener("storage", handleRefresh);
+    };
+  }, []);
+
+  // Aggregate telemetry snapshot dynamically across all modules
   const stats: UserStatsSnapshot = useMemo(() => {
     return aggregateUserStats(user, completedVerseIds, favoriteScriptures);
-  }, [user, completedVerseIds, favoriteScriptures]);
+  }, [user, completedVerseIds, favoriteScriptures, statsRefreshTick]);
 
   // View & Filter States
   const [trendsTab, setTrendsTab] = useState<"heatmap" | "weekly" | "monthly" | "radar">("heatmap");
@@ -836,14 +995,8 @@ export const UserStatsPage: React.FC<UserStatsPageProps> = ({ isEmbedded = false
                         tickLine={false}
                       />
                       <RechartsTooltip
-                        contentStyle={{
-                          backgroundColor: "#1C2333",
-                          borderColor: "#2C374D",
-                          borderRadius: "12px",
-                          color: "#fff",
-                          fontSize: "12px",
-                          fontFamily: "sans-serif"
-                        }}
+                        content={<WeeklyRhythmHoverPopup />}
+                        cursor={{ stroke: "#C9973A", strokeWidth: 1.5, strokeDasharray: "4 4" }}
                       />
                       <Area
                         type="monotone"
@@ -868,40 +1021,55 @@ export const UserStatsPage: React.FC<UserStatsPageProps> = ({ isEmbedded = false
                 </div>
 
                 {/* Metric Summary Footer */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-stone-100 text-xs">
-                  <div className="bg-[#FAF9F5] p-3 rounded-xl border border-stone-200/60">
-                    <span className="text-[10px] font-mono text-stone-400 uppercase font-bold block">
-                      Peak Study Day
-                    </span>
-                    <span className="font-serif font-extrabold text-[#1C2333] text-sm">
-                      {stats.totalStudyMinutes > 0 ? `Active (${stats.totalStudyMinutes} mins)` : "None (0 mins)"}
-                    </span>
-                  </div>
-                  <div className="bg-[#FAF9F5] p-3 rounded-xl border border-stone-200/60">
-                    <span className="text-[10px] font-mono text-stone-400 uppercase font-bold block">
-                      Weekly Focus Total
-                    </span>
-                    <span className="font-serif font-extrabold text-[#C9973A] text-sm">
-                      {stats.totalStudyMinutes} mins ({(stats.totalStudyMinutes / 60).toFixed(1)} hrs)
-                    </span>
-                  </div>
-                  <div className="bg-[#FAF9F5] p-3 rounded-xl border border-stone-200/60">
-                    <span className="text-[10px] font-mono text-stone-400 uppercase font-bold block">
-                      Total Active Recalls
-                    </span>
-                    <span className="font-serif font-extrabold text-emerald-700 text-sm">
-                      {stats.totalStudySessions * 3} retrieval runs
-                    </span>
-                  </div>
-                  <div className="bg-[#FAF9F5] p-3 rounded-xl border border-stone-200/60">
-                    <span className="text-[10px] font-mono text-stone-400 uppercase font-bold block">
-                      Notes Documented
-                    </span>
-                    <span className="font-serif font-extrabold text-indigo-700 text-sm">
-                      {stats.totalNotesWritten} study entries
-                    </span>
-                  </div>
-                </div>
+                {(() => {
+                  const peakDay = [...stats.weeklyFrequency].sort(
+                    (a, b) => b.studyMinutes - a.studyMinutes || b.totalActivities - a.totalActivities
+                  )[0];
+                  const weeklyMinutes = stats.weeklyFrequency.reduce((acc, d) => acc + d.studyMinutes, 0);
+                  const weeklyRecalls = stats.weeklyFrequency.reduce((acc, d) => acc + d.recallsCompleted, 0);
+                  const weeklyNotes = stats.weeklyFrequency.reduce((acc, d) => acc + d.notesWritten, 0);
+                  return (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-stone-100 text-xs">
+                      <div className="bg-[#FAF9F5] p-3 rounded-xl border border-stone-200/60">
+                        <span className="text-[10px] font-mono text-stone-400 uppercase font-bold block">
+                          Peak Study Day
+                        </span>
+                        <span className="font-serif font-extrabold text-[#1C2333] text-sm">
+                          {peakDay && peakDay.studyMinutes > 0
+                            ? `${peakDay.day} (${peakDay.studyMinutes} mins)`
+                            : stats.totalStudyMinutes > 0
+                            ? `Active (${stats.totalStudyMinutes} mins)`
+                            : "None (0 mins)"}
+                        </span>
+                      </div>
+                      <div className="bg-[#FAF9F5] p-3 rounded-xl border border-stone-200/60">
+                        <span className="text-[10px] font-mono text-stone-400 uppercase font-bold block">
+                          Weekly Focus Total
+                        </span>
+                        <span className="font-serif font-extrabold text-[#C9973A] text-sm">
+                          {weeklyMinutes || stats.totalStudyMinutes} mins (
+                          {((weeklyMinutes || stats.totalStudyMinutes) / 60).toFixed(1)} hrs)
+                        </span>
+                      </div>
+                      <div className="bg-[#FAF9F5] p-3 rounded-xl border border-stone-200/60">
+                        <span className="text-[10px] font-mono text-stone-400 uppercase font-bold block">
+                          Total Active Recalls
+                        </span>
+                        <span className="font-serif font-extrabold text-emerald-700 text-sm">
+                          {weeklyRecalls || stats.totalStudySessions} retrieval runs
+                        </span>
+                      </div>
+                      <div className="bg-[#FAF9F5] p-3 rounded-xl border border-stone-200/60">
+                        <span className="text-[10px] font-mono text-stone-400 uppercase font-bold block">
+                          Notes Documented
+                        </span>
+                        <span className="font-serif font-extrabold text-indigo-700 text-sm">
+                          {weeklyNotes || stats.totalNotesWritten} study entries
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             )}
 

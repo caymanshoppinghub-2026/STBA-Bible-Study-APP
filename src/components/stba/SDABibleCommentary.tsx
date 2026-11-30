@@ -740,7 +740,7 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
 
     const savedReadAloud =
       typeof window !== "undefined" ? localStorage.getItem("stba_read_aloud_voice") : null;
-    const commentaryVoice = savedReadAloud === "Fenrir" ? "Fenrir" : "Kore";
+    const commentaryVoice = savedReadAloud === "Fenrir" ? "Fenrir" : "Andrew";
 
     setIsPlayingAudio(true);
     playGeminiSpeech(textToRead, {

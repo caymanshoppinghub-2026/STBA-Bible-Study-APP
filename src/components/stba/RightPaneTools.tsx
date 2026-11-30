@@ -2412,8 +2412,8 @@ ${formattedNotes}
     setCurrentlySpeakingIdx(idx);
 
     playGeminiSpeech(parsedText, {
-      voice: "Charon",
-      verbatimReadAloud: false,
+      voice: "Andrew",
+      verbatimReadAloud: true,
       rate: 0.96,
       onStart: () => {
         setIsSpeaking(true);
@@ -4131,10 +4131,10 @@ ${stepsContent}
     setCurrentlySpeakingChatIdx(chatIdx !== undefined ? chatIdx : null);
     setLastSpokenText(parsedText);
 
-    // Primary: Google Gemini TTS (Charon) -> seamless Edge Neural fallback -> offline browser fallback
+    // Primary: Andrew (Microsoft Andrew US Neural verbatim read-aloud) for Elder Stephen written commentary
     playGeminiSpeech(parsedText, {
-      voice: "Charon",
-      verbatimReadAloud: false,
+      voice: "Andrew",
+      verbatimReadAloud: true,
       rate: 0.96,
       onStart: () => {
         setIsSpeechActive(true);
@@ -4870,6 +4870,15 @@ export const WordStudy: React.FC<ToolProps> = ({
       // Persist in IndexedDB scoped by testament so subsequent lookups are instant (never cache unavailable results)
       if (!data.unavailable) {
         stbaStorage.saveStudyResource("word_study", cacheKey, data, activeRef).catch(() => {});
+        try {
+          const prevCount = parseInt(localStorage.getItem("stba_strongs_lookup_count_v1") || "0", 10) || 0;
+          localStorage.setItem("stba_strongs_lookup_count_v1", String(prevCount + 1));
+          recordActivity("bibleStudy", {
+            minutes: 2,
+            count: 1,
+            note: `Word Study: ${trimmed} (${data?.word?.strongs || activeRef})`,
+          });
+        } catch {}
       }
 
       // Add to recent list
