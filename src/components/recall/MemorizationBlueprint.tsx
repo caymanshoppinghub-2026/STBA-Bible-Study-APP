@@ -2330,7 +2330,10 @@ export const MemorizationBlueprint: React.FC<MemorizationBlueprintProps> = ({
         </div>
 
         {/* Centered Active Scripture Verse Text */}
-        <p className="text-sm sm:text-base text-slate-100 font-serif italic leading-relaxed max-w-3xl mx-auto">
+        <p
+          className="text-[18pt] text-slate-100 font-serif italic leading-relaxed max-w-3xl mx-auto"
+          style={{ fontSize: "18pt", lineHeight: 1.4 }}
+        >
           “{activeVerse.text}”
         </p>
 

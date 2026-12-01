@@ -399,6 +399,24 @@ export async function callElderStephen(partialPayload: Partial<ElderStephenPaylo
 
   const resolvedMode: 'prestige' | 'velocity' = payload.commentaryMode === 'velocity' ? 'velocity' : 'prestige'
 
+  if (mode === 'Sabbath School Studies' || mode === 'Syllabus') {
+    const coreRef = payload.passage || payload.base_verse || payload.verse || '2 Timothy 2:15; Revelation 14:12'
+    return {
+      text: formatProperElderSpacing(
+`### 1. Anchored in This Week's Sabbath School Lesson (*${title}*)
+* This week's Sabbath School study calls us to examine God's revealed truth within the Seventh-day Adventist framework of the Great Controversy and Christ's heavenly sanctuary ministry, grounding every conviction in the plain testimony of the Word.
+
+### 2. Core Scriptures & Theological Importance (*${coreRef}*)
+* **Scriptural Foundation**: Comparing Scripture with Scripture (*Isaiah 28:9–10*, *2 Timothy 2:15*), the core passages of this lesson reveal how God's unchanging moral law and His saving grace harmonize in Jesus Christ (*Hebrews 8:1–2*, *Revelation 14:12*).
+* These texts underscore the eternal importance of the passage by pointing us to Christ as our High Priest, Mediator, and Living Word.
+
+### 3. Relevance to Our Daily Walk
+* **Living the Lesson Today**: Allow the truths of *${title}* to shape your thoughts, prayers, and choices today—walking in humble obedience, resting in Christ's imputed and imparted righteousness, and sharing His present truth with those around you.`
+      ),
+      commentaryMode: resolvedMode
+    }
+  }
+
   if (resolvedMode === 'velocity') {
     return {
       text: formatProperElderSpacing(

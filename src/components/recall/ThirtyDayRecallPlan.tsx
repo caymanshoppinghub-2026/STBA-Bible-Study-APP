@@ -468,7 +468,11 @@ export const ThirtyDayRecallPlan: React.FC<ThirtyDayRecallPlanProps> = ({
           <h2 className="text-xl sm:text-2xl font-serif font-bold text-white mt-1">
             The 30-Day Discipleship Scripture Track
           </h2>
-          <p className="text-xs sm:text-sm text-stone-300 leading-relaxed mt-1 max-w-3xl" id="thirty-day-description">
+          <p
+            className="text-stone-200 leading-relaxed mt-1.5 max-w-3xl not-italic"
+            id="thirty-day-description"
+            style={{ fontFamily: "var(--font-lato)", fontSize: "14pt", lineHeight: 1.45 }}
+          >
             The 30-Day Discipleship Scripture Track is a structured, progressive Bible memorization module within the StudyToBeApproved platform that guides users through daily foundational scriptures across key theological phases to build lasting scriptural retention and spiritual readiness.
           </p>
         </div>

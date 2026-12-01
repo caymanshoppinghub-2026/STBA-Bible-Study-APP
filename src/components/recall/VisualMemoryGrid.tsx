@@ -581,7 +581,11 @@ export const VisualMemoryGrid: React.FC<VisualMemoryGridProps> = ({
             28 Fundamental Beliefs Memory Matrix
           </h2>
           {/* Three-line instructional guide */}
-          <p className="text-xs text-stone-300 leading-relaxed max-w-xl" id="vmg-three-line-instructions">
+          <p
+            className="text-stone-200 leading-relaxed max-w-2xl not-italic"
+            id="vmg-three-line-instructions"
+            style={{ fontFamily: "var(--font-lato)", fontSize: "14pt", lineHeight: 1.45 }}
+          >
             Begin with Belief #1 and complete the active recall drill before revealing the full passage.<br />
             Scriptures unlock and reveal strictly one-by-one as you demonstrate mastery over each belief.<br />
             Follow the golden progression path across all 28 doctrines until every memory verse is sealed in your heart.

@@ -351,9 +351,7 @@ export const LogosScriptureHoverTrigger: React.FC<LogosScriptureHoverTriggerProp
     const rect = e.currentTarget.getBoundingClientRect();
     const snapshot = { top: rect.top, bottom: rect.bottom, left: rect.left, width: rect.width };
     if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
-    hoverTimeoutRef.current = setTimeout(() => {
-      setHoverRect(snapshot);
-    }, 110);
+    setHoverRect(snapshot);
   };
 
   const handleMouseLeave = () => {
@@ -362,10 +360,12 @@ export const LogosScriptureHoverTrigger: React.FC<LogosScriptureHoverTriggerProp
   };
 
   useEffect(() => {
+    // Pre-warm verse lookup cache on mount so hovering opens with 0ms data latency
+    resolveQuickVerseLookup(reference).catch(() => {});
     return () => {
       if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
     };
-  }, []);
+  }, [reference]);
 
   const tooltipPortal = hoverRect ? (
     <LogosScriptureHoverCard reference={reference} anchorRect={hoverRect} />

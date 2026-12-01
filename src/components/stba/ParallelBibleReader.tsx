@@ -1,12 +1,13 @@
 import React, { useRef, useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { ParallelVerse, getParallelVerses } from "./bibleData";
-import { Copy, FileText, BookOpen, MessageSquare, BookMarked, Sparkles, Volume2, Pause, Eraser, ArrowUp, ArrowDown, Search, Loader2, ChevronUp, ChevronDown, Play } from "lucide-react";
+import { Copy, FileText, BookOpen, MessageSquare, BookMarked, Sparkles, Volume2, Pause, Eraser, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Brain, Search, Loader2, ChevronUp, ChevronDown, Play } from "lucide-react";
 import { useApp } from "../../context/AppContext";
 import { HighlightItem } from "../../types/notebook";
 import { fetchHighlightsFromSupabase, saveHighlightToSupabase, deleteHighlightFromSupabase } from "../../lib/notebookSync";
 import { getElderStephenVoice } from "./RightPaneTools";
 import { getPreviousVerse, getNextVerse, getScriptureAutocomplete } from "./bibleMetadata";
-import { BIBLICAL_NAMES_DICTIONARY, BiblicalName } from "./biblicalNames";
+import { BIBLICAL_NAMES_DICTIONARY, BiblicalName, lookupBiblicalName } from "./biblicalNames";
 import { ViewModeToggle, ViewMode } from "./ViewModeToggle";
 import { panelSyncBus } from "../../lib/storage/panelSyncChannel";
 import { stbaStorage } from "../../lib/storage/indexedDbClient";
@@ -14,6 +15,7 @@ import { TieredHighlightDropdown, getHighlightInlineStyle } from "./HighlightDro
 import { apiFetch, safeParseResponseJson } from "../../lib/apiFetch";
 import { decodeAndCleanGeminiPcm, sanitizeVerbatimSpeechText } from "../../utils/cleanGeminiAudio";
 import { playGeminiSpeech, stopActiveGeminiSpeech } from "../../utils/geminiSpeechPlayer";
+import { addScriptureToRecallQueue } from "../../utils/recallScheduler";
 
 interface ParallelBibleReaderProps {
   reference: string;
@@ -29,6 +31,7 @@ interface ParallelBibleReaderProps {
   onAddNoteFromText?: (text: string, refNotes: string) => void;
   onSendToElderStephen?: (text: string) => void;
   onWordStudyTrigger?: (word: string) => void;
+  onBiblicalNameTrigger?: (name: string) => void;
   theme: "light" | "dark";
   bibleFontSize?: number;
   setBibleFontSize?: (size: number) => void;
@@ -70,6 +73,7 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
   onAddNoteFromText,
   onSendToElderStephen,
   onWordStudyTrigger,
+  onBiblicalNameTrigger,
   theme,
   bibleFontSize,
   setBibleFontSize,
@@ -97,12 +101,116 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
   setGlobalHeaderCollapsed
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
   const { user } = useApp();
   const [verses, setVerses] = useState<ParallelVerse[]>([]);
   const [allHighlights, setAllHighlights] = useState<HighlightItem[]>([]);
   const [selectedVersions, setSelectedVersions] = useState<string[]>(["KJV"]);
   const [refDropdownOpen, setRefDropdownOpen] = useState<boolean>(false);
   const refDropdownContainerRef = useRef<HTMLDivElement | null>(null);
+
+  // Browser-like Scripture Text Navigation History Stack (Back & Forward between studied texts e.g. Hebrews 8 -> Revelation 5 -> John 3)
+  const [passageHistory, setPassageHistory] = useState<string[]>(() => {
+    try {
+      const saved = sessionStorage.getItem("stba_bible_passage_history_v1");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed.stack) && parsed.stack.length > 0) {
+          return parsed.stack;
+        }
+      }
+    } catch {}
+    const initRef = (reference || "").trim();
+    return initRef ? [initRef] : [];
+  });
+  const [passageHistoryIdx, setPassageHistoryIdx] = useState<number>(() => {
+    try {
+      const saved = sessionStorage.getItem("stba_bible_passage_history_v1");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (typeof parsed.index === "number" && parsed.index >= 0) {
+          return parsed.index;
+        }
+      }
+    } catch {}
+    return 0;
+  });
+  const isNavigatingHistoryRef = useRef<boolean>(false);
+
+  // Record each new scripture reference into the Back/Forward history stack
+  useEffect(() => {
+    const cleanRef = (reference || "").trim();
+    if (!cleanRef || cleanRef.startsWith("Search:")) return;
+
+    if (isNavigatingHistoryRef.current) {
+      isNavigatingHistoryRef.current = false;
+      return;
+    }
+
+    setPassageHistory((prevStack) => {
+      const currentAtIdx = prevStack[passageHistoryIdx];
+      if (currentAtIdx && currentAtIdx.toLowerCase() === cleanRef.toLowerCase()) {
+        return prevStack;
+      }
+      const sliced = prevStack.slice(0, passageHistoryIdx + 1);
+      if (sliced.length > 0 && sliced[sliced.length - 1].toLowerCase() === cleanRef.toLowerCase()) {
+        return prevStack;
+      }
+      const nextStack = [...sliced, cleanRef];
+      const nextIdx = nextStack.length - 1;
+      setPassageHistoryIdx(nextIdx);
+      try {
+        sessionStorage.setItem(
+          "stba_bible_passage_history_v1",
+          JSON.stringify({ stack: nextStack, index: nextIdx })
+        );
+      } catch {}
+      return nextStack;
+    });
+  }, [reference]);
+
+  const canGoBackHistory = passageHistoryIdx > 0;
+  const canGoForwardHistory = passageHistoryIdx < passageHistory.length - 1;
+  const prevHistoryRef = canGoBackHistory ? passageHistory[passageHistoryIdx - 1] : null;
+  const nextHistoryRef = canGoForwardHistory ? passageHistory[passageHistoryIdx + 1] : null;
+
+  const navigateToHistoryEntry = (targetIdx: number) => {
+    const targetRef = passageHistory[targetIdx];
+    if (!targetRef) return;
+    isNavigatingHistoryRef.current = true;
+    setPassageHistoryIdx(targetIdx);
+    try {
+      sessionStorage.setItem(
+        "stba_bible_passage_history_v1",
+        JSON.stringify({ stack: passageHistory, index: targetIdx })
+      );
+    } catch {}
+
+    if (targetRef.startsWith("Topic:")) {
+      const topicVal = targetRef.replace(/^Topic:\s*/i, "").trim();
+      setQueryTopic && setQueryTopic(topicVal);
+      setLastActiveSearchField && setLastActiveSearchField("topic");
+      handleLoadExegesis && handleLoadExegesis("", topicVal);
+    } else {
+      setQueryRef && setQueryRef(targetRef);
+      setLastActiveSearchField && setLastActiveSearchField("ref");
+      if (handleLoadExegesis) {
+        handleLoadExegesis(targetRef, "");
+      } else if (onNavigateVerse) {
+        onNavigateVerse(targetRef, 1);
+      }
+    }
+  };
+
+  const handleHistoryBack = () => {
+    if (!canGoBackHistory) return;
+    navigateToHistoryEntry(passageHistoryIdx - 1);
+  };
+
+  const handleHistoryForward = () => {
+    if (!canGoForwardHistory) return;
+    navigateToHistoryEntry(passageHistoryIdx + 1);
+  };
 
   useEffect(() => {
     const handleOutsideClick = (ev: MouseEvent) => {
@@ -300,8 +408,8 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
     setSpeakingCharIndex(null);
 
     playGeminiSpeech(cleanVerseText, {
-      voice: "Charon",
-      verbatimReadAloud: false,
+      voice: "Andrew",
+      verbatimReadAloud: true,
       rate: 0.96,
       onStart: () => {
         setSpeakingVerse(verseNumber);
@@ -547,11 +655,44 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
     clearSelection();
   };
 
-  const handleWordStudy = () => {
-    if (!selectedTextData || !onWordStudyTrigger) return;
-    const cleanWord = selectedTextData.text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "").trim().split(/\s+/)[0] || selectedTextData.text;
-    onWordStudyTrigger(cleanWord);
+  const handleMemorizeSelectedVerse = () => {
+    if (!selectedTextData) return;
+    const matchingVerseObj = verses.find((v) => String(v.verseNumber) === String(selectedTextData.verseNo));
+    const parsedVerseRef = getSpecificVerseRef(
+      matchingVerseObj?.reference || reference,
+      selectedTextData.verseNo
+    );
+
+    // Always capture the ENTIRE verse text that the highlighted word or phrase belongs to
+    const domCellEl = containerRef.current?.querySelector(
+      `[data-verse="${selectedTextData.verseNo}"][data-version="${selectedTextData.translation}"] [data-biblical-text="true"]`
+    ) as HTMLElement | null;
+    const domVerseText = domCellEl?.innerText?.trim() || "";
+
+    const fullVerseText =
+      (matchingVerseObj?.text?.[selectedTextData.translation as keyof typeof matchingVerseObj.text] as string)?.trim() ||
+      (matchingVerseObj?.text?.KJV as string)?.trim() ||
+      domVerseText ||
+      selectedTextData.text.trim();
+
+    const scheduledItem = addScriptureToRecallQueue({
+      reference: parsedVerseRef,
+      text: fullVerseText,
+      trackTitle: "Bible Study Selection"
+    });
+
     clearSelection();
+
+    navigate("/recall", {
+      state: {
+        scripture: {
+          id: scheduledItem.id,
+          reference: scheduledItem.reference,
+          text: scheduledItem.text,
+          keywords: scheduledItem.keywords
+        }
+      }
+    });
   };
 
   // Double-clicking any word in the Bible text immediately opens Word Study synced to that exact word
@@ -603,14 +744,31 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
 
     if (!cleanWord || cleanWord.length < 2) return;
 
-    // Sync active verse + immediately open Word Study for this exact word
+    // Sync active verse
     setActiveVerseIndex(verseNum);
     panelSyncBus.selectVerse(verseNum, verseRefStr, "ParallelBibleReader");
     if (onVerseSelect) {
       onVerseSelect(verseNum, verseRefStr, verseObj);
     }
     clearSelection();
-    onWordStudyTrigger(cleanWord);
+
+    // Check if the double-clicked word is a Biblical Personal Name:
+    // - If it is a Biblical Name (e.g., Ephraim, Isaiah, Abraham, David, Paul), open the Biblical Name Pronunciation Guide
+    // - Otherwise, open the Greek/Hebrew Word Study
+    const matchedBiblicalName = lookupBiblicalName(cleanWord);
+    if (matchedBiblicalName) {
+      panelSyncBus.publish("BIBLICAL_NAME_SELECTED", {
+        name: matchedBiblicalName.name,
+        reference: verseRefStr,
+        verseNumber: verseNum
+      });
+      if (onBiblicalNameTrigger) {
+        onBiblicalNameTrigger(matchedBiblicalName.name);
+        return;
+      }
+    }
+
+    onWordStudyTrigger?.(cleanWord);
   };
 
   const getGridColsClass = (count: number) => {
@@ -658,94 +816,68 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
       return node;
     }
 
-    const namesPattern = BIBLICAL_NAMES_DICTIONARY.map(n => n.name).join("|");
-    const regex = new RegExp(`\\b(${namesPattern})\\b`, "gi");
-    const parts = node.split(regex);
-    if (parts.length <= 1) return node;
+    // Fast O(1) word-token matching against all 1,800+ biblical personal names
+    const tokens = node.split(/([A-Za-z]+(?:-[A-Za-z]+)?)/);
+    if (tokens.length <= 1) return node;
 
-    return parts.map((part, idx) => {
-      const matchedName = BIBLICAL_NAMES_DICTIONARY.find(
-        n => n.name.toLowerCase() === part.toLowerCase()
-      );
-      if (matchedName) {
-        return (
-          <button
-            key={idx}
-            onClick={(e) => {
-              e.stopPropagation();
-              setPronouncingName(matchedName);
-              playNamePronunciation(matchedName);
-            }}
-            className="underline decoration-dotted decoration-amber-500 hover:decoration-solid hover:text-amber-600 dark:hover:text-amber-400 font-semibold cursor-pointer transition-all inline-flex items-center gap-0.5 bg-transparent border-none p-0 text-inherit focus:outline-hidden"
-            title={`Click to hear AI pronunciation for ${matchedName.name}`}
-          >
-            {part}
-            <Volume2 className="w-3 h-3 text-amber-500 shrink-0 inline opacity-75 hover:opacity-100" />
-          </button>
-        );
+    let hasAnyName = false;
+    const rendered = tokens.map((part, idx) => {
+      if (idx % 2 === 1 && /^[A-Z]/.test(part)) {
+        const matchedName = lookupBiblicalName(part);
+        if (matchedName) {
+          hasAnyName = true;
+          return (
+            <button
+              key={idx}
+              onClick={(e) => {
+                e.stopPropagation();
+                setPronouncingName(matchedName);
+                playNamePronunciation(matchedName);
+              }}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                setPronouncingName(matchedName);
+                panelSyncBus.publish("BIBLICAL_NAME_SELECTED", { name: matchedName.name });
+                onBiblicalNameTrigger?.(matchedName.name);
+              }}
+              className="underline decoration-dotted decoration-amber-500 hover:decoration-solid hover:text-amber-600 dark:hover:text-amber-400 font-semibold cursor-pointer transition-all inline-flex items-center gap-0.5 bg-transparent border-none p-0 text-inherit focus:outline-hidden"
+              title={`Click to hear pronunciation or double-click to open Biblical Name Pronunciation Guide for ${matchedName.name}`}
+            >
+              {part}
+              <Volume2 className="w-3 h-3 text-amber-500 shrink-0 inline opacity-75 hover:opacity-100" />
+            </button>
+          );
+        }
       }
       return <span key={idx}>{part}</span>;
     });
+
+    return hasAnyName ? rendered : node;
   };
 
   const playNamePronunciation = async (nameObj: BiblicalName) => {
     if (pronouncingLoading) return;
 
-    // Stop active audio
     if (nameAudioRef.current) {
       try { nameAudioRef.current.stop(); } catch (e) {}
       nameAudioRef.current = null;
     }
+    stopActiveGeminiSpeech();
     if (typeof window !== "undefined" && window.speechSynthesis) {
       window.speechSynthesis.cancel();
     }
 
-    setPronouncingLoading(true);
-    setPronouncingPlaying(false);
+    setPronouncingLoading(false);
+    setPronouncingPlaying(true);
 
-    try {
-      const textToSay = sanitizeVerbatimSpeechText(`The pronunciation is ${nameObj.name}. ${nameObj.name}.`);
-      const response = await apiFetch("/api/study/narrate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: textToSay, voice: pronounceVoice })
-      });
-
-      if (!response.ok) throw new Error("TTS API failed");
-      const data = await safeParseResponseJson<any>(response);
-
-      if (data?.success && data?.audio) {
-        const sampleRate = 24000;
-        const float32Array = decodeAndCleanGeminiPcm(data.audio, { sampleRate });
-        if (float32Array.length === 0) throw new Error("Empty audio");
-
-        // Setup AudioContext
-        const ctx = nameAudioCtxRef.current || new (window.AudioContext || (window as any).webkitAudioContext)({ sampleRate });
-        nameAudioCtxRef.current = ctx;
-
-        const pcmBuffer = ctx.createBuffer(1, float32Array.length, sampleRate);
-        pcmBuffer.getChannelData(0).set(float32Array);
-
-        const source = ctx.createBufferSource();
-        source.buffer = pcmBuffer;
-        source.connect(ctx.destination);
-        
-        source.onended = () => {
-          setPronouncingPlaying(false);
-        };
-
-        nameAudioRef.current = source;
-        source.start(0);
-        setPronouncingPlaying(true);
-      } else {
-        playLocalBrowserPronunciation(nameObj.name);
-      }
-    } catch (err) {
-      console.warn("AI Pronunciation failed, playing browser fallback:", err);
-      playLocalBrowserPronunciation(nameObj.name);
-    } finally {
-      setPronouncingLoading(false);
-    }
+    playGeminiSpeech(nameObj.name, {
+      voice: "Andrew",
+      verbatimReadAloud: true,
+      rate: 0.9,
+      onStart: () => setPronouncingPlaying(true),
+      onEnd: () => setPronouncingPlaying(false),
+      onError: () => setPronouncingPlaying(false),
+    });
   };
 
   const playLocalBrowserPronunciation = (nameText: string) => {
@@ -1183,47 +1315,102 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
           </div>
 
           {/* Workspace Tools Collapse Toggle Button directly to the right of text size slider and font selector */}
-          <button 
-            type="button"
-            onClick={() => setGlobalHeaderCollapsed && setGlobalHeaderCollapsed(!globalHeaderCollapsed)}
-            className={`hidden md:flex p-1.5 rounded-lg border transition-all cursor-pointer items-center justify-center ${
-              theme === "dark" 
-                ? "bg-[#1C212B] border-gray-800 text-gray-300 hover:text-[#C9A86A] hover:border-[#C9A86A]/40" 
-                : "bg-white border-stone-200 text-gray-600 hover:text-[#C9A86A] hover:border-[#C9A86A]/40"
-            }`}
-            title={globalHeaderCollapsed ? "Expand Workspace Tools" : "Collapse Workspace Tools"}
-          >
-            {globalHeaderCollapsed ? (
-              <ChevronDown className="w-4 h-4" />
-            ) : (
-              <ChevronUp className="w-4 h-4" />
-            )}
-          </button>
+          <div className="relative group hidden md:flex">
+            <button 
+              type="button"
+              onClick={() => setGlobalHeaderCollapsed && setGlobalHeaderCollapsed(!globalHeaderCollapsed)}
+              className={`p-1.5 rounded-lg border transition-all cursor-pointer flex items-center justify-center ${
+                theme === "dark" 
+                  ? "bg-[#1C212B] border-gray-800 text-gray-300 hover:text-[#C9A86A] hover:border-[#C9A86A]/40" 
+                  : "bg-white border-stone-200 text-gray-600 hover:text-[#C9A86A] hover:border-[#C9A86A]/40"
+              }`}
+              aria-label={globalHeaderCollapsed ? "Expand Workspace Tools" : "Collapse Workspace Tools"}
+            >
+              {globalHeaderCollapsed ? (
+                <ChevronDown className="w-4 h-4" />
+              ) : (
+                <ChevronUp className="w-4 h-4" />
+              )}
+            </button>
+            <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-75 absolute -top-8 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-md bg-[#1C2333] text-white text-[10px] font-mono font-semibold whitespace-nowrap shadow-lg border border-[#C9973A]/40 z-50">
+              {globalHeaderCollapsed ? "Expand Workspace Tools" : "Collapse Workspace Tools"}
+            </span>
+          </div>
 
-          <button 
-            type="button" 
-            onClick={handlePrev}
-            title="Previous Verse"
-            className={`p-1 rounded cursor-pointer transition-all border outline-none focus:outline-none focus:ring-0 ${
-              theme === "dark"
-                ? "bg-[#161B22] border-gray-800 text-amber-500 hover:text-white hover:bg-stone-800/80 hover:border-[#C9A86A]/40"
-                : "bg-white border-stone-200 text-stone-700 hover:text-black hover:bg-amber-500/5 hover:border-[#C9A86A]/40 shadow-sm"
-            }`}
-          >
-            <ArrowUp className="w-3.5 h-3.5" />
-          </button>
-          <button 
-            type="button" 
-            onClick={handleNext}
-            title="Next Verse"
-            className={`p-1 rounded cursor-pointer transition-all border outline-none focus:outline-none focus:ring-0 ${
-              theme === "dark"
-                ? "bg-[#161B22] border-gray-800 text-amber-500 hover:text-white hover:bg-stone-800/80 hover:border-[#C9A86A]/40"
-                : "bg-white border-stone-200 text-stone-700 hover:text-black hover:bg-amber-500/5 hover:border-[#C9A86A]/40 shadow-sm"
-            }`}
-          >
-            <ArrowDown className="w-3.5 h-3.5" />
-          </button>
+          {/* Back & Forward Scripture History Navigation Buttons (Placed right after Workspace Chevron, styled like Up/Down arrows) */}
+          <div className="relative group flex">
+            <button
+              type="button"
+              onClick={handleHistoryBack}
+              disabled={!canGoBackHistory}
+              aria-label={prevHistoryRef ? `Back to ${prevHistoryRef}` : "Back to previous scripture"}
+              className={`p-1 rounded cursor-pointer transition-all border outline-none focus:outline-none focus:ring-0 disabled:opacity-40 disabled:cursor-not-allowed ${
+                theme === "dark"
+                  ? "bg-[#161B22] border-gray-800 text-amber-500 hover:text-white hover:bg-stone-800/80 hover:border-[#C9A86A]/40"
+                  : "bg-white border-stone-200 text-stone-700 hover:text-black hover:bg-amber-500/5 hover:border-[#C9A86A]/40 shadow-sm"
+              }`}
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+            </button>
+            <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-75 absolute -top-8 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-md bg-[#1C2333] text-white text-[10px] font-mono font-semibold whitespace-nowrap shadow-lg border border-[#C9973A]/40 z-50">
+              {prevHistoryRef ? `Back: ${prevHistoryRef}` : "No previous text"}
+            </span>
+          </div>
+
+          <div className="relative group flex">
+            <button
+              type="button"
+              onClick={handleHistoryForward}
+              disabled={!canGoForwardHistory}
+              aria-label={nextHistoryRef ? `Forward to ${nextHistoryRef}` : "Forward to next scripture"}
+              className={`p-1 rounded cursor-pointer transition-all border outline-none focus:outline-none focus:ring-0 disabled:opacity-40 disabled:cursor-not-allowed ${
+                theme === "dark"
+                  ? "bg-[#161B22] border-gray-800 text-amber-500 hover:text-white hover:bg-stone-800/80 hover:border-[#C9A86A]/40"
+                  : "bg-white border-stone-200 text-stone-700 hover:text-black hover:bg-amber-500/5 hover:border-[#C9A86A]/40 shadow-sm"
+              }`}
+            >
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+            <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-75 absolute -top-8 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-md bg-[#1C2333] text-white text-[10px] font-mono font-semibold whitespace-nowrap shadow-lg border border-[#C9973A]/40 z-50">
+              {nextHistoryRef ? `Forward: ${nextHistoryRef}` : "No forward text"}
+            </span>
+          </div>
+
+          <div className="relative group flex">
+            <button 
+              type="button" 
+              onClick={handlePrev}
+              aria-label="Previous Verse"
+              className={`p-1 rounded cursor-pointer transition-all border outline-none focus:outline-none focus:ring-0 ${
+                theme === "dark"
+                  ? "bg-[#161B22] border-gray-800 text-amber-500 hover:text-white hover:bg-stone-800/80 hover:border-[#C9A86A]/40"
+                  : "bg-white border-stone-200 text-stone-700 hover:text-black hover:bg-amber-500/5 hover:border-[#C9A86A]/40 shadow-sm"
+              }`}
+            >
+              <ArrowUp className="w-3.5 h-3.5" />
+            </button>
+            <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-75 absolute -top-8 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-md bg-[#1C2333] text-white text-[10px] font-mono font-semibold whitespace-nowrap shadow-lg border border-[#C9973A]/40 z-50">
+              Previous Verse
+            </span>
+          </div>
+
+          <div className="relative group flex">
+            <button 
+              type="button" 
+              onClick={handleNext}
+              aria-label="Next Verse"
+              className={`p-1 rounded cursor-pointer transition-all border outline-none focus:outline-none focus:ring-0 ${
+                theme === "dark"
+                  ? "bg-[#161B22] border-gray-800 text-amber-500 hover:text-white hover:bg-stone-800/80 hover:border-[#C9A86A]/40"
+                  : "bg-white border-stone-200 text-stone-700 hover:text-black hover:bg-amber-500/5 hover:border-[#C9A86A]/40 shadow-sm"
+              }`}
+            >
+              <ArrowDown className="w-3.5 h-3.5" />
+            </button>
+            <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-75 absolute -top-8 right-0 px-2 py-0.5 rounded-md bg-[#1C2333] text-white text-[10px] font-mono font-semibold whitespace-nowrap shadow-lg border border-[#C9973A]/40 z-50">
+              Next Verse
+            </span>
+          </div>
         </div>
       </div>
 
@@ -1521,38 +1708,58 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
 
             <div className={`h-4 w-[1px] ${theme === "dark" ? "bg-gray-700" : "bg-gray-300"} mx-0.5`} />
 
-            {/* Quick action buttons */}
-            <button 
-              onClick={handleCopy}
-              className="p-1.5 hover:bg-amber-500/10 hover:text-amber-500 rounded cursor-pointer"
-              title="Copy citation"
-            >
-              <Copy className="w-3.5 h-3.5" />
-            </button>
+            {/* Quick action buttons with instant 0ms custom hover tooltips */}
+            <div className="relative group flex">
+              <button 
+                onClick={handleCopy}
+                className="p-1.5 hover:bg-amber-500/10 hover:text-amber-500 rounded cursor-pointer"
+                aria-label="Copy citation"
+              >
+                <Copy className="w-3.5 h-3.5" />
+              </button>
+              <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-75 absolute -top-8 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-md bg-[#1C2333] text-white text-[10px] font-mono font-semibold whitespace-nowrap shadow-lg border border-[#C9973A]/40 z-50">
+                Copy citation
+              </span>
+            </div>
 
-            <button 
-              onClick={handleAddNote}
-              className="p-1.5 hover:bg-amber-500/10 hover:text-amber-500 rounded cursor-pointer"
-              title="Create note"
-            >
-              <FileText className="w-3.5 h-3.5" />
-            </button>
+            <div className="relative group flex">
+              <button 
+                onClick={handleAddNote}
+                className="p-1.5 hover:bg-amber-500/10 hover:text-amber-500 rounded cursor-pointer"
+                aria-label="Create note"
+              >
+                <FileText className="w-3.5 h-3.5" />
+              </button>
+              <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-75 absolute -top-8 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-md bg-[#1C2333] text-white text-[10px] font-mono font-semibold whitespace-nowrap shadow-lg border border-[#C9973A]/40 z-50">
+                Create note
+              </span>
+            </div>
 
-            <button 
-              onClick={handleWordStudy}
-              className="p-1.5 hover:bg-amber-500/10 hover:text-amber-500 rounded cursor-pointer"
-              title="Original language study"
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-            </button>
+            <div className="relative group flex">
+              <button 
+                onClick={handleMemorizeSelectedVerse}
+                className="p-1.5 hover:bg-amber-500/10 hover:text-amber-500 rounded cursor-pointer"
+                aria-label="Memorize this verse"
+              >
+                <Brain className="w-3.5 h-3.5" />
+              </button>
+              <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-75 absolute -top-8 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-md bg-[#1C2333] text-white text-[10px] font-mono font-semibold whitespace-nowrap shadow-lg border border-[#C9973A]/40 z-50">
+                Memorize this verse
+              </span>
+            </div>
 
-            <button 
-              onClick={handleSendToElder}
-              className="p-1.5 hover:bg-amber-500/10 hover:text-amber-500 rounded cursor-pointer mr-0.5"
-              title="Consult Elder Stephen"
-            >
-              <MessageSquare className="w-3.5 h-3.5" />
-            </button>
+            <div className="relative group flex">
+              <button 
+                onClick={handleSendToElder}
+                className="p-1.5 hover:bg-amber-500/10 hover:text-amber-500 rounded cursor-pointer mr-0.5"
+                aria-label="Consult Elder Stephen"
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+              </button>
+              <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-75 absolute -top-8 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-md bg-[#1C2333] text-white text-[10px] font-mono font-semibold whitespace-nowrap shadow-lg border border-[#C9973A]/40 z-50">
+                Consult Elder Stephen
+              </span>
+            </div>
           </div>
         </div>
       )}
@@ -1560,17 +1767,17 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
       {/* Pronunciation Guide Floating Overlay Card */}
       {pronouncingName && (
         <div 
-          className={`absolute bottom-4 right-4 z-50 max-w-sm w-full p-4 rounded-xl border shadow-2xl transition-all duration-300 animate-in fade-in slide-in-from-bottom-3 ${
+          className={`absolute bottom-4 right-4 z-50 max-w-md w-full p-5 rounded-xl border shadow-2xl transition-all duration-300 animate-in fade-in slide-in-from-bottom-3 ${
             theme === "dark" 
               ? "bg-[#1E2530] border-[#2C3545] text-gray-200" 
               : "bg-[#FDFBF7] border-[#E8E4DA] text-gray-800"
           }`}
         >
-          <div className="flex items-center justify-between border-b pb-2 mb-2">
+          <div className="flex items-center justify-between border-b pb-2 mb-3">
             <div className="flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-amber-500 animate-pulse" />
-              <span className="text-[10px] font-mono uppercase tracking-wider font-extrabold text-[#C9973A]">
-                AI Pronunciation
+              <Sparkles className="w-4 h-4 text-amber-500 animate-pulse" />
+              <span className="text-xs font-mono uppercase tracking-wider font-extrabold text-[#C9973A]">
+                Biblical Name Pronunciation &amp; Definition
               </span>
             </div>
             <button 
@@ -1588,12 +1795,12 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
             </button>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-3" style={{ fontSize: "16pt", lineHeight: 1.45 }}>
             <div>
-              <h4 className="font-serif text-lg font-bold tracking-tight text-gray-950 dark:text-white">
+              <h4 className="font-serif font-bold tracking-tight text-gray-950 dark:text-white" style={{ fontSize: "16pt" }}>
                 {pronouncingName.name}
               </h4>
-              <p className="font-mono text-xs text-amber-500 font-bold mt-0.5">
+              <p className="font-mono text-amber-500 font-bold mt-0.5" style={{ fontSize: "14pt" }}>
                 [ {pronouncingName.phonetic} ]
               </p>
             </div>
@@ -1602,7 +1809,7 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
               <button
                 onClick={() => playNamePronunciation(pronouncingName)}
                 disabled={pronouncingLoading}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 disabled:bg-amber-500/50 text-white font-mono text-[11px] font-bold transition-all shadow-md active:scale-95 cursor-pointer flex items-center justify-center"
+                className="flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 disabled:bg-amber-500/50 text-white font-mono text-xs font-bold transition-all shadow-md active:scale-95 cursor-pointer justify-center"
               >
                 {pronouncingLoading ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1613,34 +1820,17 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
                 )}
                 {pronouncingLoading ? "Generating..." : pronouncingPlaying ? "Speaking..." : "Pronounce"}
               </button>
-
-              <select
-                value={pronounceVoice}
-                onChange={(e) => setPronounceVoice(e.target.value)}
-                className={`text-[10px] font-mono rounded-lg border p-1.5 cursor-pointer outline-hidden focus:ring-1 focus:ring-amber-500 ${
-                  theme === "dark" 
-                    ? "bg-[#161B22] border-gray-700 text-gray-300" 
-                    : "bg-white border-gray-300 text-gray-700"
-                }`}
-                title="Select Voice"
-              >
-                <option value="Puck">Elder Stephen (Puck)</option>
-                <option value="Zephyr">Zephyr (Soft/Breathy)</option>
-                <option value="Kore">Kore (Clear Female)</option>
-                <option value="Fenrir">Fenrir (Deep Male)</option>
-                <option value="Charon">Charon (Reverent)</option>
-              </select>
             </div>
 
-            <div className={`text-[11px] leading-relaxed border-t pt-2 mt-2 space-y-1 ${
-              theme === "dark" ? "text-gray-300 border-gray-800" : "text-gray-600 border-gray-100"
-            }`}>
+            <div className={`leading-relaxed border-t pt-3 mt-2 space-y-2 ${
+              theme === "dark" ? "text-gray-200 border-gray-800" : "text-gray-700 border-gray-200"
+            }`} style={{ fontSize: "16pt", lineHeight: 1.45 }}>
               <div>
-                <span className="font-bold text-amber-500 font-mono text-[9px] uppercase tracking-wider block">Meaning</span>
+                <span className="font-bold text-amber-500 font-mono text-xs uppercase tracking-wider block">Hebrew / Greek Meaning</span>
                 <span className="italic">“{pronouncingName.meaning}”</span>
               </div>
               <div className="pt-1">
-                <span className="font-bold text-amber-500 font-mono text-[9px] uppercase tracking-wider block">Scriptural Profile</span>
+                <span className="font-bold text-amber-500 font-mono text-xs uppercase tracking-wider block">Biblical Text Definition</span>
                 <span>{pronouncingName.description}</span>
               </div>
             </div>

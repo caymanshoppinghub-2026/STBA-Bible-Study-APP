@@ -420,6 +420,7 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
   // User input states
   const [typedText, setTypedText] = useState<string>("");
   const [blankAnswers, setBlankAnswers] = useState<Record<number, string>>({});
+  const autoSwitchedToMemoryRef = React.useRef<boolean>(false);
 
   // Loading locker simulation state between Step 1 and Step 2
   const [isLocking, setIsLocking] = useState<boolean>(false);
@@ -432,6 +433,8 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
   // Auto-progressing lock buffer
   const handleTriggerLock = () => {
     setIsLocking(true);
+    setInputMode("fill");
+    autoSwitchedToMemoryRef.current = false;
     setTimeout(() => {
       setIsLocking(false);
       setTrainerStep(2);
@@ -558,7 +561,40 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
     setBlankAnswers({});
     setJournalText("");
     setJournalCommitted(false);
+    setInputMode("fill");
+    autoSwitchedToMemoryRef.current = false;
     setTrainerStep(1);
+  };
+
+  // Targeted "Try Again" from Step 3:
+  // Reverts back to Step 2 at the exact stage that needs correction (instead of restarting back at Step 1),
+  // and clears the written text on that section so the user starts that section fresh:
+  // - If all Fill in the Blanks were answered accurately and only the Type From Memory sentence needs correction,
+  //   clear typedText ("") and return directly to Step 2 -> Type From Memory so they re-type the sentence fresh.
+  // - If any Fill in the Blank slot was missed/incorrect, clear both blankAnswers and typedText and
+  //   return to Step 2 -> Fill in the Blanks with empty slots ready to complete.
+  const handleTryAgainFromEvaluation = () => {
+    playTransitionChime();
+    const blanksWereAllCorrect =
+      requiredBlankItems.length > 0 &&
+      requiredBlankItems.every(
+        (item) => cleanWord(blankAnswers[item.index] || "") === cleanWord(item.word)
+      );
+
+    if (blanksWereAllCorrect) {
+      setTypedText("");
+      setInputMode("memory");
+      autoSwitchedToMemoryRef.current = true;
+      setTrainerStep(2);
+      setTransitionNotice("Returned to Type From Memory — field cleared so you can type the verse fresh!");
+    } else {
+      setBlankAnswers({});
+      setTypedText("");
+      setInputMode("fill");
+      autoSwitchedToMemoryRef.current = false;
+      setTrainerStep(2);
+      setTransitionNotice("Returned to Step 2: Fill in the Blanks — slots cleared so you can complete them fresh!");
+    }
   };
 
   const handleCompletePractice = async () => {
@@ -721,17 +757,48 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
     }
   };
 
-  // Force full drill completion before allowing reveal & evaluation
+  // Force full drill completion before allowing reveal & evaluation:
+  // Reveal & Evaluate Recall is ONLY enabled after transitioning to "Type From Memory" and typing at least 15 chars
   const requiredBlankItems = getFillInTheBlankLayout().filter((item) => item.isPickWord);
   const completedBlanksCount = requiredBlankItems.filter(
     (item) => (blankAnswers[item.index] || "").trim().length > 0
   ).length;
+  const allBlanksFullyCompleted =
+    requiredBlankItems.length > 0 &&
+    requiredBlankItems.every((item) => {
+      const val = cleanWord(blankAnswers[item.index] || "");
+      const target = cleanWord(item.word);
+      return val.length > 0 && (val === target || val.length >= target.length);
+    });
+
+  // Automatically play confirmation chime and switch to "Type From Memory" as soon as the last blank word is completed
+  useEffect(() => {
+    if (trainerStep === 2 && inputMode === "fill" && allBlanksFullyCompleted && !autoSwitchedToMemoryRef.current) {
+      const timer = setTimeout(() => {
+        autoSwitchedToMemoryRef.current = true;
+        playCelebrationChime();
+        setInputMode("memory");
+        setTransitionNotice("Fill in the Blanks Completed! Automatically switched to Type From Memory.");
+      }, 280);
+      return () => clearTimeout(timer);
+    }
+  }, [trainerStep, inputMode, allBlanksFullyCompleted]);
+
+  // Check whether the user has finished typing the full sentence (reaching the last word of the passage)
+  const originalPassageWords = selectedScripture.text.split(/\s+/).filter(Boolean);
+  const lastExpectedWordClean =
+    originalPassageWords.length > 0
+      ? cleanWord(originalPassageWords[originalPassageWords.length - 1])
+      : "";
+  const typedWordsList = typedText.trim().split(/\s+/).filter(Boolean);
+  const lastTypedWordClean =
+    typedWordsList.length > 0 ? cleanWord(typedWordsList[typedWordsList.length - 1]) : "";
+  const hasFinishedMemorySentence =
+    typedWordsList.length >= Math.max(3, originalPassageWords.length - 2) &&
+    lastTypedWordClean.length >= Math.min(2, lastExpectedWordClean.length);
+
   const isSubmissionDisabled =
-    inputMode === "memory"
-      ? typedText.trim().length < 15
-      : requiredBlankItems.length === 0
-        ? true
-        : completedBlanksCount < requiredBlankItems.length;
+    inputMode !== "memory" || !hasFinishedMemorySentence;
 
   const isQueuedSession = queue && queue.length > 0;
 
@@ -806,9 +873,12 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
                   Step 1: Scripture Selection & Preanalysis
                 </span>
                 <h3 className="text-xl sm:text-2xl font-serif text-white font-medium mt-1">
-                  Choose a Passage, Engrave onto Your Mind
+                  Choose a Passage, Engrave it onto Your Mind
                 </h3>
-                <p className="text-stone-400 text-xs sm:text-sm leading-relaxed mt-1">
+                <p
+                  className="text-stone-300 leading-relaxed mt-1.5 not-italic"
+                  style={{ fontFamily: "var(--font-lato)", fontSize: "14pt", lineHeight: 1.45 }}
+                >
                   Select a high-impact Adventist memory text or choose any reference from the library. Memorize the phrase structure, then click below to lock the page and enter active evaluation.
                 </p>
               </div>
@@ -822,7 +892,7 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
                   "{selectedScripture.text}"
                 </p>
                 <div className="mt-4 flex justify-center items-center gap-2">
-                  <span className="text-xs font-serif font-extrabold text-[#C9973A]">
+                  <span className="font-serif font-extrabold text-[#C9973A]" style={{ fontSize: "16pt" }}>
                     {selectedScripture.reference}
                   </span>
                   <span className="text-[9.5px] uppercase font-mono text-stone-500 tracking-widest">
@@ -1198,11 +1268,11 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
               {/* ACTION BUTTON EVALUATE */}
               <div className="pt-4 border-t border-stone-800 flex justify-between items-center bg-stone-900/0 gap-3 flex-wrap">
                 <span className="text-[11px] font-mono text-stone-400">
-                  {isSubmissionDisabled
-                    ? inputMode === "fill"
-                      ? `Complete all blanks before reveal (${completedBlanksCount}/${requiredBlankItems.length} filled).`
-                      : "Complete your scripture recall attempt (at least 15 characters) before reveal."
-                    : "Drill complete — ready to reveal & evaluate!"}
+                  {inputMode === "fill"
+                    ? `Complete all blanks to automatically switch to Type From Memory (${completedBlanksCount}/${requiredBlankItems.length} filled).`
+                    : isSubmissionDisabled
+                      ? `Type the full verse sentence to the final word (${typedWordsList.length}/${originalPassageWords.length} words) to unlock evaluation.`
+                      : "Sentence complete — Reveal & Evaluate Recall is now highlighted!"}
                 </span>
 
                 <button
@@ -1377,8 +1447,8 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
               {/* ACTION FOOTER BAR */}
               <div className="pt-4 border-t border-stone-800 flex justify-between">
                 <button
-                  onClick={handleResetTrainer}
-                  className="px-6 py-2.5 bg-stone-800 hover:bg-stone-700 text-stone-300 text-xs uppercase tracking-wider font-bold rounded-xl transition-all flex items-center space-x-1 border border-stone-750"
+                  onClick={handleTryAgainFromEvaluation}
+                  className="px-6 py-2.5 bg-stone-800 hover:bg-stone-700 text-stone-300 text-xs uppercase tracking-wider font-bold rounded-xl transition-all flex items-center space-x-1 border border-stone-750 cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4" />
                   <span>Try Again</span>

@@ -243,6 +243,23 @@ export const MemoryVault: React.FC<MemoryVaultProps> = ({
     localStorage.setItem("stba_memory_vault_list_v2", JSON.stringify(masteredList));
   }, [masteredList]);
 
+  // Listen for live Memory Vault additions from Elder Stephen Live Coach or Recall Gym
+  useEffect(() => {
+    const syncFromStorage = () => {
+      try {
+        const saved = localStorage.getItem("stba_memory_vault_list_v2");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) {
+            setMasteredList(parsed);
+          }
+        }
+      } catch {}
+    };
+    window.addEventListener("storage", syncFromStorage);
+    return () => window.removeEventListener("storage", syncFromStorage);
+  }, []);
+
   // Sync edits of notes text fields
   useEffect(() => {
     if (selectedVerse) {

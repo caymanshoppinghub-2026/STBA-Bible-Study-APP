@@ -436,7 +436,10 @@ export const ScriptureGamePack: React.FC<ScriptureGamePackProps> = ({
     setBlitzTimedOut(false);
     setBlitzTimeLeft(SPRINT_DURATION_SECONDS);
     setPenaltyFlash(false);
+    setBlitzStarted(false);
   };
+
+  const [blitzStarted, setBlitzStarted] = useState<boolean>(false);
 
   // Automatic timer and state reset whenever scripture or game mode changes
   useEffect(() => {
@@ -445,9 +448,9 @@ export const ScriptureGamePack: React.FC<ScriptureGamePackProps> = ({
     }
   }, [currentScripture, selectedGame]);
 
-  // 25-second countdown timer for Speed Recall Sprint
+  // 25-second countdown timer for Speed Recall Sprint (starts once user begins the sprint or taps their first option)
   useEffect(() => {
-    if (selectedGame !== "blitz" || blitzFinished) return;
+    if (selectedGame !== "blitz" || blitzFinished || !blitzStarted) return;
 
     if (blitzTimeLeft <= 0) {
       setBlitzTimedOut(true);
@@ -468,10 +471,11 @@ export const ScriptureGamePack: React.FC<ScriptureGamePackProps> = ({
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [selectedGame, blitzFinished, blitzTimeLeft]);
+  }, [selectedGame, blitzFinished, blitzTimeLeft, blitzStarted]);
 
   const handleBlitzAnswer = (chosen: string) => {
     if (blitzFinished) return;
+    if (!blitzStarted) setBlitzStarted(true);
     const q = blitzQuestions[blitzStep];
     if (!q) return;
 
@@ -527,7 +531,11 @@ export const ScriptureGamePack: React.FC<ScriptureGamePackProps> = ({
             Active Gamified Scripture Challenges
           </h2>
           {/* Dynamic three-sentence instructional text based on selected game mode */}
-          <p className="text-xs text-stone-300 leading-relaxed max-w-2xl mt-1" id="gamepack-dynamic-instructions">
+          <p
+            className="text-stone-200 leading-relaxed max-w-3xl mt-1.5 not-italic"
+            id="gamepack-dynamic-instructions"
+            style={{ fontFamily: "var(--font-lato)", fontSize: "14pt", lineHeight: 1.45 }}
+          >
             {selectedGame === "jumble"
               ? "Study the target scripture carefully and tap the scrambled words below in exact sequential order. Duplicate matching words are fully interchangeable so any matching tile advances your sequence cleanly. Complete the entire verse accurately to accumulate bonus XP and unlock an instant replay option."
               : "Race against the 25-second countdown timer to select the exact missing word for each prompt in the passage. Every incorrect answer deducts 2 seconds from your remaining time while keeping all accumulated XP safely preserved. Switching scriptures automatically resets the timer and sprint state so you can begin each verse fresh."}
@@ -690,33 +698,45 @@ export const ScriptureGamePack: React.FC<ScriptureGamePackProps> = ({
           ======================================================== */}
       {selectedGame === "jumble" && (
         <div className="bg-[#0B101B] border border-stone-800 rounded-xl p-5 space-y-5">
-          <div className="flex items-center justify-between">
+          <div className="flex items-start justify-between gap-4">
             <div>
               <span className="text-[10px] font-mono uppercase text-[#DFC57B] font-bold">
                 STAGE: SEQUENTIAL WORD ASSEMBLY
               </span>
-              <h3 className="text-sm font-bold text-white mt-0.5">
-                Assemble {currentScripture.reference} in exact sequence
+              <h3
+                className="font-bold text-white mt-1 not-italic"
+                style={{ fontFamily: "var(--font-lato)", fontSize: "14pt", lineHeight: 1.4 }}
+              >
+                {jumbleSelected.length === 0
+                  ? `Read and study ${currentScripture.reference} below — once you tap your first word, the verse will disappear so you can assemble it in exact sequence.`
+                  : `Assemble ${currentScripture.reference} in exact sequence (${jumbleSelected.length} of ${originalWords.length} words placed)`}
               </h3>
             </div>
             <button
               onClick={initJumbleGame}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-stone-900 border border-stone-800 hover:border-stone-700 text-stone-300 rounded-lg text-xs font-mono transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-stone-900 border border-stone-800 hover:border-stone-700 text-stone-300 rounded-lg text-xs font-mono transition-colors cursor-pointer shrink-0"
             >
               <RotateCcw className="w-3.5 h-3.5 text-[#DFC57B]" />
               <span>Reset</span>
             </button>
           </div>
 
-          {/* RECONSTRUCTED PREVIEW BOX (Centered & Bold Verse Formatting) */}
+          {/* RECONSTRUCTED PREVIEW BOX (Cleanly displays the full selected verse before first tap; vanishes as soon as the user taps their first word) */}
           <div className="min-h-24 p-5 bg-[#161D2B] border border-stone-800 rounded-xl flex flex-col items-center justify-center text-center gap-2.5" id="jumble-verse-preview">
-            <span className="text-sm sm:text-base font-serif tracking-wide text-[#DFC57B] font-extrabold">
+            <span
+              className="tracking-wide text-[#DFC57B] font-extrabold not-italic"
+              style={{ fontFamily: "var(--font-lato)", fontSize: "16pt" }}
+            >
               {currentScripture.reference}
             </span>
             {jumbleSelected.length === 0 ? (
-              <span className="text-sm sm:text-base italic font-bold stba-shimmer-text-7s" id="jumble-shimmer-prompt">
-                Tap words below in sequence to assemble the scripture...
-              </span>
+              <p
+                className="font-bold text-stone-100 leading-relaxed max-w-3xl mx-auto not-italic"
+                id="jumble-pre-challenge-verse"
+                style={{ fontFamily: "var(--font-lato)", fontSize: "18pt", lineHeight: 1.5 }}
+              >
+                &ldquo;{currentScripture.text}&rdquo;
+              </p>
             ) : (
               <div className="flex flex-wrap items-center justify-center gap-2">
                 {jumbleSelected.map((tileId, posIdx) => (
@@ -724,7 +744,8 @@ export const ScriptureGamePack: React.FC<ScriptureGamePackProps> = ({
                     key={`${tileId}-${posIdx}`}
                     initial={{ scale: 0.85, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
-                    className="px-2.5 py-1 bg-[#06162c] text-[#DFC57B] border border-[#DFC57B]/50 rounded-lg text-sm font-bold shadow-xs text-center"
+                    className="px-3 py-1.5 bg-[#06162c] text-[#DFC57B] border border-[#DFC57B]/50 rounded-lg font-bold shadow-xs text-center not-italic"
+                    style={{ fontFamily: "var(--font-lato)", fontSize: "16pt" }}
                   >
                     {originalWords[posIdx]}
                   </motion.span>
@@ -811,36 +832,84 @@ export const ScriptureGamePack: React.FC<ScriptureGamePackProps> = ({
         <div className="bg-[#0B101B] border border-stone-800 rounded-xl p-5 space-y-5">
           {!blitzFinished && blitzQuestions[blitzStep] ? (
             <div className="space-y-4">
-              <div className="flex items-center justify-between text-xs font-mono text-stone-400">
-                <span>QUESTION {blitzStep + 1} OF {blitzQuestions.length}</span>
-                <span className="text-[#DFC57B] font-bold">SCORE: {blitzScore} PTS</span>
-              </div>
-
-              {/* SENTENCE WITH BLANK (Centered & Bold Verse Formatting) */}
-              <div className="p-5 bg-[#161D2B] border border-stone-800 rounded-xl text-center" id="sprint-verse-prompt">
-                <span className="text-[10px] font-mono text-[#DFC57B] uppercase tracking-wider block mb-2 font-bold">
-                  FILL THE MISSING WORD:
-                </span>
-                <p className="text-base sm:text-lg font-bible text-stone-100 font-bold leading-relaxed text-center max-w-3xl mx-auto">
-                  "{blitzQuestions[blitzStep].sentence}"
-                </p>
-                <span className="text-xs font-serif font-bold text-[#DFC57B] mt-2 block text-center">
-                  — {currentScripture.reference}
-                </span>
-              </div>
-
-              {/* OPTIONS GRID */}
-              <div className="grid grid-cols-2 gap-3 pt-2">
-                {blitzQuestions[blitzStep].options.map((opt, i) => (
-                  <button
-                    key={i}
-                    onClick={() => handleBlitzAnswer(opt)}
-                    className="p-3.5 rounded-xl bg-[#182338] hover:bg-[#203150] border border-stone-700 hover:border-[#DFC57B] text-stone-100 text-sm font-semibold transition-all cursor-pointer text-center"
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <span className="text-[10px] font-mono uppercase text-[#DFC57B] font-bold">
+                    STAGE: SPEED RECALL SPRINT
+                  </span>
+                  <h3
+                    className="font-bold text-white mt-1 not-italic"
+                    style={{ fontFamily: "var(--font-lato)", fontSize: "14pt", lineHeight: 1.4 }}
                   >
-                    {opt}
-                  </button>
-                ))}
+                    {!blitzStarted
+                      ? `Read and study ${currentScripture.reference} below — once you start the 25s sprint, the full verse will hide and the missing-word challenge will begin.`
+                      : `Select the missing word for ${currentScripture.reference} (Question ${blitzStep + 1} of ${blitzQuestions.length})`}
+                  </h3>
+                </div>
+                <span className="text-xs font-mono text-[#DFC57B] font-bold shrink-0">
+                  SCORE: {blitzScore} PTS
+                </span>
               </div>
+
+              {/* SENTENCE WITH BLANK (Shows full verse pre-challenge until the user starts the sprint) */}
+              {!blitzStarted ? (
+                <div className="p-5 bg-[#161D2B] border border-stone-800 rounded-xl text-center space-y-3" id="sprint-pre-challenge-preview">
+                  <span
+                    className="tracking-wide text-[#DFC57B] font-extrabold block not-italic"
+                    style={{ fontFamily: "var(--font-lato)", fontSize: "16pt" }}
+                  >
+                    {currentScripture.reference}
+                  </span>
+                  <p
+                    className="text-stone-100 font-bold leading-relaxed text-center max-w-3xl mx-auto not-italic"
+                    style={{ fontFamily: "var(--font-lato)", fontSize: "18pt", lineHeight: 1.5 }}
+                  >
+                    &ldquo;{currentScripture.text}&rdquo;
+                  </p>
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setBlitzStarted(true)}
+                      className="px-5 py-2 rounded-xl bg-[#DFC57B] hover:bg-[#F3CF65] text-[#06162c] text-xs font-mono font-extrabold uppercase tracking-wider transition-all cursor-pointer shadow-md"
+                    >
+                      Start 25s Sprint
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="p-5 bg-[#161D2B] border border-stone-800 rounded-xl text-center" id="sprint-verse-prompt">
+                    <span className="text-[10px] font-mono text-[#DFC57B] uppercase tracking-wider block mb-2 font-bold">
+                      FILL THE MISSING WORD:
+                    </span>
+                    <p
+                      className="text-stone-100 font-bold leading-relaxed text-center max-w-3xl mx-auto not-italic"
+                      style={{ fontFamily: "var(--font-lato)", fontSize: "18pt", lineHeight: 1.5 }}
+                    >
+                      "{blitzQuestions[blitzStep].sentence}"
+                    </p>
+                    <span
+                      className="font-bold text-[#DFC57B] mt-2 block text-center not-italic"
+                      style={{ fontFamily: "var(--font-lato)", fontSize: "14pt" }}
+                    >
+                      — {currentScripture.reference}
+                    </span>
+                  </div>
+
+                  {/* OPTIONS GRID */}
+                  <div className="grid grid-cols-2 gap-3 pt-2">
+                    {blitzQuestions[blitzStep].options.map((opt, i) => (
+                      <button
+                        key={i}
+                        onClick={() => handleBlitzAnswer(opt)}
+                        className="p-3.5 rounded-xl bg-[#182338] hover:bg-[#203150] border border-stone-700 hover:border-[#DFC57B] text-stone-100 text-sm font-semibold transition-all cursor-pointer text-center"
+                      >
+                        {opt}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
           ) : (
             <motion.div
@@ -852,7 +921,10 @@ export const ScriptureGamePack: React.FC<ScriptureGamePackProps> = ({
               <h4 className="text-lg font-serif font-bold text-white">
                 {blitzTimedOut ? "Time's Up!" : "Sprint Completed!"}
               </h4>
-              <p className="text-xs text-stone-300 text-center font-bold max-w-lg mx-auto">
+              <p
+                className="text-stone-100 text-center font-bold max-w-2xl mx-auto not-italic"
+                style={{ fontFamily: "var(--font-lato)", fontSize: "18pt", lineHeight: 1.5 }}
+              >
                 "{currentScripture.text}"
               </p>
               <p className="text-xs text-stone-300">

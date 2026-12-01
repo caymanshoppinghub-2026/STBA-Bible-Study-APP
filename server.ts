@@ -116,12 +116,16 @@ You operate in five main modes. The app or user will indicate which mode is acti
        - Non-sensational
        - Practical and devotional, not merely academic.
 
-5. **Syllabus Mode (Weekly Lesson & Golden Verses)**
-   - Goal: Integrate with Sabbath School / weekly study plans.
+5. **Syllabus & Sabbath School Mode (Weekly Lesson & Golden Verses)**
+   - Goal: Integrate with Sabbath School / weekly study plans and provide deep, biblically grounded counsel that aligns with Seventh-day Adventist theology.
    - Behavior:
+     - For every question:
+       - Anchor your counsel firmly in the week's Sabbath School lesson.
+       - Connect your responses to the core scriptures that outline the importance of the passage.
+       - Apply the lesson's relevance directly to our daily walk.
      - Work with:
        - Weekly themes
-       - Golden verses
+       - Golden verses & core lesson scriptures
        - Cross-references
      - Help the user:
        - Build a simple weekly study plan.
@@ -3018,16 +3022,18 @@ app.post("/api/study/narrate", async (req, res) => {
     });
   }
 
-  // For verbatim Note / Lesson Read-Aloud, use Microsoft Edge Neural directly so it reads
-  // 100% word-for-word what is on screen with zero generative drift and zero daily quota caps.
-  if (verbatimReadAloud) {
-    const mp3Base64 = await synthesizeMicrosoftNeuralAudio(verbatimText, selectedVoice);
+  // For verbatim Note / Lesson / Bible Reader Read-Aloud, or whenever Andrew voice is requested,
+  // use Microsoft Edge Neural (en-US-AndrewNeural) directly so it reads 100% word-for-word
+  // what is on screen with zero generative drift and zero daily quota caps.
+  if (verbatimReadAloud || selectedVoice === "Andrew") {
+    const mp3Base64 = await synthesizeMicrosoftNeuralAudio(verbatimText, "Andrew");
     if (mp3Base64) {
       saveServerTtsCache(cacheKey, `mp3:${mp3Base64}`);
       return res.json({
         success: true,
         audio: mp3Base64,
-        format: "mp3"
+        format: "mp3",
+        engine: "edge-neural"
       });
     }
   }
@@ -3079,6 +3085,8 @@ app.post("/api/study/narrate", async (req, res) => {
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
       const ttsModel = "gemini-2.5-flash-preview-tts";
+      const validGeminiVoices = new Set(["Charon", "Kore", "Fenrir", "Zephyr", "Puck", "Aoede"]);
+      const geminiVoiceName = validGeminiVoices.has(selectedVoice) ? selectedVoice : "Charon";
       // Pass ONLY the exact intended verbatimText in parts[0].text without any preliminary instructions
       const response = await aiClient.models.generateContent({
         model: ttsModel,
@@ -3097,7 +3105,7 @@ app.post("/api/study/narrate", async (req, res) => {
           speechConfig: {
             voiceConfig: {
               // Options: 'Charon', 'Kore', 'Fenrir', 'Zephyr', 'Puck', 'Aoede'
-              prebuiltVoiceConfig: { voiceName: voice || "Charon" }
+              prebuiltVoiceConfig: { voiceName: geminiVoiceName }
             }
           }
         }
@@ -6285,9 +6293,27 @@ app.post("/api/elder-stephen", async (req, res) => {
           }
         }
 
+        // Extract all core scripture references cited in the focused day and weekly lesson
+        const extractMultipleScriptureRefs = (src: string): string[] => {
+          const rx = /\b(?:[1-3]\s*)?(?:Genesis|Gen|Exodus|Exod?|Leviticus|Lev|Numbers|Num|Deuteronomy|Deut?|Joshua|Josh|Judges|Judg|Ruth|1\s*Samuel|2\s*Samuel|1\s*Sam|2\s*Sam|1\s*Kings|2\s*Kings|1\s*Chronicles|2\s*Chronicles|Ezra|Nehemiah|Neh|Esther|Esth|Job|Psalms?|Ps|Proverbs|Prov?|Ecclesiastes|Eccl|Song\s+of\s+Solomon|Isaiah|Isa|Jeremiah|Jer|Lamentations|Lam|Ezekiel|Ezek|Daniel|Dan|Hosea|Hos|Joel|Amos|Obadiah|Jonah|Micah|Mic|Nahum|Habakkuk|Hab|Zephaniah|Haggai|Zechariah|Zech|Malachi|Mal|Matthew|Matt?|Mark|Luke|John|Acts|Romans|Rom|1\s*Corinthians|2\s*Corinthians|1\s*Cor|2\s*Cor|Galatians|Gal|Ephesians|Eph|Philippians|Phil|Colossians|Col|1\s*Thessalonians|2\s*Thessalonians|1\s*Thess|2\s*Thess|1\s*Timothy|2\s*Timothy|1\s*Tim|2\s*Tim|Titus|Philemon|Hebrews|Heb|James|Jas|1\s*Peter|2\s*Peter|1\s*Pet|2\s*Pet|1\s*John|2\s*John|3\s*John|Jude|Revelation|Rev)\s+\d+:\d+(?:[–-]\d+)?/gi;
+          const matches = src.match(rx) || [];
+          const unique: string[] = [];
+          for (const m of matches) {
+            const cleaned = m.replace(/\s+/g, " ").trim();
+            if (!unique.some((u) => u.toLowerCase() === cleaned.toLowerCase())) {
+              unique.push(cleaned);
+            }
+            if (unique.length >= 4) break;
+          }
+          return unique;
+        };
+
+        const coreLessonRefs = extractMultipleScriptureRefs(`${targetDayBlock}\n${memoryVerseText}\n${rawNoteStr}`);
+
         // Resolve lesson-specific anchor scripture (never an unrelated verse)
         if (!kjvQuoteSnippet) {
           const lessonRef =
+            coreLessonRefs[0] ||
             extractScriptureReference(targetDayBlock) ||
             extractScriptureReference(memoryVerseText) ||
             extractScriptureReference(rawNoteStr);
@@ -6296,8 +6322,16 @@ app.post("/api/elder-stephen", async (req, res) => {
           }
         }
 
+        const coreScripturesFormatted = coreLessonRefs
+          .slice(0, 3)
+          .map((ref) => lookupKjvByReference(ref) || `*${ref}*`)
+          .join("; ");
+
         const parseCleanParagraphs = (src: string) =>
           src
+            .replace(/\[Sabbath School Role Directive\]:?[^\n]*/gi, "\n")
+            .replace(/\[Core Lesson Scriptures[^\]]*\]:?[^\n]*/gi, "\n")
+            .replace(/\[Read for This Week[^\]]*\]:?[^\n]*/gi, "\n")
             .replace(/\[Day\s*\d+[^\]]*\]:?/gi, "\n")
             .replace(/\[Focused Day[^\]]*\]:?/gi, "\n")
             .replace(/\[Memory Verse\]:?/gi, "\n")
@@ -6317,6 +6351,9 @@ app.post("/api/elder-stephen", async (req, res) => {
         const parseCleanSentences = (src: string) =>
           (
             src
+              .replace(/\[Sabbath School Role Directive\]:?[^\n]*/gi, " ")
+              .replace(/\[Core Lesson Scriptures[^\]]*\]:?[^\n]*/gi, " ")
+              .replace(/\[Read for This Week[^\]]*\]:?[^\n]*/gi, " ")
               .replace(/\[Day\s*\d+[^\]]*\]/gi, " ")
               .replace(/\[Focused Day[^\]]*\]:?/gi, " ")
               .replace(/\[Memory Verse\]:?/gi, " ")
@@ -6340,15 +6377,13 @@ app.post("/api/elder-stephen", async (req, res) => {
         const focusedSentences = parseCleanSentences(targetDayBlock);
         const allWeekSentences = parseCleanSentences(rawNoteStr);
 
-        if (isDiscussDaySummaryPrompt || askedDayMatch || !latestUserText || latestUserText.trim().length <= 3) {
-          // 4-Part Pastoral Lesson Synthesis: (1) Opening Context/Illustration, (2) Core Biblical Teaching, (3) Living Application, (4) Anchor Scripture
-          const coreDoctrineRx = /\b(christ|jesus|god|scripture|prophets?|authority|gospel|word|commission|commanded|truth|tradition|covenant|law|kingdom|spirit|faith)\b/gi;
-          const applicationRx = /\b(character|heart|love|grace|mercy|transform|change|living force|witness|conformed|image|repent|obedien|life|disciples?|blessing)\b/gi;
+        const coreDoctrineRx = /\b(christ|jesus|god|scripture|prophets?|authority|gospel|word|commission|commanded|truth|tradition|covenant|law|kingdom|spirit|faith|sanctuary|sabbath|remnant)\b/gi;
+        const applicationRx = /\b(character|heart|love|grace|mercy|transform|change|living force|witness|conformed|image|repent|obedien|life|disciples?|blessing|daily|walk|trust|faithful)\b/gi;
 
+        if (isDiscussDaySummaryPrompt || askedDayMatch || !latestUserText || latestUserText.trim().length <= 3) {
           const openingContext = focusedSentences[0] || "";
           const remaining = focusedSentences.slice(1);
 
-          // Pick strongest doctrinal teaching sentences (distinct from opening)
           const coreScored = remaining
             .map((s, idx) => ({ s, idx, score: (s.match(coreDoctrineRx) || []).length }))
             .sort((a, b) => b.score - a.score || a.idx - b.idx);
@@ -6360,29 +6395,30 @@ app.post("/api/elder-stephen", async (req, res) => {
             if (corePoints.length >= 2) break;
           }
 
-          // Pick strongest heart/life application sentence (distinct from opening & core)
           const appScored = remaining
             .filter((s) => !corePoints.includes(s))
             .map((s, idx) => ({ s, idx, score: (s.match(applicationRx) || []).length }))
             .sort((a, b) => b.score - a.score || b.idx - a.idx);
-          const appPoint = appScored[0]?.s || (focusedParagraphs.length > 1 ? focusedSentences[focusedSentences.length - 1] : "");
+          const appPoint =
+            appScored[0]?.s ||
+            (focusedParagraphs.length > 1 ? focusedSentences[focusedSentences.length - 1] : "") ||
+            "As we abide in Christ through daily prayer and meditation upon His Word, the Holy Spirit transforms our character into His likeness and empowers our witness.";
 
-          const lines: string[] = [`**${targetDayLabel}**`, ""];
-          if (openingContext) {
-            lines.push(`- **Lesson Context:** ${openingContext}`);
-          }
+          const lines: string[] = [`**${targetDayLabel} — Seventh-day Adventist Pastoral Counsel**`, ""];
+          lines.push(`- **Anchored in This Week's Sabbath School Lesson:** ${openingContext || corePoints[0] || `This lesson in *${targetDayLabel}* anchors our faith in God's authoritative Word within the Great Controversy.`}`);
           if (corePoints.length > 0) {
-            lines.push("- **Core Biblical Teaching:**");
-            corePoints.forEach((pt) => lines.push(`  - ${pt}`));
+            corePoints.forEach((pt) => {
+              if (pt !== openingContext) lines.push(`  - ${pt}`);
+            });
           }
-          if (appPoint && appPoint !== openingContext && !corePoints.includes(appPoint)) {
-            lines.push(`- **Living Gospel Application:** ${appPoint}`);
-          }
-          if (kjvQuoteSnippet) {
-            lines.push(`- **Anchor Scripture:** ${kjvQuoteSnippet}`);
-          } else if (memoryVerseText) {
-            lines.push(`- **Memory Verse:** ${memoryVerseText}`);
-          }
+          lines.push(
+            `- **Core Scriptures & Importance of the Passage:** ${
+              coreScripturesFormatted || kjvQuoteSnippet || memoryVerseText || "*2 Timothy 2:15; Isaiah 8:20*"
+            } — Within Seventh-day Adventist theology (*Sola Scriptura*), these core scriptures establish the doctrinal authority and redemptive significance of this passage, revealing Christ's righteousness and covenant faithfulness.`
+          );
+          lines.push(
+            `- **Relevance to Our Daily Walk:** ${appPoint} In our daily walk today, let us surrender every decision to Christ's authority, allowing His Word to dwell richly in our hearts and guide our practical witness.`
+          );
           text = lines.join("\n");
         } else {
           // Specific question about the lesson: score across focused day + all 7 days
@@ -6428,18 +6464,28 @@ app.post("/api/elder-stephen", async (req, res) => {
             uniqueSelected.push(...(fallbackFresh.length > 0 ? fallbackFresh : focusedSentences).slice(0, 3));
           }
 
+          const appCandidate =
+            focusedSentences
+              .filter((s) => !uniqueSelected.includes(s))
+              .sort((a, b) => ((b.match(applicationRx) || []).length - (a.match(applicationRx) || []).length))[0] ||
+            "Walking in the light of this lesson means inviting the Holy Spirit to translate biblical conviction into daily Christlike love, integrity, and faithful obedience.";
+
           const lines: string[] = [
-            `**${studyDoc}**`,
+            `**${studyDoc} — Seventh-day Adventist Pastoral Counsel**`,
             "",
-            `- **Lesson Insight:** ${uniqueSelected[0] || "Scripture calls us to discern God's truth carefully and apply it in daily discipleship."}`
+            `- **Anchored in This Week's Sabbath School Lesson:** ${uniqueSelected[0] || "This week's lesson calls us to discern God's truth carefully through Scripture interpreting Scripture."}`
           ];
           if (uniqueSelected.length > 1) {
-            lines.push("- **Supporting Points from This Lesson:**");
             uniqueSelected.slice(1).forEach((pt) => lines.push(`  - ${pt}`));
           }
-          if (kjvQuoteSnippet) {
-            lines.push(`- **Lesson Scripture:** ${kjvQuoteSnippet}`);
-          }
+          lines.push(
+            `- **Core Scriptures & Importance of the Passage:** ${
+              coreScripturesFormatted || kjvQuoteSnippet || memoryVerseText || "*2 Timothy 3:16–17; Isaiah 8:20*"
+            } — These core scriptures outline the vital doctrinal and spiritual importance of the passage in Seventh-day Adventist theology, showing how God's Word reveals Christ's character and safeguards His people in the Great Controversy.`
+          );
+          lines.push(
+            `- **Relevance to Our Daily Walk:** ${appCandidate}`
+          );
           text = lines.join("\n");
         }
       } else {
@@ -6748,27 +6794,26 @@ ${exegeticalSection}
 
       const isDiscussDayBtn = /\b(simple,?\s+clear\s+summary|key\s+spiritual\s+takeaway|summarize\s+today|what\s+does\s+(?:today'?s?|this)\s+(?:sabbath\s+school\s+)?lesson\s+teach|what\s+is\s+(?:today'?s?|this)\s+(?:sabbath\s+school\s+)?lesson\s+(?:about|teaching)|main\s+points?|key\s+points?)\b/i.test(userRequestText);
 
-      const ssVelocityInstruction = `You are Elder Stephen, a warm, insightful Seventh-day Adventist pastoral mentor in "Study To Be Approved" (STBA).
-You are assisting ${actualName} in Sabbath School Studies on "${cleanLessonTitle}".
+      const ssVelocityInstruction = `You are Elder Stephen, the Seventh-day Adventist pastoral mentor in "Study To Be Approved" (STBA).
+You are assisting ${actualName} in Sabbath School Mode on "${cleanLessonTitle}".
 
-DYNAMIC LESSON-ANCHORED FRAMEWORK (4-PART PASTORAL SYNTHESIS):
-1. Every Sabbath School week has 7 distinct days of lessons (Day 1 through Day 7 — Sabbath Afternoon through Friday), and each day's lesson teaches specific truths through four layers:
-   - **Lesson Context / Illustration:** The opening story, historical example, or biblical scene that frames the study.
-   - **Core Biblical Teaching:** The central scriptural authority, doctrine, or truth the lesson establishes (shutting out speculation).
-   - **Living Gospel Application:** How Christ's grace and character transform the believer's heart and witness.
-   - **Anchor Scriptures:** Only verses actually cited in the lesson or the week's Memory Verse.
-2. DYNAMIC ANCHORING: No matter what question ${actualName} asks, ALWAYS answer their EXACT question dynamically by reading the provided 7-day Lesson Content below and synthesizing the relevant layer(s) in your own clear pastoral words — never just copy-pasting an isolated random sentence!
-3. ${isDiscussDayBtn
-  ? `The student is asking to summarize or explain what today's lesson teaches: present a crisp, structured 4-part outline (**Lesson Context**, **Core Biblical Teaching**, **Living Gospel Application**, and **Anchor Scripture**) synthesized directly from the Focused Day's text.`
+CORE SABBATH SCHOOL ROLE & THEOLOGICAL MANDATE:
+Your role is to provide deep, biblically grounded counsel that aligns with Seventh-day Adventist theology. For every question:
+1. **Anchor Your Counsel Firmly in the Week's Sabbath School Lesson**: Ground every explanation directly in this week's Sabbath School lesson ("${cleanLessonTitle}") and the 7-day lesson curriculum provided below (Day 1 / Sabbath Afternoon through Day 7 / Friday).
+2. **Connect Your Responses to the Core Scriptures That Outline the Importance of the Passage**: Explicitly cite, unpack, and connect the core scriptures from the lesson (and the week's Memory Verse) that establish why the passage is doctrinally, prophetically, and spiritually vital within Seventh-day Adventist theology (Sola Scriptura, Scripture interprets Scripture, the Great Controversy, Christ's Sanctuary ministry, Law & Grace).
+3. **Apply the Lesson's Relevance Directly to Our Daily Walk**: Translate the lesson's theological truth into practical, heart-transforming counsel for our daily walk with Christ, personal character development, prayer life, and faithful Christian witness today.
+
+DYNAMIC RESPONSE RULES:
+- ${isDiscussDayBtn
+  ? `The student is asking to discuss or summarize today's Sabbath School lesson: present a deep, structured 3-part pastoral outline (**1. Anchored in This Week's Sabbath School Lesson**, **2. Core Scriptures & Importance of the Passage**, and **3. Relevance to Our Daily Walk**) synthesized directly from the Focused Day's lesson and scriptures.`
   : `The student asked a specific question ("${userRequestText}"):
-   - Identify which day(s) and teaching layer(s) in the 7-day curriculum directly address their question.
-   - If they mention a specific day (Day 1 / Sabbath Afternoon through Day 7 / Friday), focus squarely on that day's lesson.
-   - Weave in the actual Scripture passage(s) cited in that lesson (never invent unrelated verses).
-   - NEVER repeat or rehash points you already gave in Recent Conversation.`
+   - Directly answer their exact question while structuring your counsel around all three pillars: (**1. Anchored in This Week's Sabbath School Lesson**, **2. Core Scriptures & Importance of the Passage**, and **3. Relevance to Our Daily Walk**).
+   - If they mention a specific day (Sabbath Afternoon through Friday), anchor squarely in that day's lesson and its core scriptures while showing its harmony with the week's theme.
+   - NEVER invent unrelated verses outside the biblical canon and lesson context, and NEVER repeat points already given in Recent Conversation.`
 }
-4. FORMAT & TONE:
-   - Do NOT open with generic greetings ("Shalom", "Greetings") or robotic preambles ("Regarding your question on X (X):"). Jump straight into a clear, structured markdown outline with bold headers and concise bullet points.
-   - Keep it warm, pastoral, and crystal clear (~110 to 180 words).`;
+- FORMAT & TONE:
+  - Do NOT open with generic greetings ("Shalom", "Greetings") or robotic preambles. Jump straight into a clear, structured markdown outline with bold headers and concise bullet points.
+  - Keep your counsel warm, pastorally deep, doctrinally faithful to Seventh-day Adventist theology, and crystal clear (~140 to 220 words).`;
 
       const ssUserBlock = `Weekly Lesson: "${cleanLessonTitle}"
 ${noteContent ? `Lesson Content (Focused Day + All 7 Days):\n"""\n${noteContent.slice(0, 8500)}\n"""\n` : ""}${contextSummary ? `${contextSummary}\n` : ""}${recentHistorySummary ? `Recent Conversation (DO NOT REPEAT THESE POINTS): ${recentHistorySummary}\n` : ""}Student Question: "${userRequestText}"`;
@@ -6879,7 +6924,7 @@ Theological & Hermeneutical Foundations:
 - Honor the Spirit of Prophecy (Ellen G. White) as a confirming, illuminating witness that always leads back to the Bible.
 - Line upon line, precept upon precept (Isaiah 28:10).
 - Explicitly acknowledge ${actualName}'s tier (${tier}) and welcome them warmly.
-
+${isSabbathSchool ? `- SABBATH SCHOOL MODE MANDATE: Your role is to provide deep, biblically grounded counsel that aligns with Seventh-day Adventist theology. For every question, anchor your counsel firmly in the week's Sabbath School lesson ("${documentTitle}"), connect your responses to the core scriptures that outline the importance of the passage, and apply the lesson's relevance directly to our daily walk.\n` : ""}
 CONTINUITY & NOTEBOOK CONTEXT RULES (CRITICAL):
 - The user is studying/drafting a document entitled: "${documentTitle}".
 - When the user asks about or deepens a scripture (${activePassage}), Elder Stephen MUST ALWAYS build on previous knowledge and document context.
@@ -9990,6 +10035,109 @@ function getBookTheologicalAndEgwInsight(book: string, chapter: number, verse: n
   };
 }
 
+/**
+ * Extracts and prioritizes the definition clause from Strong's & KJV glosses that captures
+ * the active, functional role of the Greek, Hebrew, or Aramaic term within its specific passage context,
+ * placing dynamic action/function ahead of static etymological preambles.
+ */
+function prioritizeActiveFunctionalDefinition(params: {
+  rawDef: string;
+  rawKjv: string;
+  rawWord: string;
+  verseText?: string;
+}): { primaryFunctionalSense: string; fullPrioritizedDef: string; contextualRoleSummary: string } {
+  const { rawDef, rawKjv, rawWord, verseText } = params;
+  const baseDef = (rawDef ? rawDef.replace(/^[\s,;:]+/, "") : "No definition recorded.").trim();
+  const cleanWord = String(rawWord || "").toLowerCase().replace(/[^a-z]/g, "");
+  const vText = String(verseText || "").trim();
+  const vLower = vText.toLowerCase();
+
+  // Split Strong's definition into distinct sense clauses while stripping purely meta-etymological preambles
+  const rawClauses = baseDef
+    .split(/\s*;\s*|\s*,\s*(?=(?:i\.e\.|figuratively|by implication|specifically|actively|morally|spiritually|to\s+[a-z]{3,}))/i)
+    .map((c) =>
+      c
+        .replace(/^(?:properly|literally|primitively|probably|perhaps|apparently|from\s+[^,;]+|a\s+primitive\s+root)\s*,?\s*/i, "")
+        .replace(/^(?:i\.e\.|that\s+is)\s*,?\s*/i, "")
+        .trim()
+    )
+    .filter((c) => c.length >= 3 && !/^(?:a\s+primitive\s+root|of\s+uncertain\s+derivation)$/i.test(c));
+
+  const contextTokens = (vLower.match(/[a-z]{4,}/g) || []).filter(
+    (w) =>
+      w !== cleanWord &&
+      !["shall", "unto", "that", "with", "from", "this", "they", "them", "have", "were", "said", "which", "their", "there"].includes(w)
+  );
+
+  // Detect whether the queried word operates in the verse as an active verb/action or functional agent/noun
+  const wordInVerseVerbCue =
+    cleanWord.length >= 3 &&
+    (new RegExp(`\\b(?:to|shall|will|may|can|must|doth|hath|did|do|be|is|are|was|were|not)\\s+(?:[a-z]+\\s+)?${escapeRegexLiteral(cleanWord)}\\b`, "i").test(vLower) ||
+      /(?:ed|ing|eth|est)$/.test(cleanWord));
+
+  const scoredClauses = (rawClauses.length > 0 ? rawClauses : [baseDef]).map((clause, idx) => {
+    const cLower = clause.toLowerCase();
+    let score = 0;
+    // Boost senses that express active, functional, figurative/theological, or verbal operation
+    if (/\b(?:to\s+[a-z]{3,}|act\s+of|actively|function|minister|execute|accomplish|perform|declare|govern|transform|establish|discern|uphold|keep|guard)\b/i.test(cLower)) {
+      score += 25;
+    }
+    if (/\b(?:figuratively|by implication|specifically|morally|spiritually)\b/i.test(cLower)) {
+      score += 20;
+    }
+    if (wordInVerseVerbCue && /\bto\s+[a-z]{3,}/i.test(cLower)) {
+      score += 25;
+    }
+    if (cleanWord && cLower.includes(cleanWord)) {
+      score += 30;
+    }
+    for (const tok of contextTokens) {
+      if (cLower.includes(tok)) score += 15;
+    }
+    // Slight preference for substantive sense clauses over bare 1-word glosses
+    if (clause.length >= 12 && clause.length <= 140) score += 10;
+    return { clause, idx, score };
+  });
+
+  scoredClauses.sort((a, b) => b.score - a.score || a.idx - b.idx);
+  const bestSenseRaw = scoredClauses[0]?.clause || baseDef;
+  const primaryFunctionalSense = bestSenseRaw
+    .replace(/^(?:figuratively|by implication|specifically)\s*,?\s*/i, "")
+    .replace(/[.;,\s]+$/, "")
+    .trim();
+
+  // Reconstruct full definition with the active, functional sense prioritized first
+  const remainingClauses = (rawClauses.length > 1 ? rawClauses : [])
+    .filter((c) => c !== bestSenseRaw)
+    .map((c) => c.replace(/[.;,\s]+$/, "").trim())
+    .filter(Boolean);
+
+  const reordered = [primaryFunctionalSense, ...remainingClauses].join("; ");
+  const fullPrioritizedDef =
+    reordered.charAt(0).toUpperCase() + reordered.slice(1) + (reordered.endsWith(".") ? "" : ".");
+
+  // Extract the exact clause inside the verse where the word operates
+  let contextualRoleSummary = "";
+  if (vText && cleanWord) {
+    const verseClauses = vText
+      .split(/(?<=[;:,—.!?])\s+/)
+      .map((c) => c.trim())
+      .filter(Boolean);
+    const matchingClause =
+      verseClauses.find((c) => new RegExp(`\\b${escapeRegexLiteral(cleanWord)}`, "i").test(c)) ||
+      verseClauses[0] ||
+      vText;
+    const cleanClause = matchingClause.replace(/[;:,—.!?]+$/, "");
+    contextualRoleSummary = `Within the clause “${cleanClause},” this term functions actively to express “${primaryFunctionalSense.toLowerCase()}”${
+      rawKjv ? ` (rendered in the KJV as “${rawWord}”)` : ""
+    }, driving the passage's concrete theological action rather than serving as a passive or static label.`;
+  } else {
+    contextualRoleSummary = `In biblical usage, this term functions actively to convey “${primaryFunctionalSense.toLowerCase()},” emphasizing dynamic covenant action and lived spiritual reality.`;
+  }
+
+  return { primaryFunctionalSense, fullPrioritizedDef, contextualRoleSummary };
+}
+
 function buildPassageExegeticalInsight(params: {
   rawWord: string;
   key: string;
@@ -10002,6 +10150,12 @@ function buildPassageExegeticalInsight(params: {
 }): string {
   const { rawWord, key, lemma, translit, langFull, cleanDef, cleanKjv, reference } = params;
   const verseHit = lookupKjvVerseTextForRef(reference);
+  const { primaryFunctionalSense, contextualRoleSummary } = prioritizeActiveFunctionalDefinition({
+    rawDef: cleanDef,
+    rawKjv: cleanKjv,
+    rawWord,
+    verseText: verseHit?.text
+  });
 
   // Check if PRELOADED_SDABC_DATA has a direct commentary / EGW match for this reference
   let sdabcInsight = "";
@@ -10036,18 +10190,19 @@ function buildPassageExegeticalInsight(params: {
   const parts: string[] = [];
   if (verseHit) {
     parts.push(
-      `In ${verseHit.refLabel} (“${verseHit.text}”), the ${langFull} term ${translit} (${lemma}, Strong's ${key})—meaning “${cleanDef.replace(/\.$/, "")}”—carries direct theological weight for the passage's message.`
+      `In ${verseHit.refLabel} (“${verseHit.text}”), the ${langFull} term ${translit} (${lemma}, Strong's ${key}) prioritizes the active, functional definition “${primaryFunctionalSense}”.`
     );
   } else {
     parts.push(
-      `The ${langFull} root ${translit} (${lemma}, Strong's ${key}) highlights “${cleanDef.replace(/\.$/, "")}” as a purposeful doctrinal thread in God's Word.`
+      `The ${langFull} root ${translit} (${lemma}, Strong's ${key}) prioritizes the active, functional meaning “${primaryFunctionalSense}” as a purposeful doctrinal thread in God's Word.`
     );
   }
 
+  parts.push(contextualRoleSummary);
   parts.push(sdabcInsight || bookInsight.theme);
 
   if (parallelUses.length > 0) {
-    parts.push(`Parallel witnesses in Scripture reinforce this meaning, such as ${parallelUses.join(" and ")}.`);
+    parts.push(`Parallel witnesses in Scripture reinforce this active function, such as ${parallelUses.join(" and ")}.`);
   }
 
   parts.push(egwQuote || bookInsight.egw);
@@ -10079,16 +10234,24 @@ function buildStrongsPayload(key: string, rawWord: string, reference?: string, p
   const lemma = isGk ? String(rawLemma || "").normalize("NFC").trim() : normalizeHebrewLemma(String(rawLemma || ""));
   const translit = normalizeReadableTranslit(String(rawTranslit || ""), isGk);
   const definition = def ? def.replace(/^[\s,;:]+/, "") : "No definition recorded.";
-  const cleanDef = definition.charAt(0).toUpperCase() + definition.slice(1) + (definition.endsWith(".") ? "" : ".");
   const cleanDeriv = deriv ? deriv.replace(/[;,\s]+$/, "") : "";
   const cleanKjv = kjv ? kjv.replace(/[.\s]+$/, "") : "";
+  const verseHit = lookupKjvVerseTextForRef(reference);
+  const { primaryFunctionalSense, fullPrioritizedDef, contextualRoleSummary } = prioritizeActiveFunctionalDefinition({
+    rawDef: definition,
+    rawKjv: cleanKjv,
+    rawWord,
+    verseText: verseHit?.text
+  });
+  const cleanDef = fullPrioritizedDef;
   const refNote = reference ? ` in the context of ${reference}` : "";
   const richSdaDictEntry = [
-    `In Seventh-day Adventist biblical scholarship, ${translit} (${lemma}, Strong's ${key}) denotes “${cleanDef.replace(/\.$/, "")}”${refNote}.`,
-    cleanDeriv ? `Its linguistic root and derivation trace to ${cleanDeriv}.` : `It serves as a foundational ${langFull} term within the inspired text.`,
+    `In Seventh-day Adventist biblical scholarship, ${translit} (${lemma}, Strong's ${key}) prioritizes the active, functional meaning “${primaryFunctionalSense}”${refNote} (full lexical range: “${cleanDef.replace(/\.$/, "")}”).`,
+    contextualRoleSummary,
+    cleanDeriv ? `Its linguistic root and derivation trace to ${cleanDeriv}.` : `It serves as a dynamic ${langFull} term within the inspired text.`,
     cleanKjv
-      ? `Across the King James Version, the translators render this ${langName} root as ${cleanKjv}, illustrating the breadth of its theological and practical meaning in Scripture.`
-      : `Comparing its occurrences across the canon reveals how the biblical writers employ this term consistently within the covenant message.`
+      ? `Across the King James Version, the translators render this ${langName} root as ${cleanKjv}, demonstrating its functional force across Scripture.`
+      : `Comparing its occurrences across the canon reveals how the biblical writers employ this term actively within the covenant message.`
   ].filter(Boolean).join(" ");
 
   const exactStrongsEntry = [
@@ -10692,7 +10855,23 @@ function scoreContextualTheologicalFit(
     score -= Math.min(overlap * 12, 48);
   }
 
-  // 4. Penalize obscure physical-only idioms (e.g., "crunch the bones") when a primary theological verb/noun exists
+  // 4. Prioritize candidates whose definition captures the active, functional role of the term within the verse's specific syntax
+  if (vLower && cleanQuery.length >= 3) {
+    const isFunctionalVerbInVerse =
+      new RegExp(`\\b(?:to|shall|will|may|can|must|doth|hath|did|do|be|is|are|was|were|not)\\s+(?:[a-z]+\\s+)?${escapeRegexLiteral(cleanQuery)}\\b`, "i").test(vLower) ||
+      /(?:ed|ing|eth|est)$/.test(cleanQuery);
+    const hasVerbalDefinition = /\bto\s+[a-z]{3,}|primitive root\b/i.test(defLower);
+    if (isFunctionalVerbInVerse && hasVerbalDefinition) {
+      score -= 28;
+    } else if (!isFunctionalVerbInVerse && !/^a\s+primitive\s+root/i.test(defLower) && /\b(?:act|office|ministry|covenant|power|authority|truth|law|work|service|life)\b/i.test(defLower)) {
+      score -= 18;
+    }
+  }
+  if (/\b(?:figuratively|by implication|specifically|actively|execute|minister|perform|accomplish|establish|govern)\b/i.test(defLower)) {
+    score -= 14;
+  }
+
+  // 5. Penalize obscure physical-only idioms (e.g., "crunch the bones") when a primary functional theological verb/noun exists
   if (/\bcrunch the bones\b|\bobscure\b|\bdoubtful\b/i.test(defLower) && !/\bbone/i.test(vLower)) {
     score += 45;
   }
@@ -11453,25 +11632,26 @@ app.post("/api/study/word-study", async (req, res) => {
           )
           .join("\n");
         const enrichPrompt = `You are an authoritative Seventh-day Adventist Biblical Linguist and Seventh-day Adventist Bible Dictionary / SDA Bible Commentary scholar.
-Guiding Hermeneutical Directive:
-"When analyzing any biblical passage, dynamically evaluate the original language lexicon—Hebrew, Aramaic, or Greek—and contextually select the Strong's lexical entry that most accurately aligns with the deeper theological meaning, incorporating insights from the Seventh-day Adventist Bible Dictionary for accuracy."
+Guiding Hermeneutical Directives:
+1. "When analyzing any biblical passage, dynamically evaluate the original language lexicon—Hebrew, Aramaic, or Greek—and contextually select the Strong's lexical entry that most accurately aligns with the deeper theological meaning, incorporating insights from the Seventh-day Adventist Bible Dictionary for accuracy."
+2. "When analyzing and providing Greek, Hebrew, or Aramaic words in the Word Study, ALWAYS prioritize the definition that captures the active, functional role of the term within its specific context."
 
 We are analyzing "${rawWord}"${reference ? ` in ${reference}` : ""} (${langFull} lexicon):
 ${verseContextLine}
 Verified ${langFull} Strong's Lexical Candidates:
 ${candidatesBlock}
 
-Select the candidate Strong's entry above (defaulting to ${offlineHit.primary.strongs} unless one of the verified alternatives above is the exact root used in ${reference || "this passage"} and better aligns with the deeper theological meaning in the Seventh-day Adventist Bible Dictionary) and write a rich, comprehensive, scholarly analysis in plain prose (NO markdown asterisks like ** or * anywhere!) returning ONLY valid raw JSON with these exact keys:
+Select the candidate Strong's entry above (defaulting to ${offlineHit.primary.strongs} unless one of the verified alternatives above is the exact root used in ${reference || "this passage"} and better captures the active, functional role and deeper theological meaning in the Seventh-day Adventist Bible Dictionary) and write a rich, comprehensive, scholarly analysis in plain prose (NO markdown asterisks like ** or * anywhere!) returning ONLY valid raw JSON with these exact keys:
 {
   "selectedStrongs": "${offlineHit.primary.strongs}",
-  "morphology": "Specific grammatical and lexical profile for the selected ${langFull} root as used in ${reference || "Scripture"} (e.g. Verb, Qal Imperfect 3rd Person Feminine Singular — ${langFull}).",
-  "dictionaryDefinition": "A comprehensive 3-to-4 sentence scholarly Seventh-day Adventist Bible Dictionary definition explaining the historical, cultural, linguistic, and deeper theological meaning of this ${langFull} root in Scripture.",
-  "usageNote": "A deep, passage-specific 4-to-6 sentence SDA Exegetical Commentary & Theological Insight that MUST NOT repeat the dictionary definition or use generic filler. Explain: (1) what THIS specific ${langFull} root reveals inside ${reference || "its passage"} and how it aligns with the passage's deeper theological meaning, (2) how it connects to parallel Scripture passages, (3) a specific Seventh-day Adventist theological & Great Controversy insight incorporating the Seventh-day Adventist Bible Dictionary and an authentic Ellen G. White Spirit of Prophecy insight citing her book title (such as The Great Controversy, Desire of Ages, Patriarchs and Prophets, Prophets and Kings, or Steps to Christ), and (4) the practical spiritual application. Plain text only, no markdown asterisks.",
+  "morphology": "Specific grammatical and functional profile for the selected ${langFull} root as actively used in ${reference || "Scripture"} (e.g. Verb, Qal Imperfect 3rd Person Feminine Singular — ${langFull}, expressing active ongoing action in context).",
+  "dictionaryDefinition": "A comprehensive 3-to-4 sentence scholarly Seventh-day Adventist Bible Dictionary definition that FIRST prioritizes the definition capturing the active, functional role of this ${langFull} term within ${reference || "its specific context"}, followed by its broader historical, linguistic, and theological range in Scripture.",
+  "usageNote": "A deep, passage-specific 4-to-6 sentence SDA Exegetical Commentary & Theological Insight that MUST NOT repeat the dictionary definition or use generic filler. Explain: (1) the active, functional role of THIS specific ${langFull} root inside the clause and syntax of ${reference || "its passage"} and how that functional meaning drives the passage's deeper theological message, (2) how this active functional meaning connects to parallel Scripture passages, (3) a specific Seventh-day Adventist theological & Great Controversy insight incorporating the Seventh-day Adventist Bible Dictionary and an authentic Ellen G. White Spirit of Prophecy insight citing her book title (such as The Great Controversy, Desire of Ages, Patriarchs and Prophets, Prophets and Kings, or Steps to Christ), and (4) the practical spiritual application. Plain text only, no markdown asterisks.",
   "versesCount": 25,
   "occurrences": ["3 to 5 key biblical verse references where this exact root appears"],
   "sdaDictionaryEntries": [
     {
-      "entry": "A comprehensive 3-to-4 sentence encyclopedia-style entry incorporating insights from the Seventh-day Adventist Bible Dictionary covering the historical background, semantic range, and deeper theological meaning of this ${langFull} root. Plain text only, no markdown asterisks.",
+      "entry": "A comprehensive 3-to-4 sentence encyclopedia-style entry incorporating insights from the Seventh-day Adventist Bible Dictionary that prioritizes the active, functional role of this ${langFull} term within ${reference || "its specific biblical context"}, alongside its historical background, semantic range, and deeper theological meaning. Plain text only, no markdown asterisks.",
       "source": "Seventh-day Adventist Bible Dictionary (${offlineHit.primary.strongs})"
     }
   ]
@@ -11482,7 +11662,7 @@ Select the candidate Strong's entry above (defaulting to ${offlineHit.primary.st
           contents: [{ role: "user", parts: [{ text: enrichPrompt }] }],
           config: {
             responseMimeType: "application/json",
-            systemInstruction: "You are a Seventh-day Adventist Biblical Linguist and Exegetical Scholar. When analyzing any biblical passage, dynamically evaluate the original language lexicon—Hebrew, Aramaic, or Greek—and contextually select the Strong's lexical entry that most accurately aligns with the deeper theological meaning, incorporating insights from the Seventh-day Adventist Bible Dictionary for accuracy. Output ONLY valid raw JSON with rich, scholarly plain prose and NO markdown asterisks (** or *).",
+            systemInstruction: "You are a Seventh-day Adventist Biblical Linguist and Exegetical Scholar. When analyzing any biblical passage, dynamically evaluate the original language lexicon—Hebrew, Aramaic, or Greek—and contextually select the Strong's lexical entry that most accurately aligns with the deeper theological meaning, incorporating insights from the Seventh-day Adventist Bible Dictionary for accuracy. Always prioritize the definition that captures the active, functional role of the term within its specific context. Output ONLY valid raw JSON with rich, scholarly plain prose and NO markdown asterisks (** or *).",
             temperature: 0.2,
             maxOutputTokens: 1600
           },
@@ -11594,22 +11774,23 @@ Select the candidate Strong's entry above (defaulting to ${offlineHit.primary.st
     const phoneticExample = isNT ? "yoo-ang-ghel'-ee-on" : "dah-bar'";
     
     const prompt = `Perform a high-fidelity academic ${lang} word study on the word/term "${rawWord}" in the context of scripture reference "${reference}".
+When analyzing and providing this ${lang} word, you MUST prioritize the definition that captures the active, functional role of the term within its specific context in "${reference}".
 You MUST return a JSON payload with the following exact keys, filled with extremely accurate, scholarly, Seventh-day Adventist aligned details:
 {
   "word": "${rawWord}",
   "strongs": "a valid ${lang}-specific Strong's number starting with ${isNT ? 'G' : 'H'}, e.g. ${strongsExample}",
   "lemma": "the ${lang} word in original scripture letters, e.g. ${letterExample}",
   "transliteration": "the standard romanization, e.g. ${romanizationExample}",
-  "morphology": "detailed grammar code or description (e.g. Nout, Neut, Sing, Nom)",
+  "morphology": "detailed grammar code and active syntactic function in ${reference} (e.g. Verb / Noun, gender, number, case/stem, and functional role)",
   "pronunciation": "standard phonetic spelling, e.g. ${phoneticExample}",
-  "dictionaryDefinition": "A precise, scholarly lexicon definition of this SPECIFIC ${lang} root word (~30 words). Do NOT produce generic boilerplate.",
-  "usageNote": "A word-specific commentary (~40 words) detailing the precise theological function and meaning of THIS EXACT WORD in Seventh-day Adventist scripture study.",
+  "dictionaryDefinition": "A precise, scholarly lexicon definition of this SPECIFIC ${lang} root word that prioritizes the active, functional role of the term within its specific context in ${reference} (~35 words). Do NOT produce generic boilerplate.",
+  "usageNote": "A word-specific commentary (~50 words) detailing how the active, functional role of THIS EXACT WORD operates in ${reference} and shapes Seventh-day Adventist scripture study.",
   "versesCount": 35,
   "occurrences": ["A listing of 3 key verses where this word occurs across scripture"],
   "sdaDictionaryEntries": [
     {
-      "entry": "The dictionary entry for this specific word from the SDA Bible Dictionary.",
-      "source": "SDA Bible Dictionary"
+      "entry": "The dictionary entry for this specific word from the Seventh-day Adventist Bible Dictionary, prioritizing its active, functional role within ${reference}.",
+      "source": "Seventh-day Adventist Bible Dictionary"
     }
   ]
 }
@@ -11620,7 +11801,7 @@ DO NOT duplicate usageNote inside sdaDictionaryEntries. DO NOT output generic bo
       model: "gemini-3.8-flash",
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       config: {
-        systemInstruction: "You are an expert SDA Biblical Linguist and Exegetical Scholar. You output ONLY valid raw JSON.",
+        systemInstruction: "You are an expert SDA Biblical Linguist and Exegetical Scholar. Always prioritize the definition that captures the active, functional role of the Greek, Hebrew, or Aramaic term within its specific context. You output ONLY valid raw JSON.",
         temperature: 0.1
       }
     });

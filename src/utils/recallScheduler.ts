@@ -308,8 +308,20 @@ export function addScriptureToRecallQueue(scripture: {
     (q) => q.reference.toLowerCase().trim() === cleanRef.toLowerCase()
   );
   if (existingIndex !== -1) {
-    // Bring to top and mark due for review
+    // Bring to top, ensure full verse text is stored, and mark due for review
     const existing = queue[existingIndex];
+    if (scripture.text && scripture.text.trim().length > 0) {
+      existing.text = scripture.text.trim();
+      const updatedKeywords = existing.text
+        .toLowerCase()
+        .replace(/[^a-z\s]/g, "")
+        .split(/\s+/)
+        .filter((w) => w.length > 4 && !["which", "shall", "unto", "there", "their", "these", "about"].includes(w))
+        .slice(0, 5);
+      if (updatedKeywords.length > 0) {
+        existing.keywords = updatedKeywords;
+      }
+    }
     existing.dueAt = new Date(now).toISOString();
     existing.decayStatus = "Review Due";
     queue.splice(existingIndex, 1);

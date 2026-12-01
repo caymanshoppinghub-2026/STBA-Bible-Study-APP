@@ -67,6 +67,7 @@ export interface ToolProps {
   addedNoteRef?: string;
   clearAddedNoteInline?: () => void;
   selectedWord?: string;
+  selectedBiblicalName?: string;
   setActiveVerseIndex?: (idx: number | null) => void;
   setSelectedWord?: (w: string) => void;
   bibleFontSize?: number;
@@ -4796,8 +4797,8 @@ export const WordStudy: React.FC<ToolProps> = ({
     const expectedPrefix = isNT ? "G" : "H";
     const expectedLanguage = isNT ? "Greek" : isAram ? "Aramaic" : "Hebrew";
     const cacheKey = hasExplicitScript
-      ? `v5:${trimmed.toLowerCase()}`
-      : `v5:${isNT ? "greek" : isAram ? "aramaic" : "hebrew"}:${activeRef.toLowerCase().trim()}:${trimmed.toLowerCase()}`;
+      ? `v6:${trimmed.toLowerCase()}`
+      : `v6:${isNT ? "greek" : isAram ? "aramaic" : "hebrew"}:${activeRef.toLowerCase().trim()}:${trimmed.toLowerCase()}`;
 
     // 1. Check IndexedDB persistent study resource cache (< 2ms), scoped by canonical language (Hebrew, Aramaic, or Greek)
     try {
@@ -6383,7 +6384,8 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
   theme, 
   bibleFontSize, 
   setBibleFontSize,
-  onReferenceChange
+  onReferenceChange,
+  selectedBiblicalName
 }) => {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
@@ -6553,13 +6555,44 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
 
   const textToRead = isCustom ? customText.trim() : fullChapterText;
 
-  // Biblical Names Pronunciation states
+  // Biblical Names Pronunciation states — Locked to Andrew US (Microsoft Neural) natural voice
   const [nameSearch, setNameSearch] = useState("");
   const [playingName, setPlayingName] = useState<string | null>(null);
   const [loadingName, setLoadingName] = useState<string | null>(null);
-  const [nameVoice, setNameVoice] = useState<string>("Charon");
+  const [nameVoice] = useState<string>("Andrew");
   const activeAudioRef = useRef<AudioBufferSourceNode | null>(null);
   const activeAudioCtxRef = useRef<AudioContext | null>(null);
+  const pronunciationGuideHeaderRef = useRef<HTMLDivElement | null>(null);
+
+  // Sync with double-clicked Biblical Name from ParallelBibleReader
+  useEffect(() => {
+    if (selectedBiblicalName && selectedBiblicalName.trim()) {
+      setNameSearch(selectedBiblicalName.trim());
+      setTimeout(() => {
+        pronunciationGuideHeaderRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start"
+        });
+      }, 60);
+    }
+  }, [selectedBiblicalName]);
+
+  useEffect(() => {
+    const unsubName = panelSyncBus.subscribe("BIBLICAL_NAME_SELECTED", (payload: any) => {
+      if (payload?.name) {
+        setNameSearch(payload.name);
+        setTimeout(() => {
+          pronunciationGuideHeaderRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "start"
+          });
+        }, 60);
+      }
+    });
+    return () => {
+      unsubName();
+    };
+  }, []);
 
   const getBestLocalNeuralVoice = () => {
     return getElderStephenVoice();
@@ -6657,12 +6690,9 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
     setIsPlaying(true);
     setActiveCharIndex(null);
 
-    const selectedVoiceToUse = nameVoice === "Puck" ? "Charon" : (nameVoice || "Charon");
-    const forceEdgeAndrew = nameVoice === "Andrew";
-
     playGeminiSpeech(textForSpeech, {
-      voice: forceEdgeAndrew ? "Andrew" : selectedVoiceToUse,
-      verbatimReadAloud: forceEdgeAndrew,
+      voice: "Andrew",
+      verbatimReadAloud: true,
       rate: speed,
       onStart: () => {
         setIsPlaying(true);
@@ -6717,12 +6747,9 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
     setIsPlaying(true);
     setActiveCharIndex(null);
 
-    const selectedVoiceToUse = nameVoice === "Puck" ? "Charon" : (nameVoice || "Charon");
-    const forceEdgeAndrew = nameVoice === "Andrew";
-
     playGeminiSpeech(customText.trim(), {
-      voice: forceEdgeAndrew ? "Andrew" : selectedVoiceToUse,
-      verbatimReadAloud: forceEdgeAndrew,
+      voice: "Andrew",
+      verbatimReadAloud: true,
       rate: speed,
       onStart: () => {
         setIsPlaying(true);
@@ -6771,7 +6798,7 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
     handleChapterChange(query);
   };
 
-  // Handle Biblical Name Playback (Pronunciation Guide)
+  // Handle Biblical Name Playback (Pronunciation Guide) — Locked to Andrew US Natural Voice
   const handlePlayName = async (nameObj: BiblicalName) => {
     if (loadingName) return;
 
@@ -6779,55 +6806,14 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
       try { activeAudioRef.current.stop(); } catch (e) {}
       activeAudioRef.current = null;
     }
+    stopActiveGeminiSpeech();
     if (typeof window !== "undefined" && window.speechSynthesis) {
       window.speechSynthesis.cancel();
     }
 
-    setLoadingName(nameObj.name);
-    setPlayingName(null);
-
-    try {
-      const textToSay = sanitizeVerbatimSpeechText(`The pronunciation is ${nameObj.name}. ${nameObj.name}.`);
-      const response = await apiFetch("/api/study/narrate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: textToSay, voice: nameVoice })
-      });
-
-      if (!response.ok) throw new Error("API failed");
-      const data = await safeParseResponseJson<any>(response);
-
-      if (data && data.success && data.audio) {
-        const sampleRate = 24000;
-        const float32Array = decodeAndCleanGeminiPcm(data.audio, { sampleRate });
-        if (float32Array.length === 0) throw new Error("Empty audio");
-
-        const ctx = activeAudioCtxRef.current || new (window.AudioContext || (window as any).webkitAudioContext)({ sampleRate });
-        activeAudioCtxRef.current = ctx;
-
-        const pcmBuffer = ctx.createBuffer(1, float32Array.length, sampleRate);
-        pcmBuffer.getChannelData(0).set(float32Array);
-
-        const source = ctx.createBufferSource();
-        source.buffer = pcmBuffer;
-        source.connect(ctx.destination);
-        
-        source.onended = () => {
-          setPlayingName(null);
-        };
-
-        activeAudioRef.current = source;
-        source.start(0);
-        setPlayingName(nameObj.name);
-      } else {
-        playFallbackNameSpeech(nameObj.name);
-      }
-    } catch (err) {
-      console.warn("AI Pronunciation failed, playing browser fallback:", err);
-      playFallbackNameSpeech(nameObj.name);
-    } finally {
-      setLoadingName(null);
-    }
+    setLoadingName(null);
+    setPlayingName(nameObj.name);
+    playFallbackNameSpeech(nameObj.name);
   };
 
   const playFallbackNameSpeech = (nameText: string) => {
@@ -6893,30 +6879,15 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
   return (
     <div className="p-4 space-y-4 h-full overflow-y-auto scroll-smooth text-left select-none pb-32 md:pb-6" style={{ WebkitOverflowScrolling: "touch" }}>
       
-      {/* 1. Header with AI Voice Reader Dropdown & Save Chapter Button */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-3">
+      {/* 1. Header with Save Chapter Button (Voice permanently locked to Andrew US Natural) */}
+      <div className="flex flex-row items-center justify-between gap-2 border-b pb-3">
         <div className="flex items-center gap-2 cursor-pointer shrink-0">
           <Volume2 className="w-4 h-4 text-purple-400 animate-pulse" />
           <h3 className="font-serif text-sm font-semibold tracking-wide uppercase">Visual &amp; Bible Reader</h3>
         </div>
 
-        {/* AI Voice Reader Dropdown & Save Chapter Button adjacent to each other */}
+        {/* Save Chapter Button */}
         <div className="flex items-center gap-2 shrink-0">
-          <select
-            value={nameVoice}
-            onChange={(e) => setNameVoice(e.target.value)}
-            className={`text-xs font-mono font-bold rounded-lg border px-2.5 py-1 cursor-pointer outline-none focus:ring-1 focus:ring-[#C9973A] ${
-              theme === "dark" ? "bg-[#161B22] border-gray-700 text-amber-400" : "bg-white border-[#E8E4DA] text-amber-800"
-            }`}
-            title="Select AI Voice Reader"
-          >
-            <option value="Charon">Charon (Gemini Live / Elder Stephen)</option>
-            <option value="Andrew">Andrew US (Microsoft Neural)</option>
-            <option value="Fenrir">Fenrir (Deep)</option>
-            <option value="Kore">Kore (Clear)</option>
-            <option value="Zephyr">Zephyr (Soft)</option>
-          </select>
-
           <button
             type="button"
             onClick={handleSaveCurrentChapter}
@@ -7115,8 +7086,8 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
             </div>
           </div>
 
-          {/* Verses Container */}
-          <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1 scroll-smooth">
+          {/* Verses Container — flows naturally with the outer Bible Reader scroll so the Biblical Name Pronunciation Guide docks at the top after the last verse */}
+          <div className="space-y-2.5 pr-1 scroll-smooth">
             {verses.map((v) => {
               const verseContent = v.text[selectedVersion] || v.text.NKJV;
               const isCurrentVerse = isPlaying && activeVerseNumber === v.verseNumber;
@@ -7234,84 +7205,131 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
 
 
 
-      {/* 6. Biblical Names Pronunciation Guide - UNTOUCHED */}
-      <div className="border-t pt-4 mt-2 space-y-3">
-          <div className="flex items-center gap-2">
-            <Volume2 className="w-4 h-4 text-amber-500 animate-pulse" />
-            <h4 className="font-serif text-xs font-semibold tracking-wide uppercase">Biblical Name Pronunciation Guide</h4>
+      {/* 6. Biblical Name Pronunciation Guide — Scrolls up after the last verse to dock as a sticky top header with 16pt definitions */}
+      <div ref={pronunciationGuideHeaderRef} className="border-t pt-2 mt-4">
+        <div
+          className={`sticky -top-4 z-20 pt-3 pb-3 space-y-2.5 border-b transition-colors ${
+            theme === "dark"
+              ? "bg-[#161B22] border-gray-800 shadow-md"
+              : "bg-[#FCFAF7] border-[#E8E4DA] shadow-xs"
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Volume2 className="w-5 h-5 text-amber-500 animate-pulse shrink-0" />
+              <h4 className="font-serif font-bold tracking-wide uppercase text-gray-900 dark:text-white" style={{ fontSize: "16pt" }}>
+                Biblical Name Pronunciation Guide
+              </h4>
+            </div>
+            <span className="text-xs font-mono text-[#C9973A] font-bold shrink-0">
+              {BIBLICAL_NAMES_DICTIONARY.length.toLocaleString()} Names
+            </span>
           </div>
           
-          <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed">
-            Click on any name to hear its high-fidelity AI-generated pronunciation and view its Hebrew/Greek root meaning.
+          <p className="text-gray-600 dark:text-gray-300 leading-snug" style={{ fontSize: "14pt" }}>
+            Double-click any name in the Bible text or search below to hear its pronunciation and view its Hebrew/Greek root and biblical definition.
           </p>
 
           <div className="relative w-full">
-            <Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-gray-400" />
+            <Search className="absolute left-3 top-3.5 w-4 h-4 text-gray-400" />
             <input 
               type="text"
-              placeholder="Search biblical names..."
+              placeholder="Search any biblical name or meaning (e.g. Ephraim, Isaiah, Abraham)..."
               value={nameSearch}
               onChange={(e) => setNameSearch(e.target.value)}
-              className={`w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border focus:ring-1 focus:ring-[#C9973A] focus:outline-hidden ${
+              style={{ fontSize: "16pt" }}
+              className={`w-full pl-10 pr-9 py-2 rounded-lg border focus:ring-1 focus:ring-[#C9973A] focus:outline-hidden ${
                 theme === "dark" 
-                  ? "bg-[#161B22] border-gray-700 text-gray-200 placeholder-gray-500" 
-                  : "bg-white border-[#E8E4DA] text-gray-800 placeholder-gray-400"
+                  ? "bg-[#1C212B] border-gray-700 text-gray-100 placeholder-gray-500" 
+                  : "bg-white border-[#E8E4DA] text-gray-900 placeholder-gray-400"
               }`}
             />
+            {nameSearch && (
+              <button
+                type="button"
+                onClick={() => setNameSearch("")}
+                className="absolute right-2.5 top-3 p-1 text-gray-400 hover:text-gray-200 cursor-pointer"
+                title="Clear search"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
+        </div>
 
-          <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
-            {BIBLICAL_NAMES_DICTIONARY.filter(item => 
-              item.name.toLowerCase().includes(nameSearch.toLowerCase()) ||
-              item.meaning.toLowerCase().includes(nameSearch.toLowerCase())
-            ).map((item) => {
+        <div className="space-y-3 pt-3 pr-1">
+          {(() => {
+            const q = nameSearch.trim().toLowerCase();
+            const filtered = q
+              ? BIBLICAL_NAMES_DICTIONARY.filter(
+                  (item) =>
+                    item.name.toLowerCase().includes(q) ||
+                    item.meaning.toLowerCase().includes(q) ||
+                    item.description.toLowerCase().includes(q)
+                ).sort((a, b) => {
+                  const aExact = a.name.toLowerCase() === q ? 0 : a.name.toLowerCase().startsWith(q) ? 1 : 2;
+                  const bExact = b.name.toLowerCase() === q ? 0 : b.name.toLowerCase().startsWith(q) ? 1 : 2;
+                  return aExact - bExact;
+                })
+              : BIBLICAL_NAMES_DICTIONARY;
+            const visibleItems = q ? filtered.slice(0, 120) : filtered.slice(0, 80);
+
+            return visibleItems.map((item) => {
               const isItemPlaying = playingName === item.name;
               const isItemLoading = loadingName === item.name;
 
               return (
                 <div 
                   key={item.name}
-                  className={`p-2.5 rounded-lg border transition-all duration-200 text-left ${
+                  className={`p-4 rounded-xl border transition-all duration-200 text-left ${
                     theme === "dark"
-                      ? "bg-[#1A212D] border-gray-800/80 hover:border-gray-700 text-gray-200"
-                      : "bg-[#FCFBF9] border-[#EAE6DD] hover:border-[#D6D0C2] text-gray-800"
+                      ? "bg-[#1A212D] border-gray-800/80 hover:border-[#C9973A]/60 text-gray-100"
+                      : "bg-[#FCFBF9] border-[#EAE6DD] hover:border-[#C9973A] text-gray-900"
                   }`}
+                  style={{ fontSize: "16pt", lineHeight: 1.45 }}
                 >
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className="font-serif text-xs font-bold text-gray-900 dark:text-white">{item.name}</span>
-                      <span className="font-mono text-[9px] text-amber-500 font-extrabold ml-2">[ {item.phonetic} ]</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-baseline gap-2">
+                      <span className="font-serif font-bold text-gray-950 dark:text-white" style={{ fontSize: "16pt" }}>
+                        {item.name}
+                      </span>
+                      <span className="font-mono text-amber-500 font-extrabold" style={{ fontSize: "14pt" }}>
+                        [ {item.phonetic} ]
+                      </span>
                     </div>
                     <button
                       onClick={() => handlePlayName(item)}
                       disabled={loadingName !== null}
-                      className="p-1.5 rounded-full bg-[#C9973A]/10 hover:bg-[#C9973A] text-[#C9973A] hover:text-white transition-all cursor-pointer disabled:opacity-50"
-                      title="Pronounce"
+                      className="p-2.5 rounded-full bg-[#C9973A]/15 hover:bg-[#C9973A] text-[#C9973A] hover:text-white transition-all cursor-pointer disabled:opacity-50 shrink-0"
+                      title={`Pronounce ${item.name}`}
                     >
                       {isItemLoading ? (
-                        <Loader2 className="w-3 h-3 animate-spin" />
+                        <Loader2 className="w-4 h-4 animate-spin" />
                       ) : isItemPlaying ? (
-                        <Volume2 className="w-3 h-3 animate-bounce" />
+                        <Volume2 className="w-4 h-4 animate-bounce" />
                       ) : (
-                        <Play className="w-3 h-3 ml-0.5" />
+                        <Play className="w-4 h-4 ml-0.5" />
                       )}
                     </button>
                   </div>
 
-                  <div className="mt-1.5 text-[10px] space-y-0.5 leading-normal opacity-90">
+                  <div className="mt-2 space-y-1.5 leading-relaxed" style={{ fontSize: "16pt" }}>
                     <div>
-                      <span className="font-bold text-amber-500 font-mono text-[8px] uppercase tracking-wider">Meaning: </span>
-                      <span className="italic">&ldquo;{item.meaning}&rdquo;</span>
+                      <span className="font-bold text-amber-500 font-mono uppercase tracking-wider" style={{ fontSize: "13pt" }}>
+                        Meaning:{" "}
+                      </span>
+                      <span className="italic font-medium">&ldquo;{item.meaning}&rdquo;</span>
                     </div>
-                    <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-1">
+                    <p className="text-gray-600 dark:text-gray-300 mt-1" style={{ fontSize: "16pt", lineHeight: 1.45 }}>
                       {item.description}
                     </p>
                   </div>
                 </div>
               );
-            })}
-          </div>
+            });
+          })()}
         </div>
+      </div>
       </div>
     );
   };

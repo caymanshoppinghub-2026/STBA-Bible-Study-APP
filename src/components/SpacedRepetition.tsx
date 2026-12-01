@@ -356,7 +356,10 @@ export const SpacedRepetition: React.FC<SpacedRepetitionProps> = ({ onSelectRevi
           <h2 className="font-serif text-2xl font-bold text-[#1A1A1A]">
             Memory Pathway Consolidation
           </h2>
-          <p className="text-xs text-[#6B6B6B] leading-relaxed max-w-xl">
+          <p
+            className="text-[#4B4B4B] leading-relaxed max-w-2xl not-italic"
+            style={{ fontFamily: "var(--font-lato)", fontSize: "14pt", lineHeight: 1.45 }}
+          >
             Based on active recall decay curves, these scriptures are systematically scheduled before you reach the 'fluency illusion' boundary.
           </p>
         </div>

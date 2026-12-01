@@ -433,84 +433,447 @@ export function getVerseQuizData(verse: RecallQueueItem): {
     };
   }
 
-  // 5. Generic / Dynamic 3-Question Generator for Any Specific Bible Verse Selected by User
-  const words = verse.text
-    .replace(/[,.;:?!"'()]/g, "")
+  // 4b. Isaiah 8:20 (6 rotating thought-provoking questions so repeat spaced-repetition reviews present fresh questions & answers)
+  if (ref.includes("isaiah 8:20") || ref.includes("isa 8:20")) {
+    return {
+      contextQuestions: [
+        {
+          question: "In Isaiah 8:20, why does the prophet pair 'the law' (torah) together with 'the testimony' (te'udah) as a dual test?",
+          options: [
+            {
+              text: "Because God's foundational covenant instruction (Torah) and the witness of His inspired prophets form one indivisible standard for testing every spiritual claim.",
+              isCorrect: true,
+              explanation: "Isaiah 8:20 unites God's foundational Law and prophetic Testimony as the twofold benchmark of Sola Scriptura."
+            },
+            {
+              text: "Because 'the law' refers to civil royal decrees of King Ahaz while 'the testimony' refers to popular consensus among Judah's elders.",
+              isCorrect: false,
+              explanation: "In Isaiah 8:16 and 8:20, 'the law' and 'the testimony' refer specifically to God's divine instruction and prophetic revelation bound up among His disciples."
+            },
+            {
+              text: "Because prophetic testimony was given to supersede and set aside the moral requirements of God's written law during times of crisis.",
+              isCorrect: false,
+              explanation: "In biblical theology, true prophetic testimony always magnifies and upholds God's moral law, never setting it aside."
+            }
+          ]
+        },
+        {
+          question: "In the immediate historical context of Isaiah 8:19–20, what specific crisis prompted the declaration 'To the law and to the testimony'?",
+          options: [
+            {
+              text: "The people of Judah were being enticed to consult mediums and necromancers—seeking the dead on behalf of the living instead of inquiring of the living God.",
+              isCorrect: true,
+              explanation: "Isaiah 8:19 exposes the folly of consulting mediums who 'peep and mutter,' calling God's people back to His written Word."
+            },
+            {
+              text: "The priests in Jerusalem had forbidden the public reading of the Pentateuch during the annual sanctuary festivals.",
+              isCorrect: false,
+              explanation: "The crisis in Isaiah 8:19 was the temptation during Assyrian pressure to turn to occult mediums rather than trusting the Lord of hosts."
+            },
+            {
+              text: "Foreign ambassadors demanded that Judah translate the Hebrew scrolls into Aramaic before entering a military alliance.",
+              isCorrect: false,
+              explanation: "Isaiah warned against both ungodly confederacies (Isaiah 8:12) and spiritualistic consultation with the dead (Isaiah 8:19)."
+            }
+          ]
+        },
+        {
+          question: "What does the phrase 'it is because there is no light in them' (Hebrew: shachar — 'no dawn in them') reveal in Isaiah 8:20?",
+          options: [
+            {
+              text: "Any teacher or movement that departs from God's written Word possesses no genuine spiritual illumination or dawning of divine truth within them.",
+              isCorrect: true,
+              explanation: "The Hebrew noun shachar means 'dawn' or 'morning light'—apart from alignment with Scripture, apparent spiritual wisdom is only darkness."
+            },
+            {
+              text: "Those who study the prophecies without academic training will struggle to understand the chronological timelines of the Old Testament.",
+              isCorrect: false,
+              explanation: "Isaiah is not contrasting academic ranks; he is contrasting fidelity to God's Word with the darkness of teachings that contradict Scripture."
+            },
+            {
+              text: "Believers who experience seasons of emotional trial have lost God's favor until they perform an outward temple sacrifice.",
+              isCorrect: false,
+              explanation: "The absence of 'light' in verse 20 describes false teachers who speak contrary to 'this word,' not sincere believers enduring trials."
+            }
+          ]
+        },
+        {
+          question: "How does Isaiah 8:20 directly parallel the end-time remnant's identifying marks in Revelation 12:17 and 14:12?",
+          options: [
+            {
+              text: "Both passages unite steadfast obedience to the commandments of God ('the law') with holding fast to the testimony of Jesus ('the testimony' / Spirit of Prophecy).",
+              isCorrect: true,
+              explanation: "From Isaiah 8:20 to Revelation 12:17, God's faithful people are distinguished by honoring both His immutable Law and His prophetic Testimony."
+            },
+            {
+              text: "Both passages teach that visible miracles and supernatural manifestations are the primary proof of a true end-time revival.",
+              isCorrect: false,
+              explanation: "Scripture warns that false revivals will work great signs and wonders (Matthew 24:24; Revelation 13:13–14); only God's Word tests every spirit."
+            },
+            {
+              text: "Both passages indicate that doctrinal precision becomes secondary once global religious unity is achieved.",
+              isCorrect: false,
+              explanation: "In the Great Controversy, fidelity to 'this word' stands in direct contrast to compromised religious confederacies."
+            }
+          ]
+        },
+        {
+          question: "According to the logical structure of Isaiah 8:20, what must a Berean disciple evaluate first when encountering a persuasive spiritual teaching?",
+          options: [
+            {
+              text: "Whether the message speaks in full harmony with the written Law and prophetic Testimony of Scripture, before weighing the speaker's charisma or apparent results.",
+              isCorrect: true,
+              explanation: "Isaiah 8:20 makes agreement with 'this word' the non-negotiable threshold: 'if they speak not according to this word, it is because there is no light in them.'"
+            },
+            {
+              text: "Whether the teaching produces immediate emotional comfort and harmony within the broader religious community.",
+              isCorrect: false,
+              explanation: "True peace comes from standing on God's Word, whereas false teachings often promise peace while contradicting divine law."
+            },
+            {
+              text: "Whether the speaker cites ancient philosophical traditions that predate the prophetic writings of Israel.",
+              isCorrect: false,
+              explanation: "Human antiquity or tradition holds no authority when it speaks contrary to the Law and the Testimony."
+            }
+          ]
+        },
+        {
+          question: "Looking at Isaiah 8:16 ('Bind up the testimony, seal the law among my disciples') alongside verse 20, how is God's truth preserved during apostasy?",
+          options: [
+            {
+              text: "By committing God's Law and prophetic Testimony into the hearts and minds of faithful disciples who test every voice by the written Word.",
+              isCorrect: true,
+              explanation: "In Isaiah 8:16–20, the law and testimony are sealed among God's disciples and wielded as the living test of truth amidst national darkness."
+            },
+            {
+              text: "By hiding the sacred scrolls away from the common people so only royal scribes can interpret their meaning.",
+              isCorrect: false,
+              explanation: "God's Word was sealed within the hearts of His disciples so they could publicly appeal 'to the law and to the testimony!'"
+            },
+            {
+              text: "By adapting the language of the law to blend with the prevailing customs of surrounding nations.",
+              isCorrect: false,
+              explanation: "Isaiah 8 calls God's remnant to stand distinct from popular fears and confederacies by anchoring wholly in Scripture."
+            }
+          ]
+        }
+      ],
+      reflectionQ: {
+        prompt: "How does testing every idea 'to the law and to the testimony' (Isaiah 8:20) protect your spiritual walk today?",
+        quickAnchors: [
+          "Grounds my convictions in the plain testimony of Scripture over cultural opinion",
+          "Guards my mind against subtle spiritual deceptions through God's Law and Word",
+          "Deepens my reverence for the harmony of God's commandments and prophetic truth"
+        ]
+      }
+    };
+  }
+
+  // 4c. 2 Timothy 2:15
+  if (ref.includes("2 timothy 2:15") || ref.includes("2 tim 2:15")) {
+    return {
+      contextQuestions: [
+        {
+          question: "What does 'rightly dividing the word of truth' (orthotomeo) mean in 2 Timothy 2:15?",
+          options: [
+            {
+              text: "Cutting a straight, accurate path through Scripture—interpreting God's Word honestly in its true context without twisting it to fit personal bias.",
+              isCorrect: true,
+              explanation: "The Greek participle orthotomounta literally means 'cutting straight,' like a craftsman or plowman laying an accurate line of truth."
+            },
+            {
+              text: "Dividing the Bible into parts we choose to obey and parts we choose to ignore.",
+              isCorrect: false,
+              explanation: "Rightly dividing Scripture means handling the whole counsel of God with fidelity and precision."
+            },
+            {
+              text: "Relying on speculative debate and verbal strife to win theological arguments.",
+              isCorrect: false,
+              explanation: "In 2 Timothy 2:14, Paul explicitly warns against 'strife of words' that subverts hearers."
+            }
+          ]
+        },
+        {
+          question: "In 2 Timothy 2:15, whose approval is the diligent Bible student ultimately seeking?",
+          options: [
+            {
+              text: "To present oneself 'approved unto God' (dokimos)—tested and found genuine before the Lord as an unashamed workman.",
+              isCorrect: true,
+              explanation: "Dokimos describes metal or currency that has passed the test of purity under the Master's eye."
+            },
+            {
+              text: "To win applause and academic credentials from secular critics.",
+              isCorrect: false,
+              explanation: "The faithful workman seeks God's commendation above human praise."
+            },
+            {
+              text: "To avoid the effort of personal Scripture investigation.",
+              isCorrect: false,
+              explanation: "Spoudason ('Study' / 'Be diligent') calls for earnest, prayerful dedication to God's Word."
+            }
+          ]
+        },
+        {
+          question: "How does 2 Timothy 2:15 shape Seventh-day Adventist Bible study methodology?",
+          options: [
+            {
+              text: "It calls every believer to compare Scripture with Scripture (line upon line) with prayerful diligence rather than reading preconceived ideas into the text.",
+              isCorrect: true,
+              explanation: "True exegesis extracts the divine meaning from the text itself through the guidance of the Holy Spirit."
+            },
+            {
+              text: "It reserves serious Bible interpretation exclusively for ordained clergy.",
+              isCorrect: false,
+              explanation: "Like the noble Bereans (Acts 17:11), every disciple is called to search the Scriptures daily."
+            },
+            {
+              text: "It treats doctrinal accuracy as unimportant so long as a person is sincere.",
+              isCorrect: false,
+              explanation: "Paul links unashamed Christian service directly to handling 'the word of truth' accurately."
+            }
+          ]
+        }
+      ],
+      reflectionQ: {
+        prompt: "How does 2 Timothy 2:15 inspire you to be an unashamed workman rightly dividing the Word of truth?",
+        quickAnchors: [
+          "Commits my daily routine to diligent, prayerful study of the Scriptures",
+          "Seeks God's approval above human applause in how I handle His Word",
+          "Prepares me to share clear, accurate biblical truth with seeking souls"
+        ]
+      }
+    };
+  }
+
+  // 4d. Hebrews 8:1-2 / Hebrews 8:1-6 / Hebrews 11:1 / Matthew 11:28-30 / Romans 1:16 / Psalm 119:11 / Psalm 119:105
+  if (ref.includes("hebrews 8:1") || ref.includes("heb 8:1")) {
+    return {
+      contextQuestions: [
+        {
+          question: `What does Paul identify as the crowning 'sum' (main point) of his teaching in ${verse.reference}?`,
+          options: [
+            {
+              text: "We have a living High Priest, Jesus Christ, seated at the right hand of the throne of the Majesty in the heavens.",
+              isCorrect: true,
+              explanation: "Hebrews 8:1–2 anchors our salvation in Christ's actual high-priestly ministry in the heavenly sanctuary."
+            },
+            {
+              text: "That earthly Levitical priests must continue offering animal sacrifices in Jerusalem forever.",
+              isCorrect: false,
+              explanation: "The earthly types pointed forward to Christ's superior ministry in the heavenly sanctuary."
+            },
+            {
+              text: "That Christ's priestly work ended completely at the cross with no heavenly intercession.",
+              isCorrect: false,
+              explanation: "Hebrews 8:1–2 affirms that our crucified and risen Lord actively ministers for us in heaven."
+            }
+          ]
+        },
+        {
+          question: "According to Hebrews 8:2, where does Jesus perform His high-priestly ministry?",
+          options: [
+            {
+              text: "In the sanctuary and 'true tabernacle, which the Lord pitched, and not man'—the heavenly sanctuary.",
+              isCorrect: true,
+              explanation: "The heavenly sanctuary is the great original of which Moses' earthly tabernacle was a shadow and copy (Hebrews 8:5)."
+            },
+            {
+              text: "Only as a metaphor in the human imagination with no real heavenly sanctuary.",
+              isCorrect: false,
+              explanation: "Hebrews contrasts the earthly copy with the 'true' (alethinos—real, authentic) sanctuary in heaven."
+            },
+            {
+              text: "In an earthly political throne room built by human hands.",
+              isCorrect: false,
+              explanation: "Scripture explicitly states the true tabernacle was pitched by the Lord, and not man."
+            }
+          ]
+        },
+        {
+          question: `Why is ${verse.reference} a cornerstone of Seventh-day Adventist sanctuary theology?`,
+          options: [
+            {
+              text: "It proves the reality of the two-apartment heavenly sanctuary where Christ applies His atoning blood and mediates the New Covenant.",
+              isCorrect: true,
+              explanation: "Understanding Christ's ministry in the heavenly sanctuary illuminates both the cross and the pre-advent judgment."
+            },
+            {
+              text: "It suggests believers must approach God through human priests rather than through Christ.",
+              isCorrect: false,
+              explanation: "Because Jesus is our High Priest, we are invited to come boldly unto the throne of grace (Hebrews 4:16)."
+            },
+            {
+              text: "It disconnects the gospel of grace from the sanctuary message.",
+              isCorrect: false,
+              explanation: "The sanctuary is God's grand visual and prophetic revelation of the plan of salvation."
+            }
+          ]
+        }
+      ],
+      reflectionQ: {
+        prompt: `How does knowing Jesus is ministering for you right now in the true heavenly sanctuary (${verse.reference}) strengthen your faith?`,
+        quickAnchors: [
+          "Gives me boldness to draw near to God's throne of grace in daily prayer",
+          "Anchors my assurance in Christ's living intercession as my High Priest",
+          "Deepens my gratitude for the New Covenant written upon my heart"
+        ]
+      }
+    };
+  }
+
+  // 5. Dynamic Clause-Grounded 6-Question Pool for Any Other Specific Bible Verse (rotates questions & answers across spaced-repetition visits)
+  const isBoilerplateContext = (ctx?: string) =>
+    !ctx ||
+    /^(?:Scripture committed to memory|Active recall study scheduled|Full scripture passage scheduled|This scripture was bookmarked|This scripture reference was flagged)/i.test(
+      ctx.trim()
+    );
+
+  const cleanText = verse.text.replace(/\s+/g, " ").trim();
+  const clauses = cleanText
+    .split(/(?<=[;:,—.!?])\s+|\s+(?:for|because|that|therefore|but|yet|and)\s+/i)
+    .map((c) => c.trim())
+    .filter((c) => c.length >= 10);
+  const openingClause = (clauses[0] || cleanText).replace(/[.,;:]+$/, "");
+  const middleClause = (clauses.length > 2 ? clauses[Math.floor(clauses.length / 2)] : clauses[1] || cleanText).replace(/[.,;:]+$/, "");
+  const concludingClause = (clauses.length > 1 ? clauses[clauses.length - 1] : cleanText).replace(/[.,;:]+$/, "");
+  const shortExcerpt = cleanText.length > 125 ? `${cleanText.slice(0, 122).trim()}...` : cleanText;
+
+  const sigWords = cleanText
+    .replace(/[^a-zA-Z\s]/g, "")
     .split(/\s+/)
-    .filter((w) => w.length >= 4 && !COMMON_STOP_WORDS.has(w.toLowerCase()));
-  const keyword1 = verse.keywords?.[0] || words[0] || "truth";
-  const keyword2 = verse.keywords?.[1] || words[1] || words[0] || "faith";
-  const shortExcerpt =
-    verse.text.length > 110 ? `${verse.text.slice(0, 107).trim()}...` : verse.text;
+    .filter((w) => w.length >= 5 && !COMMON_STOP_WORDS.has(w.toLowerCase()));
+  const primaryTerm = verse.keywords?.[0] || sigWords[0] || "covenant truth";
+  const secondaryTerm = verse.keywords?.[1] || sigWords[sigWords.length - 1] || sigWords[1] || "faithful obedience";
+
+  const meaningfulContext = !isBoilerplateContext(verse.theologicalContext)
+    ? verse.theologicalContext!.trim()
+    : `${verse.reference} declares: “${shortExcerpt}” — establishing God's authoritative truth for faith, obedience, and spiritual discernment.`;
 
   return {
     contextQuestions: [
       {
-        question: `What is the central biblical message declared in ${verse.reference}?`,
+        question: `What is the central theological principle established by the declaration in ${verse.reference}?`,
         options: [
           {
-            text:
-              verse.theologicalContext && !verse.theologicalContext.startsWith("Scripture committed to memory")
-                ? verse.theologicalContext
-                : `${verse.reference} proclaims: "${shortExcerpt}" — anchoring the believer in God's revealed Word and covenant faithfulness.`,
+            text: meaningfulContext,
             isCorrect: true,
-            explanation: `${verse.reference} directly instructs and strengthens the believer in sound biblical truth.`
+            explanation: `${verse.reference} directly anchors the believer in the plain testimony of God's inspired Word.`
           },
           {
-            text: `That ${verse.reference} was a temporary cultural opinion with no spiritual authority for believers today.`,
+            text: `That the counsel in ${verse.reference} was restricted to a local ancient setting and does not bind the conscience of New Covenant believers.`,
             isCorrect: false,
-            explanation: "All Scripture is God-breathed and remains eternally authoritative for faith and practice."
+            explanation: "All Scripture is God-breathed and remains authoritative for doctrine, reproof, correction, and instruction in righteousness (2 Timothy 3:16)."
           },
           {
-            text: `That human philosophy and tradition supersede the plain declaration of ${verse.reference}.`,
+            text: `That sincere human tradition and subjective spiritual impressions can modify the plain statement of ${verse.reference}.`,
             isCorrect: false,
-            explanation: "Scripture interprets Scripture and stands above all human traditions."
+            explanation: "In historic Seventh-day Adventist exegesis (Sola Scriptura), God's written Word is the supreme standard that tests all traditions."
           }
         ]
       },
       {
-        question: `In ${verse.reference}, how do the key terms "${keyword1}" and "${keyword2}" shape the verse's meaning?`,
+        question: `How do the clauses within ${verse.reference} build upon one another to form its biblical argument?`,
         options: [
           {
-            text: `They highlight the core focus of ${verse.reference}, calling the believer to live out "${keyword1}" and "${keyword2}" through Christ's power.`,
+            text: `By connecting its opening premise (“${openingClause}”) directly to its decisive outcome (“${concludingClause}”).`,
             isCorrect: true,
-            explanation: `Every word in ${verse.reference} works together to equip the believer for faithful obedience and trust.`
+            explanation: `Each clause in ${verse.reference} works in harmony to reveal cause, covenant obligation, and spiritual result.`
           },
           {
-            text: `They encourage believers to rely on human self-righteousness apart from the Holy Spirit's grace.`,
+            text: `By contrasting the second clause against the first in order to cancel out the opening statement of ${verse.reference}.`,
             isCorrect: false,
-            explanation: "Biblical obedience and faith are always fruits of the Holy Spirit working in the heart."
+            explanation: "Biblical clauses in a single precept reinforce and illuminate one another rather than canceling each other out."
           },
           {
-            text: `They limit ${verse.reference} to outward formality without inward heart transformation.`,
+            text: `By separating inward faith from outward conduct so that the conclusion of ${verse.reference} remains purely symbolic.`,
             isCorrect: false,
-            explanation: "God's Word transforms the heart, motives, and daily life."
+            explanation: "Scripture consistently unites inward heart conviction with practical, lived obedience."
           }
         ]
       },
       {
-        question: `How should a disciple apply the exact teaching of ${verse.reference} in daily Christian living?`,
+        question: `When examining the emphasis on "${primaryTerm}" and "${secondaryTerm}" in ${verse.reference}, what discernment is required of the reader?`,
         options: [
           {
-            text: `By hiding the truth of ${verse.reference} in the heart, obeying its counsel by faith, and sharing its light with others.`,
+            text: `To recognize how "${primaryTerm}" and "${secondaryTerm}" anchor the verse's call to covenant loyalty and Christ-centered transformation.`,
             isCorrect: true,
-            explanation: `Memorizing and applying ${verse.reference} fortifies the mind against deception and anchors our walk with Christ.`
+            explanation: `The specific vocabulary of ${verse.reference} was chosen by the Holy Spirit to guide both our doctrinal understanding and daily walk.`
           },
           {
-            text: `By treating ${verse.reference} as mere intellectual trivia detached from character and obedience.`,
+            text: `To treat "${primaryTerm}" as an allegory that detaches ${verse.reference} from literal obedience to God's revealed will.`,
             isCorrect: false,
-            explanation: "God's Word is given for practical transformation, holiness, and loving service."
+            explanation: "Historic-grammatical exegesis honors the plain, literal meaning of the biblical text unless the context clearly employs a prophetic symbol."
           },
           {
-            text: `By setting aside ${verse.reference} whenever worldly pressure opposes biblical truth.`,
+            text: `To view "${secondaryTerm}" as a work of human merit accomplished independently of the Holy Spirit's enabling grace.`,
             isCorrect: false,
-            explanation: "God calls His people to stand faithfully upon His Word in every circumstance."
+            explanation: "Every call to faithfulness in Scripture is fulfilled only through the indwelling grace and power of Jesus Christ."
+          }
+        ]
+      },
+      {
+        question: `Why is the concluding thought of ${verse.reference} (“${concludingClause}”) essential to the passage's full meaning?`,
+        options: [
+          {
+            text: `Because it brings the verse to its spiritual verdict, showing the practical consequence or promise that flows from "${openingClause}".`,
+            isCorrect: true,
+            explanation: `The closing clause of ${verse.reference} seals the passage's warning or promise so the reader knows why the truth matters eternally.`
+          },
+          {
+            text: `Because it narrows the scope of ${verse.reference} so that it applies only to temple priests rather than to every disciple.`,
+            isCorrect: false,
+            explanation: "God's Word addresses the heart and conscience of every believer who seeks to walk in His light."
+          },
+          {
+            text: `Because it suggests that doctrinal discernment can be postponed until after the close of human probation.`,
+            isCorrect: false,
+            explanation: "Scripture calls us to test, believe, and obey God's Word today while mercy lingers."
+          }
+        ]
+      },
+      {
+        question: `Viewing ${verse.reference} through the lens of the Great Controversy, how does this passage safeguard the believer?`,
+        options: [
+          {
+            text: `By equipping the mind with the specific truth of “${middleClause}” so the believer can distinguish divine revelation from subtle counterfeit teachings.`,
+            isCorrect: true,
+            explanation: `Treasuring the exact words of ${verse.reference} fortifies the conscience when tested by spiritual deception.`
+          },
+          {
+            text: `By promising that believers who memorize ${verse.reference} will never encounter trials or ideological opposition.`,
+            isCorrect: false,
+            explanation: "Scripture does not promise exemption from trial, but rather divine light and victory through Christ amidst the conflict."
+          },
+          {
+            text: `By replacing personal investigation of the Bible with reliance on popular religious consensus.`,
+            isCorrect: false,
+            explanation: "In the Great Controversy, individual accountability before God's Word is our vital safeguard."
+          }
+        ]
+      },
+      {
+        question: `How does ${verse.reference} call for practical life reform in harmony with Seventh-day Adventist discipleship?`,
+        options: [
+          {
+            text: `By calling us to internalize “${openingClause}” and allow the Holy Spirit to reproduce its righteousness in our daily choices and witness.`,
+            isCorrect: true,
+            explanation: `True mastery of ${verse.reference} moves from memory into living character and compassionate witness.`
+          },
+          {
+            text: `By treating ${verse.reference} as an academic proof-text detached from humility, prayer, and Christlike love.`,
+            isCorrect: false,
+            explanation: "Sound doctrine and Christlike character are inseparable in genuine biblical discipleship."
+          },
+          {
+            text: `By implying that outward conformity is sufficient even if the heart remains unyielding to God's Spirit.`,
+            isCorrect: false,
+            explanation: "God looks upon the heart and writes His law and truth upon the inward life (Hebrews 8:10)."
           }
         ]
       }
     ],
     reflectionQ: {
-      prompt: `How does the truth of ${verse.reference} inspire your walk with God and your witness to others today?`,
+      prompt: `How does the truth of ${verse.reference} inspire your daily walk with God and your witness to others today?`,
       quickAnchors: [
         `Anchors my heart daily in the specific promise and counsel of ${verse.reference}`,
         "Inspires me to share this biblical truth with kindness and conviction",
@@ -540,15 +903,18 @@ const COMMON_STOP_WORDS = new Set([
   "so", "no", "not", "my", "your", "his", "her", "our", "their", "unto", "ye", "thee", "thou", "thy"
 ]);
 
-function scrambleQuizQuestions(raw: {
-  contextQuestions: ContextQuestionData[];
-  reflectionQ: ReflectionAnchorData;
-}): {
-  contextQuestions: ContextQuestionData[];
-  reflectionQ: ReflectionAnchorData;
+const QUIZ_ROTATION_STORAGE_KEY = "stba_verse_quiz_rotation_v2";
+
+interface VerseQuizRotationRecord {
+  visits: number;
+  lastPermIdx: number;
+  lastQuestionIndices: number[];
+}
+
+function getAndAdvanceVerseRotation(verseRef: string, totalQuestions: number): {
+  selectedIndices: number[];
+  targetPositions: number[];
 } {
-  // Choose a random permutation of target correct-option positions (0 = A, 1 = B, 2 = C)
-  // so the correct answer moves unpredictably across A, B, and C and never stays on the same letter
   const positionPermutations = [
     [0, 1, 2],
     [0, 2, 1],
@@ -557,10 +923,71 @@ function scrambleQuizQuestions(raw: {
     [2, 0, 1],
     [2, 1, 0]
   ];
-  const targetPositions =
-    positionPermutations[Math.floor(Math.random() * positionPermutations.length)];
 
-  const scrambledQuestions = raw.contextQuestions.map((q, qIdx) => {
+  const key = (verseRef || "default").toLowerCase().trim();
+  let store: Record<string, VerseQuizRotationRecord> = {};
+  try {
+    if (typeof window !== "undefined") {
+      const raw = localStorage.getItem(QUIZ_ROTATION_STORAGE_KEY);
+      if (raw) store = JSON.parse(raw) || {};
+    }
+  } catch {}
+
+  const prev = store[key] || { visits: 0, lastPermIdx: -1, lastQuestionIndices: [] };
+  const visitNum = prev.visits;
+
+  // 1. Pick a permutation of [A, B, C] (0, 1, 2) that is guaranteed NEVER to match lastPermIdx
+  const candidatePermIndices = positionPermutations
+    .map((_, idx) => idx)
+    .filter((idx) => idx !== prev.lastPermIdx);
+  const chosenPermIdx =
+    candidatePermIndices[(visitNum + Math.floor(Math.random() * candidatePermIndices.length)) % candidatePermIndices.length];
+  const targetPositions = positionPermutations[chosenPermIdx];
+
+  // 2. Select 3 questions from the pool that rotate across visits so repeat reviews (e.g., 2 weeks later)
+  // present different questions & different answers rather than repeating the exact same set
+  let selectedIndices: number[] = [0, 1, 2];
+  if (totalQuestions > 3) {
+    const allIndices = Array.from({ length: totalQuestions }, (_, i) => i);
+    // Prioritize questions that were NOT shown in the immediately preceding review of this verse
+    const unseenLastTime = allIndices.filter((idx) => !prev.lastQuestionIndices.includes(idx));
+    const seenLastTime = allIndices.filter((idx) => prev.lastQuestionIndices.includes(idx));
+
+    // Rotate starting offset by visitNum so even beyond 2 cycles the combination shifts
+    const rotatedUnseen = unseenLastTime.map((_, i) => unseenLastTime[(i + visitNum) % unseenLastTime.length]);
+    const rotatedSeen = seenLastTime.map((_, i) => seenLastTime[(i + visitNum) % Math.max(1, seenLastTime.length)]);
+    selectedIndices = [...rotatedUnseen, ...rotatedSeen].slice(0, 3);
+  }
+
+  try {
+    if (typeof window !== "undefined") {
+      store[key] = {
+        visits: visitNum + 1,
+        lastPermIdx: chosenPermIdx,
+        lastQuestionIndices: selectedIndices
+      };
+      localStorage.setItem(QUIZ_ROTATION_STORAGE_KEY, JSON.stringify(store));
+    }
+  } catch {}
+
+  return { selectedIndices, targetPositions };
+}
+
+function scrambleQuizQuestions(
+  raw: {
+    contextQuestions: ContextQuestionData[];
+    reflectionQ: ReflectionAnchorData;
+  },
+  verseRef: string
+): {
+  contextQuestions: ContextQuestionData[];
+  reflectionQ: ReflectionAnchorData;
+} {
+  const pool = raw.contextQuestions;
+  const { selectedIndices, targetPositions } = getAndAdvanceVerseRotation(verseRef, pool.length);
+  const activeQuestions = selectedIndices.map((idx) => pool[idx]).filter(Boolean);
+
+  const scrambledQuestions = activeQuestions.map((q, qIdx) => {
     const correctOpt = q.options.find((o) => o.isCorrect);
     const wrongOpts = q.options
       .filter((o) => !o.isCorrect)
@@ -605,7 +1032,7 @@ export const MiniQuizComponent: React.FC<MiniQuizComponentProps> = ({
   onOpenFullRecall
 }) => {
   const { showConfetti } = useApp();
-  const quizData = useMemo(() => scrambleQuizQuestions(getVerseQuizData(verse)), [verse]);
+  const quizData = useMemo(() => scrambleQuizQuestions(getVerseQuizData(verse), verse.reference), [verse]);
 
   // Steps: 1 = Passage Context (3 Questions), 2 = Key Phrases (Cloze Recall), 3 = Personal Anchor
   const [internalStep, setInternalStep] = useState<1 | 2 | 3>(propActiveStep || 1);

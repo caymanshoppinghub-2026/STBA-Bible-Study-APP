@@ -815,8 +815,15 @@ ${contextSummary ? `Special Context: ${contextSummary}` : ""}`;
         })
         .join("\n\n");
 
+      const activeDayScriptures = Array.isArray(activeDayObj?.scriptures) && activeDayObj.scriptures.length > 0
+        ? activeDayObj.scriptures.join(", ")
+        : "";
+
       const combinedLessonContent =
+        `[Sabbath School Role Directive]: Provide deep, biblically grounded counsel that aligns with Seventh-day Adventist theology. For every question, anchor your counsel firmly in the week's Sabbath School lesson, connect your responses to the core scriptures that outline the importance of the passage, and apply the lesson's relevance directly to our daily walk.\n\n` +
         `[Focused Day (${activeDayObj?.label || `Day ${targetIdx + 1}`}) — "${activeDayObj?.title || ""}"]:\n${activeDayText}\n\n` +
+        `${activeDayScriptures ? `[Core Lesson Scriptures for This Day]: ${activeDayScriptures}\n\n` : ""}` +
+        `${globalStateStore.readForThisWeek ? `[Read for This Week's Study]: ${globalStateStore.readForThisWeek}\n\n` : ""}` +
         `[Memory Verse]: ${globalStateStore.memoryVerse || ""}\n\n` +
         `[Complete 7-Day Lesson Context for "${globalStateStore.lessonTitle}"]:\n${fullWeekDigest}`;
 

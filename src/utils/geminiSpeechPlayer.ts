@@ -82,15 +82,28 @@ export function isActiveGeminiSpeechPaused(): boolean {
  * long study notes and each day's Sabbath School lesson start speaking quickly
  * and never hit TTS length limits or cut off mid-sentence.
  */
-function splitTextIntoSpeechChunks(text: string, maxChunkLength = 420, firstChunkLength = 100): string[] {
+function splitTextIntoSpeechChunks(text: string, maxChunkLength = 420, firstChunkLength = 220): string[] {
   const cleaned = sanitizeVerbatimSpeechText(text);
   if (!cleaned) return [];
   if (cleaned.length <= firstChunkLength) return [cleaned];
 
   const rawSentences = cleaned.match(/[^.!?]+[.!?]+(?:\s+|$)|[^.!?]+$/g) || [cleaned];
+  // Never merge a short "Verse N." header alone without its verse sentence
+  const mergedSentences: string[] = [];
+  for (let i = 0; i < rawSentences.length; i++) {
+    const s = rawSentences[i].trim();
+    if (!s) continue;
+    if (/^Verse\s+\d+\.$/i.test(s) && i + 1 < rawSentences.length) {
+      mergedSentences.push(`${s} ${rawSentences[i + 1].trim()}`);
+      i++;
+    } else {
+      mergedSentences.push(s);
+    }
+  }
+
   // Also break any unusually long single sentence (> maxChunkLength) at natural clause punctuation
   const sentences: string[] = [];
-  for (const s of rawSentences) {
+  for (const s of mergedSentences) {
     const trimmed = s.trim();
     if (!trimmed) continue;
     if (trimmed.length <= maxChunkLength) {
@@ -349,6 +362,7 @@ export function playGeminiSpeech(
     "Charon";
   const finalVoice = resolvedVoice === "Puck" ? "Charon" : resolvedVoice;
   const playbackRate = options.rate || 1.0;
+  let activeUtteranceRef: SpeechSynthesisUtterance | null = null;
 
   const playWithBrowserFallback = (remainingChunks: string[], startedAlready: boolean) => {
     if (cancelled || typeof window === "undefined" || !("speechSynthesis" in window)) {
@@ -359,6 +373,7 @@ export function playGeminiSpeech(
     let idx = 0;
     const speakNext = () => {
       if (cancelled || idx >= remainingChunks.length) {
+        activeUtteranceRef = null;
         if (!cancelled) {
           if (activeStopFn === stop) activeStopFn = null;
           options.onEnd?.();
@@ -367,13 +382,19 @@ export function playGeminiSpeech(
       }
 
       const utt = new SpeechSynthesisUtterance(remainingChunks[idx]);
+      // Attach to window and closure so browser GC never collects an active utterance mid-sentence
+      activeUtteranceRef = utt;
+      (window as any).__STBA_ACTIVE_UTTERANCE__ = utt;
+
       const voice = getMicrosoftAndrewUSVoice();
       if (voice) {
         utt.voice = voice;
         utt.lang = voice.lang || "en-US";
+      } else {
+        utt.lang = "en-US";
       }
       utt.rate = playbackRate;
-      utt.pitch = 0.95;
+      utt.pitch = 0.98;
 
       utt.onstart = () => {
         if (!startedAlready && idx === 0 && !cancelled) {
@@ -382,10 +403,12 @@ export function playGeminiSpeech(
         }
       };
       utt.onend = () => {
+        if (cancelled) return;
         idx += 1;
         speakNext();
       };
-      utt.onerror = () => {
+      utt.onerror = (ev: any) => {
+        if (cancelled || ev?.error === "canceled" || ev?.error === "interrupted") return;
         idx += 1;
         speakNext();
       };
@@ -393,17 +416,28 @@ export function playGeminiSpeech(
       window.speechSynthesis.speak(utt);
     };
 
-    window.speechSynthesis.cancel();
-    speakNext();
+    try {
+      window.speechSynthesis.cancel();
+    } catch {}
+    // Brief micro-tick after cancel() so Chromium/Edge Online Natural voices never drop or truncate the new utterance
+    setTimeout(() => {
+      if (!cancelled) {
+        speakNext();
+      }
+    }, 25);
   };
 
-  // When user chooses "browser" (Edge Speech API) OR verbatimReadAloud is requested,
-  // if the browser already has native Microsoft Andrew (getMicrosoftAndrewUSVoice) and Andrew is requested,
-  // play IMMEDIATELY with 0ms latency so there is zero network wait.
-  const useVerbatimEdgeNeural = Boolean(options.verbatimReadAloud) || savedEngine === "browser";
+  // When user chooses "browser" (Edge Speech API) OR Andrew is requested,
+  // if the browser has native Microsoft Andrew (getMicrosoftAndrewUSVoice),
+  // play IMMEDIATELY with 0ms latency using Andrew US Natural voice.
+  const useVerbatimEdgeNeural =
+    Boolean(options.verbatimReadAloud) ||
+    savedEngine === "browser" ||
+    finalVoice === "Andrew";
+
   if (
     (finalVoice === "Andrew" || finalVoice === "Charon") &&
-    (getMicrosoftAndrewUSVoice() !== null || Date.now() < serverEdgeUnavailableUntil)
+    getMicrosoftAndrewUSVoice() !== null
   ) {
     playWithBrowserFallback(chunks, false);
     return { stop, pause, resume, isPaused };

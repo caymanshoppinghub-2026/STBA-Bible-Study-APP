@@ -450,10 +450,13 @@ export const RecallPopupModal: React.FC = () => {
                         </div>
 
                         {currentQuizStep !== 2 && (
-                          <p className="font-serif italic text-xs sm:text-[14.5px] text-[#E6ECF8] leading-snug drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
-                            <span className="text-[#E5B34B] font-bold not-italic text-base mr-1">“</span>
+                          <p
+                            className="font-serif italic text-[18pt] text-[#E6ECF8] leading-snug drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]"
+                            style={{ fontSize: "18pt", lineHeight: 1.35 }}
+                          >
+                            <span className="text-[#E5B34B] font-bold not-italic text-[18pt] mr-1">“</span>
                             {activeVerse.text}
-                            <span className="text-[#E5B34B] font-bold not-italic text-base ml-1">”</span>
+                            <span className="text-[#E5B34B] font-bold not-italic text-[18pt] ml-1">”</span>
                           </p>
                         )}
                       </div>

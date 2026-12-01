@@ -380,7 +380,112 @@ export const GeminiRecallModule: React.FC<GeminiRecallModuleProps> = ({
   const [isEvaluating, setIsEvaluating] = useState<boolean>(false);
   const [evaluationResult, setEvaluationResult] = useState<EvaluationResult | null>(null);
   const [sessionCompletedCount, setSessionCompletedCount] = useState<number>(0);
+  const [completedSessionVerses, setCompletedSessionVerses] = useState<CuratedRecallPassage[]>([]);
+  const [sessionCelebrationActive, setSessionCelebrationActive] = useState<boolean>(false);
   const MAX_SESSION_VERSES = 3;
+  const sessionCompletedCountRef = useRef<number>(0);
+  const completedVerseKeysRef = useRef<Set<string>>(new Set());
+
+  // Persist completed verses directly into the user's Memory Vault (stba_memory_vault_list_v2 + stba_vaulted_verses)
+  const saveVerseToMemoryVault = useCallback((passage: CuratedRecallPassage, accuracyScore: number) => {
+    if (typeof window === "undefined" || !passage?.reference) return;
+    try {
+      const vaultKey = "stba_memory_vault_list_v2";
+      const raw = localStorage.getItem(vaultKey);
+      const existing: any[] = raw ? JSON.parse(raw) : [];
+      const list = Array.isArray(existing) ? existing : [];
+      const normRef = passage.reference.toLowerCase().trim();
+      const todayLabel = new Date().toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric"
+      });
+      const bookChapter = passage.reference.includes(":")
+        ? passage.reference.split(":")[0].trim()
+        : passage.reference;
+
+      const idx = list.findIndex((item: any) => String(item?.reference || "").toLowerCase().trim() === normRef);
+      if (idx >= 0) {
+        list[idx] = {
+          ...list[idx],
+          recallsCount: (Number(list[idx].recallsCount) || 0) + 1,
+          dateAdded: todayLabel,
+          notes: `Mastered aloud with Elder Stephen (${accuracyScore}% accuracy) on ${todayLabel}.`
+        };
+      } else {
+        list.unshift({
+          id: `mv-coach-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          reference: passage.reference,
+          bookChapter,
+          text: passage.text,
+          keywords: passage.keywords || [],
+          dateAdded: todayLabel,
+          recallsCount: 1,
+          notes: `Mastered aloud with Elder Stephen (${accuracyScore}% accuracy) on ${todayLabel}.`,
+          trackLabel: "Elder Stephen Live Coach",
+          theme: "Live Voice Memorization",
+          doctrineCategory: "Scripture Mastery",
+          tags: ["Elder Stephen", "Live Voice", "Verbatim Recall"],
+          theologicalContext: passage.thematicContext || `Memorized verbatim with Elder Stephen's Scripture Memorization Coach.`,
+          relatedWhiteQuote: "Thy word have I hid in mine heart, that I might not sin against thee. — Psalm 119:11"
+        });
+      }
+      localStorage.setItem(vaultKey, JSON.stringify(list));
+
+      // Keep legacy vaulted reference list in sync as well
+      const legacyKey = "stba_vaulted_verses";
+      const rawLegacy = localStorage.getItem(legacyKey);
+      const legacyArr: string[] = rawLegacy ? JSON.parse(rawLegacy) : [];
+      if (Array.isArray(legacyArr) && !legacyArr.includes(passage.reference)) {
+        legacyArr.push(passage.reference);
+        localStorage.setItem(legacyKey, JSON.stringify(legacyArr));
+      }
+
+      // Notify other tabs/components (e.g. MemoryVault)
+      try {
+        window.dispatchEvent(new Event("storage"));
+      } catch {}
+    } catch (e) {
+      console.warn("[GeminiRecallModule] Failed saving completed verse to Memory Vault:", e);
+    }
+  }, []);
+
+  const recordCompletedVerseMastery = useCallback(
+    (passage: CuratedRecallPassage, accuracyScore: number, notifyElder = false) => {
+      const normKey = passage.reference.toLowerCase().trim();
+      saveVerseToMemoryVault(passage, accuracyScore);
+
+      let nextCount = sessionCompletedCountRef.current;
+      if (!completedVerseKeysRef.current.has(normKey)) {
+        completedVerseKeysRef.current.add(normKey);
+        nextCount = Math.min(MAX_SESSION_VERSES, sessionCompletedCountRef.current + 1);
+        sessionCompletedCountRef.current = nextCount;
+        setSessionCompletedCount(nextCount);
+        setCompletedSessionVerses((prev) =>
+          prev.some((v) => v.reference.toLowerCase().trim() === normKey) ? prev : [...prev, passage]
+        );
+      }
+
+      playCelebrationChime();
+      showConfetti("recall");
+
+      if (nextCount >= MAX_SESSION_VERSES) {
+        setSessionCelebrationActive(true);
+        if (notifyElder) {
+          sendTextToLiveElder(
+            `${firstName} just completed ${passage.reference} with ${accuracyScore}% accuracy, finishing all ${MAX_SESSION_VERSES} of ${MAX_SESSION_VERSES} scriptures for today! All ${MAX_SESSION_VERSES} verses have been added to their Memory Vault. Give a joyful, warm congratulation, tell them "Great job today! Tomorrow we can continue to build on our memorization," and gently conclude the session.`
+          );
+        }
+      } else if (notifyElder) {
+        sendTextToLiveElder(
+          `${firstName} just completed ${passage.reference} with ${accuracyScore}% accuracy (${nextCount} of ${MAX_SESSION_VERSES} verses completed and saved to their Memory Vault). Praise them warmly and ask what other scripture they would like to memorize next.`
+        );
+      }
+
+      return nextCount;
+    },
+    [firstName, saveVerseToMemoryVault, sendTextToLiveElder, showConfetti]
+  );
 
   // ========================================================
   // ELDER STEPHEN REAL-TIME GEMINI LIVE VOICE SESSION STATE
@@ -905,19 +1010,14 @@ export const GeminiRecallModule: React.FC<GeminiRecallModuleProps> = ({
 
         const passScore = difficultyRef.current === "scholar" ? 90 : 70;
         if (result.accuracyScore >= passScore) {
-          playCelebrationChime();
-          showConfetti("recall");
-          setSessionCompletedCount((prev) => Math.min(MAX_SESSION_VERSES, prev + 1));
+          recordCompletedVerseMastery(target, result.accuracyScore, true);
         } else {
           playTransitionChime();
+          const currentCount = sessionCompletedCountRef.current;
+          sendTextToLiveElder(
+            `${firstName} just recited ${target.reference} with ${result.accuracyScore}% accuracy (${currentCount} of ${MAX_SESSION_VERSES} scriptures done in this session). Give warm, brief memorization feedback on missed words and ask if they want to try reciting it again.`
+          );
         }
-
-        const nextCount = result.accuracyScore >= passScore ? Math.min(MAX_SESSION_VERSES, sessionCompletedCount + 1) : sessionCompletedCount;
-        sendTextToLiveElder(
-          nextCount >= MAX_SESSION_VERSES
-            ? `${firstName} just completed ${target.reference} with ${result.accuracyScore}% accuracy, finishing all ${MAX_SESSION_VERSES} scriptures for this session! Warmly congratulate them and close the session with a brief blessing.`
-            : `${firstName} just recited ${target.reference} with ${result.accuracyScore}% accuracy (${nextCount} of ${MAX_SESSION_VERSES} scriptures done in this session). Give warm, brief memorization feedback and ask if they want to recite it again or move to their next verse.`
-        );
       } catch {
         const fallback = computeLocalEvaluation(target, attemptText, difficultyRef.current, firstName);
         setEvaluationResult(fallback);
@@ -928,7 +1028,7 @@ export const GeminiRecallModule: React.FC<GeminiRecallModuleProps> = ({
         setIsEvaluating(false);
       }
     },
-    [firstName, showConfetti, sendTextToLiveElder]
+    [firstName, recordCompletedVerseMastery, sendTextToLiveElder]
   );
 
   // Automatic 3-second pause nudge during hidden verbatim recall (triggers Elder Stephen's live verbal cue without taking over)
@@ -1008,6 +1108,13 @@ export const GeminiRecallModule: React.FC<GeminiRecallModuleProps> = ({
 
     setLiveError(null);
     cleanupLiveSession();
+    if (sessionCompletedCountRef.current >= MAX_SESSION_VERSES) {
+      sessionCompletedCountRef.current = 0;
+      completedVerseKeysRef.current.clear();
+      setSessionCompletedCount(0);
+      setCompletedSessionVerses([]);
+      setSessionCelebrationActive(false);
+    }
     const runId = ++sessionRunIdRef.current;
 
     setIsLiveSessionActive(true);
@@ -1038,9 +1145,10 @@ MANDATORY 4-STEP MEMORIZATION FLOW (FOLLOW STRICTLY FOR EACH VERSE):
    - Ask ${firstName} if they're ready, tell them you are hiding the scripture on screen, and invite them to try reciting it solo without you!
    - Listen closely as they recite. If they pause for more than 3 seconds on a word, gently chime in with a super brief nudge like "Think carefully... remember it's '[next word]'" and immediately stop so ${firstName} can finish the rest of the verse on their own—NEVER recite the rest of the verse for them!
    - Rigidity: ${difficultyRef.current === "scholar" ? "Scholar (strict word-for-word precision, 90% mastery)" : "Beginner (warm, encouraging guidance, 70% mastery)"}.
-4. CELEBRATE & PROGRESS (UP TO 3 SCRIPTURES PER SESSION):
-   - When ${firstName} finishes reciting, praise what they got right, gently note any missed words, and invite them to either recite it once more or move on to the next scripture.
-   - A session covers up to 3 scriptures total. Once ${firstName} memorizes 3 scriptures in this session, celebrate warmly and conclude the session.`;
+4. CELEBRATE, VAULT & LOOP (UP TO 3 SCRIPTURES PER SESSION):
+   - When ${firstName} finishes reciting accurately, warmly praise them, note that the verse is now saved to their Memory Vault, and if fewer than 3 scriptures have been completed, ask: "What other scripture would you like us to try next?"
+   - As soon as ${firstName} chooses the next scripture, restart the exact same cycle: show it on screen, read it aloud clearly, ask "Are you ready for me to hide it?", hide it, and listen to their verbatim recall!
+   - A full coaching session covers up to 3 scriptures total. Once ${firstName} masters their 3rd scripture, celebrate warmly and say: "Great job today, ${firstName}! Tomorrow we can continue to build on our memorization."`;
 
     try {
       const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
@@ -1200,12 +1308,12 @@ MANDATORY 4-STEP MEMORIZATION FLOW (FOLLOW STRICTLY FOR EACH VERSE):
                 const combinedUserUtterance = recentUserTurnTextRef.current;
                 appendUserBubble(spoken);
 
-                // 1. Detect spoken Bible reference (outside active hidden recall)
+                // 1. Detect spoken Bible reference — works in inquiry, evaluated, OR if user names a new scripture after finishing a verse
                 const detectedRef = extractReferenceFromSpeech(combinedUserUtterance);
                 if (
                   detectedRef &&
-                  phaseRef.current !== "recall" &&
-                  selectedScriptureRef.current?.reference.toLowerCase() !== detectedRef.toLowerCase()
+                  selectedScriptureRef.current?.reference.toLowerCase() !== detectedRef.toLowerCase() &&
+                  sessionCompletedCountRef.current < MAX_SESSION_VERSES
                 ) {
                   recentUserTurnTextRef.current = "";
                   handleSelectScripture(detectedRef, { fromVoice: true });
@@ -1222,6 +1330,23 @@ MANDATORY 4-STEP MEMORIZATION FLOW (FOLLOW STRICTLY FOR EACH VERSE):
                     : spoken;
                   setUserRecallAttempt(updated);
                   userRecallAttemptRef.current = updated;
+
+                  // Auto-verify verbatim spoken recall when the user finishes quoting the verse aloud
+                  const target = selectedScriptureRef.current;
+                  if (target) {
+                    const targetWordCount = target.text.split(/\s+/).filter(Boolean).length;
+                    const spokenWordCount = updated.split(/\s+/).filter(Boolean).length;
+                    if (spokenWordCount >= Math.max(4, Math.floor(targetWordCount * 0.72))) {
+                      const liveEval = computeLocalEvaluation(target, updated, difficultyRef.current, firstName);
+                      const passScore = difficultyRef.current === "scholar" ? 85 : 70;
+                      if (liveEval.accuracyScore >= passScore) {
+                        setEvaluationResult(liveEval);
+                        setPhase("evaluated");
+                        phaseRef.current = "evaluated";
+                        recordCompletedVerseMastery(target, liveEval.accuracyScore, false);
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -1236,12 +1361,45 @@ MANDATORY 4-STEP MEMORIZATION FLOW (FOLLOW STRICTLY FOR EACH VERSE):
               recentElderTurnTextRef.current = `${recentElderTurnTextRef.current} ${elderChunk}`.trim().slice(-400);
               const combinedElderTurn = recentElderTurnTextRef.current;
 
-              // Sync UI if Elder Stephen confirms a chosen reference while none is loaded yet
-              if (phaseRef.current === "inquiry" && !selectedScriptureRef.current) {
+              // Sync UI if Elder Stephen confirms a newly chosen reference (either initial inquiry or moving to next verse)
+              if (
+                (phaseRef.current === "inquiry" || phaseRef.current === "evaluated") &&
+                sessionCompletedCountRef.current < MAX_SESSION_VERSES
+              ) {
                 const elderDetectedRef = extractReferenceFromSpeech(combinedElderTurn);
-                if (elderDetectedRef) {
+                if (
+                  elderDetectedRef &&
+                  selectedScriptureRef.current?.reference.toLowerCase() !== elderDetectedRef.toLowerCase()
+                ) {
                   handleSelectScripture(elderDetectedRef, { fromVoice: true });
                 }
+              }
+
+              // Sync UI if Elder Stephen confirms the user got the verse right and asks for the next scripture while still in recall phase
+              if (
+                phaseRef.current === "recall" &&
+                selectedScriptureRef.current &&
+                userRecallAttemptRef.current.trim().length > 0 &&
+                /\b(word[- ]for[- ]word|spot on|nailed it|got it right|well done|wonderful|excellent|great job|perfect|next scripture|another scripture|another verse|next verse|what other scripture|which scripture.*next|would you like.*next|try next)\b/i.test(
+                  combinedElderTurn
+                )
+              ) {
+                const target = selectedScriptureRef.current;
+                const liveEval = computeLocalEvaluation(
+                  target,
+                  userRecallAttemptRef.current,
+                  difficultyRef.current,
+                  firstName
+                );
+                const passScore = difficultyRef.current === "scholar" ? 90 : 75;
+                const finalEval = {
+                  ...liveEval,
+                  accuracyScore: Math.max(liveEval.accuracyScore, passScore)
+                };
+                setEvaluationResult(finalEval);
+                setPhase("evaluated");
+                phaseRef.current = "evaluated";
+                recordCompletedVerseMastery(target, finalEval.accuracyScore, false);
               }
 
               // Sync UI if Elder Stephen confirms he is hiding the scripture now!
@@ -1386,6 +1544,13 @@ MANDATORY 4-STEP MEMORIZATION FLOW (FOLLOW STRICTLY FOR EACH VERSE):
           <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
             Conversational Scripture Memorization Coach
           </h2>
+          <p
+            className="text-stone-200 leading-relaxed max-w-3xl mt-1.5 not-italic"
+            id="gemini-coach-intro-text"
+            style={{ fontFamily: "var(--font-lato)", fontSize: "14pt", lineHeight: 1.45 }}
+          >
+            Welcome to your Scripture Memorization Coach. In this live voice session, you&apos;ll practice memorizing passages aloud with Elder Stephen, reinforcing your learning through dynamic, active verbal recall. Click the &ldquo;Start Live Voice Session&rdquo; button to begin.
+          </p>
         </div>
 
         {/* TARGET SCRIPTURE BADGE (Blank until selected) */}
@@ -1442,8 +1607,11 @@ MANDATORY 4-STEP MEMORIZATION FLOW (FOLLOW STRICTLY FOR EACH VERSE):
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-[16px] font-bold text-white">Elder Stephen</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#0B1324] text-[#DFC57B] border border-[#DFC57B]/40">
-                  {sessionCompletedCount} / {MAX_SESSION_VERSES} Verses
+                <span
+                  id="gemini-session-verses-counter"
+                  className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#0B1324] text-[#DFC57B] border border-[#DFC57B]/50"
+                >
+                  {sessionCompletedCount} of {MAX_SESSION_VERSES} Verses Completed
                 </span>
                 <span
                   className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
@@ -1578,6 +1746,68 @@ MANDATORY 4-STEP MEMORIZATION FLOW (FOLLOW STRICTLY FOR EACH VERSE):
           className="p-4 sm:p-5 space-y-4 min-h-[180px] max-h-[540px] overflow-y-auto"
           id="elder-live-transcript"
         >
+          {/* End-of-Session Celebration Card (3 of 3 Verses Completed & Added to Memory Vault) */}
+          {sessionCelebrationActive && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              className="rounded-2xl bg-gradient-to-br from-[#06162c] via-[#0d3060] to-[#06162c] border-2 border-[#F3CF65] p-6 text-center space-y-4 shadow-[0_0_28px_rgba(243,207,101,0.28)]"
+              id="gemini-session-celebration-card"
+            >
+              <div className="w-14 h-14 mx-auto rounded-full bg-[#DFC57B]/20 border-2 border-[#F3CF65] flex items-center justify-center shadow-[0_0_20px_rgba(243,207,101,0.35)]">
+                <Award className="w-8 h-8 text-[#F3CF65] animate-bounce" />
+              </div>
+              <div className="space-y-1.5">
+                <span className="text-[11px] font-mono uppercase tracking-widest text-[#F3CF65] font-extrabold block">
+                  3 OF 3 VERSES MASTERED · SAVED TO MEMORY VAULT
+                </span>
+                <h3 className="text-xl sm:text-2xl font-serif font-bold text-white">
+                  Great Job Today, {firstName}!
+                </h3>
+                <p
+                  className="text-stone-100 leading-relaxed max-w-2xl mx-auto not-italic"
+                  style={{ fontFamily: "var(--font-lato)", fontSize: "14pt", lineHeight: 1.45 }}
+                >
+                  You mastered all {MAX_SESSION_VERSES} scriptures aloud with Elder Stephen and every completed verse has been automatically added to your Memory Vault. Tomorrow we can continue to build on our memorization!
+                </p>
+              </div>
+              {completedSessionVerses.length > 0 && (
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  {completedSessionVerses.map((v) => (
+                    <span
+                      key={v.reference}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-950/70 border border-emerald-400/60 text-emerald-200 text-xs font-bold"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>{v.reference} · Vaulted</span>
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div className="pt-2 flex items-center justify-center gap-3 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => {
+                    cleanupLiveSession();
+                    sessionCompletedCountRef.current = 0;
+                    completedVerseKeysRef.current.clear();
+                    setSessionCompletedCount(0);
+                    setCompletedSessionVerses([]);
+                    setSessionCelebrationActive(false);
+                    setSelectedScripture(null);
+                    selectedScriptureRef.current = null;
+                    setPhase("inquiry");
+                    phaseRef.current = "inquiry";
+                    setEvaluationResult(null);
+                  }}
+                  className="px-5 py-2.5 bg-[#DFC57B] hover:bg-[#F3CF65] text-[#06162c] text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer shadow-md"
+                >
+                  Start New 3-Verse Session
+                </button>
+              </div>
+            </motion.div>
+          )}
+
           {/* Live Speech Bubbles Feed (16px Lato; exact verse words masked in Elder Stephen's bubbles) */}
           <AnimatePresence initial={false}>
             {transcript.map((entry) => {

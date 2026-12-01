@@ -366,7 +366,10 @@ export const ActiveRecallStudio: React.FC = () => {
             <h1 className="font-serif text-3xl font-bold tracking-tight text-navy">
                Active Learning Studio
             </h1>
-            <p className="text-xs text-[#6B6B6B] leading-relaxed max-w-lg">
+            <p
+              className="text-[#4B4B4B] leading-relaxed max-w-xl not-italic"
+              style={{ fontFamily: "var(--font-lato)", fontSize: "14pt", lineHeight: 1.45 }}
+            >
                Eliminating the fluency illusion. Strengthen your neuro-pathway retention using cognitive-psychology research metrics.
             </p>
           </div>

@@ -260,6 +260,8 @@ export function STBAStudyMode() {
     setStephenAutoStartLive(true);
   };
 
+  const [selectedBiblicalName, setSelectedBiblicalName] = useState<string>("");
+
   const handleWordStudyTrigger = (word: string) => {
     const clean = word.trim();
     if (!clean) return;
@@ -271,6 +273,22 @@ export function STBAStudyMode() {
     setRightPanelCollapsed(false);
     panelSyncBus.publish("WORD_SELECTED", {
       word: clean,
+      reference: customReference || report?.reference || queryRef || "",
+      verseNumber: activeVerseIndex
+    });
+  };
+
+  const handleBiblicalNameTrigger = (name: string) => {
+    const clean = name.trim();
+    if (!clean) return;
+    setSelectedBiblicalName(clean);
+    setActiveRightTab("visual");
+    if (viewMode === "bible") {
+      setViewMode("split");
+    }
+    setRightPanelCollapsed(false);
+    panelSyncBus.publish("BIBLICAL_NAME_SELECTED", {
+      name: clean,
       reference: customReference || report?.reference || queryRef || "",
       verseNumber: activeVerseIndex
     });
@@ -1231,6 +1249,7 @@ export function STBAStudyMode() {
               onAddNoteFromText={handleAddNoteFromText}
               onSendToElderStephen={handleSendToStephen}
               onWordStudyTrigger={handleWordStudyTrigger}
+              onBiblicalNameTrigger={handleBiblicalNameTrigger}
               theme={theme}
               bibleFontSize={bibleFontSize}
               setBibleFontSize={setBibleFontSize}
@@ -1458,6 +1477,7 @@ export function STBAStudyMode() {
                       theme={theme}
                       bibleFontSize={bibleFontSize}
                       setBibleFontSize={setBibleFontSize}
+                      selectedBiblicalName={selectedBiblicalName}
                     />
                   )}
 
