@@ -7216,8 +7216,8 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Volume2 className="w-5 h-5 text-amber-500 animate-pulse shrink-0" />
-              <h4 className="font-serif font-bold tracking-wide uppercase text-gray-900 dark:text-white" style={{ fontSize: "16pt" }}>
+              <Volume2 className="w-5 h-5 text-[#C9973A] animate-pulse shrink-0" />
+              <h4 className={`font-serif font-bold tracking-wide uppercase ${theme === "dark" ? "text-white" : "text-black"}`} style={{ fontSize: "16.5px" }}>
                 Biblical Name Pronunciation Guide
               </h4>
             </div>
@@ -7226,18 +7226,18 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
             </span>
           </div>
           
-          <p className="text-gray-600 dark:text-gray-300 leading-snug" style={{ fontSize: "14pt" }}>
+          <p className={`leading-snug ${theme === "dark" ? "text-gray-300" : "text-gray-700"}`} style={{ fontSize: "14px" }}>
             Double-click any name in the Bible text or search below to hear its pronunciation and view its Hebrew/Greek root and biblical definition.
           </p>
 
           <div className="relative w-full">
-            <Search className="absolute left-3 top-3.5 w-4 h-4 text-gray-400" />
+            <Search className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
             <input 
               type="text"
               placeholder="Search any biblical name or meaning (e.g. Ephraim, Isaiah, Abraham)..."
               value={nameSearch}
               onChange={(e) => setNameSearch(e.target.value)}
-              style={{ fontSize: "16pt" }}
+              style={{ fontSize: "15px" }}
               className={`w-full pl-10 pr-9 py-2 rounded-lg border focus:ring-1 focus:ring-[#C9973A] focus:outline-hidden ${
                 theme === "dark" 
                   ? "bg-[#1C212B] border-gray-700 text-gray-100 placeholder-gray-500" 
@@ -7248,7 +7248,7 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
               <button
                 type="button"
                 onClick={() => setNameSearch("")}
-                className="absolute right-2.5 top-3 p-1 text-gray-400 hover:text-gray-200 cursor-pointer"
+                className="absolute right-2.5 top-2.5 p-1 text-gray-400 hover:text-gray-200 cursor-pointer"
                 title="Clear search"
               >
                 <X className="w-4 h-4" />
@@ -7286,14 +7286,14 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
                       ? "bg-[#1A212D] border-gray-800/80 hover:border-[#C9973A]/60 text-gray-100"
                       : "bg-[#FCFBF9] border-[#EAE6DD] hover:border-[#C9973A] text-gray-900"
                   }`}
-                  style={{ fontSize: "16pt", lineHeight: 1.45 }}
+                  style={{ fontSize: "16.5px", lineHeight: 1.45 }}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex flex-wrap items-baseline gap-2">
-                      <span className="font-serif font-bold text-gray-950 dark:text-white" style={{ fontSize: "16pt" }}>
+                      <span className={`font-serif font-bold ${theme === "dark" ? "text-white" : "text-black"}`} style={{ fontSize: "17.5px" }}>
                         {item.name}
                       </span>
-                      <span className="font-mono text-amber-500 font-extrabold" style={{ fontSize: "14pt" }}>
+                      <span className="font-mono text-[#C9973A] font-extrabold" style={{ fontSize: "14px" }}>
                         [ {item.phonetic} ]
                       </span>
                     </div>
@@ -7313,14 +7313,14 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
                     </button>
                   </div>
 
-                  <div className="mt-2 space-y-1.5 leading-relaxed" style={{ fontSize: "16pt" }}>
+                  <div className="mt-2 space-y-1.5 leading-relaxed" style={{ fontSize: "16.5px" }}>
                     <div>
-                      <span className="font-bold text-amber-500 font-mono uppercase tracking-wider" style={{ fontSize: "13pt" }}>
+                      <span className="font-bold text-[#C9973A] font-mono uppercase tracking-wider" style={{ fontSize: "13px" }}>
                         Meaning:{" "}
                       </span>
                       <span className="italic font-medium">&ldquo;{item.meaning}&rdquo;</span>
                     </div>
-                    <p className="text-gray-600 dark:text-gray-300 mt-1" style={{ fontSize: "16pt", lineHeight: 1.45 }}>
+                    <p className={`mt-1 ${theme === "dark" ? "text-gray-300" : "text-gray-800"}`} style={{ fontSize: "16.5px", lineHeight: 1.45 }}>
                       {item.description}
                     </p>
                   </div>

@@ -1,7 +1,7 @@
 import React, { useRef, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { ParallelVerse, getParallelVerses } from "./bibleData";
-import { Copy, FileText, BookOpen, MessageSquare, BookMarked, Sparkles, Volume2, Pause, Eraser, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Brain, Search, Loader2, ChevronUp, ChevronDown, Play } from "lucide-react";
+import { Copy, FileText, BookOpen, MessageSquare, BookMarked, Sparkles, Volume2, Pause, Eraser, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Brain, Search, Loader2, ChevronUp, ChevronDown, Play, X } from "lucide-react";
 import { useApp } from "../../context/AppContext";
 import { HighlightItem } from "../../types/notebook";
 import { fetchHighlightsFromSupabase, saveHighlightToSupabase, deleteHighlightFromSupabase } from "../../lib/notebookSync";
@@ -290,6 +290,22 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
   const [pronounceVoice, setPronounceVoice] = useState<string>("Puck");
   const nameAudioRef = useRef<AudioBufferSourceNode | null>(null);
   const nameAudioCtxRef = useRef<AudioContext | null>(null);
+  const pronounceCardRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!pronouncingName) return;
+    const handleOutsidePronounceClick = (ev: MouseEvent) => {
+      if (pronounceCardRef.current && !pronounceCardRef.current.contains(ev.target as Node)) {
+        setPronouncingName(null);
+        if (nameAudioRef.current) {
+          try { nameAudioRef.current.stop(); } catch (e) {}
+          nameAudioRef.current = null;
+        }
+      }
+    };
+    document.addEventListener("mousedown", handleOutsidePronounceClick);
+    return () => document.removeEventListener("mousedown", handleOutsidePronounceClick);
+  }, [pronouncingName]);
 
   useEffect(() => {
     return () => {
@@ -840,11 +856,10 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
                 panelSyncBus.publish("BIBLICAL_NAME_SELECTED", { name: matchedName.name });
                 onBiblicalNameTrigger?.(matchedName.name);
               }}
-              className="underline decoration-dotted decoration-amber-500 hover:decoration-solid hover:text-amber-600 dark:hover:text-amber-400 font-semibold cursor-pointer transition-all inline-flex items-center gap-0.5 bg-transparent border-none p-0 text-inherit focus:outline-hidden"
+              className="underline decoration-dotted decoration-[#C9973A] hover:decoration-solid hover:text-[#C9973A] font-semibold cursor-pointer transition-all inline bg-transparent border-none p-0 text-inherit focus:outline-hidden"
               title={`Click to hear pronunciation or double-click to open Biblical Name Pronunciation Guide for ${matchedName.name}`}
             >
               {part}
-              <Volume2 className="w-3 h-3 text-amber-500 shrink-0 inline opacity-75 hover:opacity-100" />
             </button>
           );
         }
@@ -1766,16 +1781,17 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
 
       {/* Pronunciation Guide Floating Overlay Card */}
       {pronouncingName && (
-        <div 
+        <div
+          ref={pronounceCardRef}
           className={`absolute bottom-4 right-4 z-50 max-w-md w-full p-5 rounded-xl border shadow-2xl transition-all duration-300 animate-in fade-in slide-in-from-bottom-3 ${
             theme === "dark" 
               ? "bg-[#1E2530] border-[#2C3545] text-gray-200" 
-              : "bg-[#FDFBF7] border-[#E8E4DA] text-gray-800"
+              : "bg-[#FDFBF7] border-[#E8E4DA] text-gray-900"
           }`}
         >
-          <div className="flex items-center justify-between border-b pb-2 mb-3">
+          <div className={`flex items-center justify-between border-b pb-2 mb-3 ${theme === "dark" ? "border-gray-800" : "border-[#E8E4DA]"}`}>
             <div className="flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-amber-500 animate-pulse" />
+              <Sparkles className="w-4 h-4 text-[#C9973A] animate-pulse" />
               <span className="text-xs font-mono uppercase tracking-wider font-extrabold text-[#C9973A]">
                 Biblical Name Pronunciation &amp; Definition
               </span>
@@ -1788,19 +1804,27 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
                   nameAudioRef.current = null;
                 }
               }}
-              className="text-gray-400 hover:text-gray-200 cursor-pointer p-0.5 rounded hover:bg-gray-700/20"
-              title="Dismiss"
+              className={`cursor-pointer p-1 rounded-md transition-colors ${
+                theme === "dark"
+                  ? "text-gray-400 hover:text-white hover:bg-gray-700/40"
+                  : "text-gray-500 hover:text-black hover:bg-stone-200/70"
+              }`}
+              title="Close"
+              aria-label="Close pronunciation guide"
             >
-              <ChevronDown className="w-4 h-4" />
+              <X className="w-4 h-4" />
             </button>
           </div>
 
-          <div className="space-y-3" style={{ fontSize: "16pt", lineHeight: 1.45 }}>
+          <div className="space-y-3" style={{ fontSize: "16.5px", lineHeight: 1.45 }}>
             <div>
-              <h4 className="font-serif font-bold tracking-tight text-gray-950 dark:text-white" style={{ fontSize: "16pt" }}>
+              <h4
+                className={`font-serif font-bold tracking-tight ${theme === "dark" ? "text-white" : "text-black"}`}
+                style={{ fontSize: "18px" }}
+              >
                 {pronouncingName.name}
               </h4>
-              <p className="font-mono text-amber-500 font-bold mt-0.5" style={{ fontSize: "14pt" }}>
+              <p className="font-mono text-[#C9973A] font-bold mt-0.5" style={{ fontSize: "14px" }}>
                 [ {pronouncingName.phonetic} ]
               </p>
             </div>
@@ -1809,7 +1833,7 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
               <button
                 onClick={() => playNamePronunciation(pronouncingName)}
                 disabled={pronouncingLoading}
-                className="flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 disabled:bg-amber-500/50 text-white font-mono text-xs font-bold transition-all shadow-md active:scale-95 cursor-pointer justify-center"
+                className="flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[#C9973A] hover:bg-[#B2822B] disabled:bg-[#C9973A]/50 text-white font-mono text-xs font-bold transition-all shadow-md active:scale-95 cursor-pointer justify-center"
               >
                 {pronouncingLoading ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1823,14 +1847,14 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
             </div>
 
             <div className={`leading-relaxed border-t pt-3 mt-2 space-y-2 ${
-              theme === "dark" ? "text-gray-200 border-gray-800" : "text-gray-700 border-gray-200"
-            }`} style={{ fontSize: "16pt", lineHeight: 1.45 }}>
+              theme === "dark" ? "text-gray-200 border-gray-800" : "text-gray-800 border-[#E8E4DA]"
+            }`} style={{ fontSize: "16.5px", lineHeight: 1.45 }}>
               <div>
-                <span className="font-bold text-amber-500 font-mono text-xs uppercase tracking-wider block">Hebrew / Greek Meaning</span>
+                <span className="font-bold text-[#C9973A] font-mono text-xs uppercase tracking-wider block">Hebrew / Greek Meaning</span>
                 <span className="italic">“{pronouncingName.meaning}”</span>
               </div>
               <div className="pt-1">
-                <span className="font-bold text-amber-500 font-mono text-xs uppercase tracking-wider block">Biblical Text Definition</span>
+                <span className="font-bold text-[#C9973A] font-mono text-xs uppercase tracking-wider block">Biblical Text Definition</span>
                 <span>{pronouncingName.description}</span>
               </div>
             </div>
