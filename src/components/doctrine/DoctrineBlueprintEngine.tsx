@@ -21,7 +21,9 @@ import {
   ZoomOut,
   RotateCcw,
   Maximize2,
-  Minimize2
+  Minimize2,
+  Lock,
+  MessageSquare
 } from "lucide-react";
 import {
   TRACK_BLUEPRINTS,
@@ -36,6 +38,8 @@ import {
 import { DEFAULT_DOCTRINE_TRACKS } from "../../data/doctrineTracksDb";
 import { getArchitecturalBlueprintForNode } from "../../data/doctrineArchitecturalBlueprints";
 import { ArchitecturalBlueprintView } from "./ArchitecturalBlueprintView";
+import { DoctrineElderStephenDrawer } from "./DoctrineElderStephenDrawer";
+import { useElderStephen } from "../../context/ElderStephenContext";
 import featuredBibleCovenantImg from "../../assets/images/featured_bible_covenant_1788201887091.jpg";
 import threeAngelsCardImg from "../../assets/images/three_angels_messages_card.jpg";
 import heavenlySanctuaryCardImg from "../../assets/images/heavenly_sanctuary_card.jpg";
@@ -167,6 +171,7 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
   onSelectTrack,
   onLaunchBibleStudy
 }) => {
+  const { updateDoctrineContext } = useElderStephen();
   const [stage, setStage] = useState<BlueprintStage>("overview");
   const activeSpec = TRACK_BLUEPRINTS[selectedTrackId] || TRACK_BLUEPRINTS["fundamental-beliefs"];
   const activeTrackDb = DEFAULT_DOCTRINE_TRACKS[selectedTrackId] || DEFAULT_DOCTRINE_TRACKS["fundamental-beliefs"];
@@ -404,6 +409,8 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
   // Click 1: Anchor Scriptures | Click 2: Connected Doctrines | Click 3: Interconnected SDA Concepts | Click 4: Architectural Blueprint
   const [focusedNodeId, setFocusedNodeId] = useState<string>(activeSpec.nodes[0]?.id || "");
   const [focusStep, setFocusStep] = useState<0 | 1 | 2 | 3>(0);
+  const [hasInteractedWithNode, setHasInteractedWithNode] = useState<boolean>(false);
+  const [elderDrawerOpen, setElderDrawerOpen] = useState<boolean>(false);
   const [revealedNodeIds, setRevealedNodeIds] = useState<Set<string>>(() => new Set([activeSpec.nodes[0]?.id || ""]));
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const [previewScripture, setPreviewScripture] = useState<ConstellationScriptureNode | null>(null);
@@ -462,6 +469,8 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
     setFocusedNodeId(hub?.id || "");
     setFocusStep(0);
     setHubRingLevel(0);
+    setHasInteractedWithNode(false);
+    setElderDrawerOpen(false);
     setRevealedNodeIds(new Set(hub ? [hub.id] : []));
     setPreviewScripture(null);
     setPreviewConcept(null);
@@ -606,6 +615,10 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
       if (e.key === "Escape") {
         if (previewScripture) {
           setPreviewScripture(null);
+        } else if (previewConcept) {
+          setPreviewConcept(null);
+        } else if (elderDrawerOpen) {
+          setElderDrawerOpen(false);
         } else {
           setStage("overview");
           setBreadcrumbPath([activeSpec.shortTitle]);
@@ -617,7 +630,7 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [stage, previewScripture, activeSpec.shortTitle]);
+  }, [stage, previewScripture, previewConcept, elderDrawerOpen, activeSpec.shortTitle]);
 
   const handleResetViewport = () => {
     setZoom(1);
@@ -655,6 +668,8 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
   // Smooth zoom-and-recenter transition into target doctrine portal as new central pillar
   const handlePortalTransition = (portal: ConstellationPortalNode) => {
     setPreviewScripture(null);
+    setHasInteractedWithNode(false);
+    setElderDrawerOpen(false);
     setPortalTransitionLabel(portal.label);
     setZoom(1.55);
     setPan({ x: 500 - portal.x, y: 300 - portal.y });
@@ -726,6 +741,9 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
       recordNodeProgress(selectedTrackId, targetNode.id, 0);
     }
 
+    const unlockedFromNotch = !!preferredItem;
+    setHasInteractedWithNode(unlockedFromNotch);
+    setElderDrawerOpen(unlockedFromNotch);
     setFocusedNodeId(targetNode.id);
     setFocusStep(initialStep);
     setHubRingLevel(savedDepth >= 3 ? maxRing : savedDepth >= 2 ? 1 : 0);
@@ -750,6 +768,20 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
   const handleConstellationNodeClick = (node: ConstellationDoctrineNode) => {
     setPreviewScripture(null);
     setPreviewConcept(null);
+
+    const wasInteracted = hasInteractedWithNode;
+    if (!wasInteracted) setHasInteractedWithNode(true);
+    if (!wasInteracted || node.isHub) {
+      setElderDrawerOpen(true);
+    }
+    updateDoctrineContext({
+      trackId: selectedTrackId,
+      trackTitle: activeSpec.shortTitle,
+      sectionIndex: node.sectionIndex,
+      sectionTitle: node.label,
+      keyTexts: node.anchorRefs,
+      description: node.summary
+    });
 
     // Click 1: Selecting any new node (or initial click on core hub) -> Recenter & reveal its specific Anchor Scriptures
     if (focusedNodeId !== node.id || focusStep === 0) {
@@ -847,7 +879,7 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
       ? createPortal(
           <div
             key={`constellation-fullscreen-${selectedTrackId}`}
-            className="fixed inset-0 z-[9999] flex flex-col text-[#F4EFE4] overflow-hidden"
+            className="fixed inset-0 z-[9999] flex flex-row text-[#F4EFE4] overflow-hidden"
             style={{
               width: "100vw",
               height: "100vh",
@@ -864,10 +896,12 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
               }}
             />
 
-            {/* Full-Viewport Constellation SVG Canvas */}
-            <div className="relative flex-1 min-h-0 w-full overflow-hidden">
-              {/* Floating Top-Left: Exit Full-Screen + Breadcrumb + Progressive Counter HUD */}
-              <div className="absolute top-4 left-4 z-20 flex flex-wrap items-center gap-2 max-w-[calc(100%-260px)]">
+            {/* LEFT MAIN WORKSPACE COLUMN (Smoothly shifts left when Elder Stephen slides out from the right) */}
+            <div className="relative flex-1 min-w-0 flex flex-col h-full overflow-hidden transition-all duration-300">
+              {/* Full-Viewport Constellation SVG Canvas */}
+              <div className="relative flex-1 min-h-0 w-full overflow-hidden">
+                {/* Floating Top-Left: Exit Full-Screen + Breadcrumb + Progressive Counter HUD */}
+                <div className="absolute top-4 left-4 z-20 flex flex-wrap items-center gap-2 max-w-[calc(100%-360px)]">
                 <button
                   type="button"
                   onClick={() => {
@@ -967,6 +1001,37 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
                   className="p-1.5 rounded-lg text-[#CFD9EC] hover:text-[#FDF0BE] hover:bg-white/10 transition-colors cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4" />
+                </button>
+                <div className="w-px h-4 bg-[#D4AF37]/25" />
+                <button
+                  type="button"
+                  disabled={!hasInteractedWithNode}
+                  onClick={() => {
+                    if (hasInteractedWithNode) {
+                      setElderDrawerOpen((prev) => !prev);
+                    }
+                  }}
+                  title={
+                    hasInteractedWithNode
+                      ? elderDrawerOpen
+                        ? "Collapse Elder Stephen slide-out"
+                        : "Open Elder Stephen contextual guide"
+                      : "Click a doctrine node first to unlock Elder Stephen"
+                  }
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-semibold transition-all flex items-center gap-1.5 ${
+                    !hasInteractedWithNode
+                      ? "text-[#6D81A6] bg-white/5 cursor-not-allowed opacity-70"
+                      : elderDrawerOpen
+                        ? "bg-[#E5C158] text-[#081326] shadow-[0_0_14px_rgba(229,193,88,0.45)] cursor-pointer"
+                        : "text-[#FDF0BE] bg-[#D4AF37]/15 hover:bg-[#D4AF37]/30 border border-[#D4AF37]/40 cursor-pointer"
+                  }`}
+                >
+                  {hasInteractedWithNode ? (
+                    <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <Lock className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  <span className="hidden sm:inline">Elder Stephen</span>
                 </button>
               </div>
 
@@ -1458,6 +1523,21 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
                 </button>
               </div>
             </div>
+            </div>
+
+            {/* RIGHT SLIDE-OUT DRAWER: ELDER STEPHEN AI CONTEXTUAL GUIDE */}
+            <DoctrineElderStephenDrawer
+              isOpen={elderDrawerOpen}
+              onClose={() => setElderDrawerOpen(false)}
+              trackId={selectedTrackId}
+              trackTitle={activeSpec.shortTitle}
+              focusedNode={focusedNode}
+              connectedNodeLabels={focusedNode.connectedTo
+                .map((id) => activeSpec.nodes.find((n) => n.id === id)?.label || "")
+                .filter(Boolean)}
+              focusStep={focusStep}
+              onPreQuestionAsked={() => markTrackInProgress(selectedTrackId)}
+            />
           </div>,
           document.body
         )
