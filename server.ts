@@ -12704,9 +12704,9 @@ Return ONLY a valid JSON object matching this exact schema:
   "doctrinalPillars": ["string", "string"],
   "scripturalCrossReferences": ["string", "string"],
   "teachingOutline": {
-    "intro": "string",
-    "points": ["string", "string", "string"],
-    "appeal": "string"
+    "intro": "string (1. Hook — compelling discipleship opening tailored specifically to ${refString} and its pericope, not a Sabbath School lesson)",
+    "points": ["string (2. Exegetical Points — 3 to 5 clear, passage-specific exegetical discipleship points drawn directly from the verses of ${refString})"],
+    "appeal": "string (3. Heart Appeal — warm, Christ-centered personal discipleship commitment and last-days spiritual invitation grounded in ${refString})"
   }
 }`;
 

@@ -2651,101 +2651,112 @@ ${formattedNotes}
       <div className="flex-1 overflow-y-auto scroll-smooth p-4 space-y-4" style={{ WebkitOverflowScrolling: "touch" }}>
         {messages.map((m, idx) => (
           <div key={m.id || idx} className={`flex ${m.sender === "user" ? "justify-end" : "justify-start"}`}>
-            <div className={`max-w-[88%] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed relative group ${
+            <div className={`${m.sender === "user" ? "max-w-[88%]" : "w-full"} rounded-xl px-4 py-3 leading-relaxed relative group ${
               m.sender === "user"
-                ? "bg-[#C9973A] text-white rounded-br-none"
+                ? "bg-[#C9973A] text-white rounded-br-none text-sm"
                 : theme === "dark"
                   ? "bg-[#1E2530] text-gray-200 border border-[#2C3545] rounded-bl-none shadow-xs elder-stephen-output font-['SF_Pro_Text',_-apple-system,_BlinkMacSystemFont,_'San_Francisco',_'Helvetica_Neue',_Helvetica,_sans-serif] tracking-[0.65px] antialiased"
                   : "bg-[#F3EFE9] text-gray-800 border border-[#E5DFD5] rounded-bl-none shadow-xs elder-stephen-output font-['SF_Pro_Text',_-apple-system,_BlinkMacSystemFont,_'San_Francisco',_'Helvetica_Neue',_Helvetica,_sans-serif] tracking-[0.65px] antialiased"
             }`}>
               
-              {/* Header Title with Badge, Timestamp and Audio read-aloud buttons */}
-              <div className="flex items-center justify-between gap-3 font-mono text-[9px] uppercase tracking-wider mb-1.5 opacity-80 border-b pb-1 border-current/15">
-                <div className="flex items-center gap-1.5">
-                  <span className="font-bold">{m.sender === "user" ? "You" : "Elder Stephen"}</span>
-                  {m.badge && m.badge !== "Gemini Live Session" && (
-                    <span className={`px-1.5 py-0.2 rounded text-[8px] font-mono ${
-                      m.sender === "user"
-                        ? "bg-white/20 text-white"
-                        : "bg-amber-500/20 text-amber-500 font-semibold"
-                    }`}>
-                      {m.badge}
-                    </span>
-                  )}
+              {/* Header Title: Elder Stephen centered on top line; Verse Exegesis + LISTEN + SAVE NOTE + Trash aligned on one horizontal row below */}
+              <div className="flex flex-col gap-1.5 font-mono uppercase tracking-wider mb-2 opacity-90 border-b pb-1.5 border-current/15">
+                {/* Row 1: Elder Stephen Commentary centered at top on one horizontal line */}
+                <div className="w-full text-center">
+                  <span className="font-bold whitespace-nowrap" style={{ fontSize: "11px", lineHeight: 1.25 }}>
+                    {m.sender === "user" ? "You" : "Elder Stephen Commentary"}
+                  </span>
                 </div>
 
-                <div className="flex items-center gap-1.5">
-                  {m.sender === "elder" && (
-                    <>
-                      <button
-                        onClick={() => handleSpeak(m.text, idx)}
-                        className="p-1 -mr-0.5 rounded hover:bg-stone-500/10 hover:text-amber-500 transition-colors cursor-pointer flex items-center gap-1 text-[8px] font-mono leading-none border-none outline-none touch-manipulation"
-                        title={currentlySpeakingIdx === idx ? "Mute Readback" : "Listen Aloud"}
-                      >
-                        {currentlySpeakingIdx === idx ? (
-                          <>
-                            <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />
-                            <VolumeX className="w-2.5 h-2.5 animate-pulse text-amber-500" />
-                            <span>MUTE</span>
-                          </>
-                        ) : (
-                          <>
-                            <Volume2 className="w-2.5 h-2.5 text-amber-500" />
-                            <span>LISTEN</span>
-                          </>
-                        )}
-                      </button>
-
-                      {/* Save to Notebook as New Note */}
-                      <button
-                        onClick={() => handleSaveSingleMessageAsNote(m)}
-                        disabled={savedNoteIds.has(m.id)}
-                        className={`p-1 rounded hover:bg-stone-500/10 transition-colors cursor-pointer flex items-center gap-1 text-[8px] font-mono leading-none border-none outline-none touch-manipulation ${
-                          savedNoteIds.has(m.id)
-                            ? "text-emerald-500 font-bold"
-                            : "text-stone-400 hover:text-amber-500"
+                {/* Row 2: Verse Exegesis + LISTEN + SAVE NOTE + Trash all aligned horizontally on one line */}
+                <div className="flex flex-row flex-nowrap items-center justify-between gap-1.5 w-full overflow-x-auto no-scrollbar">
+                  <div className="flex items-center shrink-0">
+                    {m.badge && m.badge !== "Gemini Live Session" && (
+                      <span
+                        className={`px-1.5 py-0.5 rounded font-mono whitespace-nowrap inline-block ${
+                          m.sender === "user"
+                            ? "bg-white/20 text-white"
+                            : "bg-amber-500/20 text-amber-500 font-semibold"
                         }`}
-                        title={
-                          savedNoteIds.has(m.id)
-                            ? "Saved in Notebook as note"
-                            : "Save this response as a new note in your Notebook"
-                        }
+                        style={{ fontSize: "10px", lineHeight: 1.2 }}
                       >
-                        {savedNoteIds.has(m.id) ? (
-                          <>
-                            <Check className="w-2.5 h-2.5 text-emerald-500" />
-                            <span>SAVED</span>
-                          </>
-                        ) : (
-                          <>
-                            <BookOpen className="w-2.5 h-2.5 text-amber-500" />
-                            <span>SAVE NOTE</span>
-                          </>
-                        )}
-                      </button>
-                    </>
-                  )}
+                        {m.badge}
+                      </span>
+                    )}
+                  </div>
 
-                  {/* Individual note trashcan for selective mobile or desktop removal */}
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDeleteNoteItem(m.id);
-                    }}
-                    className="p-1 min-w-[28px] min-h-[28px] rounded text-stone-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer flex items-center justify-center touch-manipulation opacity-60 hover:opacity-100"
-                    title="Erase this note"
-                    aria-label="Erase this note"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                  </button>
+                  <div className="flex flex-row flex-nowrap items-center gap-1.5 shrink-0">
+                    {m.sender === "elder" && (
+                      <>
+                        <button
+                          onClick={() => handleSpeak(m.text, idx)}
+                          className="px-1 py-0.5 rounded hover:bg-stone-500/10 hover:text-amber-500 transition-colors cursor-pointer flex items-center gap-1 font-mono leading-none whitespace-nowrap border-none outline-none touch-manipulation"
+                          style={{ fontSize: "10px" }}
+                          title={currentlySpeakingIdx === idx ? "Mute Readback" : "Listen Aloud"}
+                        >
+                          {currentlySpeakingIdx === idx ? (
+                            <>
+                              <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />
+                              <VolumeX className="w-2.5 h-2.5 animate-pulse text-amber-500" />
+                              <span>MUTE</span>
+                            </>
+                          ) : (
+                            <>
+                              <Volume2 className="w-2.5 h-2.5 text-amber-500" />
+                              <span>LISTEN</span>
+                            </>
+                          )}
+                        </button>
+
+                        {/* Save to Notebook as New Note (icon removed, horizontal single line) */}
+                        <button
+                          onClick={() => handleSaveSingleMessageAsNote(m)}
+                          disabled={savedNoteIds.has(m.id)}
+                          className={`px-1 py-0.5 rounded hover:bg-stone-500/10 transition-colors cursor-pointer flex items-center font-mono leading-none whitespace-nowrap border-none outline-none touch-manipulation ${
+                            savedNoteIds.has(m.id)
+                              ? "text-emerald-500 font-bold"
+                              : "text-stone-400 hover:text-amber-500"
+                          }`}
+                          style={{ fontSize: "10px" }}
+                          title={
+                            savedNoteIds.has(m.id)
+                              ? "Saved in Notebook as note"
+                              : "Save this response as a new note in your Notebook"
+                          }
+                        >
+                          {savedNoteIds.has(m.id) ? (
+                            <span className="whitespace-nowrap">SAVED</span>
+                          ) : (
+                            <span className="whitespace-nowrap">SAVE NOTE</span>
+                          )}
+                        </button>
+                      </>
+                    )}
+
+                    {/* Individual note trashcan for selective mobile or desktop removal */}
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDeleteNoteItem(m.id);
+                      }}
+                      className="p-1 min-w-[24px] min-h-[24px] rounded text-stone-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer flex items-center justify-center touch-manipulation opacity-60 hover:opacity-100 shrink-0"
+                      title="Erase this note"
+                      aria-label="Erase this note"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              <p className={`whitespace-pre-line select-text pr-2 leading-relaxed ${
-                m.sender !== "user"
-                  ? "elder-stephen-output font-['SF_Pro_Text',_-apple-system,_BlinkMacSystemFont,_'San_Francisco',_'Helvetica_Neue',_Helvetica,_sans-serif] tracking-[0.65px] antialiased"
-                  : ""
-              }`}>
+              <p
+                className={`whitespace-pre-line select-text leading-relaxed ${
+                  m.sender !== "user"
+                    ? "elder-stephen-output font-['SF_Pro_Text',_-apple-system,_BlinkMacSystemFont,_'San_Francisco',_'Helvetica_Neue',_Helvetica,_sans-serif] tracking-[0.65px] antialiased"
+                    : ""
+                }`}
+                style={m.sender !== "user" ? { fontSize: "18px", lineHeight: 1.55 } : undefined}
+              >
                 <ScriptureLinkedText
                   text={m.sender === "elder" ? ensureElderStephenOutlineCompletion(m.text, m.verseRef || activeRef, report?.topic) : m.text}
                   onNavigateRef={(ref) => onReferenceChange(ref)}
@@ -2928,8 +2939,8 @@ export const STBANotebook: React.FC<ToolProps> = ({
   const { user } = useApp();
 
   const [localNotebookFontSize, setLocalNotebookFontSize] = useState<number>(() => {
-    const saved = localStorage.getItem(`stba_notebookFontSize_${user?.email || "guest"}`);
-    return saved !== null ? Number(saved) : 14;
+    const saved = localStorage.getItem(`stba_notebookFontSize_v2_${user?.email || "guest"}`);
+    return saved !== null ? Number(saved) : 18;
   });
 
   const fontSize = notebookFontSize !== undefined ? notebookFontSize : localNotebookFontSize;
@@ -2938,7 +2949,7 @@ export const STBANotebook: React.FC<ToolProps> = ({
   const handleUpdateFontSize = (newSize: number) => {
     const clamped = Math.min(28, Math.max(11, newSize));
     setFontSize(clamped);
-    localStorage.setItem(`stba_notebookFontSize_${user?.email || "guest"}`, String(clamped));
+    localStorage.setItem(`stba_notebookFontSize_v2_${user?.email || "guest"}`, String(clamped));
   };
 
   // Helper handler to click scripture references, loading them and highlighting the correct verse
@@ -3723,7 +3734,7 @@ export const STBANotebook: React.FC<ToolProps> = ({
                 >
                   {getCategoryAbbreviation(category, categories[category]?.code || "B")}
                 </span>
-                <span className="truncate font-medium font-sans text-xs">{categories[category]?.label || category}</span>
+                <span className="truncate font-medium font-sans" style={{ fontSize: "14.5px" }}>{categories[category]?.label || category}</span>
               </div>
               <ChevronDown className={`w-3.5 h-3.5 text-gray-400 transition-transform ${showCategoryDropdown ? "rotate-180" : ""}`} />
             </button>
@@ -3791,13 +3802,13 @@ export const STBANotebook: React.FC<ToolProps> = ({
                         >
                           {getCategoryAbbreviation(cat, catMeta?.code || "C")}
                         </span>
-                        <span className={`truncate font-sans text-xs ${
+                        <span className={`truncate font-sans ${
                           isSelected 
                             ? "font-bold text-white" 
                             : theme === "dark" 
                               ? "text-stone-300 hover:text-white" 
                               : "text-gray-700 hover:text-gray-900"
-                        }`} style={isSelected ? { color: catMeta?.color || "#999" } : undefined}>
+                        }`} style={{ fontSize: "14.5px", ...(isSelected ? { color: catMeta?.color || "#999" } : {}) }}>
                           {catMeta?.label || cat}
                         </span>
                       </div>
@@ -5527,12 +5538,12 @@ export const WordStudy: React.FC<ToolProps> = ({
                 </div>
               </div>
 
-              {/* Grammar/Morphology */}
-              <div className={`px-3 py-1.5 rounded-md border text-[11px] font-mono font-semibold mb-4 flex items-center gap-2 ${
-                theme === "dark" ? "bg-[#1C2028] border-gray-800 text-gray-300" : "bg-white border-gray-200 text-gray-600"
+              {/* Grammar/Morphology — Title at top, grammatical explanation left-aligned underneath */}
+              <div className={`px-3.5 py-2.5 rounded-md border text-[12px] font-mono font-semibold mb-4 flex flex-col items-start gap-1.5 text-left ${
+                theme === "dark" ? "bg-[#1C2028] border-gray-800 text-gray-300" : "bg-white border-gray-200 text-gray-700"
               }`}>
-                <span className="text-amber-500/80 font-bold font-serif">MORPHOLOGY:</span>
-                <span>{studyData.morphology}</span>
+                <span className="text-[#C9973A] font-bold font-serif uppercase tracking-wider block">MORPHOLOGY:</span>
+                <span className="leading-relaxed text-left w-full">{studyData.morphology}</span>
               </div>
 
               {/* SDA Dictionary Definition */}
@@ -6137,30 +6148,33 @@ export const CrossReferenceEngine: React.FC<ToolProps> = ({
               {copiedWitnessRef === "__ALL__" ? "Copied ✓" : "Copy"}
             </button>
 
-            <span className={`text-[11px] font-sans ${theme === "dark" ? "text-stone-400" : "text-stone-500"}`}>
+            <span
+              className={`font-sans font-semibold ${theme === "dark" ? "text-stone-400" : "text-stone-500"}`}
+              style={{ fontSize: "13.5px" }}
+            >
               Power Lookup
             </span>
           </div>
 
           {/* References | KJV Subheader */}
           <div
-            className={`px-3.5 py-2 border-b flex items-center gap-3 text-xs ${
+            className={`px-3.5 py-2 border-b flex items-center gap-3 ${
               theme === "dark" ? "border-[#2C313C]" : "border-stone-200"
             }`}
           >
-            <span className="font-bold">References</span>
-            <span className={theme === "dark" ? "text-stone-400" : "text-stone-500"}>KJV</span>
+            <span className="font-bold" style={{ fontSize: "16.5px" }}>References</span>
+            <span className={theme === "dark" ? "text-stone-400" : "text-stone-500"} style={{ fontSize: "15px" }}>KJV</span>
           </div>
 
           {/* Top Chain Reference Summary Line: a Ref 1; Ref 2; Ref 3 (each hoverable & clickable) */}
-          <div className="px-3.5 pt-2.5 pb-1 text-[13px] leading-relaxed flex flex-wrap items-center gap-x-1.5 gap-y-1">
+          <div className="px-3.5 pt-2.5 pb-1 leading-relaxed flex flex-wrap items-center gap-x-1.5 gap-y-1" style={{ fontSize: "16px" }}>
             <span className={theme === "dark" ? "text-stone-400 mr-0.5" : "text-stone-500 mr-0.5"}>a</span>
             {[...currentWitnessesList.map((w: { ref: string }) => w.ref), ...manualWitnesses].map((refItem, rIdx, arr) => (
               <React.Fragment key={`summary-ref-${refItem}-${rIdx}`}>
                 <LogosScriptureHoverTrigger
                   reference={refItem}
                   onNavigateRef={onReferenceChange}
-                  className="text-[#58A6FF] hover:text-[#79B8FF] hover:underline font-normal cursor-pointer not-italic"
+                  className="text-[#C9973A] hover:text-amber-400 hover:underline font-semibold cursor-pointer not-italic"
                 />
                 {rIdx < arr.length - 1 && (
                   <span className={theme === "dark" ? "text-stone-400" : "text-stone-500"}>;</span>
@@ -6190,19 +6204,20 @@ export const CrossReferenceEngine: React.FC<ToolProps> = ({
                     }`}
                   >
                     <p
-                      className={`text-[13.5px] leading-relaxed font-sans not-italic font-normal ${
+                      className={`leading-relaxed font-sans not-italic font-normal ${
                         theme === "dark" ? "text-[#E6E8EC]" : "text-stone-900"
                       }`}
+                      style={{ fontSize: "16px", lineHeight: 1.55 }}
                     >
                       {pericopeTitle && (
-                        <strong className="font-bold mr-1.5 not-italic">
+                        <strong className="font-bold mr-1.5 not-italic" style={{ fontSize: "17.5px" }}>
                           {pericopeTitle}
                         </strong>
                       )}
                       {verses.length > 0 ? (
                         verses.map((v, vIdx) => (
                           <span key={v.verseNumber} className="not-italic">
-                            <sup className="text-[10.5px] font-bold opacity-85 mr-1 select-none">
+                            <sup className="text-[11px] font-bold opacity-85 mr-1 select-none">
                               {v.verseNumber}
                             </sup>
                             <span>{v.text}</span>
@@ -6215,7 +6230,7 @@ export const CrossReferenceEngine: React.FC<ToolProps> = ({
                     </p>
 
                     <div className="mt-1 flex items-center justify-between">
-                      <span className="text-[13px] text-[#58A6FF] hover:underline font-normal not-italic">
+                      <span className="text-[#C9973A] hover:text-amber-400 hover:underline font-semibold not-italic" style={{ fontSize: "16px" }}>
                         {canonicalRef}
                       </span>
                     </div>
@@ -6244,19 +6259,20 @@ export const CrossReferenceEngine: React.FC<ToolProps> = ({
                     }`}
                   >
                     <p
-                      className={`text-[13.5px] leading-relaxed font-sans not-italic font-normal ${
+                      className={`leading-relaxed font-sans not-italic font-normal ${
                         theme === "dark" ? "text-[#E6E8EC]" : "text-stone-900"
                       }`}
+                      style={{ fontSize: "16px", lineHeight: 1.55 }}
                     >
                       {pericopeTitle && (
-                        <strong className="font-bold mr-1.5 not-italic">
+                        <strong className="font-bold mr-1.5 not-italic" style={{ fontSize: "17.5px" }}>
                           {pericopeTitle}
                         </strong>
                       )}
                       {verses.length > 0 ? (
                         verses.map((v, vIdx) => (
                           <span key={v.verseNumber} className="not-italic">
-                            <sup className="text-[10.5px] font-bold opacity-85 mr-1 select-none">
+                            <sup className="text-[11px] font-bold opacity-85 mr-1 select-none">
                               {v.verseNumber}
                             </sup>
                             <span>{v.text}</span>
@@ -6269,7 +6285,7 @@ export const CrossReferenceEngine: React.FC<ToolProps> = ({
                     </p>
 
                     <div className="mt-1 flex items-center justify-between">
-                      <span className="text-[13px] text-[#58A6FF] hover:underline font-normal not-italic">
+                      <span className="text-[#C9973A] hover:text-amber-400 hover:underline font-semibold not-italic" style={{ fontSize: "16px" }}>
                         {canonicalRef}
                       </span>
                       <button
@@ -6493,7 +6509,7 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
   const [activeVerseLocalCharIndex, setActiveVerseLocalCharIndex] = useState<number | null>(null);
 
   // Setup layout font scale
-  const [localLayoutScale, setLocalLayoutScale] = useState(14);
+  const [localLayoutScale, setLocalLayoutScale] = useState(18);
   const layoutScale = bibleFontSize !== undefined ? bibleFontSize : localLayoutScale;
   const setLayoutScale = setBibleFontSize !== undefined ? setBibleFontSize : setLocalLayoutScale;
 
@@ -8927,11 +8943,11 @@ export const SyllabusModeView: React.FC<ToolProps> = ({
           id="daily-syllabus-summary-narrative"
           style={{
             fontFamily: "'Lato', sans-serif",
-            fontSize: "16px",
+            fontSize: "18px",
             fontStyle: "normal",
             lineHeight: 1.65
           }}
-          className={`space-y-3.5 text-[16px] not-italic select-text ${
+          className={`space-y-3.5 text-[18px] not-italic select-text ${
             isLight ? "text-stone-800" : "text-stone-200"
           }`}
         >
@@ -8940,10 +8956,10 @@ export const SyllabusModeView: React.FC<ToolProps> = ({
               key={`daily-summary-paragraph-${pIdx}`}
               style={{
                 fontFamily: "'Lato', sans-serif",
-                fontSize: "16px",
+                fontSize: "18px",
                 fontStyle: "normal"
               }}
-              className="text-[16px] not-italic leading-relaxed"
+              className="text-[18px] not-italic leading-relaxed"
             >
               <ScriptureLinkedText text={paragraph} onNavigateRef={handleLocateVerseInBible} />
             </p>
@@ -8978,12 +8994,6 @@ export const SyllabusModeView: React.FC<ToolProps> = ({
               Scripture Breakdown ({scriptureBreakdown.length} {scriptureBreakdown.length === 1 ? "Passage" : "Passages"})
             </h3>
           </div>
-          <span
-            style={{ fontFamily: "'Lato', sans-serif" }}
-            className="text-xs font-bold not-italic text-[#C9973A]"
-          >
-            Click any verse to locate in Bible
-          </span>
         </div>
 
         <div className="space-y-4">
@@ -8998,10 +9008,10 @@ export const SyllabusModeView: React.FC<ToolProps> = ({
                 onClick={() => handleLocateVerseInBible(item.reference)}
                 style={{
                   fontFamily: "'Lato', sans-serif",
-                  fontSize: "16px",
+                  fontSize: "18px",
                   fontStyle: "normal"
                 }}
-                className={`p-4 rounded-xl border transition-all cursor-pointer space-y-2 text-[16px] not-italic ${
+                className={`p-4 rounded-xl border transition-all cursor-pointer space-y-2 text-[18px] not-italic ${
                   isCurrentlyActive
                     ? isLight
                       ? "bg-amber-50/90 border-[#C9973A] ring-2 ring-[#C9973A]/30"
@@ -9016,11 +9026,11 @@ export const SyllabusModeView: React.FC<ToolProps> = ({
                   <span
                     style={{
                       fontFamily: "'Lato', sans-serif",
-                      fontSize: "16px",
+                      fontSize: "18px",
                       fontWeight: 700,
                       fontStyle: "normal"
                     }}
-                    className={`inline-flex items-center gap-2 text-[16px] font-bold not-italic ${
+                    className={`inline-flex items-center gap-2 text-[18px] font-bold not-italic ${
                       isLight ? "text-amber-950" : "text-[#F3CF65]"
                     }`}
                   >
@@ -9051,11 +9061,11 @@ export const SyllabusModeView: React.FC<ToolProps> = ({
                 <div
                   style={{
                     fontFamily: "'Lato', sans-serif",
-                    fontSize: "16px",
+                    fontSize: "18px",
                     fontStyle: "normal",
                     lineHeight: 1.6
                   }}
-                  className={`text-[16px] not-italic leading-relaxed select-text pt-0.5 ${
+                  className={`text-[18px] not-italic leading-relaxed select-text pt-0.5 ${
                     isLight ? "text-stone-700" : "text-stone-300"
                   }`}
                 >

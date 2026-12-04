@@ -40,12 +40,12 @@ export function STBAStudyMode() {
   }));
   const [selectedWord, setSelectedWord] = useState<string>("");
   const [bibleFontSize, setBibleFontSize] = useState<number>(() => {
-    const saved = localStorage.getItem(`stba_bibleFontSize_v2_${user?.email || "guest"}`);
-    return saved !== null ? Number(saved) : 16;
+    const saved = localStorage.getItem(`stba_bibleFontSize_v3_${user?.email || "guest"}`);
+    return saved !== null ? Number(saved) : 18;
   });
   const [notebookFontSize, setNotebookFontSize] = useState<number>(() => {
-    const saved = localStorage.getItem(`stba_notebookFontSize_${user?.email || "guest"}`);
-    return saved !== null ? Number(saved) : 14;
+    const saved = localStorage.getItem(`stba_notebookFontSize_v2_${user?.email || "guest"}`);
+    return saved !== null ? Number(saved) : 18;
   });
   
   // Layout splits & responsive collapses
@@ -967,8 +967,8 @@ export function STBAStudyMode() {
     localStorage.setItem(`stba_chatInputs_${userKey}`, JSON.stringify(chatInputs));
     localStorage.setItem(`stba_stepChats_${userKey}`, JSON.stringify(stepChats));
     localStorage.setItem(`stba_theme_${userKey}`, theme);
-    localStorage.setItem(`stba_bibleFontSize_v2_${userKey}`, String(bibleFontSize));
-    localStorage.setItem(`stba_notebookFontSize_${userKey}`, String(notebookFontSize));
+    localStorage.setItem(`stba_bibleFontSize_v3_${userKey}`, String(bibleFontSize));
+    localStorage.setItem(`stba_notebookFontSize_v2_${userKey}`, String(notebookFontSize));
     localStorage.setItem(`stba_leftPaneWidth_${userKey}`, String(leftPaneWidth));
 
   }, [

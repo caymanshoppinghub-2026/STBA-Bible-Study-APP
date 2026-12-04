@@ -74,6 +74,245 @@ export function cleanDocxLineWraps(text: string): string {
   return cleanedParagraphs.join("\n\n").trim();
 }
 
+interface DoctrinalPillarSection {
+  label: string;
+  body: string;
+}
+
+/**
+ * Generates a rich, 4-part Seventh-day Adventist doctrinal breakdown for any pillar
+ * without duplicating the Scripture Cross-Reference Chain rendered below it.
+ */
+function getDoctrinalPillarBreakdown(
+  pillar: string,
+  passageRef: string,
+  exegeticalSummary: string
+): DoctrinalPillarSection[] {
+  const lower = pillar.toLowerCase();
+  const cleanSummary = exegeticalSummary?.trim()
+    ? exegeticalSummary.trim()
+    : `This passage in ${passageRef} reveals God's unchanging covenant faithfulness and anchors the believer in historic biblical truth.`;
+
+  // 1. Sola Scriptura / Authority & Inerrancy of Scripture
+  if (
+    lower.includes("sola scriptura") ||
+    lower.includes("inerrancy") ||
+    lower.includes("authority of scripture") ||
+    lower.includes("word of god") ||
+    lower.includes("scripture")
+  ) {
+    return [
+      {
+        label: "1. Overview of the Pillar",
+        body: "The Holy Scriptures, Old and New Testaments, are the written Word of God, given by divine inspiration through holy prophets and apostles who spoke and wrote as they were moved by the Holy Spirit. Rather than human speculation, the Bible is the supreme, authoritative, and infallible revelation of God's will, character, and plan of salvation—fully sufficient as the standard of character, the test of experience, and the trustworthy record of God's acts in history."
+      },
+      {
+        label: "2. Theological Meaning & Cosmic Context",
+        body: "Within the Great Controversy framework, Satan's earliest and final strategy is to cast doubt upon the authority and clarity of God's Word. Sola Scriptura—Scripture interpreting Scripture—protects the church from human tradition, subjective mysticism, and shifting cultural philosophies. Because the Bible is inspired as a unified whole, the Old and New Testaments harmoniously unveil Christ as Creator, Redeemer, and coming King."
+      },
+      {
+        label: "3. Connection to This Passage",
+        body: `In ${passageRef}, the living authority of God's Word stands at the center of the text. ${cleanSummary} Every phrase in this passage calls the student to submit personal assumptions to the objective testimony of inspired Scripture.`
+      },
+      {
+        label: "4. Spiritual & Practical Application for These Last Days",
+        body: "Living by Sola Scriptura means coming to the Bible daily with humility, prayer, and a willingness to obey whatever truth God reveals. It shapes how we discern doctrine, make moral decisions, resist deception in the last days, and teach others with clarity, grace, and scriptural precision."
+      }
+    ];
+  }
+
+  // 2. Heavenly Sanctuary & Investigative Judgment / High Priestly Ministry
+  if (
+    lower.includes("sanctuary") ||
+    lower.includes("investigative") ||
+    lower.includes("judgment") ||
+    lower.includes("high priest") ||
+    lower.includes("atonement") ||
+    lower.includes("day of atonement")
+  ) {
+    return [
+      {
+        label: "1. Overview of the Pillar",
+        body: "There is a literal sanctuary in heaven, the true tabernacle which the Lord pitched and not man, where Jesus Christ ministers on our behalf as our compassionate High Priest. Following His all-sufficient sacrifice at Calvary, Christ entered the heavenly sanctuary to apply the benefits of His atonement, and in 1844—at the end of the 2300-day prophecy—He entered the Most Holy Place to begin the final phase of His mediatorial work: the pre-Advent investigative judgment."
+      },
+      {
+        label: "2. Theological Meaning & Cosmic Context",
+        body: "The sanctuary doctrine is the structural centerpiece of Seventh-day Adventist theology, uniting the gospel of grace, the immutability of God's law, and the resolution of the Great Controversy. The investigative judgment is not for God's information, but for the vindication of His justice and mercy before the watching universe—demonstrating that every believer covered by Christ's blood is genuinely transformed and safe to save for eternity."
+      },
+      {
+        label: "3. Connection to This Passage",
+        body: `${passageRef} directly illuminates Christ's sanctuary ministry and the solemn reality of divine accountability. ${cleanSummary} Viewed through the sanctuary lens, this passage reveals both the holiness of God's throne and the full assurance available to those who draw near by faith in Christ.`
+      },
+      {
+        label: "4. Spiritual & Practical Application for These Last Days",
+        body: "Knowing that Jesus is presently interceding for us in the Most Holy Place inspires deep reverence, earnest repentance, and joyful confidence rather than fear. Believers are called to live in daily surrender, confessing every known sin so that Christ's righteousness covers and transforms their character as history nears its climax."
+      }
+    ];
+  }
+
+  // 3. Seventh-day Sabbath / Creation Rest
+  if (
+    lower.includes("sabbath") ||
+    lower.includes("creation") ||
+    lower.includes("rest")
+  ) {
+    return [
+      {
+        label: "1. Overview of the Pillar",
+        body: "After six literal days of Creation, our gracious Creator rested on the seventh day and instituted the Sabbath for all humanity as a perpetual memorial of His creative and redemptive power. The fourth commandment of God's unchangeable moral law calls believers to observe the seventh-day Sabbath from sunset Friday to sunset Saturday as a sacred day of rest, joyful worship, and Christ-centered ministry."
+      },
+      {
+        label: "2. Theological Meaning & Cosmic Context",
+        body: "The Sabbath is far more than a physical pause from labor—it is the eternal sign of our relationship with the Creator who sanctifies us by grace. In the final conflict of the Great Controversy, true worship of the Creator stands in direct contrast to counterfeit systems of human authority, making the seventh-day Sabbath a visible emblem of loyalty to God and rest in Christ's finished work."
+      },
+      {
+        label: "3. Connection to This Passage",
+        body: `${passageRef} reinforces the biblical theology of God's sovereign rest and covenant loyalty. ${cleanSummary} Here we see that true spiritual rest is never earned by human striving, but received by entering faithfully into what God Himself has blessed and sanctified.`
+      },
+      {
+        label: "4. Spiritual & Practical Application for These Last Days",
+        body: "Keeping the Sabbath faithfully frees the believer from the anxiety of self-sufficiency and weekly exhaustion. It invites families and congregations to lay aside secular work, gather in joyful fellowship, delight in God's Word and creation, and extend Christ's healing compassion to others."
+      }
+    ];
+  }
+
+  // 4. Three Angels' Messages / End-Time Proclamation / Remnant
+  if (
+    lower.includes("three angels") ||
+    lower.includes("angel") ||
+    lower.includes("remnant") ||
+    lower.includes("everlasting gospel") ||
+    lower.includes("babylon") ||
+    lower.includes("seal of god")
+  ) {
+    return [
+      {
+        label: "1. Overview of the Pillar",
+        body: "The Three Angels' Messages represent God's urgent, final invitation of mercy to every nation, kindred, tongue, and people before the Second Coming of Christ. Rooted in the everlasting gospel, these messages call humanity to fear God, give Him glory, worship the Creator in the hour of His judgment, come out of spiritual confusion, and stand faithful with those who keep the commandments of God and the faith of Jesus."
+      },
+      {
+        label: "2. Theological Meaning & Cosmic Context",
+        body: "Far from being harsh or legalistic, the Three Angels' Messages are the last-day presentation of Christ's righteousness and the final warning against end-time deception. They unmask counterfeit worship systems and gather a global remnant people who reflect the character of Jesus in the closing scenes of the Great Controversy."
+      },
+      {
+        label: "3. Connection to This Passage",
+        body: `${passageRef} connects directly to God's end-time prophetic call and the faithfulness of His remnant. ${cleanSummary} This text equips the student to see how God's eternal gospel and His moral law work together in the final generation.`
+      },
+      {
+        label: "4. Spiritual & Practical Application for These Last Days",
+        body: "Embracing this pillar fills the believer with both urgency and compassion. We are called not merely to understand prophetic timelines, but to embody the patience of the saints, walk in loving obedience, and share the everlasting gospel with clarity and warmth."
+      }
+    ];
+  }
+
+  // 5. Second Coming / Blessed Hope
+  if (
+    lower.includes("second coming") ||
+    lower.includes("advent") ||
+    lower.includes("blessed hope") ||
+    lower.includes("millennium") ||
+    lower.includes("new earth")
+  ) {
+    return [
+      {
+        label: "1. Overview of the Pillar",
+        body: "The Second Coming of Christ is the blessed hope of the church and the grand climax of the gospel. The Saviour's return will be literal, personal, visible, and worldwide—when the righteous dead are resurrected, the living righteous are glorified, and all the redeemed are caught up together to meet the Lord in the air."
+      },
+      {
+        label: "2. Theological Meaning & Cosmic Context",
+        body: "Christ's glorious appearing vindicates every promise of Scripture and brings a decisive end to sin, suffering, and death. Rather than a secret rapture or an earthly political kingdom, the Advent inaugurates the millennial reign in heaven and prepares the way for the ultimate eradication of evil and the recreation of the new earth."
+      },
+      {
+        label: "3. Connection to This Passage",
+        body: `${passageRef} points the believer's hope forward to the consummation of Christ's kingdom. ${cleanSummary} Every promise and admonition in this passage gains living urgency in light of our Lord's imminent return.`
+      },
+      {
+        label: "4. Spiritual & Practical Application for These Last Days",
+        body: "Living in joyful expectation of Jesus' return keeps our hearts anchored in eternity rather than consumed by temporary cares. It motivates daily watchfulness, moral purity, generous stewardship, and active witness so others may be ready to welcome Him in peace."
+      }
+    ];
+  }
+
+  // 6. State of the Dead / Resurrection / Conditional Immortality
+  if (
+    lower.includes("state of the dead") ||
+    lower.includes("immortality") ||
+    lower.includes("resurrection") ||
+    lower.includes("death") ||
+    lower.includes("sleep")
+  ) {
+    return [
+      {
+        label: "1. Overview of the Pillar",
+        body: "Scripture teaches that God alone has immortality and that human beings are indivisible living souls formed from dust and the breath of life. Death is an unconscious sleep for all people until the resurrection, when Christ the Life-giver awakens the righteous to eternal life at His Second Coming."
+      },
+      {
+        label: "2. Theological Meaning & Cosmic Context",
+        body: "Understanding the biblical state of the dead safeguards believers against spiritualism and end-time deceptions built on the serpent's first lie ('Ye shall not surely die'). It also defends God's loving character by rejecting the unbiblical teaching of eternal conscious torment, showing instead that sin and sinners will ultimately be completely destroyed."
+      },
+      {
+        label: "3. Connection to This Passage",
+        body: `${passageRef} affirms the biblical view of human nature, mortality, and our complete dependence on Christ for life. ${cleanSummary} Through this truth, hope rests squarely in the promised resurrection rather than in human immortality.`
+      },
+      {
+        label: "4. Spiritual & Practical Application for These Last Days",
+        body: "This doctrine brings deep comfort in times of grief, knowing that loved ones who sleep in Jesus rest peacefully without pain until the morning of the resurrection. It also keeps the believer spiritually grounded and protected from counterfeit supernatural manifestations."
+      }
+    ];
+  }
+
+  // 7. Law of God / Ten Commandments / Grace & Obedience / Righteousness by Faith
+  if (
+    lower.includes("law") ||
+    lower.includes("commandment") ||
+    lower.includes("righteousness") ||
+    lower.includes("faith") ||
+    lower.includes("gospel") ||
+    lower.includes("grace") ||
+    lower.includes("salvation") ||
+    lower.includes("covenant")
+  ) {
+    return [
+      {
+        label: "1. Overview of the Pillar",
+        body: "Salvation is entirely by grace through faith in the perfect life, substitutionary death, and victorious resurrection of Jesus Christ—never earned by human merit. At the same time, God's moral law, expressed in the Ten Commandments, is the eternal transcript of His loving character, remaining binding upon all humanity as the standard of righteousness written upon the believer's heart by the Holy Spirit."
+      },
+      {
+        label: "2. Theological Meaning & Cosmic Context",
+        body: "In the Great Controversy, Satan accuses God's law of being arbitrary and impossible to keep. Christ's life and cross answer that charge forever—proving both that the law is unchangeable (since Jesus died to pay its penalty) and that through the indwelling Spirit, believers are empowered to walk in loving, joyful obedience."
+      },
+      {
+        label: "3. Connection to This Passage",
+        body: `${passageRef} highlights the inseparable harmony between divine grace and faithful obedience. ${cleanSummary} The text invites the reader to receive Christ's righteousness fully while allowing His Spirit to produce genuine transformation in heart and conduct.`
+      },
+      {
+        label: "4. Spiritual & Practical Application for These Last Days",
+        body: "Righteousness by faith delivers the believer from both prideful legalism and careless disobedience. Daily communion with Christ turns obedience from a heavy duty into a grateful response of love, producing peace, assurance, and Christlike character."
+      }
+    ];
+  }
+
+  // 8. Dynamic Fallback for Any Specific/Custom Doctrinal Pillar
+  return [
+    {
+      label: "1. Overview of the Pillar",
+      body: `"${pillar}" is a foundational biblical truth anchored in historic Seventh-day Adventist theology. Grounded in the harmonious testimony of the Old and New Testaments, this pillar reveals God's unchanging character, His covenant faithfulness, and His redemptive purpose centered in Jesus Christ.`
+    },
+    {
+      label: "2. Theological Meaning & Cosmic Context",
+      body: `Within the wider Great Controversy narrative, this doctrinal pillar illuminates how God's love, justice, and sovereign truth triumph over sin and deception. Rather than standing as an isolated concept, "${pillar}" connects organically with the gospel of grace, Christ's heavenly ministry, and the final restoration of all things.`
+    },
+    {
+      label: "3. Connection to This Passage",
+      body: `${passageRef} serves as a vital scriptural anchor for understanding "${pillar}". ${cleanSummary} Studying this passage in its historical and canonical context clarifies both the doctrinal weight and the Christ-centered purpose of this truth.`
+    },
+    {
+      label: "4. Practical Discipleship & Daily Walk",
+      body: `Every biblical pillar is designed to transform the life as well as inform the mind. Embracing "${pillar}" calls the believer to deeper trust in Christ, faithful obedience to God's Word, and clear, compassionate witness to others seeking biblical truth.`
+    }
+  ];
+}
+
 
 // ==========================================
 // MAIN COMPONENT: SDA BIBLE COMMENTARY TOOL
@@ -111,10 +350,10 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
   const [displayedEgwQuotes, setDisplayedEgwQuotes] = useState<any[]>([]);
   const [isEgwBackgroundLoading, setIsEgwBackgroundLoading] = useState(false);
 
-  // UI state & Font size controls (defaults to 16px, 1px increments)
+  // UI state & Font size controls (defaults to 18px, 1px increments)
   const [copiedToast, setCopiedToast] = useState(false);
   const [notebookSavedToast, setNotebookSavedToast] = useState(false);
-  const [fontSize, setFontSize] = useState<number>(16); // Default 16px
+  const [fontSize, setFontSize] = useState<number>(18); // Default 18px
   const [searchTermFilter, setSearchTermFilter] = useState("");
   const [highlightedVerse, setHighlightedVerse] = useState<number | null>(null);
 
@@ -738,9 +977,8 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
       commentaryData.verses.map(v => `Verse ${v.verseNumber}. ${v.commentaryText}`).join(" ") +
       (commentaryData.egwComments?.[0] ? ` Ellen G. White comments: ${commentaryData.egwComments[0].quote}` : "");
 
-    const savedReadAloud =
-      typeof window !== "undefined" ? localStorage.getItem("stba_read_aloud_voice") : null;
-    const commentaryVoice = savedReadAloud === "Fenrir" ? "Fenrir" : "Andrew";
+    // Permanently use Microsoft Aria US (en-US-AriaNeural) matching the Sabbath School lesson narrator
+    const commentaryVoice = "Aria";
 
     setIsPlayingAudio(true);
     playGeminiSpeech(textToRead, {
@@ -790,7 +1028,7 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
               </p>
             </div>
 
-            {/* Quick Tool Actions (Listen, Copy, Save to Notebook, Font Size) */}
+            {/* Quick Tool Actions (Listen, Save to Notebook, Copy) */}
             <div className="flex items-center gap-1.5">
               {/* Audio Listen Button */}
               <button
@@ -802,17 +1040,10 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
                       ? "bg-[#162032] text-stone-300 border-[#2A3B58] hover:text-amber-300 hover:border-[#C9973A]/50"
                       : "bg-white text-stone-700 border-stone-300 hover:text-amber-800 hover:border-amber-500"
                 }`}
-                title={isPlayingAudio ? "Stop reading commentary aloud" : `Listen to audio narration (Profile Voice: ${profileVoiceName || "Default"})`}
+                title={isPlayingAudio ? "Stop reading commentary aloud" : "Listen to commentary"}
               >
                 {isPlayingAudio ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5 text-[#C9973A]" />}
-                <span className="hidden sm:inline">{isPlayingAudio ? "Stop Audio" : "Listen"}</span>
-                {profileVoiceName && (
-                  <span className={`text-[9.5px] px-1 rounded font-mono hidden md:inline ${
-                    theme === "dark" ? "bg-[#0B101D] text-amber-300/80" : "bg-stone-100 text-stone-600"
-                  }`}>
-                    {profileVoiceName.includes("Andrew") ? "Andrew" : profileVoiceName.split(" ")[0]}
-                  </span>
-                )}
+                <span>{isPlayingAudio ? "Stop" : "Listen"}</span>
               </button>
 
               {/* Save to Notebook */}
@@ -844,40 +1075,40 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
               >
                 {copiedToast ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4 text-[#C9973A]" />}
               </button>
-
-              {/* Font Size Adjusters (16px default, 1px increments) */}
-              <div className={`flex items-center rounded-lg border px-1.5 py-0.5 gap-1 ${
-                theme === "dark" ? "bg-[#162032] border-[#2A3B58]" : "bg-white border-stone-300"
-              }`}>
-                <button
-                  onClick={() => setFontSize(prev => Math.max(12, prev - 1))}
-                  className="px-1 py-0.5 text-xs font-bold hover:text-[#C9973A] cursor-pointer transition-colors"
-                  title="Decrease font size (-1px)"
-                >
-                  A-
-                </button>
-                <span className="text-[10px] font-mono font-bold text-[#C9973A] px-1 select-none">
-                  {fontSize}px
-                </span>
-                <button
-                  onClick={() => setFontSize(prev => Math.min(26, prev + 1))}
-                  className="px-1 py-0.5 text-xs font-bold hover:text-[#C9973A] cursor-pointer transition-colors"
-                  title="Increase font size (+1px)"
-                >
-                  A+
-                </button>
-              </div>
             </div>
           </div>
 
-          {/* Search Jump Input & Filter Input */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-0.5">
-            <form onSubmit={handleSearchSubmit} className="flex-1 flex items-center gap-1.5">
-              <div className="relative flex-1">
+          {/* Font Scaling + Jump to Any Verse Row */}
+          <div className="flex items-center gap-2 pt-0.5">
+            {/* Font Size Adjusters (18px default, 1px increments) */}
+            <div className={`flex items-center rounded-lg border px-1.5 py-1 gap-1 shrink-0 ${
+              theme === "dark" ? "bg-[#162032] border-[#2A3B58]" : "bg-white border-stone-300"
+            }`}>
+              <button
+                onClick={() => setFontSize(prev => Math.max(12, prev - 1))}
+                className="px-1 py-0.5 text-xs font-bold hover:text-[#C9973A] cursor-pointer transition-colors"
+                title="Decrease font size (-1px)"
+              >
+                A-
+              </button>
+              <span className="text-[10px] font-mono font-bold text-[#C9973A] px-1 select-none">
+                {fontSize}px
+              </span>
+              <button
+                onClick={() => setFontSize(prev => Math.min(26, prev + 1))}
+                className="px-1 py-0.5 text-xs font-bold hover:text-[#C9973A] cursor-pointer transition-colors"
+                title="Increase font size (+1px)"
+              >
+                A+
+              </button>
+            </div>
+
+            <form onSubmit={handleSearchSubmit} className="flex-1 flex items-center gap-1.5 min-w-0">
+              <div className="relative flex-1 min-w-0">
                 <Search className="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
-                  placeholder="Jump to any verse (e.g. Dan 8:14, Rev 14:7, Ex 20:8, Gen 2:1-3, Heb 8:1)..."
+                  placeholder="Jump to any verse (e.g. Dan 8:14, Rev 14:7)..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className={`w-full pl-8 pr-3 py-1.5 rounded-lg text-xs outline-none transition-all border ${
@@ -895,23 +1126,6 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
                 {isLoading ? "Loading..." : "Jump"}
               </button>
             </form>
-
-            {commentaryData && (
-              <div className="relative sm:w-48 md:w-56 shrink-0">
-                <Filter className="w-3 h-3 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  placeholder="Filter commentary notes..."
-                  value={searchTermFilter}
-                  onChange={(e) => setSearchTermFilter(e.target.value)}
-                  className={`w-full pl-7 pr-2.5 py-1.5 rounded-lg text-xs outline-none transition-all border ${
-                    theme === "dark"
-                      ? "bg-[#0D131F] border-[#24334C] text-stone-100 placeholder-stone-500 focus:border-[#C9973A]"
-                      : "bg-white border-stone-300 text-stone-900 placeholder-stone-400 focus:border-amber-600 shadow-2xs"
-                  }`}
-                />
-              </div>
-            )}
           </div>
         </div>
       </AutoRetractToolbar>
@@ -1077,33 +1291,35 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
           </div>
         ) : (
           <>
-            {/* Active Reference Banner Card */}
-            <div className={`p-3.5 rounded-xl border relative overflow-hidden ${
-              theme === "dark" 
-                ? "bg-gradient-to-br from-[#101726] to-[#0A0F1A] border-[#243552]" 
-                : "bg-gradient-to-br from-[#FFF] to-[#F8F4EC] border-[#E3D7C1] shadow-xs"
-            }`}>
-          <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
-            <span className="font-serif font-bold text-base sm:text-lg text-[#C9973A]">
-              {commentaryData.reference}
-            </span>
-            <span className="text-xs font-mono opacity-70">
-              SDABC Vol. {commentaryData.volumeNumber} ({commentaryData.pageRange})
-            </span>
-          </div>
-          <p className="font-serif not-italic opacity-90 leading-relaxed sdabc-body-text" style={{ fontSize: `${fontSize}px` }}>
-            {commentaryData.chapterTitle}
-          </p>
-          <div className="mt-2 opacity-80 leading-relaxed border-t pt-2 border-stone-500/20">
-            <strong className="font-sans font-semibold text-xs text-[#C9973A]">Exegetical Thesis:</strong>{" "}
-            <span 
-              className="font-serif font-bible font-commentary-body sdabc-body-serif not-italic opacity-95"
-              style={{ fontSize: `${Math.round(fontSize * 0.9)}px`, lineHeight: 1.6 }}
-            >
-              <ScriptureLinkedText text={commentaryData.exegeticalSummary} onNavigateRef={handleScriptureLinkClick} />
-            </span>
-          </div>
-        </div>
+            {/* Active Reference & Exegetical Thesis Banner Card — Verse-by-Verse Exegesis tab only */}
+            {activeSubTab === "commentary" && (
+              <div className={`p-3.5 rounded-xl border relative overflow-hidden ${
+                theme === "dark" 
+                  ? "bg-gradient-to-br from-[#101726] to-[#0A0F1A] border-[#243552]" 
+                  : "bg-gradient-to-br from-[#FFF] to-[#F8F4EC] border-[#E3D7C1] shadow-xs"
+              }`}>
+                <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
+                  <span className="font-serif font-bold text-base sm:text-lg text-[#C9973A]">
+                    {commentaryData.reference}
+                  </span>
+                  <span className="text-xs font-mono opacity-70">
+                    SDABC Vol. {commentaryData.volumeNumber} ({commentaryData.pageRange})
+                  </span>
+                </div>
+                <p className="font-serif not-italic opacity-90 leading-relaxed sdabc-body-text" style={{ fontSize: `${fontSize}px` }}>
+                  {commentaryData.chapterTitle}
+                </p>
+                <div className="mt-2 opacity-80 leading-relaxed border-t pt-2 border-stone-500/20">
+                  <strong className="font-sans font-semibold text-xs text-[#C9973A]">Exegetical Thesis:</strong>{" "}
+                  <span 
+                    className="font-serif font-bible font-commentary-body sdabc-body-serif not-italic opacity-95"
+                    style={{ fontSize: `${Math.round(fontSize * 0.9)}px`, lineHeight: 1.6 }}
+                  >
+                    <ScriptureLinkedText text={commentaryData.exegeticalSummary} onNavigateRef={handleScriptureLinkClick} />
+                  </span>
+                </div>
+              </div>
+            )}
 
         {/* SUBTAB 1: VERSE-BY-VERSE EXEGESIS */}
         {activeSubTab === "commentary" && (
@@ -1248,16 +1464,12 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-mono font-bold uppercase tracking-wider text-[#C9973A]">
-                  SDABC Ellen White Quotes &amp; Spirit of Prophecy Citations
+                  SDA Ellen White Quotes &amp; Spirit of Prophecy Citations
                 </span>
-                {isEgwBackgroundLoading ? (
+                {isEgwBackgroundLoading && (
                   <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 font-mono flex items-center gap-1 animate-pulse">
                     <RotateCcw className="w-2.5 h-2.5 animate-spin" />
-                    Initialized first 3 • Loading {commentaryData.egwComments?.length || 0} in background...
-                  </span>
-                ) : (
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-mono">
-                    All {commentaryData.egwComments?.length || 0} quotations loaded
+                    Loading {commentaryData.egwComments?.length || 0} in background...
                   </span>
                 )}
               </div>
@@ -1296,29 +1508,70 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
         {/* SUBTAB 4: DOCTRINAL PILLARS & CROSS-REFERENCES */}
         {activeSubTab === "theology" && (
           <div className="space-y-4">
-            {/* Core Doctrinal Pillars */}
-            <div className={`p-4 rounded-xl border ${
-              theme === "dark" ? "bg-[#0F1626] border-[#1F2C46]" : "bg-white border-stone-200 shadow-2xs"
-            }`}>
-              <h3 className="font-serif font-bold text-sm text-[#C9973A] mb-2 flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4" /> Anchored Seventh-day Adventist Doctrines
-              </h3>
-              <div className="flex flex-wrap gap-2 pt-1">
-                {commentaryData.doctrinalPillars.map((pillar, idx) => (
-                  <span 
-                    key={idx}
-                    className={`px-3 py-1.5 rounded-lg font-medium border flex items-center gap-1.5 font-serif font-bible sdabc-pillar-connection not-italic ${
-                      theme === "dark" 
-                        ? "bg-[#182337] border-[#2A3D60] text-amber-200" 
-                        : "bg-amber-50 border-amber-200 text-amber-900"
-                    }`}
-                    style={{ fontSize: `${Math.round(fontSize * 0.875)}px` }}
-                  >
-                    <ShieldCheck className="w-3 h-3 text-[#C9973A] shrink-0" />
-                    <ScriptureLinkedText text={pillar} onNavigateRef={handleScriptureLinkClick} />
-                  </span>
-                ))}
+            {/* Core Doctrinal Pillars — Full 4-Part Expository Breakdown */}
+            <div className="space-y-3.5">
+              <div className="flex items-center gap-2 px-1">
+                <ShieldCheck className="w-4 h-4 text-[#C9973A] shrink-0" />
+                <h3 className="font-serif font-bold text-sm uppercase tracking-wide text-[#C9973A]">
+                  Anchored Seventh-day Adventist Doctrinal Pillars
+                </h3>
               </div>
+
+              {commentaryData.doctrinalPillars.map((pillar, idx) => {
+                const sections = getDoctrinalPillarBreakdown(
+                  pillar,
+                  commentaryData.reference,
+                  commentaryData.exegeticalSummary
+                );
+
+                return (
+                  <div
+                    key={idx}
+                    className={`p-4 rounded-xl border space-y-3.5 ${
+                      theme === "dark"
+                        ? "bg-[#0F1626] border-[#1F2C46]"
+                        : "bg-white border-stone-200 shadow-2xs"
+                    }`}
+                  >
+                    {/* Pillar Header Title */}
+                    <div className="pb-2.5 border-b border-stone-500/20 flex flex-col items-start gap-1.5 text-left">
+                      <span className="px-2 py-0.5 rounded font-mono font-bold text-[11px] uppercase tracking-wider bg-[#C9973A]/15 text-[#C9973A] border border-[#C9973A]/30 shrink-0">
+                        Pillar {idx + 1}
+                      </span>
+                      <h4
+                        className="font-serif font-bold text-[#C9973A] leading-snug not-italic text-left"
+                        style={{ fontSize: `${Math.round(fontSize * 1.05)}px` }}
+                      >
+                        <ScriptureLinkedText text={pillar} onNavigateRef={handleScriptureLinkClick} />
+                      </h4>
+                    </div>
+
+                    {/* 4 Dynamic Explanatory Parts */}
+                    <div className="space-y-3">
+                      {sections.map((section, sIdx) => (
+                        <div
+                          key={sIdx}
+                          className={`p-3 rounded-lg border ${
+                            theme === "dark"
+                              ? "bg-[#141E33]/75 border-[#223354]"
+                              : "bg-amber-50/40 border-amber-200/70"
+                          }`}
+                        >
+                          <div className="font-sans font-bold text-xs uppercase tracking-wider text-[#C9973A] mb-1.5">
+                            {section.label}
+                          </div>
+                          <p
+                            className="font-serif font-bible font-commentary-body sdabc-commentary-paragraph not-italic leading-relaxed opacity-95 text-left"
+                            style={{ fontSize: `${fontSize}px`, lineHeight: 1.65 }}
+                          >
+                            <ScriptureLinkedText text={section.body} onNavigateRef={handleScriptureLinkClick} />
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
 
             {/* Scriptural Cross-References (Scripture Interprets Scripture) */}
@@ -1357,59 +1610,137 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
           </div>
         )}
 
-        {/* SUBTAB 5: DISCIPLESHIP & TEACHING OUTLINE */}
+        {/* SUBTAB 5: DISCIPLESHIP OUTLINE (Dynamic Hook, Exegetical Points & Heart Appeal per Passage) */}
         {activeSubTab === "teaching" && (
-          <div className={`p-4 rounded-xl border space-y-3.5 ${
-            theme === "dark" ? "bg-[#0F1626] border-[#1F2C46]" : "bg-white border-stone-200 shadow-2xs"
-          }`}>
-            <div className="flex items-center gap-2 text-[#C9973A]">
-              <CornerDownRight className="w-4 h-4" />
-              <h3 className="font-serif font-bold text-sm">
-                Teaching & Sabbath School Lesson Outline
-              </h3>
-            </div>
-
-            <div className="space-y-2.5">
-              <div>
-                <strong className="text-[#C9973A] block mb-1 font-mono uppercase text-[11px] tracking-wide">
-                  1. Hook & Introduction:
-                </strong>
-                <p 
-                  className="opacity-90 pl-3 border-l-2 border-stone-500/20 font-serif font-bible font-commentary-body not-italic leading-relaxed"
-                  style={{ fontSize: `${fontSize}px`, lineHeight: 1.6 }}
-                >
-                  <ScriptureLinkedText text={commentaryData.teachingOutline.intro} onNavigateRef={handleScriptureLinkClick} />
-                </p>
+          <div className="space-y-4">
+            {/* 1. Hook & Pericope Focus */}
+            <div className={`p-4 rounded-xl border space-y-3 ${
+              theme === "dark" ? "bg-[#0F1626] border-[#1F2C46]" : "bg-white border-stone-200 shadow-2xs"
+            }`}>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h3 className="font-serif font-bold text-sm uppercase tracking-wide text-[#C9973A]">
+                  Discipleship Outline
+                </h3>
+                <span className="font-mono text-[11px] font-bold text-[#C9973A] opacity-85">
+                  {commentaryData.reference}
+                </span>
               </div>
 
-              <div>
-                <strong className="text-[#C9973A] block mb-1 font-mono uppercase text-[11px] tracking-wide">
-                  2. Exegetical Teaching Points:
-                </strong>
-                <ul className="space-y-1.5 list-disc list-inside opacity-90 pl-2">
+              <div className={`p-3 rounded-lg border ${
+                theme === "dark" ? "bg-[#141E33]/80 border-[#223354]" : "bg-amber-50/50 border-amber-200/70"
+              }`}>
+                <div className="font-sans font-bold text-xs uppercase tracking-wider text-[#C9973A] mb-1">
+                  1. Hook — {commentaryData.chapterTitle}
+                </div>
+                <p
+                  className="opacity-95 font-serif font-bible font-commentary-body not-italic leading-relaxed text-left"
+                  style={{ fontSize: `${fontSize}px`, lineHeight: 1.65 }}
+                >
+                  <ScriptureLinkedText
+                    text={commentaryData.teachingOutline.intro || `Step into ${commentaryData.reference} to discover how Christ speaks directly to the disciple's walk today.`}
+                    onNavigateRef={handleScriptureLinkClick}
+                  />
+                </p>
+              </div>
+            </div>
+
+            {/* 2. Exegetical Points (Passage Points + Verse-by-Verse Disciple Learning) */}
+            <div className={`p-4 rounded-xl border space-y-3.5 ${
+              theme === "dark" ? "bg-[#0F1626] border-[#1F2C46]" : "bg-white border-stone-200 shadow-2xs"
+            }`}>
+              <div className="font-sans font-bold text-xs uppercase tracking-wider text-[#C9973A]">
+                2. Exegetical Points
+              </div>
+
+              {commentaryData.teachingOutline.points.length > 0 && (
+                <ul className="space-y-2 list-disc list-inside opacity-95 pl-1">
                   {commentaryData.teachingOutline.points.map((pt, idx) => (
-                    <li 
-                      key={idx} 
+                    <li
+                      key={idx}
                       className="font-serif font-bible font-commentary-body not-italic leading-relaxed"
-                      style={{ fontSize: `${fontSize}px`, lineHeight: 1.6 }}
+                      style={{ fontSize: `${fontSize}px`, lineHeight: 1.65 }}
                     >
                       <ScriptureLinkedText text={pt} onNavigateRef={handleScriptureLinkClick} />
                     </li>
                   ))}
                 </ul>
-              </div>
+              )}
 
-              <div>
-                <strong className="text-[#C9973A] block mb-1 font-mono uppercase text-[11px] tracking-wide">
-                  3. Christ-Centered Heart Appeal:
-                </strong>
-                <p 
-                  className="opacity-90 pl-3 border-l-2 border-emerald-500/40 text-emerald-400/90 dark:text-emerald-300 font-serif font-bible font-commentary-body not-italic leading-relaxed"
-                  style={{ fontSize: `${fontSize}px`, lineHeight: 1.6 }}
-                >
-                  <ScriptureLinkedText text={commentaryData.teachingOutline.appeal} onNavigateRef={handleScriptureLinkClick} />
-                </p>
+              {commentaryData.verses.length > 0 && (
+                <div className="pt-2 border-t border-stone-500/15 space-y-3">
+                  <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#C9973A]">
+                    Verse-by-Verse Disciple Framework ({commentaryData.verses.length} {commentaryData.verses.length === 1 ? "Verse" : "Verses"})
+                  </div>
+
+                  {commentaryData.verses.map((v) => {
+                    const cleanedBody = cleanDocxLineWraps(v.commentaryText);
+                    const firstTwoSentences = cleanedBody
+                      .split(/(?<=[.!?])\s+/)
+                      .slice(0, 2)
+                      .join(" ");
+
+                    return (
+                      <div
+                        key={`disciple-v-${v.verseNumber}`}
+                        className={`p-3 rounded-lg border space-y-2 ${
+                          theme === "dark"
+                            ? "bg-[#141E33]/75 border-[#223354]"
+                            : "bg-amber-50/40 border-amber-200/70"
+                        }`}
+                      >
+                        <div className="flex items-start gap-2 pb-1.5 border-b border-stone-500/15">
+                          <span className="px-2 py-0.5 rounded font-mono font-extrabold text-xs bg-[#C9973A]/20 text-[#C9973A] shrink-0 mt-0.5">
+                            v. {v.verseNumber}
+                          </span>
+                          <div
+                            className="font-serif font-bold text-[#C9973A] leading-snug not-italic"
+                            style={{ fontSize: `${Math.round(fontSize * 0.95)}px` }}
+                          >
+                            <ScriptureLinkedText text={v.headwords || `Verse ${v.verseNumber} Focus`} onNavigateRef={handleScriptureLinkClick} />
+                          </div>
+                        </div>
+
+                        <p
+                          className="font-serif font-bible font-commentary-body not-italic leading-relaxed opacity-95 text-left"
+                          style={{ fontSize: `${fontSize}px`, lineHeight: 1.65 }}
+                        >
+                          <ScriptureLinkedText text={firstTwoSentences} onNavigateRef={handleScriptureLinkClick} />
+                        </p>
+
+                        {v.theologicalConnection && (
+                          <p
+                            className="font-serif font-bible font-commentary-body not-italic leading-relaxed opacity-85 text-left pt-1 border-t border-stone-500/10"
+                            style={{ fontSize: `${Math.round(fontSize * 0.92)}px`, lineHeight: 1.55 }}
+                          >
+                            <strong className="font-sans text-xs uppercase tracking-wide text-[#C9973A] mr-1.5">
+                              Disciple Anchor:
+                            </strong>
+                            <ScriptureLinkedText text={v.theologicalConnection} onNavigateRef={handleScriptureLinkClick} />
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* 3. Heart Appeal */}
+            <div className={`p-4 rounded-xl border space-y-2 ${
+              theme === "dark" ? "bg-[#0F1626] border-[#1F2C46]" : "bg-white border-stone-200 shadow-2xs"
+            }`}>
+              <div className="font-sans font-bold text-xs uppercase tracking-wider text-[#C9973A]">
+                3. Heart Appeal
               </div>
+              <p
+                className="opacity-95 font-serif font-bible font-commentary-body not-italic leading-relaxed text-left"
+                style={{ fontSize: `${fontSize}px`, lineHeight: 1.65 }}
+              >
+                <ScriptureLinkedText
+                  text={commentaryData.teachingOutline.appeal || "Surrender your heart anew to Christ today, walking faithfully in the light of this passage."}
+                  onNavigateRef={handleScriptureLinkClick}
+                />
+              </p>
             </div>
           </div>
         )}
