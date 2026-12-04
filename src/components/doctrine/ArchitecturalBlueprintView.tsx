@@ -36,6 +36,7 @@ interface ArchitecturalBlueprintViewProps {
   onBackToConstellation: () => void;
   onExitToOverview: () => void;
   onLaunchBibleStudy: (reference: string, topic: string) => void;
+  onMasteryChange?: () => void;
 }
 
 const renderColumnIcon = (iconKey: BlueprintColumn["iconKey"]) => {
@@ -324,7 +325,8 @@ export const ArchitecturalBlueprintView: React.FC<ArchitecturalBlueprintViewProp
   trackTitle,
   onBackToConstellation,
   onExitToOverview,
-  onLaunchBibleStudy
+  onLaunchBibleStudy,
+  onMasteryChange
 }) => {
   const blueprint = getArchitecturalBlueprintForNode(node, trackTitle);
 
@@ -386,17 +388,30 @@ export const ArchitecturalBlueprintView: React.FC<ArchitecturalBlueprintViewProp
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [versePopup, downloadMenuOpen, cardDownloadMenuId, onBackToConstellation]);
 
+  const persistBoolFlag = (storageKey: string, itemKey: string) => {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      const parsed = raw ? JSON.parse(raw) : {};
+      const next = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+      if (!next[itemKey]) {
+        next[itemKey] = true;
+        localStorage.setItem(storageKey, JSON.stringify(next));
+      }
+    } catch {}
+  };
+
   const toggleMastered = (cardId: string) => {
-    setMasteredIds((prev) => {
-      const next = { ...prev, [cardId]: !prev[cardId] };
-      try {
-        localStorage.setItem("stba_blueprint_mastered_cards", JSON.stringify(next));
-      } catch {}
-      return next;
-    });
+    const next = { ...masteredIds, [cardId]: !masteredIds[cardId] };
+    setMasteredIds(next);
+    try {
+      localStorage.setItem("stba_blueprint_mastered_cards", JSON.stringify(next));
+    } catch {}
+    onMasteryChange?.();
   };
 
   const handleOpenVersePopup = async (refStr: string) => {
+    persistBoolFlag("stba_blueprint_clicked_verses", `${node.id}:${refStr.toLowerCase()}`);
+    onMasteryChange?.();
     setVersePopup({ reference: refStr, text: `Loading ${refStr} (KJV)…`, loading: true });
     try {
       const resp = await fetch("/api/study/quick-verse", {
@@ -673,7 +688,7 @@ export const ArchitecturalBlueprintView: React.FC<ArchitecturalBlueprintViewProp
                             <div
                               className={`rounded-xl border transition-all ${
                                 isMastered
-                                  ? "border-[#F6E29B] bg-[#0B2042]/95 shadow-[0_0_22px_rgba(229,193,88,0.22)]"
+                                  ? "border-emerald-400/70 bg-[#0A2238]/95 shadow-[0_0_22px_rgba(16,185,129,0.22)]"
                                   : "border-[#D4AF37]/45 bg-[#081936]/95"
                               }`}
                             >
@@ -687,11 +702,11 @@ export const ArchitecturalBlueprintView: React.FC<ArchitecturalBlueprintViewProp
                                     <button
                                       type="button"
                                       onClick={() => toggleMastered(card.id)}
-                                      title={isMastered ? "Marked as Mastered" : "Mark Pillar as Mastered"}
-                                      className={`p-1 rounded-md transition-colors cursor-pointer ${
+                                      title={isMastered ? "Completed" : "Mark Pillar as Completed"}
+                                      className={`p-1 rounded-full border transition-all cursor-pointer ${
                                         isMastered
-                                          ? "text-[#FDF0BE] bg-[#D4AF37]/30"
-                                          : "text-[#7A8FB3] hover:text-[#FDF0BE]"
+                                          ? "text-emerald-300 bg-emerald-500/25 border-emerald-400/75 shadow-[0_0_12px_rgba(16,185,129,0.5)]"
+                                          : "text-[#7A8FB3] border-transparent hover:text-emerald-300 hover:bg-emerald-500/15"
                                       }`}
                                     >
                                       <CheckCircle2 className="w-4 h-4" />
@@ -816,9 +831,14 @@ export const ArchitecturalBlueprintView: React.FC<ArchitecturalBlueprintViewProp
                                   <div className="pt-2.5 flex items-center justify-between gap-2 border-t border-[#D4AF37]/20">
                                     <button
                                       type="button"
-                                      onClick={() =>
-                                        setReadMoreOpenIds((prev) => ({ ...prev, [card.id]: !prev[card.id] }))
-                                      }
+                                      onClick={() => {
+                                        const opening = !readMoreOpenIds[card.id];
+                                        setReadMoreOpenIds((prev) => ({ ...prev, [card.id]: opening }));
+                                        if (opening) {
+                                          persistBoolFlag("stba_blueprint_read_more_cards", card.id);
+                                          onMasteryChange?.();
+                                        }
+                                      }}
                                       className={`px-3 py-1 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider border transition-all cursor-pointer ${
                                         isReadMoreOpen
                                           ? "bg-[#E5C158] text-[#081326] border-[#FDF0BE]"

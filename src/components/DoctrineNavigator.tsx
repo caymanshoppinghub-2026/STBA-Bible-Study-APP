@@ -64,10 +64,10 @@ export const DoctrineNavigator: React.FC = () => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-6 space-y-6 font-lato font-normal not-italic" id="doctrine-navigator-root">
-      {/* Header Banner */}
-      <div className="flex flex-col gap-3 text-left border-b border-[#DFC57B]/20 pb-5">
-        <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#081e3a]/90 border border-[#DFC57B]/50 rounded-full text-[#DFC57B] text-[10px] tracking-wider shadow-xs w-fit">
-          <Brain className="w-3.5 h-3.5 text-[#DFC57B] animate-pulse" />
+      {/* Centered Header Banner with Gold Trim Pill & Gold Serif Title */}
+      <div className="flex flex-col items-center gap-3 text-center pb-2">
+        <div className="inline-flex items-center gap-2 px-4 py-1.5 bg-[#081e3a]/90 border border-[#DFC57B]/70 rounded-full text-[#DFC57B] text-[10px] font-mono uppercase tracking-[0.16em] shadow-[0_0_18px_rgba(212,175,55,0.18)]">
+          <Brain className="w-3.5 h-3.5 text-[#DFC57B]" />
           <span>INTELLIGENT BIBLICAL REASONING ENGINE</span>
         </div>
 

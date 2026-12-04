@@ -34,7 +34,22 @@ import {
   getSdaConceptsForNode
 } from "../../data/doctrineBlueprintGraph";
 import { DEFAULT_DOCTRINE_TRACKS } from "../../data/doctrineTracksDb";
+import { getArchitecturalBlueprintForNode } from "../../data/doctrineArchitecturalBlueprints";
 import { ArchitecturalBlueprintView } from "./ArchitecturalBlueprintView";
+import featuredBibleCovenantImg from "../../assets/images/featured_bible_covenant_1788201887091.jpg";
+import threeAngelsCardImg from "../../assets/images/three_angels_messages_card.jpg";
+import heavenlySanctuaryCardImg from "../../assets/images/heavenly_sanctuary_card.jpg";
+import covenantGraceCardImg from "../../assets/images/covenant_of_grace_card.jpg";
+import zoomStudiesCardImg from "../../assets/images/zoom_bible_studies_card.jpg";
+
+const TRACK_CARD_IMAGES: Record<string, string> = {
+  "fundamental-beliefs": featuredBibleCovenantImg,
+  "three-angels": threeAngelsCardImg,
+  "sanctuary-doctrine": heavenlySanctuaryCardImg,
+  "book-by-book": "/assets/recall_bible_sunbeam.jpg",
+  "priority-doctrines": covenantGraceCardImg,
+  "zoom-studies": zoomStudiesCardImg
+};
 
 export type BlueprintStage = "overview" | "constellation" | "blueprint";
 
@@ -156,6 +171,235 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
   const activeSpec = TRACK_BLUEPRINTS[selectedTrackId] || TRACK_BLUEPRINTS["fundamental-beliefs"];
   const activeTrackDb = DEFAULT_DOCTRINE_TRACKS[selectedTrackId] || DEFAULT_DOCTRINE_TRACKS["fundamental-beliefs"];
 
+  // Dynamic study progress tracking: only shows pills & progress for doctrines the user actually studies
+  const DOCTRINE_PROGRESS_STORAGE_KEY = "stba_doctrine_started_tracks_v2";
+  const DOCTRINE_NODE_STEPS_STORAGE_KEY = "stba_doctrine_node_steps_v3";
+  const DOCTRINE_TRACK_LOCATION_STORAGE_KEY = "stba_doctrine_track_location_v2";
+  const DOCTRINE_CLICKED_LINKS_STORAGE_KEY = "stba_doctrine_clicked_links_v1";
+
+  const readJsonBoolMap = (storageKey: string): Record<string, boolean> => {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    return {};
+  };
+
+  const [inProgressTrackIds, setInProgressTrackIds] = useState<Set<string>>(() => {
+    try {
+      localStorage.removeItem("stba_doctrine_in_progress_tracks");
+      localStorage.removeItem("stba_doctrine_explored_nodes_v2");
+      const saved = localStorage.getItem(DOCTRINE_PROGRESS_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return new Set(parsed);
+      }
+    } catch {}
+    return new Set();
+  });
+
+  // Per-node highest completed study step (`1`..`4`): 1=Scriptures, 2=Connected Doctrines, 3=SDA Concepts, 4=Blueprint Opened
+  const [nodeStepDepths, setNodeStepDepths] = useState<Record<string, number>>(() => {
+    try {
+      const saved = localStorage.getItem(DOCTRINE_NODE_STEPS_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    return {};
+  });
+
+  // Tracks where the user currently is inside each track
+  const [trackLocations, setTrackLocations] = useState<Record<string, { nodeId: string; step: number }>>(() => {
+    try {
+      const saved = localStorage.getItem(DOCTRINE_TRACK_LOCATION_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    return {};
+  });
+
+  const [clickedLinksMap, setClickedLinksMap] = useState<Record<string, boolean>>(() =>
+    readJsonBoolMap(DOCTRINE_CLICKED_LINKS_STORAGE_KEY)
+  );
+  const [masteredCardMap, setMasteredCardMap] = useState<Record<string, boolean>>(() =>
+    readJsonBoolMap("stba_blueprint_mastered_cards")
+  );
+  const [readMoreCardMap, setReadMoreCardMap] = useState<Record<string, boolean>>(() =>
+    readJsonBoolMap("stba_blueprint_read_more_cards")
+  );
+  const [clickedBpVerseMap, setClickedBpVerseMap] = useState<Record<string, boolean>>(() =>
+    readJsonBoolMap("stba_blueprint_clicked_verses")
+  );
+  const [hoveredNotchId, setHoveredNotchId] = useState<string | null>(null);
+
+  const refreshMasteredCards = () => {
+    setMasteredCardMap(readJsonBoolMap("stba_blueprint_mastered_cards"));
+    setReadMoreCardMap(readJsonBoolMap("stba_blueprint_read_more_cards"));
+    setClickedBpVerseMap(readJsonBoolMap("stba_blueprint_clicked_verses"));
+  };
+
+  React.useEffect(() => {
+    refreshMasteredCards();
+  }, [stage, selectedTrackId]);
+
+  const markTrackInProgress = (trackId: string) => {
+    setInProgressTrackIds((prev) => {
+      if (prev.has(trackId)) return prev;
+      const next = new Set(prev);
+      next.add(trackId);
+      try {
+        localStorage.setItem(DOCTRINE_PROGRESS_STORAGE_KEY, JSON.stringify([...next]));
+      } catch {}
+      return next;
+    });
+  };
+
+  const recordClickedLink = (key: string) => {
+    if (!key) return;
+    markTrackInProgress(selectedTrackId);
+    setClickedLinksMap((prev) => {
+      if (prev[key]) return prev;
+      const next = { ...prev, [key]: true };
+      try {
+        localStorage.setItem(DOCTRINE_CLICKED_LINKS_STORAGE_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const recordNodeProgress = (trackId: string, nodeId: string, step: 0 | 1 | 2 | 3 | 4) => {
+    if (!trackId || !nodeId) return;
+    setTrackLocations((prev) => {
+      const existing = prev[trackId];
+      // Preserve prior node location when only entering hub at step 0
+      if (step === 0 && existing) return prev;
+      const next = { ...prev, [trackId]: { nodeId, step } };
+      try {
+        localStorage.setItem(DOCTRINE_TRACK_LOCATION_STORAGE_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+
+    if (step >= 1) {
+      markTrackInProgress(trackId);
+      const key = `${trackId}:${nodeId}`;
+      setNodeStepDepths((prev) => {
+        const prevDepth = prev[key] || 0;
+        if (step <= prevDepth) return prev;
+        const next = { ...prev, [key]: step };
+        try {
+          localStorage.setItem(DOCTRINE_NODE_STEPS_STORAGE_KEY, JSON.stringify(next));
+        } catch {}
+        return next;
+      });
+    }
+  };
+
+  const selectedTrackStats = useMemo(() => {
+    const nodes = activeSpec.nodes;
+    const nodeStats = nodes.map((node) => {
+      const key = `${selectedTrackId}:${node.id}`;
+      const stepDepth = nodeStepDepths[key] || 0;
+      const bp = getArchitecturalBlueprintForNode(node, activeSpec.shortTitle);
+      const bpCards = bp.columns.flatMap((col) => col.cards);
+      const totalCards = bpCards.length;
+      const bpUniqueVerses = Array.from(new Set(bpCards.flatMap((c) => c.verses.map((v) => v.toLowerCase()))));
+
+      const stage2RefHits = node.anchorRefs.filter(
+        (r) => !!clickedLinksMap[`${selectedTrackId}:${node.id}:ref:${r.toLowerCase()}`]
+      ).length;
+      const readMoreHits = bpCards.filter((c) => !!readMoreCardMap[c.id]).length;
+      const bpVerseHits = bpUniqueVerses.filter((v) => !!clickedBpVerseMap[`${node.id}:${v}`]).length;
+      const tickHits = bpCards.filter((c) => !!masteredCardMap[c.id]).length;
+
+      const hasStudyLaunch = !!clickedLinksMap[`${selectedTrackId}:${node.id}:study`];
+      const hasConceptClick = Object.keys(clickedLinksMap).some(
+        (k) => k.startsWith(`${selectedTrackId}:${node.id}:concept:`) && clickedLinksMap[k]
+      );
+      const bonusPts = (hasStudyLaunch ? 1 : 0) + (hasConceptClick ? 1 : 0);
+
+      const effectiveDepth = Math.min(4, stepDepth);
+      const nodeMaxPts = 4 + node.anchorRefs.length + bpCards.length + bpUniqueVerses.length + bpCards.length;
+      const nodeEarnedPts = Math.min(
+        nodeMaxPts,
+        effectiveDepth + stage2RefHits + readMoreHits + bpVerseHits + tickHits + bonusPts
+      );
+      const nodePct = nodeMaxPts > 0 ? Math.min(100, Math.round((nodeEarnedPts / nodeMaxPts) * 100)) : 0;
+      const isStarted = nodeEarnedPts > 0;
+      const isCompletedNode =
+        nodePct === 100 || (tickHits === totalCards && totalCards > 0 && effectiveDepth >= 4);
+
+      let statusLabel = "Not Started";
+      if (isCompletedNode) {
+        statusLabel = "Completed • All Pillars Mastered";
+      } else if (effectiveDepth >= 4) {
+        statusLabel =
+          tickHits > 0
+            ? `Stage 3 • Blueprint (${tickHits}/${totalCards} Pillars Ticked)`
+            : "Stage 3 • Blueprint Opened";
+      } else if (effectiveDepth === 3) {
+        statusLabel = "Step 3/4 • SDA Concepts Revealed";
+      } else if (effectiveDepth === 2) {
+        statusLabel = "Step 2/4 • Connected Doctrines";
+      } else if (effectiveDepth === 1) {
+        statusLabel = "Step 1/4 • Anchor Scriptures";
+      } else if (nodeEarnedPts > 0) {
+        statusLabel = "In Progress • Links Explored";
+      }
+
+      return {
+        node,
+        stepDepth: effectiveDepth,
+        masteredCount: tickHits,
+        totalCards,
+        nodeEarnedPts,
+        nodeMaxPts,
+        nodePct,
+        isStarted,
+        isCompletedNode,
+        statusLabel
+      };
+    });
+
+    const totalEarned = nodeStats.reduce((sum, item) => sum + item.nodeEarnedPts, 0);
+    const totalMax = nodeStats.reduce((sum, item) => sum + item.nodeMaxPts, 0);
+    const rawTrackPct = totalMax > 0 ? Math.min(100, Math.round((totalEarned / totalMax) * 100)) : 0;
+    const trackPct = inProgressTrackIds.has(selectedTrackId) && rawTrackPct === 0 ? 1 : rawTrackPct;
+
+    const startedNodesCount = nodeStats.filter((item) => item.isStarted).length;
+    const masteredNodesCount = nodeStats.filter((item) => item.isCompletedNode).length;
+
+    const savedLoc = trackLocations[selectedTrackId];
+    const currentItem =
+      (savedLoc && nodeStats.find((item) => item.node.id === savedLoc.nodeId)) || nodeStats[0];
+
+    return {
+      nodeStats,
+      trackPct,
+      startedNodesCount,
+      masteredNodesCount,
+      totalNodes: nodes.length,
+      currentLocation: currentItem
+    };
+  }, [
+    activeSpec,
+    selectedTrackId,
+    nodeStepDepths,
+    masteredCardMap,
+    readMoreCardMap,
+    clickedBpVerseMap,
+    clickedLinksMap,
+    trackLocations,
+    inProgressTrackIds
+  ]);
+
   // Stage 2 Interactive Constellation state (Unified 4-Click Adventist Theology Progression on ALL Doctrine Nodes)
   // Click 1: Anchor Scriptures | Click 2: Connected Doctrines | Click 3: Interconnected SDA Concepts | Click 4: Architectural Blueprint
   const [focusedNodeId, setFocusedNodeId] = useState<string>(activeSpec.nodes[0]?.id || "");
@@ -231,6 +475,10 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
 
   // Live 1ms KJV lookup via /api/study/quick-verse so EVERY supporting scripture across all 28 beliefs & tracks shows real KJV text!
   const openScripturePopup = async (refStr: string, fallbackNode?: ConstellationScriptureNode) => {
+    const targetNodeId = fallbackNode?.parentNodeId || focusedNodeId;
+    if (targetNodeId) {
+      recordClickedLink(`${selectedTrackId}:${targetNodeId}:ref:${refStr.toLowerCase()}`);
+    }
     const cached = liveKjvCache[refStr.toLowerCase()];
     const initialText = cached || fallbackNode?.verseText || getInlineKjvText(refStr);
     const nodeObj: ConstellationScriptureNode = fallbackNode
@@ -411,6 +659,10 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
     setZoom(1.55);
     setPan({ x: 500 - portal.x, y: 300 - portal.y });
     setTimeout(() => {
+      markTrackInProgress(portal.targetTrackId);
+      const targetSpec = TRACK_BLUEPRINTS[portal.targetTrackId];
+      const targetHub = targetSpec?.nodes.find((n) => n.isHub) || targetSpec?.nodes[0];
+      if (targetHub) recordNodeProgress(portal.targetTrackId, targetHub.id, 0);
       onSelectTrack(portal.targetTrackId);
       setStage("constellation");
     }, 360);
@@ -442,16 +694,50 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
     }
   };
 
-  const handleEnterConstellation = () => {
+  const enterConstellationAt = (preferredNodeId?: string) => {
+    markTrackInProgress(selectedTrackId);
     const hub = activeSpec.nodes.find((n) => n.isHub) || activeSpec.nodes[0];
-    setFocusedNodeId(hub.id);
-    setFocusStep(0);
-    setHubRingLevel(0);
-    setRevealedNodeIds(new Set([hub.id]));
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
-    setBreadcrumbPath([activeSpec.shortTitle, hub.label]);
+    const restoredRevealed = new Set<string>([hub.id]);
+    for (const item of selectedTrackStats.nodeStats) {
+      if (item.stepDepth >= 1 || item.masteredCount > 0) {
+        restoredRevealed.add(item.node.id);
+      }
+      if (item.stepDepth >= 2) {
+        for (const connId of item.node.connectedTo) {
+          restoredRevealed.add(connId);
+        }
+      }
+    }
+
+    const preferredItem = preferredNodeId
+      ? selectedTrackStats.nodeStats.find((s) => s.node.id === preferredNodeId && restoredRevealed.has(s.node.id))
+      : undefined;
+    const resumeItem =
+      preferredItem ||
+      (selectedTrackStats.currentLocation && selectedTrackStats.currentLocation.stepDepth >= 1
+        ? selectedTrackStats.currentLocation
+        : undefined);
+
+    const targetNode = resumeItem?.node || hub;
+    const savedDepth = resumeItem?.stepDepth || 0;
+    const initialStep = (savedDepth > 0 ? Math.min(savedDepth, 3) : 0) as 0 | 1 | 2 | 3;
+
+    if (savedDepth === 0) {
+      recordNodeProgress(selectedTrackId, targetNode.id, 0);
+    }
+
+    setFocusedNodeId(targetNode.id);
+    setFocusStep(initialStep);
+    setHubRingLevel(savedDepth >= 3 ? maxRing : savedDepth >= 2 ? 1 : 0);
+    setRevealedNodeIds(restoredRevealed);
+    setZoom(targetNode.isHub ? 1 : 1.05);
+    setPan(targetNode.isHub ? { x: 0, y: 0 } : { x: 500 - targetNode.x, y: 300 - targetNode.y });
+    setBreadcrumbPath([activeSpec.shortTitle, targetNode.label]);
     setStage("constellation");
+  };
+
+  const handleEnterConstellation = () => {
+    enterConstellationAt();
   };
 
   /**
@@ -467,6 +753,7 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
 
     // Click 1: Selecting any new node (or initial click on core hub) -> Recenter & reveal its specific Anchor Scriptures
     if (focusedNodeId !== node.id || focusStep === 0) {
+      recordNodeProgress(selectedTrackId, node.id, 1);
       setFocusedNodeId(node.id);
       setFocusStep(1);
       setRevealedNodeIds((prev) => new Set([...prev, node.id]));
@@ -478,6 +765,7 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
 
     // Click 2: Expand & illuminate Connected Doctrines outward (for hub, reveals Ring 1; for any node, reveals all connected doctrines)
     if (focusStep === 1) {
+      recordNodeProgress(selectedTrackId, node.id, 2);
       setFocusStep(2);
       setRevealedNodeIds((prev) => {
         const next = new Set(prev);
@@ -489,6 +777,9 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
         setHubRingLevel((r) => Math.max(r, 1));
         setPan({ x: 0, y: 0 });
         setZoom(0.95);
+      } else {
+        setPan({ x: 500 - node.x, y: 300 - node.y });
+        setZoom(0.98);
       }
       setBreadcrumbPath([activeSpec.shortTitle, node.label, "2/4 Connected Doctrines"]);
       return;
@@ -496,6 +787,7 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
 
     // Click 3: Reveal Interconnected Seventh-day Adventist Theological Concepts around this doctrine!
     if (focusStep === 2) {
+      recordNodeProgress(selectedTrackId, node.id, 3);
       setFocusStep(3);
       if (node.isHub && hubRingLevel < maxRing) {
         setHubRingLevel(maxRing);
@@ -507,13 +799,23 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
     }
 
     // Click 4: Transition directly into Stage 3 Detailed Architectural Blueprint!
+    recordNodeProgress(selectedTrackId, node.id, 4);
     setBreadcrumbPath([activeSpec.shortTitle, node.label, "Architectural Blueprint"]);
     setStage("blueprint");
   };
 
   const handleOpenBlueprint = () => {
+    if (focusedNode) recordNodeProgress(selectedTrackId, focusedNode.id, 4);
     setBreadcrumbPath([activeSpec.shortTitle, focusedNode.label, "Architectural Blueprint"]);
     setStage("blueprint");
+  };
+
+  const handleLaunchBibleStudyWithProgress = (reference: string, topic: string) => {
+    if (focusedNode?.id) {
+      recordClickedLink(`${selectedTrackId}:${focusedNode.id}:study`);
+      recordClickedLink(`${selectedTrackId}:${focusedNode.id}:ref:${reference.toLowerCase()}`);
+    }
+    onLaunchBibleStudy(reference, topic);
   };
 
   const currentTrackIdx = TRACK_BLUEPRINT_ORDER.indexOf(selectedTrackId as any);
@@ -841,6 +1143,7 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
                           transition={{ type: "spring", stiffness: 120, damping: 16 }}
                           onClick={(e) => {
                             e.stopPropagation();
+                            recordClickedLink(`${selectedTrackId}:${item.parentNodeId}:concept:${item.concept.label.toLowerCase()}`);
                             setPreviewScripture(null);
                             setPreviewConcept(item.concept);
                           }}
@@ -1097,7 +1400,7 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
                     </p>
                     <button
                       type="button"
-                      onClick={() => onLaunchBibleStudy(previewScripture.reference, activeSpec.shortTitle)}
+                      onClick={() => handleLaunchBibleStudyWithProgress(previewScripture.reference, activeSpec.shortTitle)}
                       className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#081326] bg-[#E5C158] hover:bg-[#F3D77D] px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
@@ -1175,7 +1478,8 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
               setStage("overview");
               setBreadcrumbPath([activeSpec.shortTitle]);
             }}
-            onLaunchBibleStudy={onLaunchBibleStudy}
+            onLaunchBibleStudy={handleLaunchBibleStudyWithProgress}
+            onMasteryChange={refreshMasteredCards}
           />,
           document.body
         )
@@ -1186,147 +1490,63 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
       {fullScreenConstellationOverlay}
       {fullScreenBlueprintOverlay}
       <div
-      className="relative rounded-2xl overflow-hidden border border-[#D4AF37]/30 shadow-[0_24px_70px_rgba(4,10,24,0.65)] text-[#F4EFE4]"
+      className="relative rounded-3xl overflow-hidden border border-[#D4AF37]/65 bg-[#09162B]/65 backdrop-blur-xl shadow-[0_0_0_1px_rgba(212,175,55,0.18),0_24px_70px_rgba(4,10,24,0.72),inset_0_1px_0_rgba(246,226,155,0.16)] text-[#F4EFE4]"
       style={{
         background:
-          "radial-gradient(circle at 75% 18%, rgba(212,175,55,0.16) 0%, transparent 40%), radial-gradient(circle at 18% 82%, rgba(180,120,45,0.15) 0%, transparent 45%), linear-gradient(160deg, #050B18 0%, #0A1730 48%, #071124 100%)"
+          "radial-gradient(circle at 50% 42%, rgba(72,149,215,0.2) 0%, transparent 48%), radial-gradient(circle at 82% 16%, rgba(212,175,55,0.1) 0%, transparent 38%), linear-gradient(165deg, rgba(6,13,28,0.88) 0%, rgba(11,24,48,0.82) 52%, rgba(6,15,32,0.88) 100%)"
       }}
     >
-      {/* Subtle cosmic starfield texture */}
+      {/* Sparse, subtle starry sky texture (kept intentionally light and calm) */}
       <div
-        className="pointer-events-none absolute inset-0 opacity-35"
+        className="pointer-events-none absolute inset-0 opacity-20"
         style={{
           backgroundImage:
-            "radial-gradient(1.5px 1.5px at 14% 22%, #F6E29B 50%, transparent 100%), radial-gradient(1px 1px at 32% 74%, #FFFFFF 50%, transparent 100%), radial-gradient(1.5px 1.5px at 68% 18%, #F6E29B 50%, transparent 100%), radial-gradient(1px 1px at 84% 46%, #FFFFFF 50%, transparent 100%), radial-gradient(1.2px 1.2px at 54% 86%, #E5C158 50%, transparent 100%), radial-gradient(1px 1px at 22% 48%, #FFFFFF 50%, transparent 100%), radial-gradient(1.5px 1.5px at 90% 15%, #F6E29B 50%, transparent 100%)"
+            "radial-gradient(1.2px 1.2px at 12% 18%, #F6E29B 50%, transparent 100%), radial-gradient(1px 1px at 78% 22%, #FFFFFF 50%, transparent 100%), radial-gradient(1.2px 1.2px at 88% 72%, #F6E29B 50%, transparent 100%), radial-gradient(1px 1px at 24% 82%, #FFFFFF 50%, transparent 100%), radial-gradient(1px 1px at 56% 12%, #FFFFFF 50%, transparent 100%)"
         }}
       />
 
-      {/* Main layout: Slim Left Icon Rail + Active Stage Canvas */}
-      <div className="relative z-10 flex flex-col md:flex-row min-h-[640px]">
-        {/* SLIM LEFT ICON RAIL (Stages 1 -> 2 -> 3) */}
-        <aside className="flex md:flex-col items-center justify-between md:justify-start gap-2 px-3 py-2.5 md:py-5 md:w-16 bg-[#050C1B]/80 border-b md:border-b-0 md:border-r border-[#D4AF37]/20 shrink-0">
-          <div className="flex md:flex-col items-center gap-2">
-            {[
-              { id: "overview" as BlueprintStage, label: "Stage 1: Overview Guide", icon: Compass },
-              { id: "constellation" as BlueprintStage, label: "Stage 2: Doctrine Constellation", icon: Network },
-              { id: "blueprint" as BlueprintStage, label: "Stage 3: Architectural Blueprint", icon: Layers }
-            ].map((item) => {
-              const Icon = item.icon;
-              const isActive = stage === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setStage(item.id);
-                    if (item.id === "overview") setBreadcrumbPath([activeSpec.shortTitle]);
-                    if (item.id === "constellation") setBreadcrumbPath([activeSpec.shortTitle, focusedNode.label]);
-                    if (item.id === "blueprint") setBreadcrumbPath([activeSpec.shortTitle, focusedNode.label, "Architectural Blueprint"]);
-                  }}
-                  title={item.label}
-                  className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all cursor-pointer border ${
-                    isActive
-                      ? "bg-[#D4AF37]/20 border-[#E5C158] text-[#F6E29B] shadow-[0_0_16px_rgba(212,175,55,0.35)]"
-                      : "bg-transparent border-transparent text-[#8FA2C2] hover:text-[#F6E29B] hover:bg-white/5"
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="md:mt-auto flex md:flex-col items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onLaunchBibleStudy(activeSpec.primaryPassage, activeSpec.shortTitle)}
-              title="Open Primary Passage in Split Bible Study"
-              className="w-10 h-10 rounded-xl flex items-center justify-center text-[#8FA2C2] hover:text-[#F6E29B] hover:bg-white/5 transition-colors cursor-pointer"
+      {/* Unified Full-Edge Stage Canvas (No nested boxes, no side rail, no breadcrumbs) */}
+      <div className="relative z-10 w-full">
+        <AnimatePresence mode="wait">
+          {/* ===================================================================== */}
+          {/* STAGE 1: UNIFIED FEATURED TRACK HERO + DISCOVER YOUR DOCTRINE PATH     */}
+          {/* ===================================================================== */}
+          {stage === "overview" && (
+            <motion.div
+              key={`overview-${selectedTrackId}`}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.25 }}
+              className="w-full"
             >
-              <BookOpen className="w-4 h-4" />
-            </button>
-          </div>
-        </aside>
-
-        {/* RIGHT STAGE WORKSPACE */}
-        <div className="flex-1 flex flex-col min-w-0">
-          {/* TOP BREADCRUMB & STAGE PROGRESS BAR */}
-          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 bg-[#071226]/75 border-b border-[#D4AF37]/15">
-            <div className="flex items-center gap-1.5 text-xs font-mono tracking-wide text-[#B7C5DE] flex-wrap">
-              <button
-                type="button"
-                onClick={() => {
-                  setStage("overview");
-                  setBreadcrumbPath([activeSpec.shortTitle]);
-                }}
-                className="text-[#E5C158] hover:underline cursor-pointer font-semibold"
-              >
-                Doctrine Engine
-              </button>
-              {breadcrumbPath.map((crumb, i) => (
-                <React.Fragment key={`${crumb}-${i}`}>
-                  <ChevronRight className="w-3.5 h-3.5 text-[#D4AF37]/50" />
-                  <span className={i === breadcrumbPath.length - 1 ? "text-white font-semibold" : "text-[#9FB0CD]"}>
-                    {crumb}
-                  </span>
-                </React.Fragment>
-              ))}
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono uppercase tracking-wider bg-[#D4AF37]/10 border border-[#D4AF37]/30 text-[#F3D77D]">
-                {stage === "overview" && "Stage 1 • Introductory Guide"}
-                {stage === "constellation" && "Stage 2 • Doctrine Node Network"}
-                {stage === "blueprint" && "Stage 3 • Architectural View"}
-              </span>
-            </div>
-          </div>
-
-          {/* ANIMATED STAGE BODY */}
-          <div className="flex-1 p-5 md:p-8 flex flex-col justify-between">
-            <AnimatePresence mode="wait">
-              {/* ===================================================================== */}
-              {/* STAGE 1: INTRODUCTORY GUIDING PHASE + UNIFIED TRACK FOCUS CARDS        */}
-              {/* ===================================================================== */}
-              {stage === "overview" && (
-                <motion.div
-                  key={`overview-${selectedTrackId}`}
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -12 }}
-                  transition={{ duration: 0.25 }}
-                  className="space-y-8"
+              {/* TOP SECTION: FEATURED TRACK HERO */}
+              <div className="relative px-6 sm:px-14 py-8 md:py-10">
+                {/* Prev / Next Track Chevrons */}
+                <button
+                  type="button"
+                  onClick={() => handleCycleTrack(-1)}
+                  aria-label="Previous doctrine track"
+                  className="absolute left-2.5 sm:left-4 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-[#09172E]/85 border border-[#D4AF37]/45 text-[#E5C158] hover:bg-[#D4AF37]/20 flex items-center justify-center transition-colors cursor-pointer"
                 >
-                  {/* Hero Overview Card */}
-                  <div className="relative max-w-3xl mx-auto text-center px-6 py-8 md:py-10 rounded-2xl border border-[#D4AF37]/30 bg-[#071328]/70 backdrop-blur-md shadow-[0_18px_50px_rgba(0,0,0,0.45)]">
-                    {/* Prev / Next Track Chevrons */}
-                    <button
-                      type="button"
-                      onClick={() => handleCycleTrack(-1)}
-                      aria-label="Previous doctrine track"
-                      className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-[#0C1D3A]/80 border border-[#D4AF37]/30 text-[#E5C158] hover:bg-[#D4AF37]/20 flex items-center justify-center transition-colors cursor-pointer"
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleCycleTrack(1)}
-                      aria-label="Next doctrine track"
-                      className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-[#0C1D3A]/80 border border-[#D4AF37]/30 text-[#E5C158] hover:bg-[#D4AF37]/20 flex items-center justify-center transition-colors cursor-pointer"
-                    >
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleCycleTrack(1)}
+                  aria-label="Next doctrine track"
+                  className="absolute right-2.5 sm:right-4 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-[#09172E]/85 border border-[#D4AF37]/45 text-[#E5C158] hover:bg-[#D4AF37]/20 flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
 
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#D4AF37]/10 border border-[#D4AF37]/35 text-[10px] font-mono uppercase tracking-[0.18em] text-[#F3D77D] mb-4">
-                      <span>{activeSpec.category}</span>
-                      <span className="opacity-50">•</span>
-                      <span>{activeSpec.blueprintType}</span>
-                    </div>
-
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                  {/* Left Column: Centered Track Title, Description & Explore CTA */}
+                  <div className="lg:col-span-6 flex flex-col items-center text-center space-y-3.5 px-2">
                     <h2
-                      className="font-serif text-2xl sm:text-3xl md:text-4xl font-bold tracking-wider uppercase mb-3 leading-tight"
+                      className="font-serif text-2xl sm:text-3xl font-bold tracking-wide uppercase leading-tight"
                       style={{
-                        background: "linear-gradient(180deg, #FDF0BE 0%, #E2BE5B 55%, #B88B2B 100%)",
+                        background: "linear-gradient(180deg, #FDF0BE 0%, #E2BE5B 58%, #B88B2B 100%)",
                         WebkitBackgroundClip: "text",
                         WebkitTextFillColor: "transparent"
                       }}
@@ -1334,37 +1554,15 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
                       {activeSpec.heroTitle}
                     </h2>
 
-                    <p className="max-w-xl mx-auto text-sm sm:text-base text-[#E2DAC9] leading-relaxed mb-6">
+                    <p className="text-sm text-[#DCE3F0]/90 leading-relaxed max-w-lg">
                       {activeSpec.heroSummary}
                     </p>
 
-                    {/* Sacred Hexagonal Gold Emblem */}
-                    <div className="my-5">
-                      <SacredGeometricEmblem />
-                    </div>
-
-                    {/* 3 Icon Pillar Chips */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-xl mx-auto my-6">
-                      {activeSpec.pillarChips.map((chip) => (
-                        <div
-                          key={chip.label}
-                          className="flex flex-col items-center gap-1 px-3 py-2.5 rounded-xl bg-[#0B1B36]/80 border border-[#D4AF37]/25"
-                        >
-                          <div className="w-8 h-8 rounded-full bg-[#D4AF37]/12 border border-[#D4AF37]/35 flex items-center justify-center">
-                            {renderChipIcon(chip.iconKey)}
-                          </div>
-                          <span className="text-xs font-semibold text-[#F6E29B] tracking-wide">{chip.label}</span>
-                          <span className="text-[11px] text-[#A9B9D4]">{chip.subtitle}</span>
-                        </div>
-                      ))}
-                    </div>
-
-                    {/* Prominent Brushed-Gold CTA */}
-                    <div className="pt-1 flex flex-col items-center gap-4">
+                    <div className="pt-2 flex flex-col items-center gap-3.5">
                       <button
                         type="button"
                         onClick={handleEnterConstellation}
-                        className="inline-flex items-center gap-2.5 px-8 py-3.5 rounded-xl font-bold text-sm tracking-[0.14em] uppercase text-[#081326] shadow-[0_8px_28px_rgba(212,175,55,0.4)] hover:brightness-110 active:scale-[0.99] transition-all cursor-pointer border border-[#FDF0BE]/60"
+                        className="inline-flex items-center gap-2 px-7 py-2.5 rounded-xl font-bold text-xs sm:text-sm tracking-[0.12em] uppercase text-[#081326] shadow-[0_8px_24px_rgba(212,175,55,0.35)] hover:brightness-110 active:scale-[0.99] transition-all cursor-pointer border border-[#FDF0BE]/65"
                         style={{
                           background: "linear-gradient(180deg, #F1D37A 0%, #D4AF37 55%, #BA8F28 100%)"
                         }}
@@ -1373,8 +1571,8 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
                         <ArrowRight className="w-4 h-4" />
                       </button>
 
-                      {/* Bottom Track Progress Dots */}
-                      <div className="flex items-center gap-2">
+                      {/* Track Progress Dots */}
+                      <div className="flex items-center justify-center gap-1.5">
                         {TRACK_BLUEPRINT_ORDER.map((tid) => {
                           const active = tid === selectedTrackId;
                           return (
@@ -1393,64 +1591,297 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
                     </div>
                   </div>
 
-                  {/* Unified Track Focus Cards (All 6 SDA Tracks) */}
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between px-1">
-                      <span className="text-[11px] font-mono uppercase tracking-[0.16em] text-[#E5C158]">
-                        Unified Track Focus • Select a Prophetic Blueprint
-                      </span>
-                      <span className="text-[11px] text-[#8FA2C2] hidden sm:inline">
-                        6 Interconnected SDA Study Architectures
-                      </span>
+                  {/* Right Column: Dynamic Selected Doctrine Title + Prominent 16:9 Showcase Image */}
+                  <div className="lg:col-span-6 flex flex-col items-center text-center space-y-3.5 px-2">
+                    <div className="flex flex-wrap items-center justify-center gap-2.5">
+                      <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#F7F1E3] tracking-wide">
+                        {activeSpec.shortTitle}
+                      </h3>
+                      {inProgressTrackIds.has(selectedTrackId) && (
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#E2BE5B] text-[#0A1528] border border-[#F6E29B] shadow-xs">
+                          In-Progress
+                        </span>
+                      )}
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                      {TRACK_BLUEPRINT_ORDER.map((tid) => {
-                        const spec = TRACK_BLUEPRINTS[tid];
-                        const isSelected = tid === selectedTrackId;
-                        return (
-                          <button
-                            key={tid}
-                            type="button"
-                            onClick={() => handleSelectTrackCard(tid)}
-                            className={`text-left p-4 rounded-xl border transition-all cursor-pointer group ${
-                              isSelected
-                                ? "bg-[#102344]/90 border-[#E5C158] shadow-[0_0_24px_rgba(212,175,55,0.22)]"
-                                : "bg-[#08152C]/70 border-[#D4AF37]/20 hover:border-[#D4AF37]/60 hover:bg-[#0D1E3B]/80"
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-2 mb-1.5">
-                              <span className="text-[10px] font-mono uppercase tracking-wider text-[#E5C158]">
-                                {spec.category}
-                              </span>
-                              <span
-                                className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
-                                  isSelected
-                                    ? "bg-[#D4AF37]/20 border-[#E5C158]/60 text-[#FDF0BE]"
-                                    : "bg-white/5 border-white/10 text-[#9FB0CD]"
-                                }`}
+                    <button
+                      type="button"
+                      onClick={handleEnterConstellation}
+                      className="group relative w-full max-w-md aspect-video rounded-2xl overflow-hidden border border-[#D4AF37]/55 shadow-[0_14px_36px_rgba(0,0,0,0.5),0_0_24px_rgba(212,175,55,0.16)] hover:border-[#F6E29B] transition-all cursor-pointer focus:outline-none"
+                      title={`Explore ${activeSpec.shortTitle}`}
+                    >
+                      <img
+                        src={TRACK_CARD_IMAGES[selectedTrackId] || featuredBibleCovenantImg}
+                        alt={activeSpec.shortTitle}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      />
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#060F22]/55 via-transparent to-transparent" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* UNIFIED INTERNAL HAIRLINE GOLD DIVIDER */}
+              <div className="border-t border-[#D4AF37]/25 mx-6 sm:mx-10" />
+
+              {/* BOTTOM SECTION: DISCOVER YOUR DOCTRINE PATH (All 6 SDA Tracks) */}
+              <div className="px-6 sm:px-10 py-7 space-y-5">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <h3 className="font-serif text-lg sm:text-xl font-bold text-[#F7F1E3] tracking-wide">
+                    Discover Your Doctrine Path
+                  </h3>
+                  <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#E5C158]/85">
+                    6 Interconnected SDA Study Architectures
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
+                  {TRACK_BLUEPRINT_ORDER.map((tid) => {
+                    const spec = TRACK_BLUEPRINTS[tid];
+                    const isSelected = tid === selectedTrackId;
+                    const cardImg = TRACK_CARD_IMAGES[tid] || featuredBibleCovenantImg;
+                    const isActivelyStudying = inProgressTrackIds.has(tid);
+                    return (
+                      <button
+                        key={tid}
+                        type="button"
+                        onClick={() => handleSelectTrackCard(tid)}
+                        className={`text-left rounded-xl border overflow-hidden transition-all cursor-pointer group flex flex-col bg-[#102038]/75 backdrop-blur-md ${
+                          isSelected
+                            ? "border-[#E5C158] ring-1 ring-[#E5C158]/60 shadow-[0_0_24px_rgba(212,175,55,0.28)]"
+                            : "border-[#D4AF37]/30 hover:border-[#E5C158]/80 hover:bg-[#142744]/85"
+                        }`}
+                      >
+                        {/* Top Atmospheric Image Banner + Dynamic Status Badge */}
+                        <div className="relative h-24 w-full overflow-hidden bg-[#071225] shrink-0">
+                          <img
+                            src={cardImg}
+                            alt={spec.shortTitle}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-[#0B172A]/80 via-transparent to-black/25" />
+                          {isActivelyStudying && (
+                            <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-semibold shadow-xs bg-[#B88B2B]/95 text-white border border-[#F6E29B]/50">
+                              In-Progress
+                            </span>
+                          )}
+                          <span className="absolute bottom-1.5 right-2 text-[9.5px] font-mono px-1.5 py-0.5 rounded bg-black/55 text-[#F6E29B] border border-[#D4AF37]/30">
+                            {spec.nodes.length} nodes
+                          </span>
+                        </div>
+
+                        {/* Card Title & Description */}
+                        <div className="p-3 flex-1 flex flex-col">
+                          <h4 className="font-serif text-sm font-bold text-[#F7F1E3] group-hover:text-[#F6E29B] transition-colors leading-snug">
+                            {spec.shortTitle}
+                          </h4>
+                          <p className="text-xs text-[#B6C4DC] mt-1.5 line-clamp-3 leading-relaxed">
+                            {spec.heroSummary}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Bottom Track-Specific Notched Doctrine Study Progression Bar */}
+                <div className="pt-2">
+                  <div className="rounded-2xl bg-[#071326]/85 border border-[#D4AF37]/40 px-5 sm:px-6 py-4 shadow-[0_12px_32px_rgba(3,9,22,0.55),inset_0_1px_0_rgba(246,226,155,0.14)] backdrop-blur-md">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+                      <div className="flex items-center gap-2.5 flex-wrap">
+                        <Sparkles className="w-4 h-4 text-[#E5C158] shrink-0" />
+                        <span className="font-serif text-sm sm:text-base font-bold tracking-wide text-[#F6E29B]">
+                          {activeSpec.shortTitle} Progress
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-wider border ${
+                            selectedTrackStats.trackPct === 100
+                              ? "bg-emerald-500/20 text-emerald-200 border-emerald-400/50"
+                              : selectedTrackStats.trackPct > 0 || inProgressTrackIds.has(selectedTrackId)
+                                ? "bg-[#D4AF37]/20 text-[#FDF0BE] border-[#E5C158]/60"
+                                : "bg-white/5 text-[#9FB0CD] border-[#D4AF37]/25"
+                          }`}
+                        >
+                          {selectedTrackStats.trackPct === 100
+                            ? "Completed"
+                            : selectedTrackStats.trackPct > 0 || inProgressTrackIds.has(selectedTrackId)
+                              ? "In Progress"
+                              : "Ready"}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-[#CFD9EC]">
+                        <span>
+                          {selectedTrackStats.startedNodesCount}/{selectedTrackStats.totalNodes} Nodes
+                        </span>
+                        <span className="text-[#D4AF37]/50">•</span>
+                        <span className="font-bold text-[#FDF0BE]">
+                          {selectedTrackStats.trackPct}% Completed
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Interactive Notched Progress Ruler */}
+                    <div className="relative py-2">
+                      <div
+                        className="relative h-3.5 w-full"
+                        role="progressbar"
+                        aria-valuenow={selectedTrackStats.trackPct}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-label={`${activeSpec.shortTitle} Progress`}
+                      >
+                        {/* Clipped Gold Gradient Fill Track */}
+                        <div className="absolute inset-0 rounded-full bg-[#040B18] border border-[#D4AF37]/35 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85)] overflow-hidden">
+                          <motion.div
+                            initial={false}
+                            animate={{ width: `${selectedTrackStats.trackPct}%` }}
+                            transition={{ duration: 0.55, ease: "easeOut" }}
+                            className="h-full rounded-full shadow-[0_0_16px_rgba(229,193,88,0.6)]"
+                            style={{
+                              background: "linear-gradient(90deg, #8F6518 0%, #D4AF37 45%, #F1D37A 82%, #FFF3C4 100%)"
+                            }}
+                          />
+                        </div>
+
+                        {/* Luminous Frontier Jewel */}
+                        {selectedTrackStats.trackPct > 0 && (
+                          <motion.div
+                            initial={false}
+                            animate={{ left: `${Math.min(99.2, Math.max(1, selectedTrackStats.trackPct))}%` }}
+                            transition={{ duration: 0.55, ease: "easeOut" }}
+                            className="pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-[#FFF7D6] border-2 border-[#C8962E] shadow-[0_0_14px_rgba(253,240,190,0.95)] z-10"
+                          />
+                        )}
+
+                        {/* Interactive Milestone Notches with Hover Pop-ups */}
+                        {selectedTrackStats.nodeStats.map((item, idx) => {
+                          const total = selectedTrackStats.totalNodes;
+                          const milestonePct = Math.round(((idx + 1) / total) * 100);
+                          const rawLeftPct = ((idx + 1) / total) * 100;
+                          const notchLeftPct = Math.min(99.2, rawLeftPct);
+                          const isCurrentLoc = selectedTrackStats.currentLocation?.node.id === item.node.id;
+                          const isStarted = item.isStarted;
+                          const isCompletedNode = item.isCompletedNode;
+                          const isHovered = hoveredNotchId === item.node.id;
+                          const popupAlignClass =
+                            notchLeftPct <= 24
+                              ? "left-0 translate-x-0"
+                              : notchLeftPct >= 76
+                                ? "right-0 translate-x-0"
+                                : "left-1/2 -translate-x-1/2";
+                          const caretAlignClass =
+                            notchLeftPct <= 24
+                              ? "left-2"
+                              : notchLeftPct >= 76
+                                ? "right-2"
+                                : "left-1/2 -translate-x-1/2";
+
+                          return (
+                            <div
+                              key={item.node.id}
+                              className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 z-20"
+                              style={{ left: `${notchLeftPct}%` }}
+                            >
+                              <button
+                                type="button"
+                                onMouseEnter={() => setHoveredNotchId(item.node.id)}
+                                onMouseLeave={() => setHoveredNotchId(null)}
+                                onFocus={() => setHoveredNotchId(item.node.id)}
+                                onBlur={() => setHoveredNotchId(null)}
+                                onClick={() => enterConstellationAt(item.node.id)}
+                                aria-label={`${item.node.label}: ${selectedTrackStats.trackPct}% track completed, ${item.statusLabel}`}
+                                className="group relative flex items-center justify-center w-4 h-7 cursor-pointer focus:outline-none"
                               >
-                                {spec.nodes.length} nodes
-                              </span>
+                                <span
+                                  className={`block transition-all duration-200 rounded-full ${
+                                    isCurrentLoc && isStarted
+                                      ? "w-2 h-5 bg-[#FFF6D1] border border-[#071326] shadow-[0_0_12px_rgba(253,240,190,0.95)] scale-110"
+                                      : isCompletedNode
+                                        ? "w-1.5 h-4 bg-[#FDF0BE] border border-[#8F6518] shadow-[0_0_8px_rgba(229,193,88,0.85)] group-hover:scale-125"
+                                        : isStarted
+                                          ? "w-1.5 h-4 bg-[#E5C158] border border-[#071326]/70 shadow-[0_0_8px_rgba(229,193,88,0.65)] group-hover:scale-125 group-hover:bg-[#FFF3C4]"
+                                          : "w-1 h-3.5 bg-[#2A3E61] border border-[#D4AF37]/45 group-hover:h-4 group-hover:w-1.5 group-hover:bg-[#E5C158]"
+                                  }`}
+                                />
+                              </button>
+
+                              {/* Hover Pop-up showing Track % Completed + Node Depth + Where You Are */}
+                              <AnimatePresence>
+                                {isHovered && (
+                                  <motion.div
+                                    initial={{ opacity: 0, y: 6, scale: 0.96 }}
+                                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                                    exit={{ opacity: 0, y: 4, scale: 0.96 }}
+                                    transition={{ duration: 0.14 }}
+                                    className={`pointer-events-none absolute bottom-full mb-2.5 w-64 rounded-xl bg-[#07162E]/98 border border-[#E5C158]/75 p-3 shadow-[0_14px_34px_rgba(0,0,0,0.78),0_0_18px_rgba(212,175,55,0.24)] backdrop-blur-xl text-left z-40 ${popupAlignClass}`}
+                                  >
+                                    <div className="flex items-center justify-between gap-2 mb-1">
+                                      <span className="text-[10px] font-mono uppercase tracking-wider text-[#E5C158]">
+                                        Node {idx + 1}/{total} • {milestonePct}% Mark
+                                      </span>
+                                      <span className="px-1.5 py-0.5 rounded bg-[#D4AF37]/20 border border-[#E5C158]/55 text-[10px] font-mono font-bold text-[#FDF0BE]">
+                                        {selectedTrackStats.trackPct}% Completed
+                                      </span>
+                                    </div>
+
+                                    <div className="font-serif text-xs font-bold text-[#F7F1E3] leading-snug">
+                                      {item.node.label}
+                                    </div>
+
+                                    <div className="mt-1 flex items-center justify-between gap-2 text-[11px]">
+                                      <span className="text-[#CFD9EC] truncate">{item.statusLabel}</span>
+                                      <span className="font-mono font-semibold text-[#F1D37A] shrink-0">
+                                        {item.nodePct}%
+                                      </span>
+                                    </div>
+
+                                    <div className="mt-2 pt-1.5 border-t border-[#D4AF37]/25 flex items-center justify-between gap-2 text-[10px] text-[#9FB0CD]">
+                                      <span className="truncate">
+                                        {isCurrentLoc && (isStarted || inProgressTrackIds.has(selectedTrackId))
+                                          ? "★ You are here"
+                                          : selectedTrackStats.currentLocation &&
+                                              (selectedTrackStats.startedNodesCount > 0 ||
+                                                inProgressTrackIds.has(selectedTrackId))
+                                            ? `Where you are: ${selectedTrackStats.currentLocation.node.label}`
+                                            : `Start at: ${selectedTrackStats.currentLocation?.node.label}`}
+                                      </span>
+                                      <span className="font-mono text-[#E5C158] shrink-0">
+                                        {item.node.shortTag}
+                                      </span>
+                                    </div>
+
+                                    <span
+                                      className={`absolute top-full -mt-1 w-2.5 h-2.5 rotate-45 bg-[#07162E] border-r border-b border-[#E5C158]/75 ${caretAlignClass}`}
+                                    />
+                                  </motion.div>
+                                )}
+                              </AnimatePresence>
                             </div>
-                            <h3 className="font-serif text-sm font-bold text-[#F7F1E3] group-hover:text-[#F6E29B] transition-colors">
-                              {spec.shortTitle}
-                            </h3>
-                            <p className="text-xs text-[#9FB0CD] mt-1 line-clamp-2 leading-relaxed">
-                              {spec.heroSummary}
-                            </p>
-                          </button>
-                        );
-                      })}
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#9FB0CD]">
+                      <span>
+                        <span className="text-[#E5C158] font-semibold">Where you are:</span>{" "}
+                        {selectedTrackStats.currentLocation
+                          ? `${selectedTrackStats.currentLocation.node.label} (${selectedTrackStats.currentLocation.statusLabel})`
+                          : activeSpec.shortTitle}
+                      </span>
+                      <span className="text-[10.5px] font-mono text-[#CFD9EC]/80">
+                        Hover any notch to inspect progress
+                      </span>
                     </div>
                   </div>
-                </motion.div>
-              )}
+                </div>
+              </div>
+            </motion.div>
+          )}
 
-              {/* Stage 2 & Stage 3 render via full-screen portals outside AnimatePresence */}
-            </AnimatePresence>
-          </div>
-        </div>
+          {/* Stage 2 & Stage 3 render via full-screen portals outside AnimatePresence */}
+        </AnimatePresence>
       </div>
     </div>
     </>
