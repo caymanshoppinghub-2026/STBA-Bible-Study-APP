@@ -213,7 +213,7 @@ async function fetchGeminiChunkBase64(
 
     const requestNarrate = async (useVerbatimEdge: boolean, overrideVoice?: string): Promise<FetchedAudioChunk | null> => {
       const controller = new AbortController();
-      const timeoutMs = isFirstChunk ? 2400 : 4500;
+      const timeoutMs = isFirstChunk ? 9000 : 12000;
       const timerId = setTimeout(() => controller.abort(), timeoutMs);
       try {
         const response = await apiFetch("/api/study/narrate", {
@@ -245,7 +245,7 @@ async function fetchGeminiChunkBase64(
           return null;
         }
       } catch (err) {
-        serverEdgeUnavailableUntil = Date.now() + 30_000;
+        serverEdgeUnavailableUntil = Date.now() + 5_000;
         console.warn("[GeminiSpeechPlayer] Narrate fetch fast-fallback:", err);
       } finally {
         clearTimeout(timerId);

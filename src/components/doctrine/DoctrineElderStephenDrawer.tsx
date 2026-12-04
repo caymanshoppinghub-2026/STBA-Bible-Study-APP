@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
   Send,
-  Trash2,
   Mic,
   MicOff,
   Volume2,
@@ -10,9 +9,7 @@ import {
   Sparkles,
   Compass,
   X,
-  ChevronDown,
-  ChevronUp,
-  BookOpen
+  CheckCircle2
 } from "lucide-react";
 import {
   ConstellationDoctrineNode,
@@ -55,16 +52,22 @@ export const DoctrineElderStephenDrawer: React.FC<DoctrineElderStephenDrawerProp
     speakMessage,
     stopSpeaking,
     speakingMsgId,
-    eraseTopMessage,
     toggleDictation,
     isDictating
   } = useElderStephen();
 
   const [inputText, setInputText] = useState("");
   const [selectedMode, setSelectedMode] = useState<"velocity" | "prestige">("velocity");
-  const [insightsExpanded, setInsightsExpanded] = useState<boolean>(true);
+  const [usedQuestionTags, setUsedQuestionTags] = useState<Set<string>>(() => new Set());
+  const [questionsCompact, setQuestionsCompact] = useState<boolean>(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Reset the 3 guided questions & expand them whenever the user selects a new doctrine node
+  useEffect(() => {
+    setUsedQuestionTags(new Set());
+    setQuestionsCompact(false);
+  }, [focusedNode.id]);
 
   const concepts = useMemo(() => getSdaConceptsForNode(focusedNode), [focusedNode]);
 
@@ -102,29 +105,6 @@ export const DoctrineElderStephenDrawer: React.FC<DoctrineElderStephenDrawerProp
         ? "Click 2/4 • Connected Doctrines"
         : "Click 1/4 • Anchor Scriptures";
 
-  const nodeBrief = useMemo(() => {
-    const primaryRefs = focusedNode.anchorRefs.slice(0, 3).join(", ");
-    const connSample = connectedNodeLabels.slice(0, 3).join(", ");
-    const leadConcept = concepts[0];
-    const secondaryConcept = concepts[1];
-
-    const whyImportant =
-      focusStep >= 2 && connSample
-        ? `${leadConcept?.explanation || ""} Together with ${connSample}, ${focusedNode.label} forms an unbreakable link in the Great Controversy framework.`
-        : `${leadConcept?.explanation || focusedNode.summary}`;
-
-    const whatToUnderstand =
-      focusStep >= 3 && secondaryConcept
-        ? `${secondaryConcept.label}: ${secondaryConcept.explanation}`
-        : `Verify ${focusedNode.label} directly from ${primaryRefs || "Scripture"}—allowing the Bible to interpret itself before exploring its surrounding connections.`;
-
-    return {
-      overview: focusedNode.summary,
-      whyImportant,
-      whatToUnderstand
-    };
-  }, [focusedNode, connectedNodeLabels, concepts, focusStep]);
-
   // Three contextual pre-questions adapted dynamically to the active node + user click journey
   const preQuestions = useMemo<PreQuestionItem[]>(() => {
     const refsSample = focusedNode.anchorRefs.slice(0, 3).join(", ") || "Scripture";
@@ -137,21 +117,21 @@ export const DoctrineElderStephenDrawer: React.FC<DoctrineElderStephenDrawerProp
       return [
         {
           id: `${focusedNode.id}-s3-q1`,
-          tag: "Biblical Synthesis",
+          tag: "Overview",
           label: `How do ${conceptNames} grow out of ${focusedNode.label}?`,
-          prompt: `As Elder Stephen, explain clearly from Scripture how ${conceptNames} harmonize with ${focusedNode.label} inside ${trackTitle}, and why these connections matter in Seventh-day Adventist theology.`
+          prompt: `As Elder Stephen, give a structured overview explaining from Scripture how ${conceptNames} harmonize with ${focusedNode.label} inside ${trackTitle}, and how they fit together in Seventh-day Adventist theology.`
         },
         {
           id: `${focusedNode.id}-s3-q2`,
-          tag: "Ellen G. White",
-          label: `Ellen White's writings on ${focusedNode.label} & ${firstConcept}`,
-          prompt: `Share insightful quotes and theological principles from Ellen G. White's writings (such as The Great Controversy, Patriarchs and Prophets, or Steps to Christ) explaining the importance of ${focusedNode.label} and ${firstConcept}.`
+          tag: "Why is it important?",
+          label: `Why are ${focusedNode.label} & ${firstConcept} vital?`,
+          prompt: `Explain why ${focusedNode.label} and ${firstConcept} are vital in Seventh-day Adventist theology and the Great Controversy, grounded in ${refsSample}.`
         },
         {
           id: `${focusedNode.id}-s3-q3`,
-          tag: "Teach & Apply",
-          label: `What must I understand to live & teach ${focusedNode.label}?`,
-          prompt: `What are the essential truths a disciple must understand about ${focusedNode.label} (${refsSample}) to apply it faithfully and teach its biblical connections to others?`
+          tag: "What You Need to Understand",
+          label: `Ellen G. White insights on ${focusedNode.label} & ${firstConcept}`,
+          prompt: `Explain what a disciple needs to understand to live out and teach ${focusedNode.label} (${refsSample}), illuminated by verified quotes and themes from Ellen G. White's writings on ${focusedNode.label} and ${firstConcept}.`
         }
       ];
     }
@@ -160,21 +140,21 @@ export const DoctrineElderStephenDrawer: React.FC<DoctrineElderStephenDrawerProp
       return [
         {
           id: `${focusedNode.id}-s2-q1`,
-          tag: "Doctrine Links",
+          tag: "Overview",
           label: `How does ${focusedNode.label} connect with ${firstConnected}?`,
-          prompt: `Biblically and theologically, show how ${focusedNode.label} connects with ${connSample} so they function together as one cohesive system in ${trackTitle}.`
+          prompt: `Give a clear biblical and theological overview showing how ${focusedNode.label} connects with ${connSample} as one cohesive system in ${trackTitle}.`
         },
         {
           id: `${focusedNode.id}-s2-q2`,
-          tag: "Importance",
-          label: `Why are these links vital to understand together?`,
-          prompt: `Why is it spiritually crucial to study ${focusedNode.label} alongside ${connSample} instead of treating it as an isolated point? Include supporting anchor verses from ${refsSample}.`
+          tag: "Why is it important?",
+          label: `Why are these connections vital to understand together?`,
+          prompt: `Explain why it is spiritually important to understand ${focusedNode.label} alongside ${connSample} rather than in isolation, walking through ${refsSample}.`
         },
         {
           id: `${focusedNode.id}-s2-q3`,
-          tag: "Spirit of Prophecy",
-          label: `How does Ellen White illuminate this connection?`,
-          prompt: `Share verified themes and passages from Ellen G. White's writings that illuminate how ${focusedNode.label} and ${firstConnected} reveal God's character in the Great Controversy.`
+          tag: "What You Need to Understand",
+          label: `Ellen G. White insights on ${focusedNode.label} & ${firstConnected}`,
+          prompt: `Explain what we need to understand about how ${focusedNode.label} and ${firstConnected} harmonize, sharing verified themes and passages from Ellen G. White's writings that reveal God's character in the Great Controversy.`
         }
       ];
     }
@@ -183,20 +163,20 @@ export const DoctrineElderStephenDrawer: React.FC<DoctrineElderStephenDrawerProp
       {
         id: `${focusedNode.id}-s1-q1`,
         tag: "Overview",
-        label: `Overview of ${focusedNode.label} & why it matters`,
-        prompt: `Provide a clear biblical overview of ${focusedNode.label}, explaining why it is foundational in Seventh-day Adventist belief and what I need to understand first.`
+        label: `Overview of ${focusedNode.label} & its biblical foundation`,
+        prompt: `Provide a clear, structured biblical overview of ${focusedNode.label} (${refsSample}), explaining what it teaches line upon line.`
       },
       {
         id: `${focusedNode.id}-s1-q2`,
-        tag: "Scripture Chain",
-        label: `How do ${focusedNode.anchorRefs.slice(0, 2).join(" & ") || "these verses"} prove it?`,
-        prompt: `Walk me line upon line through ${refsSample}, showing how Scripture interprets Scripture to establish ${focusedNode.label}.`
+        tag: "Why is it important?",
+        label: `How do ${focusedNode.anchorRefs.slice(0, 2).join(" & ") || "these verses"} prove why it matters?`,
+        prompt: `Explain why ${focusedNode.label} is foundational in Seventh-day Adventist theology and the Great Controversy, walking line upon line through ${refsSample}.`
       },
       {
         id: `${focusedNode.id}-s1-q3`,
-        tag: "Ellen White",
+        tag: "What You Need to Understand",
         label: `Ellen G. White insights on ${focusedNode.label}`,
-        prompt: `What illuminating statements and Spirit of Prophecy themes from Ellen G. White highlight the vital importance of ${focusedNode.label} for last-day discipleship?`
+        prompt: `Explain what every student needs to understand about ${focusedNode.label}, supported by illuminating statements and Spirit of Prophecy insights from Ellen G. White for last-day discipleship.`
       }
     ];
   }, [focusedNode, connectedNodeLabels, concepts, focusStep, trackTitle]);
@@ -232,6 +212,20 @@ export const DoctrineElderStephenDrawer: React.FC<DoctrineElderStephenDrawerProp
       noteContent: buildDoctrineContextNote()
     });
   };
+
+  const handlePreQuestionClick = async (pq: PreQuestionItem) => {
+    if (isLoading || usedQuestionTags.has(pq.tag)) return;
+    setUsedQuestionTags((prev) => {
+      const next = new Set(prev);
+      next.add(pq.tag);
+      return next;
+    });
+    // Compact the guided buttons immediately so Elder Stephen's response has full visual space
+    setQuestionsCompact(true);
+    await dispatchDoctrineQuery(pq.prompt, undefined, pq.tag);
+  };
+
+  const remainingQuestionsCount = preQuestions.filter((pq) => !usedQuestionTags.has(pq.tag)).length;
 
   const handleSendForm = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -290,22 +284,13 @@ export const DoctrineElderStephenDrawer: React.FC<DoctrineElderStephenDrawerProp
                 <div className="flex items-center gap-1 text-[10px] font-mono text-[#E5C158]/90 truncate">
                   <Compass className="w-2.5 h-2.5 shrink-0" />
                   <span className="truncate">
-                    {focusedNode.label} • {stepLabel}
+                    {focusedNode.label}
                   </span>
                 </div>
               </div>
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => eraseTopMessage()}
-                disabled={messages.length === 0}
-                title="Erase oldest message"
-                className="p-1.5 rounded-lg text-[#8FA2C2] hover:text-rose-300 hover:bg-rose-500/10 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
               <button
                 type="button"
                 onClick={onClose}
@@ -318,84 +303,79 @@ export const DoctrineElderStephenDrawer: React.FC<DoctrineElderStephenDrawerProp
             </div>
           </div>
 
-          {/* Dynamic Active Node Insight Overview (Updates automatically per node & click progress) */}
-          <div className="border-b border-[#D4AF37]/25 bg-[#081730]/90 shrink-0">
-            <button
-              type="button"
-              onClick={() => setInsightsExpanded((prev) => !prev)}
-              className="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-white/5 transition-colors cursor-pointer"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <BookOpen className="w-3.5 h-3.5 text-[#E5C158] shrink-0" />
-                <span className="font-serif text-xs font-bold tracking-wide text-[#FDF0BE] truncate">
-                  {focusedNode.label} — Node Study Brief
-                </span>
-              </div>
-              {insightsExpanded ? (
-                <ChevronUp className="w-3.5 h-3.5 text-[#9FB0CD] shrink-0" />
-              ) : (
-                <ChevronDown className="w-3.5 h-3.5 text-[#9FB0CD] shrink-0" />
-              )}
-            </button>
-
-            {insightsExpanded && (
-              <div className="px-4 pb-3 space-y-2 text-[11.5px] leading-relaxed">
-                <div className="p-2 rounded-lg bg-[#050E20]/80 border border-[#D4AF37]/25">
-                  <span className="font-mono text-[9.5px] uppercase tracking-wider text-[#E5C158] block mb-0.5">
-                    Overview
-                  </span>
-                  <p className="text-[#E6ECF7]">{nodeBrief.overview}</p>
-                </div>
-
-                <div className="grid grid-cols-1 gap-1.5">
-                  <div className="p-2 rounded-lg bg-[#050E20]/65 border border-[#D4AF37]/20">
-                    <span className="font-mono text-[9.5px] uppercase tracking-wider text-[#6EE7B7] block mb-0.5">
-                      Why It Is Important
-                    </span>
-                    <p className="text-[#CFD9EC]">{nodeBrief.whyImportant}</p>
-                  </div>
-
-                  <div className="p-2 rounded-lg bg-[#050E20]/65 border border-[#D4AF37]/20">
-                    <span className="font-mono text-[9.5px] uppercase tracking-wider text-[#93C5FD] block mb-0.5">
-                      What You Need To Understand
-                    </span>
-                    <p className="text-[#CFD9EC]">{nodeBrief.whatToUnderstand}</p>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Three Contextual Pre-Questions Based on Current Click Journey */}
-          <div className="px-4 py-2.5 bg-[#071429]/95 border-b border-[#D4AF37]/25 space-y-1.5 shrink-0">
+          {/* Three Contextual Pre-Questions Based on Current Click Journey (1 use each per node) */}
+          <div className="px-4 py-2 bg-[#071429]/95 border-b border-[#D4AF37]/25 space-y-1.5 shrink-0">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[10px] font-mono uppercase tracking-wider text-[#E5C158]">
-                3 Guided Questions • {stepLabel}
+                3 Guided Questions
               </span>
-              <span className="text-[9.5px] font-mono text-[#9FB0CD]">Click to ask</span>
+              {remainingQuestionsCount > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setQuestionsCompact((prev) => !prev)}
+                  className="text-[10px] font-mono text-[#F6E29B] hover:text-white px-2 py-0.5 rounded bg-white/5 border border-[#D4AF37]/30 transition-colors cursor-pointer"
+                >
+                  {questionsCompact
+                    ? `Show Questions (${remainingQuestionsCount} left)`
+                    : `${remainingQuestionsCount} left • Hide`}
+                </button>
+              ) : (
+                <span className="text-[9.5px] font-mono text-emerald-300">All 3 explored</span>
+              )}
             </div>
 
-            <div className="space-y-1.5">
-              {preQuestions.map((pq) => (
-                <button
-                  key={pq.id}
-                  type="button"
-                  disabled={isLoading}
-                  onClick={() => dispatchDoctrineQuery(pq.prompt, undefined, pq.tag)}
-                  className="w-full text-left px-2.5 py-2 rounded-xl bg-[#0B1E3D]/85 hover:bg-[#132C54] border border-[#D4AF37]/30 hover:border-[#E5C158]/75 transition-all cursor-pointer disabled:opacity-50 group"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[9px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#D4AF37]/15 text-[#F6E29B] border border-[#D4AF37]/30">
-                      {pq.tag}
-                    </span>
-                    <Sparkles className="w-3 h-3 text-[#E5C158]/70 group-hover:text-[#FDF0BE] shrink-0" />
-                  </div>
-                  <p className="mt-1 text-xs font-medium text-[#F4EFE4] group-hover:text-[#FDF0BE] leading-snug">
-                    {pq.label}
-                  </p>
-                </button>
-              ))}
-            </div>
+            {remainingQuestionsCount === 0 ? (
+              <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-400/35 text-[11px] text-emerald-200">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                <span>All 3 guided questions explored for {focusedNode.label}. Select another node to unlock fresh questions.</span>
+              </div>
+            ) : !questionsCompact ? (
+              <div className="space-y-1.5">
+                {preQuestions.map((pq) => {
+                  const isUsed = usedQuestionTags.has(pq.tag);
+                  return (
+                    <button
+                      key={pq.id}
+                      type="button"
+                      disabled={isLoading || isUsed}
+                      onClick={() => handlePreQuestionClick(pq)}
+                      className={`w-full text-left px-2.5 py-2 rounded-xl border transition-all group ${
+                        isUsed
+                          ? "bg-emerald-500/10 border-emerald-400/35 opacity-65 cursor-not-allowed"
+                          : "bg-[#0B1E3D]/85 hover:bg-[#132C54] border-[#D4AF37]/30 hover:border-[#E5C158]/75 cursor-pointer disabled:opacity-50"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`text-[9px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded border ${
+                            isUsed
+                              ? "bg-emerald-500/20 text-emerald-200 border-emerald-400/40"
+                              : "bg-[#D4AF37]/15 text-[#F6E29B] border-[#D4AF37]/30"
+                          }`}
+                        >
+                          {pq.tag}
+                        </span>
+                        {isUsed ? (
+                          <span className="inline-flex items-center gap-1 text-[9.5px] font-mono text-emerald-300">
+                            <CheckCircle2 className="w-3 h-3" />
+                            Asked
+                          </span>
+                        ) : (
+                          <Sparkles className="w-3 h-3 text-[#E5C158]/70 group-hover:text-[#FDF0BE] shrink-0" />
+                        )}
+                      </div>
+                      <p
+                        className={`mt-1 text-xs font-medium leading-snug ${
+                          isUsed ? "text-[#9FB0CD] line-through" : "text-[#F4EFE4] group-hover:text-[#FDF0BE]"
+                        }`}
+                      >
+                        {pq.label}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
           </div>
 
           {/* Chat Message Stream */}
@@ -412,14 +392,35 @@ export const DoctrineElderStephenDrawer: React.FC<DoctrineElderStephenDrawerProp
               </div>
             )}
 
-            {doctrineMessages.map((msg) => {
+            {doctrineMessages.map((msg, idx) => {
               const isElder = msg.role === "elder" || msg.sender === "elder";
               const isVelocity = msg.commentaryMode === "velocity";
+              const prevMsg = idx > 0 ? doctrineMessages[idx - 1] : null;
+              const nodeTitleForMsg = msg.topic
+                ? msg.topic.includes("•")
+                  ? msg.topic.split("•").pop()?.trim() || msg.topic
+                  : msg.topic
+                : "";
+              const prevNodeTitle = prevMsg?.topic
+                ? prevMsg.topic.includes("•")
+                  ? prevMsg.topic.split("•").pop()?.trim() || prevMsg.topic
+                  : prevMsg.topic
+                : "";
+              const showNodeDivider = Boolean(nodeTitleForMsg) && nodeTitleForMsg !== prevNodeTitle;
               return (
-                <div
-                  key={msg.id}
-                  className={`flex flex-col max-w-[92%] ${isElder ? "self-start mr-auto" : "self-end ml-auto items-end"}`}
-                >
+                <React.Fragment key={msg.id}>
+                  {showNodeDivider && (
+                    <div className="flex items-center gap-2.5 py-1.5 select-none">
+                      <div className="h-px flex-1 bg-gradient-to-r from-transparent via-[#D4AF37]/45 to-[#D4AF37]/20" />
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#091A36] border border-[#D4AF37]/45 text-[10px] font-serif font-bold tracking-wide text-[#F6E29B] shadow-xs">
+                        {nodeTitleForMsg}
+                      </span>
+                      <div className="h-px flex-1 bg-gradient-to-l from-transparent via-[#D4AF37]/45 to-[#D4AF37]/20" />
+                    </div>
+                  )}
+                  <div
+                    className={`flex flex-col max-w-[96%] ${isElder ? "self-start mr-auto" : "self-end ml-auto items-end"}`}
+                  >
                   {isElder && (
                     <div className="flex items-center gap-1.5 mb-1 px-1 text-[10px] font-mono">
                       {isVelocity ? (
@@ -437,9 +438,9 @@ export const DoctrineElderStephenDrawer: React.FC<DoctrineElderStephenDrawerProp
                   )}
 
                   <div
-                    className={`px-3 py-2.5 rounded-xl text-[12.5px] leading-relaxed ${
+                    className={`px-4 py-3 rounded-xl text-[14px] leading-[1.65] tracking-[0.01em] ${
                       isElder
-                        ? "bg-[#0D2142] text-[#EFF3FA] border border-[#D4AF37]/30 rounded-tl-none"
+                        ? "bg-[#0D2142] text-[#F5F7FC] border border-[#D4AF37]/35 rounded-tl-none shadow-md"
                         : "bg-[#D4AF37]/20 text-[#FDF0BE] border border-[#E5C158]/50 rounded-tr-none"
                     }`}
                   >
@@ -480,6 +481,7 @@ export const DoctrineElderStephenDrawer: React.FC<DoctrineElderStephenDrawerProp
                     )}
                   </div>
                 </div>
+                </React.Fragment>
               );
             })}
 

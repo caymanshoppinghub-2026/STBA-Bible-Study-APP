@@ -660,7 +660,15 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
     setPan({ x: panStartRef.current.origX + dx, y: panStartRef.current.origY + dy });
   };
 
-  const handlePointerUpCanvas = () => {
+  const handlePointerUpCanvas = (e?: React.PointerEvent<SVGSVGElement>) => {
+    if (e && panStartRef.current) {
+      const moved = Math.hypot(e.clientX - panStartRef.current.x, e.clientY - panStartRef.current.y);
+      if (moved < 6) {
+        if (elderDrawerOpen) setElderDrawerOpen(false);
+        if (previewScripture) setPreviewScripture(null);
+        if (previewConcept) setPreviewConcept(null);
+      }
+    }
     setIsPanning(false);
     panStartRef.current = null;
   };
@@ -771,9 +779,8 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
 
     const wasInteracted = hasInteractedWithNode;
     if (!wasInteracted) setHasInteractedWithNode(true);
-    if (!wasInteracted || node.isHub) {
-      setElderDrawerOpen(true);
-    }
+    // Slide Elder Stephen open whenever selecting or interacting with a doctrine node
+    setElderDrawerOpen(true);
     updateDoctrineContext({
       trackId: selectedTrackId,
       trackTitle: activeSpec.shortTitle,
@@ -963,6 +970,7 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
                       setFocusedNodeId(hub.id);
                       setFocusStep(0);
                       setRevealedNodeIds(new Set([hub.id]));
+                      setElderDrawerOpen(false);
                       handleResetViewport();
                     }
                   }}
@@ -1042,7 +1050,7 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
                 onPointerDown={handlePointerDownCanvas}
                 onPointerMove={handlePointerMoveCanvas}
                 onPointerUp={handlePointerUpCanvas}
-                onPointerLeave={handlePointerUpCanvas}
+                onPointerLeave={() => handlePointerUpCanvas()}
                 className={`w-full h-full block select-none touch-none ${isPanning ? "cursor-grabbing" : "cursor-grab"}`}
                 role="img"
                 aria-label={`${activeSpec.shortTitle} Full-Screen Interactive Doctrine Constellation`}
@@ -1477,16 +1485,23 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
             </div>
 
             {/* Floating Bottom Focused Doctrine Inspector Dock */}
-            <div className="relative z-20 mx-4 mb-4 p-4 rounded-2xl bg-[#07152E]/92 border border-[#D4AF37]/35 backdrop-blur-md shadow-2xl flex flex-col md:flex-row md:items-center justify-between gap-4 shrink-0">
-              <div className="space-y-1.5 max-w-2xl">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-[#D4AF37]/15 border border-[#D4AF37]/40 text-[#F6E29B]">
+            <div className="relative z-20 mx-4 mb-4 px-5 py-4 rounded-2xl bg-[#07152E]/92 border border-[#D4AF37]/35 backdrop-blur-md shadow-2xl shrink-0">
+              <div className="flex flex-col gap-2.5 w-full">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <span className="text-[10px] font-mono uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-[#D4AF37]/15 border border-[#D4AF37]/40 text-[#F6E29B]">
                     {focusedNode.shortTag}
                   </span>
-                  <h3 className="font-serif text-lg font-bold text-[#FDF0BE]">{focusedNode.label}</h3>
+                  <h3 className="font-serif text-lg sm:text-xl font-bold text-[#FDF0BE] tracking-wide">
+                    {focusedNode.label}
+                  </h3>
                 </div>
-                <p className="text-sm text-[#CFD9EC] leading-relaxed">{focusedNode.summary}</p>
-                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <p className="text-sm text-[#DDE5F3] leading-relaxed">
+                  {focusedNode.summary}
+                </p>
+                <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#D4AF37]/20">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-[#9FB0CD] mr-1">
+                    Anchor Scriptures:
+                  </span>
                   {focusedNode.anchorRefs.map((ref) => (
                     <button
                       key={ref}
@@ -1499,28 +1514,6 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
                     </button>
                   ))}
                 </div>
-              </div>
-
-              <div className="flex items-center gap-2.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStage("overview");
-                    setBreadcrumbPath([activeSpec.shortTitle]);
-                  }}
-                  className="px-3.5 py-2.5 rounded-xl text-xs font-semibold border border-[#D4AF37]/30 text-[#CFD9EC] hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
-                >
-                  Back to Guide
-                </button>
-                <button
-                  type="button"
-                  onClick={handleOpenBlueprint}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider text-[#081326] shadow-[0_6px_20px_rgba(212,175,55,0.35)] hover:brightness-110 transition-all cursor-pointer"
-                  style={{ background: "linear-gradient(180deg, #F1D37A 0%, #D4AF37 100%)" }}
-                >
-                  <span>Open Architectural Blueprint</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
               </div>
             </div>
             </div>

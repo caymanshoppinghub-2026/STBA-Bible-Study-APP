@@ -2966,7 +2966,7 @@ async function synthesizeMicrosoftNeuralAudio(text: string, voiceKey: string): P
   if (!ssmlSafeText) return null;
 
   try {
-    const tts = new MsEdgeTTS({ connectionTimeoutMs: 2200, synthesisTimeoutMs: 2800 });
+    const tts = new MsEdgeTTS({ connectionTimeoutMs: 8000, synthesisTimeoutMs: 12000 });
     await tts.setMetadata(edgeVoice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
     const { audioStream } = tts.toStream(ssmlSafeText);
     const chunks: Buffer[] = [];
@@ -2974,8 +2974,8 @@ async function synthesizeMicrosoftNeuralAudio(text: string, voiceKey: string): P
       const timer = setTimeout(() => {
         try { (audioStream as any).destroy?.(); } catch {}
         try { tts.close(); } catch {}
-        reject(new Error("Edge Neural TTS fast-timeout after 2.6s"));
-      }, 2600);
+        reject(new Error("Edge Neural TTS timeout after 10s"));
+      }, 10000);
       audioStream.on("data", (chunk: Buffer) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
       audioStream.on("end", () => {
         clearTimeout(timer);

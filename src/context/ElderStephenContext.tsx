@@ -283,7 +283,7 @@ export const ElderStephenProvider: React.FC<{ children: React.ReactNode }> = ({ 
     );
   }, [studyFlow.currentPassage, studyFlow.activeStepIndex, studyFlow.activeTab, studyFlow.currentMode]);
 
-  // Text-To-Speech Clean Handling (Unified Gemini 3.8 Charon / Andrew US Voice)
+  // Text-To-Speech Clean Handling (Strictly Microsoft Natural Voice Andrew)
   const speakMessage = useCallback((msgId: string, text: string) => {
     if (typeof window === "undefined") {
       return;
@@ -310,7 +310,8 @@ export const ElderStephenProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
     setSpeakingMsgId(msgId);
     playGeminiSpeech(clean, {
-      voice: "Charon",
+      voice: "Andrew",
+      verbatimReadAloud: true,
       onStart: () => setSpeakingMsgId(msgId),
       onEnd: () => setSpeakingMsgId(null),
       onError: () => setSpeakingMsgId(null),
