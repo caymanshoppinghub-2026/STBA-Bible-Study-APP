@@ -15,6 +15,12 @@ import {
   WordStudy, CrossReferenceEngine, VisualReaderTools, 
   SDABibleCommentary, LessonReview, SyllabusModeView 
 } from "./stba/RightPaneTools";
+import {
+  loadCsmsCoachProfile,
+  computeLocalStepAssessment,
+  type CsmsCoachProfile,
+  type CsmsEvaluationAssessment
+} from "../lib/csmsCoachEngine";
 import { useApp } from "../context/AppContext";
 import { useElderStephen } from "../context/ElderStephenContext";
 import { apiFetch, apiFetchJson, safeParseResponseJson } from "../lib/apiFetch";
@@ -873,29 +879,44 @@ export function STBAStudyMode() {
     }
   };
 
-  // Handle guided exegesis step chat
-  const handleSendGuidedChat = async () => {
-    if (!report) return;
-    const currentInput = chatInputs[activeStepIndex]?.trim();
-    if (!currentInput) return;
+  // Handle guided exegesis step chat & structured CSMS coach evaluation
+  const handleSendGuidedChat = async (options?: {
+    stepIndex?: number;
+    stepName?: string;
+    customMessage?: string;
+    reflectionSubmission?: {
+      observation: string;
+      keyTerm: string;
+      keyTermDefinition: string;
+      isInitialStepEvaluation?: boolean;
+    };
+    coachProfile?: CsmsCoachProfile;
+  }): Promise<{ reply: string; assessment?: CsmsEvaluationAssessment } | null> => {
+    if (!report) return null;
+    const targetStep = typeof options?.stepIndex === "number" ? options.stepIndex : activeStepIndex;
+    const currentInput = (options?.customMessage ?? chatInputs[targetStep] ?? "").trim();
+    if (!currentInput) return null;
 
-    const currentChats = stepChats[activeStepIndex] || [];
+    const currentChats = stepChats[targetStep] || [];
     const updatedChats = [...currentChats, { sender: "user" as const, text: currentInput }];
 
-    // Clear active text input 
-    setChatInputs(prev => {
-      const copy = [...prev];
-      copy[activeStepIndex] = "";
-      return copy;
-    });
+    // Clear active text input when sending from the regular chat composer
+    if (!options?.customMessage) {
+      setChatInputs(prev => {
+        const copy = [...prev];
+        copy[targetStep] = "";
+        return copy;
+      });
+    }
 
     setStepChats(prev => {
       const copy = [...prev];
-      copy[activeStepIndex] = updatedChats;
+      copy[targetStep] = updatedChats;
       return copy;
     });
 
     setChatLoading(true);
+    const activeProfile = options?.coachProfile || loadCsmsCoachProfile(user?.email || "guest");
 
     try {
       const response = await apiFetch("/api/study/exegesis-chat", {
@@ -904,11 +925,13 @@ export function STBAStudyMode() {
         body: JSON.stringify({
           reference: report.reference,
           topic: report.topic,
-          activeStep: activeStepIndex,
-          stepName: `Step ${activeStepIndex + 1}`,
+          activeStep: targetStep,
+          stepName: options?.stepName || `Step ${targetStep + 1}`,
           messages: updatedChats,
           reportContext: report,
-          userName: user?.name || "Scholar"
+          userName: user?.name || "Scholar",
+          coachProfile: activeProfile,
+          reflectionSubmission: options?.reflectionSubmission
         })
       });
 
@@ -920,16 +943,35 @@ export function STBAStudyMode() {
       }
       setStepChats(prev => {
         const copy = [...prev];
-        copy[activeStepIndex] = [...updatedChats, { sender: "ai", text: resJson.reply }];
+        copy[targetStep] = [...updatedChats, { sender: "ai", text: resJson.reply }];
         return copy;
       });
+      return {
+        reply: resJson.reply,
+        assessment: resJson.assessment
+      };
     } catch (e) {
-      const delayReply = `The exegesis scholar is analyzing indices. Your input aligns with our historic Seventh-day Adventist sanctuary studies. Let us press forward on this step!`;
+      const fallbackAssessment = options?.reflectionSubmission
+        ? computeLocalStepAssessment(
+            targetStep,
+            options.reflectionSubmission.observation,
+            options.reflectionSubmission.keyTerm,
+            options.reflectionSubmission.keyTermDefinition
+          )
+        : undefined;
+      const delayReply = `### Exegetical Coach Reflection — Step ${targetStep + 1} (${report.reference})
+- **Observation Logged:** Your reflection has been recorded and aligns with active, Scripture-first study (*Isaiah 28:10*).
+- **Hermeneutical Reminder:** Continue testing every key term against its historical-grammatical context and Seventh-day Adventist sanctuary harmony.
+- **Next Step:** Compare your observations with the Scholar's Reference below, then advance to the next stage.`;
       setStepChats(prev => {
         const copy = [...prev];
-        copy[activeStepIndex] = [...updatedChats, { sender: "ai", text: delayReply }];
+        copy[targetStep] = [...updatedChats, { sender: "ai", text: delayReply }];
         return copy;
       });
+      return {
+        reply: delayReply,
+        assessment: fallbackAssessment
+      };
     } finally {
       setChatLoading(false);
     }
@@ -1402,6 +1444,8 @@ export function STBAStudyMode() {
                         handleSendChat={handleSendGuidedChat}
                         onReferenceChange={(ref) => handleLoadExegesis(ref, "")}
                         theme={theme}
+                        userProfile={user}
+                        chatLoading={chatLoading}
                         onNavigateTab={(tab) => setActiveRightTab(tab as any)}
                       />
                     )}

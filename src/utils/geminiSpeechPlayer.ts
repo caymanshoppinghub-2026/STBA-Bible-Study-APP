@@ -10,6 +10,7 @@ export interface GeminiSpeechOptions {
   voice?: string;
   rate?: number;
   verbatimReadAloud?: boolean;
+  strictMicrosoftNatural?: boolean;
   onStart?: () => void;
   onEnd?: () => void;
   onError?: (err?: any) => void;
@@ -197,23 +198,27 @@ async function fetchGeminiChunkBase64(
   chunkText: string,
   voice: string,
   verbatimReadAloud?: boolean,
-  isFirstChunk = false
+  isFirstChunk = false,
+  strictMicrosoftNatural = false
 ): Promise<FetchedAudioChunk | null> {
   if (typeof window !== "undefined") {
     const w = window as any;
     w.__STBA_TTS_CACHE__ = w.__STBA_TTS_CACHE__ || {};
-    const cacheKey = `v3_${verbatimReadAloud ? "edge_" : ""}${chunkText}_${voice}`;
+    const cacheKey = `v3_${verbatimReadAloud || strictMicrosoftNatural ? "edge_" : ""}${chunkText}_${voice}`;
     if (w.__STBA_TTS_CACHE__[cacheKey]) {
-      return w.__STBA_TTS_CACHE__[cacheKey];
+      const cached: FetchedAudioChunk = w.__STBA_TTS_CACHE__[cacheKey];
+      if (!strictMicrosoftNatural || cached.format === "mp3") {
+        return cached;
+      }
     }
 
-    if (Date.now() < serverEdgeUnavailableUntil) {
+    if (!strictMicrosoftNatural && Date.now() < serverEdgeUnavailableUntil) {
       return null;
     }
 
     const requestNarrate = async (useVerbatimEdge: boolean, overrideVoice?: string): Promise<FetchedAudioChunk | null> => {
       const controller = new AbortController();
-      const timeoutMs = isFirstChunk ? 9000 : 12000;
+      const timeoutMs = strictMicrosoftNatural ? 14000 : isFirstChunk ? 9000 : 12000;
       const timerId = setTimeout(() => controller.abort(), timeoutMs);
       try {
         const response = await apiFetch("/api/study/narrate", {
@@ -222,17 +227,23 @@ async function fetchGeminiChunkBase64(
           signal: controller.signal,
           body: JSON.stringify({
             text: chunkText,
-            voice: overrideVoice || voice,
-            verbatimReadAloud: useVerbatimEdge,
+            voice: strictMicrosoftNatural ? "Andrew" : overrideVoice || voice,
+            verbatimReadAloud: useVerbatimEdge || strictMicrosoftNatural,
+            strictMicrosoftNatural,
             model: "gemini-3.8-live",
           }),
         });
         if (!response.ok || isAuthRedirectResponse(response)) {
-          serverEdgeUnavailableUntil = Date.now() + 60_000;
+          if (!strictMicrosoftNatural) {
+            serverEdgeUnavailableUntil = Date.now() + 60_000;
+          }
           return null;
         }
         const data = await safeParseResponseJson<any>(response);
         if (data?.success && data?.audio) {
+          if (strictMicrosoftNatural && data.format !== "mp3") {
+            return null;
+          }
           const result: FetchedAudioChunk = {
             audio: data.audio,
             format: data.format === "mp3" ? "mp3" : "pcm",
@@ -240,12 +251,14 @@ async function fetchGeminiChunkBase64(
           w.__STBA_TTS_CACHE__[cacheKey] = result;
           return result;
         }
-        if (data?.fallback) {
+        if (data?.fallback && !strictMicrosoftNatural) {
           serverEdgeUnavailableUntil = Date.now() + 60_000;
           return null;
         }
       } catch (err) {
-        serverEdgeUnavailableUntil = Date.now() + 5_000;
+        if (!strictMicrosoftNatural) {
+          serverEdgeUnavailableUntil = Date.now() + 5_000;
+        }
         console.warn("[GeminiSpeechPlayer] Narrate fetch fast-fallback:", err);
       } finally {
         clearTimeout(timerId);
@@ -256,6 +269,10 @@ async function fetchGeminiChunkBase64(
     const primaryResult = await requestNarrate(Boolean(verbatimReadAloud));
     if (primaryResult) {
       return primaryResult;
+    }
+    if (strictMicrosoftNatural) {
+      // Single clean retry for strict Microsoft Natural Voice before reporting error
+      return await requestNarrate(true, "Andrew");
     }
   }
   return null;
@@ -356,10 +373,12 @@ export function playGeminiSpeech(
       ? (localStorage.getItem("stba_tts_engine") as "original" | "browser" | null)
       : null) || "original";
 
-  const resolvedVoice =
-    options.voice ||
-    (typeof window !== "undefined" ? localStorage.getItem("stba_ai_voice") : null) ||
-    "Charon";
+  const strictMicrosoftNatural = Boolean(options.strictMicrosoftNatural);
+  const resolvedVoice = strictMicrosoftNatural
+    ? "Andrew"
+    : options.voice ||
+      (typeof window !== "undefined" ? localStorage.getItem("stba_ai_voice") : null) ||
+      "Charon";
   const finalVoice = resolvedVoice === "Puck" ? "Charon" : resolvedVoice;
   const playbackRate = options.rate || 1.0;
   let activeUtteranceRef: SpeechSynthesisUtterance | null = null;
@@ -431,12 +450,13 @@ export function playGeminiSpeech(
   // if the browser has native Microsoft Andrew (getMicrosoftAndrewUSVoice),
   // play IMMEDIATELY with 0ms latency using Andrew US Natural voice.
   const useVerbatimEdgeNeural =
+    strictMicrosoftNatural ||
     Boolean(options.verbatimReadAloud) ||
     savedEngine === "browser" ||
     finalVoice === "Andrew";
 
   if (
-    (finalVoice === "Andrew" || finalVoice === "Charon") &&
+    (strictMicrosoftNatural || finalVoice === "Andrew" || finalVoice === "Charon") &&
     getMicrosoftAndrewUSVoice() !== null
   ) {
     playWithBrowserFallback(chunks, false);
@@ -458,7 +478,8 @@ export function playGeminiSpeech(
         chunks[0],
         finalVoice,
         useVerbatimEdgeNeural,
-        true
+        true,
+        strictMicrosoftNatural
       );
 
       for (let i = 0; i < chunks.length; i++) {
@@ -468,6 +489,18 @@ export function playGeminiSpeech(
         if (cancelled) return;
 
         if (!fetched || !fetched.audio) {
+          if (strictMicrosoftNatural) {
+            if (getMicrosoftAndrewUSVoice() !== null) {
+              playWithBrowserFallback(chunks.slice(i), hasStarted);
+              return;
+            }
+            if (!cancelled) {
+              if (activeStopFn === stop) activeStopFn = null;
+              options.onError?.(new Error("Microsoft Natural Voice Andrew is temporarily unavailable."));
+              options.onEnd?.();
+            }
+            return;
+          }
           // Switch immediately to continuous browser speech for the rest of the chunks with zero gap
           playWithBrowserFallback(chunks.slice(i), hasStarted);
           return;
@@ -475,7 +508,13 @@ export function playGeminiSpeech(
 
         // Immediately start prefetching the next chunk while playing this one
         if (i + 1 < chunks.length) {
-          nextFetchPromise = fetchGeminiChunkBase64(chunks[i + 1], finalVoice, useVerbatimEdgeNeural, false);
+          nextFetchPromise = fetchGeminiChunkBase64(
+            chunks[i + 1],
+            finalVoice,
+            useVerbatimEdgeNeural,
+            false,
+            strictMicrosoftNatural
+          );
         } else {
           nextFetchPromise = null;
         }

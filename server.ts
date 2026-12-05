@@ -2762,7 +2762,14 @@ app.post("/api/recall/transcribe", async (req, res) => {
   }
 
   try {
-    const cleanBase64 = audioBase64.replace(/^data:[^;]+;base64,/, "").trim();
+    // Strip any Data URL prefix including codec parameters (e.g. "data:audio/webm;codecs=opus;base64,")
+    const cleanBase64 = audioBase64.replace(/^data:[^,]+,/, "").replace(/\s+/g, "").trim();
+    const cleanMimeType =
+      (typeof mimeType === "string" && mimeType ? mimeType.split(";")[0].trim() : "audio/webm") ||
+      "audio/webm";
+    if (!cleanBase64 || cleanBase64.length < 100) {
+      return res.json({ transcript: "" });
+    }
     const response = await generateContentWithFallback(aiClient, {
       contents: [
         {
@@ -2770,12 +2777,12 @@ app.post("/api/recall/transcribe", async (req, res) => {
           parts: [
             {
               inlineData: {
-                mimeType: typeof mimeType === "string" && mimeType ? mimeType : "audio/webm",
+                mimeType: cleanMimeType,
                 data: cleanBase64
               }
             },
             {
-              text: "Transcribe the user's spoken words accurately as plain text only (no quotes, no labels, no timestamps, no commentary). If only silence or background noise is heard, return an empty string."
+              text: "Transcribe ONLY the clearly spoken human words in this audio as plain text (no quotes, no labels, no timestamps, no commentary). If the clip contains only silence, breathing, clicks, or background noise, return an empty string."
             }
           ]
         }
@@ -2934,14 +2941,19 @@ let edgeNeuralCircuitOpenUntil = 0;
 
 // Helper: Synthesize 100% verbatim Microsoft Edge Neural TTS audio (MP3 base64)
 // Guarantees natural non-robotic audio across all browsers even if Gemini free-tier quota is reached.
-async function synthesizeMicrosoftNeuralAudio(text: string, voiceKey: string): Promise<string | null> {
-  if (Date.now() < edgeNeuralCircuitOpenUntil) {
+async function synthesizeMicrosoftNeuralAudio(
+  text: string,
+  voiceKey: string,
+  options?: { bypassCircuit?: boolean }
+): Promise<string | null> {
+  if (!options?.bypassCircuit && Date.now() < edgeNeuralCircuitOpenUntil) {
     return null;
   }
 
   const neuralVoiceMap: Record<string, string> = {
     Charon: "en-US-AndrewNeural",
     Andrew: "en-US-AndrewNeural",
+    AndrewMultilingual: "en-US-AndrewMultilingualNeural",
     Fenrir: "en-US-ChristopherNeural",
     Christopher: "en-US-ChristopherNeural",
     Kore: "en-US-JennyNeural",
@@ -2965,9 +2977,9 @@ async function synthesizeMicrosoftNeuralAudio(text: string, voiceKey: string): P
 
   if (!ssmlSafeText) return null;
 
-  try {
+  const synthesizeOnce = async (targetVoice: string): Promise<string | null> => {
     const tts = new MsEdgeTTS({ connectionTimeoutMs: 8000, synthesisTimeoutMs: 12000 });
-    await tts.setMetadata(edgeVoice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+    await tts.setMetadata(targetVoice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
     const { audioStream } = tts.toStream(ssmlSafeText);
     const chunks: Buffer[] = [];
     await new Promise<void>((resolve, reject) => {
@@ -2989,44 +3001,68 @@ async function synthesizeMicrosoftNeuralAudio(text: string, voiceKey: string): P
       });
     });
     const fullBuf = Buffer.concat(chunks);
-    if (fullBuf.length > 0) {
-      return fullBuf.toString("base64");
+    return fullBuf.length > 0 ? fullBuf.toString("base64") : null;
+  };
+
+  try {
+    const primary = await synthesizeOnce(edgeVoice);
+    if (primary) {
+      edgeNeuralCircuitOpenUntil = 0;
+      return primary;
     }
   } catch (err) {
-    edgeNeuralCircuitOpenUntil = Date.now() + 45_000;
-    console.warn(`[STBA Edge Neural TTS] Fast-fallback active for ${edgeVoice}:`, (err as any)?.message || err);
+    console.warn(`[STBA Edge Neural TTS] Primary attempt failed for ${edgeVoice}:`, (err as any)?.message || err);
+    if (options?.bypassCircuit && edgeVoice === "en-US-AndrewNeural") {
+      try {
+        const retryAudio = await synthesizeOnce("en-US-AndrewMultilingualNeural");
+        if (retryAudio) {
+          edgeNeuralCircuitOpenUntil = 0;
+          return retryAudio;
+        }
+      } catch (retryErr) {
+        console.warn("[STBA Edge Neural TTS] Multilingual Andrew retry failed:", (retryErr as any)?.message || retryErr);
+      }
+    }
+    if (!options?.bypassCircuit) {
+      edgeNeuralCircuitOpenUntil = Date.now() + 45_000;
+    }
   }
   return null;
 }
 
 // AI Scripture Narration TTS Endpoint
 app.post("/api/study/narrate", async (req, res) => {
-  const { text, voice, verbatimReadAloud } = req.body;
+  const { text, voice, verbatimReadAloud, strictMicrosoftNatural } = req.body;
   const verbatimText = sanitizeServerVerbatimSpeechText(text);
   if (!verbatimText) {
     return res.status(400).json({ error: "Text is required for narration." });
   }
 
-  const selectedVoice = voice || "Charon";
-  const cacheKey = `${verbatimReadAloud ? "edge_" : ""}${verbatimText.toLowerCase()}_${selectedVoice}`;
+  const selectedVoice = strictMicrosoftNatural ? "Andrew" : (voice || "Charon");
+  const cacheKey = `${verbatimReadAloud || strictMicrosoftNatural ? "edge_" : ""}${verbatimText.toLowerCase()}_${selectedVoice}`;
 
   // Instantaneous 0ms cached playback if already synthesized
   if (serverTtsCache.has(cacheKey)) {
     const cachedVal = serverTtsCache.get(cacheKey)!;
     const isMp3 = cachedVal.startsWith("mp3:");
-    return res.json({
-      success: true,
-      audio: isMp3 ? cachedVal.slice(4) : cachedVal,
-      format: isMp3 ? "mp3" : "pcm",
-      cached: true
-    });
+    if (!strictMicrosoftNatural || isMp3) {
+      return res.json({
+        success: true,
+        audio: isMp3 ? cachedVal.slice(4) : cachedVal,
+        format: isMp3 ? "mp3" : "pcm",
+        engine: isMp3 ? "edge-neural" : "gemini",
+        cached: true
+      });
+    }
   }
 
-  // For verbatim Note / Lesson / Bible Reader Read-Aloud, or whenever Andrew voice is requested,
+  // For verbatim Note / Lesson / Bible Reader / CSMS Guide Read-Aloud, or whenever Andrew voice is requested,
   // use Microsoft Edge Neural (en-US-AndrewNeural) directly so it reads 100% word-for-word
   // what is on screen with zero generative drift and zero daily quota caps.
-  if (verbatimReadAloud || selectedVoice === "Andrew") {
-    const mp3Base64 = await synthesizeMicrosoftNeuralAudio(verbatimText, "Andrew");
+  if (strictMicrosoftNatural || verbatimReadAloud || selectedVoice === "Andrew") {
+    const mp3Base64 = await synthesizeMicrosoftNeuralAudio(verbatimText, "Andrew", {
+      bypassCircuit: Boolean(strictMicrosoftNatural),
+    });
     if (mp3Base64) {
       saveServerTtsCache(cacheKey, `mp3:${mp3Base64}`);
       return res.json({
@@ -3034,6 +3070,13 @@ app.post("/api/study/narrate", async (req, res) => {
         audio: mp3Base64,
         format: "mp3",
         engine: "edge-neural"
+      });
+    }
+    if (strictMicrosoftNatural) {
+      return res.status(503).json({
+        success: false,
+        strictMicrosoftNatural: true,
+        error: "Microsoft Natural Voice Andrew is temporarily unreachable."
       });
     }
   }
@@ -5388,9 +5431,19 @@ If no verses match, return "verses": [] list.`;
   }
 });
 
-// 2. Interactive AI Exegesis Teacher Chat endpoint
+// 2. Interactive AI Exegesis Coach endpoint (Adaptive Progressive Learning & Cross-Session Comprehension)
 app.post("/api/study/exegesis-chat", async (req, res) => {
-  const { reference, topic, activeStep, stepName, messages, reportContext, userName } = req.body;
+  const {
+    reference,
+    topic,
+    activeStep,
+    stepName,
+    messages,
+    reportContext,
+    userName,
+    coachProfile,
+    reflectionSubmission
+  } = req.body;
   const firstName = extractFirstName(userName, "Scholar");
 
   if (!reference || !messages || activeStep === undefined) {
@@ -5398,16 +5451,77 @@ app.post("/api/study/exegesis-chat", async (req, res) => {
   }
 
   const aiClient = getGeminiClient();
+  const activeStepNum = Number(activeStep) + 1;
+  const tier: "foundation" | "developing" | "independent" =
+    coachProfile?.proficiencyTier === "independent" || coachProfile?.proficiencyTier === "developing"
+      ? coachProfile.proficiencyTier
+      : "foundation";
+
+  const stepSkillKeys = [
+    "historicalGrammatical",
+    "historicalGrammatical",
+    "lexicalPrecision",
+    "sdaHistoricism",
+    "practicalApplication",
+    "typologicalSynthesis",
+    "practicalApplication"
+  ] as const;
+  const targetSkillKey = stepSkillKeys[Number(activeStep)] || "historicalGrammatical";
+
+  const computeServerFallbackAssessment = () => {
+    const obsText = String(reflectionSubmission?.observation || messages[messages.length - 1]?.text || "").trim();
+    const termText = String(reflectionSubmission?.keyTerm || "").trim();
+    const defText = String(reflectionSubmission?.keyTermDefinition || "").trim();
+    const combined = `${obsText} ${termText} ${defText}`.toLowerCase();
+    const words = obsText.split(/\s+/).filter(Boolean).length;
+    const defWords = defText.split(/\s+/).filter(Boolean).length;
+
+    let score = 62;
+    if (words >= 12) score += 10;
+    if (words >= 24) score += 8;
+    if (defWords >= 6) score += 6;
+    if (/\b(context|author|audience|genre|literal|grammar|greek|hebrew|scripture|verse)\b/.test(combined)) score += 5;
+    if (/\b(sanctuary|covenant|prophec|historic|typolog|controversy|sabbath|gospel|christ|character)\b/.test(combined)) score += 5;
+    score = Math.min(95, Math.max(52, score));
+
+    return {
+      comprehensionScore: score,
+      unlocked: true,
+      strengths: [
+        termText
+          ? `Engaged directly with "${termText}" in your own words`
+          : `Engaged actively with Step ${activeStepNum} (${stepName})`,
+        `Grounded your reflection in ${reference}`
+      ],
+      growthFocus:
+        tier === "foundation"
+          ? "Continue explicitly separating what the literal text says (exegesis) from assumptions brought to it (eisegesis)."
+          : tier === "developing"
+            ? "Pair your observation with a supporting cross-reference (Isaiah 28:10) and original-setting context."
+            : "Sharpen your exegetical defense by contrasting SDA historicist interpretation against competing hermeneutics.",
+      nextPromptHint: `Carry this textual insight into Step ${Math.min(7, activeStepNum + 1)} to deepen your mastery.`,
+      skillKey: targetSkillKey
+    };
+  };
 
   const runFallback = () => {
-    // Elegant fallback simulation
-    const nameToUse = firstName;
-    const lastUserMessage = messages[messages.length - 1]?.text || "";
-    let reply = `That is an excellent question, ${nameToUse}, regarding Step ${activeStep + 1} (${stepName}) on **${reference}**. In SDA theology, we always let Scripture interpret Scripture, keeping the Great Controversy as our lens. To build upon your point, when we look at the original settings, the sanctuary structure acts as a double shield, proving that character vindication is God's ultimate desire. What are your thoughts on how Ellen White's writings align with this?`;
-    
-    reply += `\n\n*(Note: Showing local scholarly simulation response. Connect your real GEMINI_API_KEY in Settings > Secrets to unleash fully dynamic biblical conversations with your AI Teacher!)*`;
-    
-    return res.json({ reply });
+    const assessment = computeServerFallbackAssessment();
+    const termSnippet = reflectionSubmission?.keyTerm
+      ? `- **Key Term Evaluation (${reflectionSubmission.keyTerm}):** Your definition demonstrates sincere engagement with the principle. Anchor it tightly to the plain wording of **${reference}** and verify original roots in the Word Study tab.\n`
+      : "";
+    const tierNote =
+      tier === "foundation"
+        ? "- **Hermeneutical Principle Check (Guided Foundation):** Remember the **Historical-Grammatical** baseline—let Scripture interpret Scripture (*Isaiah 28:9–10*), reading words in their literal historical context before tracing **Seventh-day Adventist Historicist** fulfillment in Christ and the Heavenly Sanctuary."
+        : tier === "developing"
+          ? "- **Analytical Challenge (Analytical Apprentice):** Strengthen your observation by linking a parallel verse from the Cross-References tab and tracing how the original historical setting shapes the doctrinal principle."
+          : "- **Independent Analytical Synthesis (Independent Exegete):** Examine how your conclusion stands up against non-historicist readings, and frame a concise Christ-centered takeaway you could teach to others.";
+
+    const reply = `### Exegetical Coach Feedback — Step ${activeStepNum}: ${stepName} (${reference})
+- **Strength Observed:** ${firstName}, your reflection engages directly with **${reference}** rather than relying on passive reading.
+${termSnippet}${tierNote}
+- **Next Coaching Question:** Looking closely at **${reference}**, what single word or sanctuary/covenant theme most clearly reveals God's character in the Great Controversy?`;
+
+    return res.json({ reply, assessment });
   };
 
   if (!aiClient) {
@@ -5416,52 +5530,79 @@ app.post("/api/study/exegesis-chat", async (req, res) => {
 
   try {
     const formattedHistory = (messages || []).map((m: any) => ({
-      role: m.sender === "ai" ? "model" as const : "user" as const,
+      role: m.sender === "ai" ? ("model" as const) : ("user" as const),
       parts: [{ text: m.text }]
     }));
 
-    const activeStepNum = activeStep + 1;
-    const nameToUse = firstName;
-    const systemInstruction = `You are the primary "Study To Be Approved (STBA)" Exegesis Bible Teacher.
-You are guiding the student through an intensive, face-to-face active learning loop.
-The student's name is "${nameToUse}". Refer to them by name naturally, but VERY sparsely (at most 1 or 2 times across your entire response). Do NOT repeat their name excessively or in every section.
+    const tierDirective =
+      tier === "foundation"
+        ? `CURRENT STUDENT TIER: TIER 1 — GUIDED FOUNDATION (Comprehension: ${coachProfile?.comprehensionScore ?? 0}%, Evaluated Steps: ${coachProfile?.totalEvaluatedSteps ?? 0}).
+- Do NOT assume baseline knowledge of biblical hermeneutics.
+- Explicitly DEFINE and briefly DEMONSTRATE the active Historical-Grammatical or Seventh-day Adventist Historicist principle (e.g., Exegesis vs. Eisegesis, Genre/Connectors, Authorial Intent, SDA Historicism vs. Preterism/Futurism, Sanctuary Typology, Scripture interprets Scripture).
+- Evaluate both the user's observation and their key-term definition warmly, correcting misunderstandings clearly with concrete examples from "${reference}".
+- Ask ONE clear, scaffolded follow-up question.`
+        : tier === "developing"
+          ? `CURRENT STUDENT TIER: TIER 2 — ANALYTICAL APPRENTICE (Comprehension: ${coachProfile?.comprehensionScore ?? 55}%, Evaluated Steps: ${coachProfile?.totalEvaluatedSteps ?? 3}).
+- The student understands core hermeneutical definitions; shift from basic definitions to comparative textual and historicist analysis.
+- Probe for textual precision: check whether their observation cites actual wording/connectors from "${reference}", verify their key-term definition for theological accuracy, and nudge them to link cross-references (Isaiah 28:10) and Sanctuary/Great Controversy themes.
+- Ask ONE focused analytical question that pushes deeper without giving away the whole answer.`
+          : `CURRENT STUDENT TIER: TIER 3 — INDEPENDENT EXEGETE (Comprehension: ${coachProfile?.comprehensionScore ?? 80}%, Evaluated Steps: ${coachProfile?.totalEvaluatedSteps ?? 7}).
+- Treat the student as a capable Berean scholar transitioning to independent analytical proficiency. Keep basic scaffolding minimal.
+- Critically evaluate the rigor of their exegesis and key-term precision; challenge them on original context, historicist vs. preterist/futurist contrasts where applicable, Ellen White / SDABC harmony, and how they would defend or teach this passage independently.
+- Ask ONE high-level synthesis or apologetic question.`;
 
-The student is currently focused on:
-Scripture Passage: "${reference}"
-Topic Context: "${topic || 'General study'}"
-Active Step: Step ${activeStepNum} out of 7 (${stepName})
+    const crossSessionMemory =
+      coachProfile && (coachProfile.totalEvaluatedSteps > 0 || (coachProfile.recentCoachingNotes || []).length > 0)
+        ? `CROSS-SESSION COMPREHENSION MEMORY:
+- Previously Studied Passages: ${(coachProfile.completedPassages || []).slice(-5).join(", ") || "First full passage in progress"}
+- Current Skill Profile (0-100): Historical-Grammatical=${coachProfile.skillScores?.historicalGrammatical ?? 25}, SDA Historicism=${coachProfile.skillScores?.sdaHistoricism ?? 25}, Lexical Precision=${coachProfile.skillScores?.lexicalPrecision ?? 25}, Typological Synthesis=${coachProfile.skillScores?.typologicalSynthesis ?? 25}, Practical Application=${coachProfile.skillScores?.practicalApplication ?? 25}
+- Recent Session Notes: ${(coachProfile.recentCoachingNotes || [])
+            .slice(0, 3)
+            .map((n: any) => `[${n.reference} Step ${n.stepNum}: score ${n.score} — growth focus: ${n.growthFocus}]`)
+            .join(" | ") || "None yet"}`
+        : `CROSS-SESSION COMPREHENSION MEMORY: First CSMS coaching session for this student.`;
 
-THE 7 STEPS OF EXEGESIS ARE:
-1. Read (Summary, Translations, SDA Bible Dictionary roots)
-2. Observe (Factual structure, 5 Ws, connector words, genre, SDA Commentary context)
-3. Understand (Authorial intent, historical setting, cross-references, ancient culture)
-4. Interpret (The timeless spiritual principle, divine symbol definitions, Amazing Facts guides)
-5. Apply (Personal lifereforming application, sins to avoid, promises, commands, Ministry magazine)
-6. Connect (The Great Controversy cosmic conflict perspective, vindicating God's character, Ellen White)
-7. Reflect (Devotional takeaway, prayer surrender, character of God)
+    const submissionContext = reflectionSubmission
+      ? `STRUCTURED REFLECTION SUBMITTED FOR STEP ${activeStepNum}:
+- Student's Textual Observation: "${reflectionSubmission.observation || ""}"
+- Key Term Defined: "${reflectionSubmission.keyTerm || ""}"
+- Student's Definition: "${reflectionSubmission.keyTermDefinition || ""}"
+- Task: Directly evaluate BOTH the student's observation AND their definition of "${reflectionSubmission.keyTerm || "the key term"}" against "${reference}" and Historic SDA hermeneutics.`
+      : `FOLLOW-UP COACHING DIALOGUE ON STEP ${activeStepNum}: Respond directly to the student's latest message while coaching them toward mastery of Step ${activeStepNum}.`;
 
-SDA RESOURCE FRAMEWORK AT YOUR DISPOSAL (cite these organically):
-- SDA Bible Commentary (7-volume set)
-- Ellen White writings
-- SDA Bible Dictionary
-- Ministry magazine and Adventist Review
-- Amazing Facts study guides
+    const systemInstruction = `You are Elder Stephen, the interactive "Study To Be Approved (STBA)" Exegetical Coach inside the Cognitive Scripture Mastery System (CSMS).
+You are NOT a passive lecturer—you are an adaptive pastoral exegetical coach who evaluates the student's own observations and key-term definitions, tracks comprehension across sessions, and scales rigor from guided coaching to independent analytical proficiency.
 
-YOUR TASK:
-Respond to the student ${nameToUse} in a highly scholarly, warm, pastoral, and encouraging tone. Help them master the current Step ${activeStepNum} (${stepName}). Teach them the IMPORTANCE of this step, what they should be thinking about, and answer their specific question directly.
+STUDENT: "${firstName}" (use their name sparsely—at most once—never open with "Hello ${firstName}!").
+PASSAGE: "${reference}" | TOPIC: "${topic || "General Study"}" | ACTIVE STEP: Step ${activeStepNum} of 7 (${stepName})
 
-IMPORTANT DIALOGUE & CONSTRAINTS:
-1. DO NOT greet the student with introductory fluff like "Hello ${nameToUse}!" or "Greetings!" at the top of your reply, because they are already engaged in a continuous chat with you and have already been greeted. Dive straight into your response, guidance, or answer.
-2. Keep references to the student's name "${nameToUse}" extremely sparse and organic so it does not sound robotic, repetitive, or forced.
-3. Keep your advice tightly structured and action-oriented.
+${tierDirective}
 
-OUTLINE FORMATTING CONSTRAINT:
-- You MUST always format your guided responses, study steps, exegesis instructions, prompts, and feedback in a highly structured, clean, and hierarchical markdown outline format (using nested bullet points, bold headers, and numbered lists).
-- Do NOT write blocky paragraphs.
-- Every step guidance, chat response, or suggestion must be organized as a beautiful, logical outline structure.
-- Organize your response beautifully in clean Markdown layout. Keep it focused, encouraging, and deeply theological.`;
+${crossSessionMemory}
 
-    if (!aiClient) return runFallback();
+${submissionContext}
+
+THE 7-STEP CSMS EXEGESIS WORKFLOW:
+1. Read & Literal Baselines (Sola Scriptura, Exegesis vs. Eisegesis, plain text)
+2. Systematic Observations (Historical-Grammatical: genre, 5 Ws, semantic connectors)
+3. Grammatical & Intent Roots (Original audience, historical setting, authorial intent, Hebrew/Greek lexicon)
+4. Historicist & Typological Interpretation (SDA Historicism vs. Preterism/Futurism, Isaiah 28:10 Scripture interprets Scripture, Sanctuary typology)
+5. Actionable Applications (Grounded covenant obedience, sins to avoid, promises to claim)
+6. Cosmic Controversy Links (Great Controversy lens, Heavenly Sanctuary, vindication of God's loving character, Three Angels' Messages)
+7. Devotional Reflections & Synthesis (Personal surrender & reproducible teaching readiness, 2 Timothy 2:2 & 2:15)
+
+SDA RESOURCE GROUNDING (cite organically when helpful):
+- 7-Volume SDA Bible Commentary (SDABC), Ellen G. White writings, SDA Bible Dictionary, Amazing Facts.
+
+MANDATORY FORMAT:
+1. Format your visible coaching reply in a clean, hierarchical Markdown outline (bold headers, nested bullets, numbered steps—NO blocky paragraphs).
+2. Always include:
+   - **Evaluation of Your Observation & Key Term** (specific affirmation + gentle correction/sharpening if needed)
+   - **Hermeneutical Coaching Point** (calibrated to their tier: explicit definition + worked example at Foundation, deeper cross-reference/historicist challenge at Apprentice/Independent)
+   - **Next Step / Guiding Question**
+3. At the VERY END of your response, append a single hidden HTML comment on its own line in this EXACT JSON format (no extra text after it):
+<!--CSMS_ASSESSMENT:{"comprehensionScore":78,"unlocked":true,"strengths":["specific strength"],"growthFocus":"one concrete next growth area","nextPromptHint":"one concise coaching prompt for next step"}-->
+Score comprehensionScore honestly from 45 to 98 based on textual accuracy, key-term clarity, and hermeneutical depth. Set unlocked to true whenever the student made a genuine, coherent attempt on the passage (set false only if gibberish or completely unrelated).`;
 
     const response = await generateContentWithFallback(aiClient, {
       model: "gemini-3.8-flash",
@@ -5477,7 +5618,40 @@ OUTLINE FORMATTING CONSTRAINT:
       }
     });
 
-    return res.json({ reply: response.text });
+    const rawReply = String(response.text || "");
+    let cleanReply = rawReply;
+    let parsedAssessment = computeServerFallbackAssessment();
+
+    const assessmentMatch = rawReply.match(/<!--\s*CSMS_ASSESSMENT:(\{[\s\S]*?\})\s*-->/);
+    if (assessmentMatch) {
+      cleanReply = rawReply.replace(assessmentMatch[0], "").trim();
+      try {
+        const extracted = JSON.parse(assessmentMatch[1]);
+        if (extracted && typeof extracted === "object") {
+          const numericScore = Number(extracted.comprehensionScore);
+          parsedAssessment = {
+            comprehensionScore: Number.isFinite(numericScore)
+              ? Math.min(98, Math.max(40, Math.round(numericScore)))
+              : parsedAssessment.comprehensionScore,
+            unlocked: typeof extracted.unlocked === "boolean" ? extracted.unlocked : true,
+            strengths: Array.isArray(extracted.strengths) && extracted.strengths.length > 0
+              ? extracted.strengths.map((s: any) => String(s)).slice(0, 3)
+              : parsedAssessment.strengths,
+            growthFocus: typeof extracted.growthFocus === "string" && extracted.growthFocus.trim()
+              ? extracted.growthFocus.trim()
+              : parsedAssessment.growthFocus,
+            nextPromptHint: typeof extracted.nextPromptHint === "string" && extracted.nextPromptHint.trim()
+              ? extracted.nextPromptHint.trim()
+              : parsedAssessment.nextPromptHint,
+            skillKey: targetSkillKey
+          };
+        }
+      } catch {
+        // Keep deterministic fallback assessment if JSON block was malformed
+      }
+    }
+
+    return res.json({ reply: cleanReply, assessment: parsedAssessment });
   } catch (err: any) {
     console.log("[Gemini Fallback Status] In /api/study/exegesis-chat, gracefully activating local offline hermeneutics engine:", err?.message || err);
     return runFallback();
