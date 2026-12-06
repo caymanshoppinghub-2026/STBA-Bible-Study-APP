@@ -520,7 +520,7 @@ export const TRACK_BLUEPRINTS: Record<string, TrackBlueprintSpec> = {
         x: 215,
         y: 95,
         connectedTo: ["ta-hub", "ta-creator"],
-        anchorRefs: ["Revelation 14:7", "Daniel 7:9-10"]
+        anchorRefs: ["Revelation 14:7", "Daniel 7:9-10", "Daniel 8:14", "Ecclesiastes 12:13-14"]
       },
       {
         id: "ta-creator",
@@ -531,7 +531,7 @@ export const TRACK_BLUEPRINTS: Record<string, TrackBlueprintSpec> = {
         x: 785,
         y: 95,
         connectedTo: ["ta-hub", "ta-judgment", "ta-seal"],
-        anchorRefs: ["Revelation 14:7", "Exodus 20:11"]
+        anchorRefs: ["Revelation 14:7", "Exodus 20:8-11", "Genesis 2:2-3", "Psalm 95:6"]
       },
       {
         id: "ta-babylon",
@@ -542,7 +542,7 @@ export const TRACK_BLUEPRINTS: Record<string, TrackBlueprintSpec> = {
         x: 170,
         y: 440,
         connectedTo: ["ta-hub", "ta-remnant"],
-        anchorRefs: ["Revelation 14:8", "Revelation 18:2-4"]
+        anchorRefs: ["Revelation 14:8", "Revelation 18:2-4", "Jeremiah 51:6-8", "Revelation 17:4-5"]
       },
       {
         id: "ta-seal",
@@ -553,7 +553,7 @@ export const TRACK_BLUEPRINTS: Record<string, TrackBlueprintSpec> = {
         x: 830,
         y: 440,
         connectedTo: ["ta-hub", "ta-creator", "ta-remnant"],
-        anchorRefs: ["Revelation 14:9-11", "Ezekiel 20:12"]
+        anchorRefs: ["Revelation 14:9-11", "Ezekiel 20:12", "Ezekiel 20:20", "Revelation 7:2-3"]
       },
       {
         id: "ta-remnant",
@@ -564,7 +564,7 @@ export const TRACK_BLUEPRINTS: Record<string, TrackBlueprintSpec> = {
         x: 500,
         y: 620,
         connectedTo: ["ta-hub", "ta-babylon", "ta-seal"],
-        anchorRefs: ["Revelation 14:12", "Revelation 12:17"]
+        anchorRefs: ["Revelation 14:12", "Revelation 12:17", "Revelation 19:10", "1 John 5:3"]
       }
     ],
     scriptureNodes: [
@@ -657,7 +657,7 @@ export const TRACK_BLUEPRINTS: Record<string, TrackBlueprintSpec> = {
         y: 300,
         isHub: true,
         connectedTo: ["sn-courtyard", "sn-holy", "sn-mostholy", "sn-2300", "sn-ark"],
-        anchorRefs: ["Hebrews 8:1-2", "Exodus 25:8"]
+        anchorRefs: ["Hebrews 8:1-2", "Exodus 25:8", "Hebrews 9:24", "Psalm 77:13"]
       },
       {
         id: "sn-courtyard",
@@ -668,7 +668,7 @@ export const TRACK_BLUEPRINTS: Record<string, TrackBlueprintSpec> = {
         x: 205,
         y: 100,
         connectedTo: ["sn-hub", "sn-holy"],
-        anchorRefs: ["John 1:29", "Titus 3:5"]
+        anchorRefs: ["John 1:29", "Titus 3:5", "Hebrews 9:22", "Romans 6:3-4"]
       },
       {
         id: "sn-holy",
@@ -679,7 +679,7 @@ export const TRACK_BLUEPRINTS: Record<string, TrackBlueprintSpec> = {
         x: 795,
         y: 100,
         connectedTo: ["sn-hub", "sn-courtyard", "sn-mostholy"],
-        anchorRefs: ["Hebrews 7:25", "Revelation 8:3-4"]
+        anchorRefs: ["Hebrews 7:25", "Revelation 8:3-4", "John 6:35", "John 8:12"]
       },
       {
         id: "sn-2300",
@@ -690,7 +690,7 @@ export const TRACK_BLUEPRINTS: Record<string, TrackBlueprintSpec> = {
         x: 175,
         y: 455,
         connectedTo: ["sn-hub", "sn-mostholy"],
-        anchorRefs: ["Daniel 8:14", "Daniel 9:24-27"]
+        anchorRefs: ["Daniel 8:14", "Daniel 9:24-27", "Ezekiel 4:6", "Numbers 14:34"]
       },
       {
         id: "sn-mostholy",
@@ -701,7 +701,7 @@ export const TRACK_BLUEPRINTS: Record<string, TrackBlueprintSpec> = {
         x: 825,
         y: 455,
         connectedTo: ["sn-hub", "sn-holy", "sn-ark"],
-        anchorRefs: ["Leviticus 16:30", "Hebrews 9:23"]
+        anchorRefs: ["Leviticus 16:30", "Hebrews 9:23", "Daniel 7:9-10", "Acts 3:19"]
       },
       {
         id: "sn-ark",
@@ -712,7 +712,7 @@ export const TRACK_BLUEPRINTS: Record<string, TrackBlueprintSpec> = {
         x: 500,
         y: 625,
         connectedTo: ["sn-hub", "sn-mostholy", "sn-2300"],
-        anchorRefs: ["Revelation 11:19", "Psalm 85:10"]
+        anchorRefs: ["Revelation 11:19", "Psalm 85:10", "Exodus 25:21-22", "Hebrews 4:16"]
       }
     ],
     scriptureNodes: [
@@ -805,7 +805,7 @@ export const TRACK_BLUEPRINTS: Record<string, TrackBlueprintSpec> = {
         y: 300,
         isHub: true,
         connectedTo: ["bb-daniel", "bb-romans", "bb-hebrews", "bb-revelation", "bb-psalms"],
-        anchorRefs: ["Luke 24:27", "Isaiah 28:10"]
+        anchorRefs: ["Luke 24:27", "Isaiah 28:10", "2 Timothy 3:16-17", "John 5:39"]
       },
       {
         id: "bb-daniel",
@@ -816,7 +816,7 @@ export const TRACK_BLUEPRINTS: Record<string, TrackBlueprintSpec> = {
         x: 210,
         y: 100,
         connectedTo: ["bb-hub", "bb-revelation"],
-        anchorRefs: ["Daniel 2:44", "Daniel 8:14"]
+        anchorRefs: ["Daniel 2:44", "Daniel 8:14", "Daniel 7:13-14", "Daniel 12:1-3"]
       },
       {
         id: "bb-romans",
@@ -827,7 +827,7 @@ export const TRACK_BLUEPRINTS: Record<string, TrackBlueprintSpec> = {
         x: 790,
         y: 100,
         connectedTo: ["bb-hub", "bb-hebrews"],
-        anchorRefs: ["Romans 12:1-2", "Romans 8:1"]
+        anchorRefs: ["Romans 1:16-17", "Romans 3:23-25", "Romans 8:1", "Romans 12:1-2"]
       },
       {
         id: "bb-psalms",
@@ -838,7 +838,7 @@ export const TRACK_BLUEPRINTS: Record<string, TrackBlueprintSpec> = {
         x: 175,
         y: 455,
         connectedTo: ["bb-hub", "bb-daniel"],
-        anchorRefs: ["Psalm 77:13", "Proverbs 2:2-5"]
+        anchorRefs: ["Psalm 77:13", "Psalm 119:105", "Proverbs 2:2-5", "Proverbs 3:5-6"]
       },
       {
         id: "bb-hebrews",
@@ -849,7 +849,7 @@ export const TRACK_BLUEPRINTS: Record<string, TrackBlueprintSpec> = {
         x: 825,
         y: 455,
         connectedTo: ["bb-hub", "bb-romans", "bb-revelation"],
-        anchorRefs: ["Hebrews 8:1-2", "Hebrews 4:16"]
+        anchorRefs: ["Hebrews 8:1-2", "Hebrews 4:14-16", "Hebrews 9:11-14", "Hebrews 10:19-23"]
       },
       {
         id: "bb-revelation",
@@ -860,7 +860,7 @@ export const TRACK_BLUEPRINTS: Record<string, TrackBlueprintSpec> = {
         x: 500,
         y: 625,
         connectedTo: ["bb-hub", "bb-daniel", "bb-hebrews"],
-        anchorRefs: ["Revelation 1:1-3", "Revelation 21:1-4"]
+        anchorRefs: ["Revelation 1:1-3", "Revelation 14:6-12", "Revelation 19:11-16", "Revelation 21:1-4"]
       }
     ],
     scriptureNodes: [
@@ -953,7 +953,7 @@ export const TRACK_BLUEPRINTS: Record<string, TrackBlueprintSpec> = {
         y: 300,
         isHub: true,
         connectedTo: ["pd-grace", "pd-sabbath", "pd-state", "pd-advent", "pd-stewardship"],
-        anchorRefs: ["Jeremiah 31:33", "Hebrews 8:10"]
+        anchorRefs: ["Hebrews 13:20", "Jeremiah 31:33", "Hebrews 8:10", "Genesis 17:7", "Ezekiel 36:26-27"]
       },
       {
         id: "pd-grace",
@@ -1101,7 +1101,7 @@ export const TRACK_BLUEPRINTS: Record<string, TrackBlueprintSpec> = {
         y: 300,
         isHub: true,
         connectedTo: ["zm-prophecy", "zm-sanctuary", "zm-gospel", "zm-discipleship"],
-        anchorRefs: ["Acts 17:11", "2 Timothy 2:15"]
+        anchorRefs: ["Acts 17:11", "2 Timothy 2:15", "Isaiah 8:20", "John 17:17"]
       },
       {
         id: "zm-prophecy",
@@ -1112,7 +1112,7 @@ export const TRACK_BLUEPRINTS: Record<string, TrackBlueprintSpec> = {
         x: 215,
         y: 105,
         connectedTo: ["zm-hub", "zm-sanctuary"],
-        anchorRefs: ["2 Peter 1:19", "Daniel 2:28"]
+        anchorRefs: ["2 Peter 1:19", "Daniel 2:28", "Amos 3:7", "Revelation 1:3"]
       },
       {
         id: "zm-sanctuary",
@@ -1123,7 +1123,7 @@ export const TRACK_BLUEPRINTS: Record<string, TrackBlueprintSpec> = {
         x: 785,
         y: 105,
         connectedTo: ["zm-hub", "zm-prophecy", "zm-gospel"],
-        anchorRefs: ["Hebrews 9:12", "Psalm 77:13"]
+        anchorRefs: ["Hebrews 9:12", "Psalm 77:13", "Hebrews 8:1-2", "1 John 2:1-2"]
       },
       {
         id: "zm-gospel",
@@ -1134,7 +1134,7 @@ export const TRACK_BLUEPRINTS: Record<string, TrackBlueprintSpec> = {
         x: 785,
         y: 495,
         connectedTo: ["zm-hub", "zm-sanctuary", "zm-discipleship"],
-        anchorRefs: ["John 15:5", "Galatians 2:20"]
+        anchorRefs: ["John 15:5", "Galatians 2:20", "Romans 1:16", "Philippians 2:13"]
       },
       {
         id: "zm-discipleship",
@@ -1145,7 +1145,7 @@ export const TRACK_BLUEPRINTS: Record<string, TrackBlueprintSpec> = {
         x: 215,
         y: 495,
         connectedTo: ["zm-hub", "zm-gospel"],
-        anchorRefs: ["2 Timothy 2:2", "Matthew 28:19-20"]
+        anchorRefs: ["2 Timothy 2:2", "Matthew 28:19-20", "Acts 1:8", "1 Peter 3:15"]
       }
     ],
     scriptureNodes: [

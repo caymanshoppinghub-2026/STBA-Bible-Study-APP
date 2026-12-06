@@ -8,6 +8,10 @@ import { motion, AnimatePresence } from "motion/react";
 import { useNavigate, Link } from "react-router-dom";
 import { apiFetch, safeParseResponseJson } from "../lib/apiFetch";
 import {
+  computeUnifiedJourneyStats,
+  JOURNEY_STATS_UPDATED_EVENT
+} from "../lib/journeyProgress";
+import {
   BookOpen,
   CheckCircle2,
   Play,
@@ -370,13 +374,35 @@ export const Dashboard: React.FC<DashboardProps> = ({
   );
   const [isRecentStudiesLoading, setIsRecentStudiesLoading] = useState(true);
 
-  // Live Spiritual Learning Journey stats calculated strictly from Supabase live state (defaults to 0 for new user)
-  const [journeyStats, setJourneyStats] = useState({
-    scriptureMastery: 0,
-    doctrineMastery: 0,
-    activeRecall: 0,
-    teachingConfidence: 0
+  // Live Spiritual Learning Journey stats unified across Supabase + Verbatim Recall + Doctrine Navigator + CSMS Coach + Teach It Studio
+  const latestSupabaseRowsRef = useRef<{ recallRows: any[] | null; trackRows: any[] | null }>({
+    recallRows: null,
+    trackRows: null
   });
+  const activeJourneyUserKey = (user as any)?.id || user?.email || user?.name || "guest";
+  const [journeyStats, setJourneyStats] = useState(() =>
+    computeUnifiedJourneyStats({ userKey: activeJourneyUserKey })
+  );
+
+  // Listen for real-time journey progress updates across all study modes
+  useEffect(() => {
+    const syncJourneyStats = () => {
+      setJourneyStats(
+        computeUnifiedJourneyStats({
+          recallRows: latestSupabaseRowsRef.current.recallRows,
+          trackRows: latestSupabaseRowsRef.current.trackRows,
+          userKey: activeJourneyUserKey
+        })
+      );
+    };
+
+    window.addEventListener(JOURNEY_STATS_UPDATED_EVENT, syncJourneyStats);
+    window.addEventListener("focus", syncJourneyStats);
+    return () => {
+      window.removeEventListener(JOURNEY_STATS_UPDATED_EVENT, syncJourneyStats);
+      window.removeEventListener("focus", syncJourneyStats);
+    };
+  }, [activeJourneyUserKey]);
 
   // Listen for real-time study session logs across all 7 study modes & Ask STBA AI
   useEffect(() => {
@@ -433,10 +459,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
       }));
 
       if (!user) {
+        latestSupabaseRowsRef.current = { recallRows: null, trackRows: null };
         if (isMounted) {
           setRecentStudiesList(localSessions);
           setIsRecentStudiesLoading(false);
-          setJourneyStats({ scriptureMastery: 0, doctrineMastery: 0, activeRecall: 0, teachingConfidence: 0 });
+          setJourneyStats(computeUnifiedJourneyStats({ userKey: activeJourneyUserKey }));
         }
         return;
       }
@@ -446,10 +473,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
         const activeUserId = session?.user?.id || user.id;
 
         if (!activeUserId) {
+          latestSupabaseRowsRef.current = { recallRows: null, trackRows: null };
           if (isMounted) {
             setRecentStudiesList(localSessions);
             setIsRecentStudiesLoading(false);
-            setJourneyStats({ scriptureMastery: 0, doctrineMastery: 0, activeRecall: 0, teachingConfidence: 0 });
+            setJourneyStats(computeUnifiedJourneyStats({ userKey: activeJourneyUserKey }));
           }
           return;
         }
@@ -524,66 +552,34 @@ export const Dashboard: React.FC<DashboardProps> = ({
           (a, b) => new Date(b.timestamp || 0).getTime() - new Date(a.timestamp || 0).getTime()
         );
 
-        // Compute 4 learning journey stats strictly from live database values
-        let totalVersesMastered = 0;
-        let totalAttempts = 0;
-        let totalSuccesses = 0;
-        if (recallRows && Array.isArray(recallRows)) {
-          recallRows.forEach((r: any) => {
-            if (r.mastery_level >= 2) totalVersesMastered++;
-            totalAttempts += r.attempts || 0;
-            totalSuccesses += r.successes || 0;
-          });
-        }
-
-        let totalStudiedTexts = 0;
-        let totalTeachScore = 0;
-        let teachCount = 0;
-        let recallScoreSum = 0;
-        let recallCount = 0;
-
-        if (trackRows && Array.isArray(trackRows)) {
-          trackRows.forEach((t: any) => {
-            if (Array.isArray(t.studied_texts)) totalStudiedTexts += t.studied_texts.length;
-            if (t.teach_it && typeof t.teach_it.score === "number" && t.teach_it.score > 0) {
-              totalTeachScore += t.teach_it.score;
-              teachCount++;
-            }
-            if (t.active_recall && typeof t.active_recall.score === "number" && t.active_recall.score > 0) {
-              recallScoreSum += t.active_recall.score;
-              recallCount++;
-            }
-          });
-        }
-
-        // Calculate accurate percentages (strictly 0 for new or empty database states)
-        const scriptureMastery = Math.min(100, Math.round((totalVersesMastered / 10) * 100));
-        const doctrineMastery = Math.min(100, Math.round((totalStudiedTexts / 28) * 100));
-        const activeRecall = totalAttempts > 0
-          ? Math.min(100, Math.round((totalSuccesses / totalAttempts) * 100))
-          : recallCount > 0
-          ? Math.min(100, Math.round(recallScoreSum / recallCount))
-          : 0;
-        const teachingConfidence = teachCount > 0
-          ? Math.min(100, Math.round(totalTeachScore / teachCount))
-          : 0;
+        // Compute 4 learning journey stats by unifying live Supabase tables with all local study modules
+        latestSupabaseRowsRef.current = {
+          recallRows: Array.isArray(recallRows) ? recallRows : null,
+          trackRows: Array.isArray(trackRows) ? trackRows : null
+        };
+        const unifiedStats = computeUnifiedJourneyStats({
+          recallRows: latestSupabaseRowsRef.current.recallRows,
+          trackRows: latestSupabaseRowsRef.current.trackRows,
+          userKey: activeJourneyUserKey
+        });
 
         if (isMounted) {
           setRecentStudiesList(liveStudies.slice(0, 20));
           setIsRecentStudiesLoading(false);
-          setJourneyStats({
-            scriptureMastery,
-            doctrineMastery,
-            activeRecall,
-            teachingConfidence
-          });
+          setJourneyStats(unifiedStats);
         }
       } catch (err) {
         console.warn("Failed fetching live dashboard telemetry from Supabase:", err);
         if (isMounted) {
           setRecentStudiesList(localSessions);
           setIsRecentStudiesLoading(false);
-          setJourneyStats({ scriptureMastery: 0, doctrineMastery: 0, activeRecall: 0, teachingConfidence: 0 });
+          setJourneyStats(
+            computeUnifiedJourneyStats({
+              recallRows: latestSupabaseRowsRef.current.recallRows,
+              trackRows: latestSupabaseRowsRef.current.trackRows,
+              userKey: activeJourneyUserKey
+            })
+          );
         }
       }
     };

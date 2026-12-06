@@ -28,6 +28,7 @@ import {
 import { useApp } from "../../context/AppContext";
 import { apiFetch, safeParseResponseJson } from "../../lib/apiFetch";
 import { saveResponseAsNewNote } from "../../data/notebookData";
+import { recordCsmsCoachProgress } from "../../lib/journeyProgress";
 import { playGeminiSpeech, stopActiveGeminiSpeech } from "../../utils/geminiSpeechPlayer";
 import { ScriptureLinkedText } from "./ScriptureLinkedText";
 import {
@@ -837,6 +838,10 @@ export const CSMSExegeticalCoach: React.FC<ToolProps> = ({
           allSevenDone
         );
         setCoachProfile(updatedProfile);
+        recordCsmsCoachProgress({
+          reference: passageRef,
+          completedStepCount: Object.keys(nextSubmissions).length
+        });
 
         if (updatedProfile.proficiencyTier !== prevTier) {
           setTierUpgradeToast(

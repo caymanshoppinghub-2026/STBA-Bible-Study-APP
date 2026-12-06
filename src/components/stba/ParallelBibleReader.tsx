@@ -261,6 +261,8 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
     text: string;
     verseRef: string;
     verseNo: string;
+    endVerseNo?: string;
+    verseNumbers: number[];
     translation: string;
     x: number;
     y: number;
@@ -536,7 +538,7 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
     return `${fullRef} v. ${verseNum}`;
   };
 
-  // Handle selection detection for floating tooltips — restricted EXCLUSIVELY to biblical verse text
+  // Handle selection detection for floating tooltips — supports single AND multi-verse biblical text selections
   const handleMouseUp = (e: React.MouseEvent) => {
     const selection = window.getSelection();
     if (!selection || selection.isCollapsed) {
@@ -559,24 +561,79 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
         ? selection.focusNode
         : selection.focusNode?.parentElement;
 
-    // Strictly ensure both ends of the selection are inside a biblical text container ([data-biblical-text="true"])
-    const anchorBiblicalSpan = anchorEl?.closest('[data-biblical-text="true"]');
-    const focusBiblicalSpan = focusEl?.closest('[data-biblical-text="true"]');
-    if (!anchorBiblicalSpan || !focusBiblicalSpan) {
-      setSelectedTextData(null);
-      return;
-    }
-
-    const verseCell = anchorBiblicalSpan.closest("[data-verse][data-version]") as HTMLElement | null;
-    if (!verseCell || !verseCell.dataset.verse || !verseCell.dataset.version) {
-      setSelectedTextData(null);
-      return;
-    }
-
-    const verseNo = verseCell.dataset.verse;
-    const translation = verseCell.dataset.version;
-
     const range = selection.getRangeAt(0);
+
+    // Ensure the selection actually touches biblical text inside the reader container
+    const anchorVerseCell = anchorEl?.closest("[data-verse][data-version]") as HTMLElement | null;
+    const focusVerseCell = focusEl?.closest("[data-verse][data-version]") as HTMLElement | null;
+    const primaryTranslation =
+      anchorVerseCell?.dataset.version || focusVerseCell?.dataset.version || "";
+
+    // Find every biblical text span intersected by the selection range so multi-verse drags capture all verses
+    const allBiblicalSpans = Array.from(
+      containerRef.current?.querySelectorAll('[data-verse][data-version] [data-biblical-text="true"]') || []
+    ) as HTMLElement[];
+
+    const intersectedVerseNums = new Set<number>();
+    let detectedTranslation = primaryTranslation;
+
+    for (const span of allBiblicalSpans) {
+      try {
+        if (!range.intersectsNode(span)) continue;
+        const cell = span.closest("[data-verse][data-version]") as HTMLElement | null;
+        if (!cell?.dataset.verse || !cell?.dataset.version) continue;
+        if (!detectedTranslation) {
+          detectedTranslation = cell.dataset.version;
+        }
+        // Keep parallel-column selections scoped to the translation column the user started dragging in
+        if (cell.dataset.version !== detectedTranslation) continue;
+        const parsedNum = parseInt(cell.dataset.verse, 10);
+        if (!isNaN(parsedNum)) {
+          intersectedVerseNums.add(parsedNum);
+        }
+      } catch {}
+    }
+
+    // Fallback to anchor/focus verse cells if range intersection was narrowly within a single text node
+    if (intersectedVerseNums.size === 0) {
+      const anchorBiblicalSpan = anchorEl?.closest('[data-biblical-text="true"]');
+      const focusBiblicalSpan = focusEl?.closest('[data-biblical-text="true"]');
+      if (!anchorBiblicalSpan && !focusBiblicalSpan) {
+        setSelectedTextData(null);
+        return;
+      }
+      if (anchorVerseCell?.dataset.verse) {
+        const n = parseInt(anchorVerseCell.dataset.verse, 10);
+        if (!isNaN(n)) intersectedVerseNums.add(n);
+      }
+      if (
+        focusVerseCell?.dataset.verse &&
+        (!detectedTranslation || focusVerseCell.dataset.version === detectedTranslation)
+      ) {
+        const n = parseInt(focusVerseCell.dataset.verse, 10);
+        if (!isNaN(n)) intersectedVerseNums.add(n);
+      }
+    }
+
+    if (intersectedVerseNums.size === 0 || !detectedTranslation) {
+      setSelectedTextData(null);
+      return;
+    }
+
+    const sortedVerseNums = Array.from(intersectedVerseNums).sort((a, b) => a - b);
+    const startVerseNum = sortedVerseNums[0];
+    const endVerseNum = sortedVerseNums[sortedVerseNums.length - 1];
+
+    // Fill any contiguous verses between start and end (in case the user dragged smoothly across 9 -> 11)
+    const fullVerseNumbers: number[] = [];
+    for (let v = startVerseNum; v <= endVerseNum; v++) {
+      fullVerseNumbers.push(v);
+    }
+
+    const verseRangeSpec =
+      startVerseNum === endVerseNum ? String(startVerseNum) : `${startVerseNum}-${endVerseNum}`;
+    const formattedVerseRef = getSpecificVerseRef(reference, verseRangeSpec);
+
     const rect = range.getBoundingClientRect();
     const containerRect = containerRef.current?.getBoundingClientRect();
 
@@ -589,9 +646,11 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
 
     setSelectedTextData({
       text: selectedText,
-      verseRef: `${reference} v. ${verseNo}`,
-      verseNo,
-      translation,
+      verseRef: formattedVerseRef,
+      verseNo: String(startVerseNum),
+      endVerseNo: startVerseNum !== endVerseNum ? String(endVerseNum) : undefined,
+      verseNumbers: fullVerseNumbers,
+      translation: detectedTranslation,
       x: relX,
       y: relY
     });
@@ -673,23 +732,48 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
 
   const handleMemorizeSelectedVerse = () => {
     if (!selectedTextData) return;
-    const matchingVerseObj = verses.find((v) => String(v.verseNumber) === String(selectedTextData.verseNo));
+    const targetVerseNums =
+      selectedTextData.verseNumbers && selectedTextData.verseNumbers.length > 0
+        ? selectedTextData.verseNumbers
+        : [parseInt(selectedTextData.verseNo, 10)].filter((n) => !isNaN(n));
+
+    const startNum = targetVerseNums[0];
+    const endNum = targetVerseNums[targetVerseNums.length - 1];
+    const verseSpec =
+      startNum !== undefined && endNum !== undefined
+        ? startNum === endNum
+          ? String(startNum)
+          : `${startNum}-${endNum}`
+        : selectedTextData.verseNo;
+
+    const firstVerseObj = verses.find((v) => String(v.verseNumber) === String(startNum ?? selectedTextData.verseNo));
     const parsedVerseRef = getSpecificVerseRef(
-      matchingVerseObj?.reference || reference,
-      selectedTextData.verseNo
+      firstVerseObj?.reference || reference,
+      verseSpec
     );
 
-    // Always capture the ENTIRE verse text that the highlighted word or phrase belongs to
-    const domCellEl = containerRef.current?.querySelector(
-      `[data-verse="${selectedTextData.verseNo}"][data-version="${selectedTextData.translation}"] [data-biblical-text="true"]`
-    ) as HTMLElement | null;
-    const domVerseText = domCellEl?.innerText?.trim() || "";
+    // Capture the full text of EVERY verse in the highlighted range (single or multi-verse)
+    const verseTextParts: string[] = [];
+    for (const vNum of targetVerseNums) {
+      const vObj = verses.find((v) => Number(v.verseNumber) === vNum);
+      const domCellEl = containerRef.current?.querySelector(
+        `[data-verse="${vNum}"][data-version="${selectedTextData.translation}"] [data-biblical-text="true"]`
+      ) as HTMLElement | null;
+      const domVerseText = domCellEl?.innerText?.trim() || "";
+
+      const vText =
+        (vObj?.text?.[selectedTextData.translation as keyof typeof vObj.text] as string)?.trim() ||
+        (vObj?.text?.KJV as string)?.trim() ||
+        domVerseText;
+      if (vText) {
+        verseTextParts.push(vText);
+      }
+    }
 
     const fullVerseText =
-      (matchingVerseObj?.text?.[selectedTextData.translation as keyof typeof matchingVerseObj.text] as string)?.trim() ||
-      (matchingVerseObj?.text?.KJV as string)?.trim() ||
-      domVerseText ||
-      selectedTextData.text.trim();
+      verseTextParts.length > 0
+        ? verseTextParts.join(" ").replace(/\s+/g, " ").trim()
+        : selectedTextData.text.trim();
 
     const scheduledItem = addScriptureToRecallQueue({
       reference: parsedVerseRef,
@@ -1754,12 +1838,12 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
               <button 
                 onClick={handleMemorizeSelectedVerse}
                 className="p-1.5 hover:bg-amber-500/10 hover:text-amber-500 rounded cursor-pointer"
-                aria-label="Memorize this verse"
+                aria-label={selectedTextData.endVerseNo ? `Memorize ${selectedTextData.verseRef}` : "Memorize this verse"}
               >
                 <Brain className="w-3.5 h-3.5" />
               </button>
               <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-75 absolute -top-8 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-md bg-[#1C2333] text-white text-[10px] font-mono font-semibold whitespace-nowrap shadow-lg border border-[#C9973A]/40 z-50">
-                Memorize this verse
+                {selectedTextData.endVerseNo ? `Memorize ${selectedTextData.verseRef}` : "Memorize this verse"}
               </span>
             </div>
 

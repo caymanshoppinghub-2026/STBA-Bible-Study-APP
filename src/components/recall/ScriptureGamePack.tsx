@@ -211,9 +211,11 @@ export const ScriptureGamePack: React.FC<ScriptureGamePackProps> = ({
     };
     window.addEventListener("storage", refreshLineup);
     window.addEventListener("focus", refreshLineup);
+    window.addEventListener("stba-recall-queue-updated", refreshLineup);
     return () => {
       window.removeEventListener("storage", refreshLineup);
       window.removeEventListener("focus", refreshLineup);
+      window.removeEventListener("stba-recall-queue-updated", refreshLineup);
     };
   }, [initialScripture, currentScripture]);
 

@@ -231,6 +231,39 @@ export function updateUserRecallSettings(partial: Partial<UserRecallSettings>): 
     if (partial.popupsEnabled !== undefined) {
       localStorage.setItem(STORAGE_KEYS.POPUPS_ENABLED, updated.popupsEnabled ? "true" : "false");
     }
+
+    // Re-stagger unreviewed items when daily limit or decay spacing changes
+    if (partial.dailyVerseLimit !== undefined || partial.decayIntervalDays !== undefined) {
+      const queue = getRecallQueue();
+      if (queue.length > 0) {
+        const now = Date.now();
+        const baseDecayDays = Math.max(1, updated.decayIntervalDays || 3);
+        const dailyGoal = Math.max(1, updated.dailyVerseLimit || 5);
+        let unreviewedIdx = 0;
+
+        const restaggered = queue.map((item) => {
+          if (item.retrievalAttempts > 0) {
+            return item;
+          }
+          const batchDayOffset = Math.floor(unreviewedIdx / dailyGoal) * baseDecayDays;
+          const withinBatchSlot = unreviewedIdx % dailyGoal;
+          const slotOffsetHours = batchDayOffset === 0 ? 0 : Math.round((withinBatchSlot * 24) / dailyGoal);
+          const dueTs = now + batchDayOffset * 24 * 60 * 60 * 1000 + slotOffsetHours * 60 * 60 * 1000;
+          const dueIso = new Date(dueTs).toISOString();
+          unreviewedIdx += 1;
+          return {
+            ...item,
+            intervalDays: baseDecayDays,
+            dueAt: dueIso,
+            decayStatus: calculateDecayStatus(dueIso, baseDecayDays)
+          };
+        });
+
+        saveRecallQueue(restaggered);
+        window.dispatchEvent(new CustomEvent("stba-recall-queue-updated", { detail: { queue: restaggered } }));
+      }
+    }
+
     window.dispatchEvent(new CustomEvent("stba-recall-settings-changed", { detail: updated }));
   }
 
@@ -250,36 +283,20 @@ export function getRecallQueue(): RecallQueueItem[] {
   if (saved) {
     try {
       const items: RecallQueueItem[] = JSON.parse(saved);
+      if (!Array.isArray(items)) return [];
       // Re-evaluate dynamic decay statuses
       return items.map((item) => ({
         ...item,
         decayStatus: calculateDecayStatus(item.dueAt, item.intervalDays || baseInterval)
       }));
     } catch (e) {
-      console.warn("Error parsing recall queue, falling back to seed items:", e);
+      console.warn("Error parsing recall queue:", e);
+      return [];
     }
   }
 
-  // Generate initial seed queue with staggered due dates based on decay intervals
-  const now = Date.now();
-  const initialItems: RecallQueueItem[] = DEFAULT_SEED_SCRIPTURES.map((seed, idx) => {
-    // Spread initial due timestamps: some due now, some due in 1 day, some in 3 days
-    const hoursOffset = idx === 0 ? -2 : idx === 1 ? -0.5 : idx === 2 ? 4 : (idx * 18);
-    const dueTime = new Date(now + hoursOffset * 60 * 60 * 1000).toISOString();
-    const lastTime = new Date(now - (idx + 1) * 24 * 60 * 60 * 1000).toISOString();
-    const interval = seed.stage === 1 ? 1 : seed.stage === 2 ? baseInterval : baseInterval * 2;
-
-    return {
-      ...seed,
-      intervalDays: interval,
-      lastReviewedAt: lastTime,
-      dueAt: dueTime,
-      decayStatus: calculateDecayStatus(dueTime, interval)
-    };
-  });
-
-  saveRecallQueue(initialItems);
-  return initialItems;
+  // Strictly empty until the user selects scriptures to memorize
+  return [];
 }
 
 /**
@@ -312,12 +329,21 @@ export function addScriptureToRecallQueue(scripture: {
     const existing = queue[existingIndex];
     if (scripture.text && scripture.text.trim().length > 0) {
       existing.text = scripture.text.trim();
-      const updatedKeywords = existing.text
-        .toLowerCase()
-        .replace(/[^a-z\s]/g, "")
-        .split(/\s+/)
-        .filter((w) => w.length > 4 && !["which", "shall", "unto", "there", "their", "these", "about"].includes(w))
-        .slice(0, 5);
+      const stopWords = new Set([
+        "which", "shall", "unto", "there", "their", "these", "about", "those",
+        "where", "through", "before", "after", "because", "therefore", "against", "among"
+      ]);
+      const isMultiVerse = cleanRef.includes("-") || existing.text.split(/\s+/).length > 45;
+      const maxKeywords = isMultiVerse ? 7 : 5;
+      const updatedKeywords = Array.from(
+        new Set(
+          existing.text
+            .toLowerCase()
+            .replace(/[^a-z\s]/g, "")
+            .split(/\s+/)
+            .filter((w) => w.length > 4 && !stopWords.has(w))
+        )
+      ).slice(0, maxKeywords);
       if (updatedKeywords.length > 0) {
         existing.keywords = updatedKeywords;
       }
@@ -333,16 +359,41 @@ export function addScriptureToRecallQueue(scripture: {
     return existing;
   }
 
-  // Extract keywords
-  const keywords = scripture.text
-    .toLowerCase()
-    .replace(/[^a-z\s]/g, "")
-    .split(/\s+/)
-    .filter((w) => w.length > 4 && !["which", "shall", "unto", "there", "their", "these", "about"].includes(w))
-    .slice(0, 5);
+  // Extract unique keywords (scaled cleanly for multi-verse passages)
+  const stopWords = new Set([
+    "which", "shall", "unto", "there", "their", "these", "about", "those",
+    "where", "through", "before", "after", "because", "therefore", "against", "among"
+  ]);
+  const isMultiVerse = cleanRef.includes("-") || scripture.text.split(/\s+/).length > 45;
+  const maxKeywords = isMultiVerse ? 7 : 5;
+  const keywords = Array.from(
+    new Set(
+      scripture.text
+        .toLowerCase()
+        .replace(/[^a-z\s]/g, "")
+        .split(/\s+/)
+        .filter((w) => w.length > 4 && !stopWords.has(w))
+    )
+  ).slice(0, maxKeywords);
 
   const id = `rq-custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const scriptureId = `custom-${Date.now()}`;
+  const settings = getUserRecallSettings();
+  const baseDecayDays = Math.max(1, settings.decayIntervalDays || 3);
+  const dailyGoal = Math.max(1, settings.dailyVerseLimit || 5);
+
+  // Systematically stagger newly added verses across the user's decay spacing window
+  // so multiple selected verses are spaced out cleanly before the forgetting curve elapses.
+  const existingUnreviewedCount = queue.filter((q) => q.retrievalAttempts === 0).length;
+  const staggerStepHours = Math.max(
+    4,
+    Math.round((baseDecayDays * 24) / Math.max(dailyGoal, existingUnreviewedCount + 1))
+  );
+  const dueTimestamp =
+    existingUnreviewedCount === 0
+      ? now
+      : now + existingUnreviewedCount * staggerStepHours * 60 * 60 * 1000;
+  const dueIso = new Date(dueTimestamp).toISOString();
 
   const newItem: RecallQueueItem = {
     id,
@@ -354,22 +405,170 @@ export function addScriptureToRecallQueue(scripture: {
     theologicalContext: scripture.theologicalContext || `Scripture committed to memory from ${cleanRef}.`,
     proficiencyScore: 50,
     stage: 1,
-    intervalDays: 1,
+    intervalDays: baseDecayDays,
     lastReviewedAt: new Date(now).toISOString(),
-    dueAt: new Date(now).toISOString(),
+    dueAt: dueIso,
     retrievalAttempts: 0,
     successfulRetrievals: 0,
-    decayStatus: "Review Due"
+    decayStatus: calculateDecayStatus(dueIso, baseDecayDays)
   };
 
   queue.unshift(newItem);
   saveRecallQueue(queue);
+  syncItemToActiveVerseSequence({
+    id: newItem.scriptureId,
+    reference: newItem.reference,
+    text: newItem.text,
+    keywords: newItem.keywords
+  });
 
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("stba-recall-queue-updated", { detail: { newItem, queue } }));
   }
 
   return newItem;
+}
+
+const GYM_SEQUENCE_STORAGE_KEY = "stba_gym_verse_sequence_v1";
+
+function normalizeRef(ref: string): string {
+  return String(ref || "").toLowerCase().replace(/\s+/g, "").trim();
+}
+
+function syncItemToActiveVerseSequence(scripture: Scripture): void {
+  if (typeof window === "undefined" || !scripture?.reference || !scripture?.text) return;
+  try {
+    const raw = localStorage.getItem(GYM_SEQUENCE_STORAGE_KEY);
+    const existing: Scripture[] = raw ? JSON.parse(raw) : [];
+    const safeExisting = Array.isArray(existing) ? existing : [];
+    const key = normalizeRef(scripture.reference);
+    if (safeExisting.some((s) => normalizeRef(s.reference) === key)) return;
+    const updated = [scripture, ...safeExisting];
+    localStorage.setItem(GYM_SEQUENCE_STORAGE_KEY, JSON.stringify(updated));
+  } catch {}
+}
+
+/**
+ * Syncs a list of scriptures (e.g., Active Verse Sequence or 30-Day Plan Phase)
+ * into the Spaced Repetition queue AND Active Verse Sequence without clobbering
+ * existing review progress or future due dates.
+ */
+export function syncSequenceToRecallQueue(
+  scriptures: Array<{
+    id?: string;
+    reference: string;
+    text: string;
+    keywords?: string[];
+    trackTitle?: string;
+    theologicalContext?: string;
+  }>,
+  options?: { prependToGymSequence?: boolean }
+): RecallQueueItem[] {
+  if (typeof window === "undefined" || !Array.isArray(scriptures) || scriptures.length === 0) {
+    return getRecallQueue();
+  }
+
+  const queue = getRecallQueue();
+  const existingKeys = new Set(queue.map((q) => normalizeRef(q.reference)));
+  const settings = getUserRecallSettings();
+  const baseDecayDays = Math.max(1, settings.decayIntervalDays || 3);
+  const dailyGoal = Math.max(1, settings.dailyVerseLimit || 5);
+  const now = Date.now();
+  let unreviewedCount = queue.filter((q) => q.retrievalAttempts === 0).length;
+  let addedAny = false;
+
+  const stopWords = new Set([
+    "which", "shall", "unto", "there", "their", "these", "about", "those",
+    "where", "through", "before", "after", "because", "therefore", "against", "among"
+  ]);
+
+  const toAppendToGym: Scripture[] = [];
+
+  for (const s of scriptures) {
+    if (!s?.reference || !s?.text) continue;
+    const cleanRef = s.reference.trim();
+    const cleanText = s.text.trim();
+    const key = normalizeRef(cleanRef);
+
+    const extractedKeywords =
+      Array.isArray(s.keywords) && s.keywords.length > 0
+        ? s.keywords
+        : Array.from(
+            new Set(
+              cleanText
+                .toLowerCase()
+                .replace(/[^a-z\s]/g, "")
+                .split(/\s+/)
+                .filter((w) => w.length > 4 && !stopWords.has(w))
+            )
+          ).slice(0, cleanRef.includes("-") || cleanText.split(/\s+/).length > 45 ? 7 : 5);
+
+    const safeKeywords = extractedKeywords.length > 0 ? extractedKeywords : ["scripture", "truth", "faith"];
+    const scriptureId = s.id || `seq-${key}-${now}`;
+
+    toAppendToGym.push({
+      id: scriptureId,
+      reference: cleanRef,
+      text: cleanText,
+      keywords: safeKeywords
+    });
+
+    if (existingKeys.has(key)) continue;
+    existingKeys.add(key);
+
+    // Space batches systematically across the user's decayIntervalDays & dailyVerseLimit
+    const batchDayOffset = Math.floor(unreviewedCount / dailyGoal) * baseDecayDays;
+    const withinBatchSlot = unreviewedCount % dailyGoal;
+    const slotOffsetHours = batchDayOffset === 0 ? 0 : Math.round((withinBatchSlot * 24) / dailyGoal);
+    const dueTs = now + batchDayOffset * 24 * 60 * 60 * 1000 + slotOffsetHours * 60 * 60 * 1000;
+    const dueIso = new Date(dueTs).toISOString();
+
+    const newItem: RecallQueueItem = {
+      id: `rq-seq-${key}-${now}-${unreviewedCount}`,
+      scriptureId,
+      reference: cleanRef,
+      text: cleanText,
+      keywords: safeKeywords,
+      trackTitle: s.trackTitle || "Active Verse Sequence",
+      theologicalContext: s.theologicalContext || `Scripture scheduled in your memorization sequence (${cleanRef}).`,
+      proficiencyScore: 0,
+      stage: 1,
+      intervalDays: baseDecayDays,
+      lastReviewedAt: new Date(now).toISOString(),
+      dueAt: dueIso,
+      retrievalAttempts: 0,
+      successfulRetrievals: 0,
+      decayStatus: calculateDecayStatus(dueIso, baseDecayDays)
+    };
+
+    queue.push(newItem);
+    unreviewedCount += 1;
+    addedAny = true;
+  }
+
+  if (options?.prependToGymSequence && toAppendToGym.length > 0) {
+    try {
+      const raw = localStorage.getItem(GYM_SEQUENCE_STORAGE_KEY);
+      const currentGym: Scripture[] = raw ? JSON.parse(raw) : [];
+      const safeGym = Array.isArray(currentGym) ? currentGym : [];
+      const seen = new Set<string>();
+      const merged: Scripture[] = [];
+      for (const item of [...toAppendToGym, ...safeGym]) {
+        const k = normalizeRef(item.reference);
+        if (!k || seen.has(k)) continue;
+        seen.add(k);
+        merged.push(item);
+      }
+      localStorage.setItem(GYM_SEQUENCE_STORAGE_KEY, JSON.stringify(merged));
+    } catch {}
+  }
+
+  if (addedAny) {
+    saveRecallQueue(queue);
+    window.dispatchEvent(new CustomEvent("stba-recall-queue-updated", { detail: { queue } }));
+  }
+
+  return queue;
 }
 
 /**
@@ -447,29 +646,23 @@ export function getNextDueVerse(preferScriptureId?: string): RecallQueueItem | n
   const progress = getDailyRecallProgress();
   const todayExcludedIds = new Set(progress.completedVerseIds);
 
-  // 1. Check for items marked "Review Due" that have NOT been completed today
+    // 1. Check for items marked "Review Due" or within the 2-hour pre-forgetting reminder window
+  const preDecayWindowMs = 2 * 60 * 60 * 1000;
+  const nowMs = Date.now();
   const overdueUncompleted = queue
-    .filter((item) => item.decayStatus === "Review Due" && !todayExcludedIds.has(item.scriptureId))
+    .filter(
+      (item) =>
+        (item.decayStatus === "Review Due" || new Date(item.dueAt).getTime() <= nowMs + preDecayWindowMs) &&
+        !todayExcludedIds.has(item.scriptureId)
+    )
     .sort((a, b) => new Date(a.dueAt).getTime() - new Date(b.dueAt).getTime());
 
   if (overdueUncompleted.length > 0) {
     return overdueUncompleted[0];
   }
 
-  // 2. Check for items due soon or lowest proficiency not completed today
-  const eligibleUncompleted = queue
-    .filter((item) => !todayExcludedIds.has(item.scriptureId))
-    .sort((a, b) => {
-      if (a.stage !== b.stage) return a.stage - b.stage;
-      return a.proficiencyScore - b.proficiencyScore;
-    });
-
-  if (eligibleUncompleted.length > 0) {
-    return eligibleUncompleted[0];
-  }
-
-  // 3. Fallback: least recently reviewed verse in queue
-  return [...queue].sort((a, b) => new Date(a.lastReviewedAt).getTime() - new Date(b.lastReviewedAt).getTime())[0];
+  // 2. If no verses are approaching decay yet, return null so pop-ups only remind before forgetting threshold
+  return null;
 }
 
 /**
@@ -774,6 +967,7 @@ export function recordRecallCompletion(
         }
       })
     );
+    window.dispatchEvent(new CustomEvent("stba-recall-queue-updated", { detail: { queue } }));
   }
 
   return {

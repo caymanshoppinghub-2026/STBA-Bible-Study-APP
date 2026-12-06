@@ -19,6 +19,10 @@ import {
 } from "lucide-react";
 import { Scripture } from "../../types";
 import { useApp } from "../../context/AppContext";
+import {
+  addScriptureToRecallQueue,
+  syncSequenceToRecallQueue
+} from "../../utils/recallScheduler";
 
 interface ThirtyDayRecallPlanProps {
   onSelectVerseForPractice?: (scripture: Scripture) => void;
@@ -395,6 +399,7 @@ export const ThirtyDayRecallPlan: React.FC<ThirtyDayRecallPlanProps> = ({
   });
 
   const [activePhase, setActivePhase] = useState<number>(1); // Maintain Phase 1 (Days 1–7) progression upfront
+  const [syncedPhaseToast, setSyncedPhaseToast] = useState<string | null>(null);
   const [selectedDayNum, setSelectedDayNum] = useState<number>(() => {
     try {
       const savedRef = localStorage.getItem(ACTIVE_VERSE_REF_KEY);
@@ -452,6 +457,34 @@ export const ThirtyDayRecallPlan: React.FC<ThirtyDayRecallPlanProps> = ({
     ? THIRTY_DAY_CURRICULUM
     : THIRTY_DAY_CURRICULUM.filter(d => d.phase === activePhase);
 
+  const handleSyncPhaseToSchedule = () => {
+    const phaseLabel =
+      activePhase === 0
+        ? "All 30 Days"
+        : activePhase === 1
+        ? "Phase 1 (Days 1–7)"
+        : activePhase === 2
+        ? "Phase 2 (Days 8–14)"
+        : activePhase === 3
+        ? "Phase 3 (Days 15–21)"
+        : "Phase 4 (Days 22–30)";
+
+    syncSequenceToRecallQueue(
+      filteredDays.map((d) => ({
+        id: `day-${d.day}`,
+        reference: d.reference,
+        text: d.text,
+        keywords: d.keywords,
+        trackTitle: `30-Day Plan · ${phaseLabel}`,
+        theologicalContext: d.mnemonicTip
+      })),
+      { prependToGymSequence: true }
+    );
+
+    setSyncedPhaseToast(`Synced ${filteredDays.length} verses (${phaseLabel}) to Spaced Repetition & Active Verse Sequence!`);
+    setTimeout(() => setSyncedPhaseToast(null), 4000);
+  };
+
   const completionPercent = Math.round((completedDays.length / 30) * 100);
 
   return (
@@ -493,9 +526,26 @@ export const ThirtyDayRecallPlan: React.FC<ThirtyDayRecallPlanProps> = ({
 
       {/* PHASE FILTER BUTTONS (ROUND WITH GOLD TRIM) */}
       <div className="space-y-2">
-        <span className="text-[11px] font-mono text-stone-400 uppercase tracking-wider block">
-          SELECT PHASE:
-        </span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[11px] font-mono text-stone-400 uppercase tracking-wider block">
+            SELECT PHASE:
+          </span>
+          <button
+            type="button"
+            onClick={handleSyncPhaseToSchedule}
+            className="px-3 py-1.5 rounded-xl text-[11px] font-sans font-bold bg-[#DFC57B] hover:bg-[#F3CF65] text-[#06162c] transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-sm"
+          >
+            <CalendarCheck className="w-3.5 h-3.5" />
+            <span>
+              Sync {activePhase === 0 ? "All 30 Days" : `Phase ${activePhase} (${filteredDays.length} Verses)`} to Spaced Repetition
+            </span>
+          </button>
+        </div>
+        {syncedPhaseToast && (
+          <div className="px-3 py-2 rounded-lg bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-xs font-medium">
+            {syncedPhaseToast}
+          </div>
+        )}
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
           {[
             { id: 0, label: "All 30 Days" },
@@ -630,6 +680,12 @@ export const ThirtyDayRecallPlan: React.FC<ThirtyDayRecallPlanProps> = ({
                   try {
                     localStorage.setItem(THIRTY_DAY_ACTIVE_DAY_KEY, String(selectedDay.day));
                     localStorage.setItem(ACTIVE_VERSE_REF_KEY, selectedDay.reference);
+                    addScriptureToRecallQueue({
+                      reference: selectedDay.reference,
+                      text: selectedDay.text,
+                      trackTitle: `30-Day Plan · Day ${selectedDay.day}`,
+                      theologicalContext: selectedDay.mnemonicTip
+                    });
                   } catch {}
                   onSelectVerseForPractice({
                     id: `day-${selectedDay.day}`,
@@ -652,6 +708,12 @@ export const ThirtyDayRecallPlan: React.FC<ThirtyDayRecallPlanProps> = ({
                   try {
                     localStorage.setItem(THIRTY_DAY_ACTIVE_DAY_KEY, String(selectedDay.day));
                     localStorage.setItem(ACTIVE_VERSE_REF_KEY, selectedDay.reference);
+                    addScriptureToRecallQueue({
+                      reference: selectedDay.reference,
+                      text: selectedDay.text,
+                      trackTitle: `30-Day Plan · Day ${selectedDay.day}`,
+                      theologicalContext: selectedDay.mnemonicTip
+                    });
                   } catch {}
                   onPlayInGamePack({
                     id: `day-${selectedDay.day}`,

@@ -6,6 +6,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { apiFetch, safeParseResponseJson } from "../lib/apiFetch";
+import { recordTeachItConfidenceProgress } from "../lib/journeyProgress";
 import { decodeAndCleanGeminiPcm, encodeFloat32To16kHzPcmBase64 } from "../utils/cleanGeminiAudio";
 import { extractFirstName } from "../utils/elderSpacing";
 import {
@@ -307,6 +308,16 @@ export const TeachItStudio: React.FC<TeachItStudioProps> = ({
       devotionalPrompt: "What is God asking you to trust, release, or do today?"
     }
   );
+
+  // Sync live Teaching Confidence score to the Dashboard's Spiritual Learning Journey card
+  useEffect(() => {
+    if (scoreStats.overallScore > 0 && scripture?.reference) {
+      recordTeachItConfidenceProgress({
+        reference: scripture.reference,
+        score: scoreStats.overallScore
+      });
+    }
+  }, [scoreStats.overallScore, scripture?.reference]);
 
   // Persist active Teach It Studio session across navigation
   useEffect(() => {

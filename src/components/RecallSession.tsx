@@ -17,6 +17,8 @@ import {
   Bookmark,
   ChevronRight,
   ChevronLeft,
+  ChevronDown,
+  ChevronUp,
   Shield,
   HelpCircle,
   AlertCircle,
@@ -29,12 +31,34 @@ import {
   Brain,
   Layers,
   Sparkle,
-  LayoutGrid
+  LayoutGrid,
+  Loader2,
+  RefreshCw,
+  Compass,
+  PenLine
 } from "lucide-react";
 import { Scripture } from "../types";
 import { callElderStephen } from "../lib/callElderStephen";
+import { apiFetch, safeParseResponseJson } from "../lib/apiFetch";
+import {
+  buildFallbackInsightsPayload,
+  buildFallbackTermInsight,
+  loadCachedRecallInsights,
+  saveCachedRecallInsights,
+  type RecallExegeticalInsightPayload
+} from "../lib/recallExegeticalInsights";
+import {
+  recordVerbatimRecallProgress,
+  notifyJourneyStatsUpdated
+} from "../lib/journeyProgress";
+import {
+  addScriptureToRecallQueue,
+  recordRecallCompletion,
+  syncSequenceToRecallQueue,
+  getRecallQueue
+} from "../utils/recallScheduler";
 import confetti from "canvas-confetti";
-import { playTransitionChime, playCelebrationChime, playGentleNudge } from "../utils/pleasantSounds";
+import { playTransitionChime, playCelebrationChime, playGentleNudge, playVaultSendWhoosh } from "../utils/pleasantSounds";
 import { useApp } from "../context/AppContext";
 import { recordActivity } from "../utils/activityTracker";
 import { SCRIPTURE_DATABASE } from "../data/scriptureDb";
@@ -267,7 +291,7 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
   totalSessionsInTrack = 3,
   isEmbedded = false
 }) => {
-  const { showConfetti } = useApp();
+  const { showConfetti, user } = useApp();
   const location = useLocation();
   const locationScripture = location.state?.scripture as Scripture | undefined;
   
@@ -318,6 +342,12 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
     setSelectedScripture(verse);
     setTypedText("");
     setBlankAnswers({});
+    autoSwitchedToMemoryRef.current = false;
+    setJournalText("");
+    setCommitmentActionStep("");
+    setJournalCommitted(false);
+    setCommitmentWarning("");
+    setSelectedCommitmentTerms(verse.keywords?.[0] ? [verse.keywords[0]] : []);
     if (resetStep) setTrainerStep(1);
     setVerseSequence((prev) => {
       const priorityBatch = batchQueue && batchQueue.length > 0 ? [verse, ...batchQueue] : [verse];
@@ -325,6 +355,15 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
       try {
         localStorage.setItem(GYM_SEQUENCE_STORAGE_KEY, JSON.stringify(next));
         localStorage.setItem(ACTIVE_VERSE_REF_KEY, verse.reference);
+        syncSequenceToRecallQueue(
+          priorityBatch.map((v) => ({
+            id: v.id,
+            reference: v.reference,
+            text: v.text,
+            keywords: v.keywords,
+            trackTitle: "Active Verse Sequence"
+          }))
+        );
       } catch {}
       return next;
     });
@@ -333,6 +372,47 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
       sequenceScrollRef.current?.scrollTo({ left: 0, behavior: "smooth" });
     });
   };
+
+  // Sync the Active Verse Sequence (15+ verses along the bottom) into Spaced Repetition on mount,
+  // and listen for newly added verses from Bible Reader, 30-Day Plan, Gemini AI Recall, or Spaced Repetition.
+  useEffect(() => {
+    try {
+      syncSequenceToRecallQueue(
+        verseSequence.map((v) => ({
+          id: v.id,
+          reference: v.reference,
+          text: v.text,
+          keywords: v.keywords,
+          trackTitle: "Active Verse Sequence"
+        }))
+      );
+    } catch {}
+
+    const handleQueueUpdated = () => {
+      try {
+        const latestQueue = getRecallQueue();
+        if (latestQueue.length === 0) return;
+        const fromQueue: Scripture[] = latestQueue.map((q) => ({
+          id: q.scriptureId || q.id,
+          reference: q.reference,
+          text: q.text,
+          keywords: q.keywords || []
+        }));
+        setVerseSequence((prev) => {
+          const merged = prependVersesToSequence(fromQueue, prev);
+          if (merged.length !== prev.length) {
+            try {
+              localStorage.setItem(GYM_SEQUENCE_STORAGE_KEY, JSON.stringify(merged));
+            } catch {}
+          }
+          return merged;
+        });
+      } catch {}
+    };
+
+    window.addEventListener("stba-recall-queue-updated", handleQueueUpdated);
+    return () => window.removeEventListener("stba-recall-queue-updated", handleQueueUpdated);
+  }, []);
 
   // Sync selected scripture & optional study-track queue whenever props or route state change
   const incomingQueueKey = incomingQueue ? incomingQueue.map((q) => q.reference).join("|") : "";
@@ -399,6 +479,7 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
             const arr: number[] = raw ? JSON.parse(raw) : [];
             if (!arr.includes(beliefNum)) {
               localStorage.setItem("stba_vmg_mastered_beliefs", JSON.stringify([...arr, beliefNum]));
+              notifyJourneyStatsUpdated();
             }
           } catch {}
         }
@@ -425,10 +506,80 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
   // Loading locker simulation state between Step 1 and Step 2
   const [isLocking, setIsLocking] = useState<boolean>(false);
 
-  // Help prompt flags
+  // Help prompt flags & Step 4 Exegetical Insights + Personal Commitment states
   const [showHelperHint, setShowHelperHint] = useState<boolean>(false);
   const [journalText, setJournalText] = useState<string>("");
+  const [commitmentActionStep, setCommitmentActionStep] = useState<string>("");
+  const [selectedCommitmentTerms, setSelectedCommitmentTerms] = useState<string[]>(() =>
+    selectedScripture.keywords?.[0] ? [selectedScripture.keywords[0]] : []
+  );
   const [journalCommitted, setJournalCommitted] = useState<boolean>(false);
+  const [commitmentWarning, setCommitmentWarning] = useState<string>("");
+  const [exegeticalInsights, setExegeticalInsights] = useState<RecallExegeticalInsightPayload | null>(null);
+  const [insightsLoading, setInsightsLoading] = useState<boolean>(false);
+  const [openInsightIdx, setOpenInsightIdx] = useState<number | null>(0);
+  const commitmentSectionRef = React.useRef<HTMLDivElement | null>(null);
+
+  const selectedKeywordsKey = selectedScripture.keywords.join("|");
+
+  const fetchTailoredStep4Insights = async (forceRefresh = false) => {
+    const refStr = selectedScripture.reference;
+    const verseText = selectedScripture.text;
+    const kwList = selectedScripture.keywords;
+    if (!refStr || kwList.length === 0) return;
+
+    if (!forceRefresh) {
+      const cached = loadCachedRecallInsights(refStr, kwList);
+      if (cached && cached.generatedBy === "ai") {
+        setExegeticalInsights(cached);
+        setInsightsLoading(false);
+        return;
+      }
+      // Show rich curated SDA synthesis immediately while live AI synthesis loads
+      setExegeticalInsights(cached || buildFallbackInsightsPayload(refStr, verseText, kwList));
+    }
+
+    setInsightsLoading(true);
+    try {
+      const response = await apiFetch("/api/recall/exegetical-insights", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reference: refStr,
+          text: verseText,
+          keywords: kwList,
+          forceRefresh
+        })
+      });
+      if (response.ok) {
+        const data = await safeParseResponseJson<RecallExegeticalInsightPayload & { success?: boolean }>(response);
+        if (data && Array.isArray(data.insights) && data.insights.length > 0) {
+          const payload: RecallExegeticalInsightPayload = {
+            reference: data.reference || refStr,
+            insights: data.insights,
+            commitmentPrompt:
+              data.commitmentPrompt ||
+              buildFallbackInsightsPayload(refStr, verseText, kwList).commitmentPrompt,
+            generatedBy: data.generatedBy === "ai" ? "ai" : "curated"
+          };
+          setExegeticalInsights(payload);
+          saveCachedRecallInsights(refStr, kwList, payload);
+        }
+      }
+    } catch (err) {
+      console.warn("[Recall Step 4] Using curated SDA exegetical fallback:", err);
+    } finally {
+      setInsightsLoading(false);
+    }
+  };
+
+  // Prefetch tailored exegetical insights when entering Step 3 or Step 4 for the active verse
+  useEffect(() => {
+    setOpenInsightIdx(0);
+    if (trainerStep === 3 || trainerStep === 4) {
+      void fetchTailoredStep4Insights(false);
+    }
+  }, [trainerStep, selectedScripture.reference, selectedKeywordsKey]);
 
   // Auto-progressing lock buffer
   const handleTriggerLock = () => {
@@ -540,8 +691,9 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
     });
 
     // Pull Commentary insight based on missed or default values
-    const queryKey = missedKeywords.length > 0 ? cleanWord(missedKeywords[0]) : cleanWord(selectedScripture.keywords[0]);
-    const sdaCommentary = RECALL_COMMENTARY_NOTE[queryKey] || "SDA Bible Commentary: Keep storing these treasures of scripture to actively fortify the soul against deception in the high crisis times ahead.";
+    const queryTerm = missedKeywords.length > 0 ? missedKeywords[0] : (selectedScripture.keywords[0] || "covenant");
+    const fallbackInsight = buildFallbackTermInsight(queryTerm, selectedScripture.reference, selectedScripture.text);
+    const sdaCommentary = `${fallbackInsight.source}: ${fallbackInsight.theologicalTakeaway}`;
 
     return {
       score: wordAccuracy,
@@ -560,7 +712,10 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
     setTypedText("");
     setBlankAnswers({});
     setJournalText("");
+    setCommitmentActionStep("");
     setJournalCommitted(false);
+    setCommitmentWarning("");
+    setSelectedCommitmentTerms(selectedScripture.keywords?.[0] ? [selectedScripture.keywords[0]] : []);
     setInputMode("fill");
     autoSwitchedToMemoryRef.current = false;
     setTrainerStep(1);
@@ -600,6 +755,20 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
   const handleCompletePractice = async () => {
     localStorage.setItem("stba_has_completed_session", "true");
     recordActivity("activeRecall", { minutes: 15, count: 1 });
+    try {
+      const scheduledItem = addScriptureToRecallQueue({
+        reference: selectedScripture.reference,
+        text: selectedScripture.text,
+        trackTitle: "Verbatim Recall"
+      });
+      recordRecallCompletion(scheduledItem.scriptureId, performance.score);
+    } catch {}
+    void recordVerbatimRecallProgress({
+      userId: (user as any)?.id,
+      reference: selectedScripture.reference,
+      score: performance.score,
+      trackId: "verbatim-recall"
+    });
     
     // Trigger first active recall complete confetti
     showConfetti('recall');
@@ -758,31 +927,48 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
   };
 
   // Force full drill completion before allowing reveal & evaluation:
-  // Reveal & Evaluate Recall is ONLY enabled after transitioning to "Type From Memory" and typing at least 15 chars
+  // Every blank must match the exact scripture word before auto-switching to "Type From Memory"
   const requiredBlankItems = getFillInTheBlankLayout().filter((item) => item.isPickWord);
   const completedBlanksCount = requiredBlankItems.filter(
     (item) => (blankAnswers[item.index] || "").trim().length > 0
   ).length;
-  const allBlanksFullyCompleted =
-    requiredBlankItems.length > 0 &&
-    requiredBlankItems.every((item) => {
-      const val = cleanWord(blankAnswers[item.index] || "");
-      const target = cleanWord(item.word);
-      return val.length > 0 && (val === target || val.length >= target.length);
-    });
+  const correctBlanksCount = requiredBlankItems.filter(
+    (item) => cleanWord(blankAnswers[item.index] || "") === cleanWord(item.word)
+  ).length;
+  const allBlanksHaveInput =
+    requiredBlankItems.length > 0 && completedBlanksCount === requiredBlankItems.length;
+  const incorrectBlanksCount = allBlanksHaveInput
+    ? requiredBlankItems.length - correctBlanksCount
+    : 0;
+  const allBlanksExactlyCorrect =
+    requiredBlankItems.length > 0 && correctBlanksCount === requiredBlankItems.length;
 
-  // Automatically play confirmation chime and switch to "Type From Memory" as soon as the last blank word is completed
+  const nudgedMismatchRef = React.useRef<boolean>(false);
+
+  // Gentle corrective nudge if all blanks are filled but one or more words are incorrect
   useEffect(() => {
-    if (trainerStep === 2 && inputMode === "fill" && allBlanksFullyCompleted && !autoSwitchedToMemoryRef.current) {
+    if (trainerStep === 2 && inputMode === "fill" && allBlanksHaveInput && incorrectBlanksCount > 0) {
+      if (!nudgedMismatchRef.current) {
+        nudgedMismatchRef.current = true;
+        playGentleNudge();
+      }
+    } else {
+      nudgedMismatchRef.current = false;
+    }
+  }, [trainerStep, inputMode, allBlanksHaveInput, incorrectBlanksCount]);
+
+  // Automatically play confirmation chime and switch to "Type From Memory" as soon as every blank is exact
+  useEffect(() => {
+    if (trainerStep === 2 && inputMode === "fill" && allBlanksExactlyCorrect && !autoSwitchedToMemoryRef.current) {
       const timer = setTimeout(() => {
         autoSwitchedToMemoryRef.current = true;
         playCelebrationChime();
         setInputMode("memory");
-        setTransitionNotice("Fill in the Blanks Completed! Automatically switched to Type From Memory.");
+        setTransitionNotice("All blanks mastered! Automatically switched to Type From Memory.");
       }, 280);
       return () => clearTimeout(timer);
     }
-  }, [trainerStep, inputMode, allBlanksFullyCompleted]);
+  }, [trainerStep, inputMode, allBlanksExactlyCorrect]);
 
   // Check whether the user has finished typing the full sentence (reaching the last word of the passage)
   const originalPassageWords = selectedScripture.text.split(/\s+/).filter(Boolean);
@@ -1234,11 +1420,18 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
                   </div>
                 </div>
               ) : (
-                <div className="p-6 bg-stone-900 border border-stone-800 rounded-xl space-y-4">
-                  <p className="text-sm font-sans tracking-wide leading-relaxed text-stone-300">
+                <div className="p-6 bg-stone-900 border border-stone-800 rounded-xl space-y-4 overflow-hidden h-auto">
+                  <div className="flex flex-wrap items-center justify-center text-center gap-x-1.5 gap-y-2.5 text-sm font-sans tracking-wide leading-relaxed text-stone-300">
                     {getFillInTheBlankLayout().map((item, i) => {
                       if (item.isPickWord) {
                         const answer = blankAnswers[item.index] || "";
+                        const cleanAns = cleanWord(answer);
+                        const cleanTarget = cleanWord(item.word);
+                        const isExactMatch = cleanAns.length > 0 && cleanAns === cleanTarget;
+                        const isWrong =
+                          cleanAns.length > 0 &&
+                          !isExactMatch &&
+                          (allBlanksHaveInput || cleanAns.length >= cleanTarget.length);
                         const widthStr = `${Math.max(item.word.length * 10, 60)}px`;
                         return (
                           <input
@@ -1250,17 +1443,23 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
                             }}
                             placeholder="___"
                             style={{ width: widthStr }}
-                            className="bg-[#161D2B] border border-stone-700 rounded text-center text-stone-100 focus:outline-none focus:border-[#C9973A] text-xs font-bold uppercase font-mono py-0.5 px-1.5 mx-1"
+                            className={`max-w-full rounded text-center focus:outline-none text-xs font-bold uppercase font-mono py-1 px-1.5 transition-colors border ${
+                              isExactMatch
+                                ? "bg-emerald-500/15 border-emerald-500/70 text-emerald-200 focus:border-emerald-400"
+                                : isWrong
+                                  ? "bg-rose-500/15 border-rose-500/80 text-rose-200 focus:border-rose-400"
+                                  : "bg-[#161D2B] border-stone-700 text-stone-100 focus:border-[#C9973A]"
+                            }`}
                           />
                         );
                       }
                       return (
-                        <span key={`plain-${i}`} className="mx-0.5">{item.word}</span>
+                        <span key={`plain-${i}`} className="break-words">{item.word}</span>
                       );
                     })}
-                  </p>
-                  <div className="p-3 bg-stone-950/40 rounded-lg text-[10.5px] text-stone-550 leading-normal border border-stone-850/60">
-                    <strong>Instructions</strong>: Type the missing theological terms inside each bracketed slot to satisfy the keyword criteria.
+                  </div>
+                  <div className="p-3.5 bg-stone-950/40 rounded-lg text-[13px] text-white text-center leading-relaxed border border-stone-850/60">
+                    <strong className="text-[#C9973A] font-extrabold">Instructions:</strong> Type the missing theological terms inside each bracketed slot to satisfy the keyword criteria.
                   </div>
                 </div>
               )}
@@ -1269,7 +1468,9 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
               <div className="pt-4 border-t border-stone-800 flex justify-between items-center bg-stone-900/0 gap-3 flex-wrap">
                 <span className="text-[11px] font-mono text-stone-400">
                   {inputMode === "fill"
-                    ? `Complete all blanks to automatically switch to Type From Memory (${completedBlanksCount}/${requiredBlankItems.length} filled).`
+                    ? allBlanksHaveInput && incorrectBlanksCount > 0
+                      ? `${incorrectBlanksCount} blank${incorrectBlanksCount === 1 ? "" : "s"} need correction (highlighted in red) before switching to Type From Memory.`
+                      : `Complete all blanks accurately to automatically switch to Type From Memory (${correctBlanksCount}/${requiredBlankItems.length} exact).`
                     : isSubmissionDisabled
                       ? `Type the full verse sentence to the final word (${typedWordsList.length}/${originalPassageWords.length} words) to unlock evaluation.`
                       : "Sentence complete — Reveal & Evaluate Recall is now highlighted!"}
@@ -1486,80 +1687,320 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
               </div>
 
               {/* SDA BIBLE COMMENTARY CITATION BOX */}
-              <div className="bg-[#151B29] border border-stone-850 p-4 sm:p-5 rounded-xl space-y-3 sm:space-y-4 shadow-md">
-                <div className="flex items-center space-x-2 pb-2 border-b border-stone-800">
-                  <Brain className="w-4 h-4 text-[#C9973A]" />
-                  <span className="text-xs uppercase font-mono font-black tracking-widest text-[#C9973A]">
-                    SDA Commentary Exegetical Insight Panel:
-                  </span>
-                </div>
-                
-                <div className="space-y-2.5 sm:space-y-3.5">
-                  {selectedScripture.keywords.map((kw, index) => {
-                    const cleanKw = cleanWord(kw);
-                    const note = RECALL_COMMENTARY_NOTE[cleanKw] || `SDA Bible Commentary: Active contemplation of the term '${kw}' in relation to biblical covenants.`;
-                    return (
-                      <div key={index} className="space-y-1 relative pl-4 border-l-2 border-[#C9973A]/40 hover:border-[#C9973A] transition-colors">
-                        <span className="text-[10px] font-mono uppercase font-black text-[#C9973A] tracking-wider block">
-                          Insight on "{kw.toUpperCase()}"
-                        </span>
-                        <p className="text-[11px] sm:text-xs text-stone-300 leading-relaxed font-sans font-normal">
-                          {note}
-                        </p>
-                      </div>
+              {(() => {
+                const activeInsightsPayload =
+                  exegeticalInsights && exegeticalInsights.reference === selectedScripture.reference
+                    ? exegeticalInsights
+                    : buildFallbackInsightsPayload(
+                        selectedScripture.reference,
+                        selectedScripture.text,
+                        selectedScripture.keywords
+                      );
+
+                const toggleCommitmentTerm = (term: string) => {
+                  if (journalCommitted) return;
+                  setSelectedCommitmentTerms((prev) =>
+                    prev.includes(term)
+                      ? prev.length > 1
+                        ? prev.filter((t) => t !== term)
+                        : prev
+                      : [...prev, term]
+                  );
+                };
+
+                const handleSaveCommitment = () => {
+                  const trimmedCommitment = journalText.trim();
+                  const wordCount = trimmedCommitment.split(/\s+/).filter(Boolean).length;
+                  if (trimmedCommitment.length < 12 || wordCount < 3) {
+                    setCommitmentWarning(
+                      "Please write a clear personal commitment (at least a short sentence) grounded in the exegetical insights above."
                     );
-                  })}
-                </div>
-              </div>
+                    return;
+                  }
+                  setCommitmentWarning("");
+                  setJournalCommitted(true);
+                  const key = "stba_bible_study_journal";
+                  const loaded = localStorage.getItem(key) || "[]";
+                  try {
+                    const parsed = JSON.parse(loaded);
+                    parsed.push({
+                      reference: selectedScripture.reference,
+                      date: new Date().toLocaleDateString(),
+                      score: performance.score,
+                      anchoredTerms: selectedCommitmentTerms,
+                      reflection: trimmedCommitment,
+                      actionStep: commitmentActionStep.trim(),
+                      timestamp: Date.now()
+                    });
+                    localStorage.setItem(key, JSON.stringify(parsed));
+                  } catch (e) {}
+                };
 
-              {/* WRITING EXEGESIS notes JOURNAL PROMPT */}
-              <div className="bg-stone-900 border border-stone-850 p-4 sm:p-5 rounded-xl space-y-2.5 sm:space-y-3 shadow-md">
-                <div className="space-y-1">
-                  <span className="text-[10px] uppercase font-mono tracking-widest text-[#2A9D8F] font-extrabold block">
-                    SDA Covenant Study Journal Prompt:
-                  </span>
-                  <p className="text-xs sm:text-sm font-sans text-stone-300 leading-relaxed">
-                    "Scripture studied. Now respond. What is God revealing about His character? What is He asking you to trust, release, or do?"
-                  </p>
-                </div>
+                const commitmentStems = [
+                  `Because ${selectedScripture.reference} reveals `,
+                  "In response to God's covenant, I commit to ",
+                  "By God's grace this week, I will ",
+                  "To live out this truth daily, I choose to "
+                ];
 
-                <div className="space-y-2">
-                  <textarea
-                    value={journalText}
-                    onChange={(e) => setJournalText(e.target.value)}
-                    disabled={journalCommitted}
-                    placeholder="Reflect and commit your personal study notes or covenants here..."
-                    className="w-full h-24 p-4 bg-[#161D2B] border border-stone-850 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#C9973A] text-stone-100 placeholder-stone-500 font-sans leading-relaxed resize-none shadow-inner"
-                  />
-                  
-                  <div className="flex justify-end">
-                    <button
-                      onClick={() => {
-                        if (!journalText.trim()) return;
-                        setJournalCommitted(true);
-                        // Mimic saving journal
-                        const key = "stba_bible_study_journal";
-                        const loaded = localStorage.getItem(key) || "[]";
-                        try {
-                          const parsed = JSON.parse(loaded);
-                          parsed.push({
-                            reference: selectedScripture.reference,
-                            date: new Date().toLocaleDateString(),
-                            score: performance.score,
-                            reflection: journalText,
-                            timestamp: Date.now()
-                          });
-                          localStorage.setItem(key, JSON.stringify(parsed));
-                        } catch(e) {}
-                      }}
-                      disabled={journalCommitted || !journalText.trim()}
-                      className="px-5 py-2 bg-[#C9973A] hover:bg-[#B0822F] text-[#1C2333] text-[11px] font-bold rounded-lg uppercase tracking-wider transition-all cursor-pointer disabled:opacity-40"
+                return (
+                  <>
+                    <div className="bg-[#151B29] border border-stone-850 p-4 sm:p-5 rounded-xl space-y-4 shadow-md">
+                      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-stone-800 flex-wrap">
+                        <div className="flex items-center space-x-2">
+                          <Brain className="w-4 h-4 text-[#C9973A]" />
+                          <span className="text-xs uppercase font-mono font-black tracking-widest text-[#C9973A]">
+                            SDA Commentary Exegetical Insight Panel:
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {insightsLoading ? (
+                            <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-amber-300/90 bg-amber-500/10 border border-amber-500/25 px-2.5 py-0.5 rounded-full">
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                              <span>Tailoring Commentary...</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-[#2A9D8F] bg-[#2A9D8F]/10 border border-[#2A9D8F]/25 px-2.5 py-0.5 rounded-full">
+                              <Sparkles className="w-3 h-3" />
+                              <span>
+                                {activeInsightsPayload.generatedBy === "ai"
+                                  ? "Tailored AI Exegesis"
+                                  : "SDA Exegetical Synthesis"}
+                              </span>
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => void fetchTailoredStep4Insights(true)}
+                            disabled={insightsLoading}
+                            className="p-1.5 rounded-lg text-stone-400 hover:text-[#C9973A] hover:bg-white/5 transition-colors cursor-pointer disabled:opacity-40"
+                            title="Refresh tailored SDA commentary analysis"
+                          >
+                            <RefreshCw className={`w-3.5 h-3.5 ${insightsLoading ? "animate-spin" : ""}`} />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-3">
+                        {activeInsightsPayload.insights.map((item, index) => {
+                          const isExpanded = openInsightIdx === index;
+                          return (
+                            <div
+                              key={`${item.term}-${index}`}
+                              className={`rounded-lg border transition-colors ${
+                                isExpanded
+                                  ? "bg-[#111827]/70 border-[#C9973A]/45"
+                                  : "bg-[#0F1523]/50 border-stone-800 hover:border-[#C9973A]/35"
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => setOpenInsightIdx(isExpanded ? null : index)}
+                                aria-expanded={isExpanded}
+                                className="w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-left cursor-pointer"
+                              >
+                                <span className="text-[11px] font-mono uppercase font-black text-[#C9973A] tracking-wider">
+                                  Insight on &ldquo;{item.term.toUpperCase()}&rdquo;
+                                </span>
+                                <div className="flex items-center gap-2.5 shrink-0">
+                                  <span className="text-[10px] font-mono text-stone-400 bg-[#0D1320] border border-stone-800 px-2 py-0.5 rounded">
+                                    {item.source}
+                                  </span>
+                                  <span className="p-1 rounded-md text-stone-400 hover:text-[#C9973A] shrink-0">
+                                    {isExpanded ? (
+                                      <ChevronUp className="w-4 h-4 text-[#C9973A]" />
+                                    ) : (
+                                      <ChevronDown className="w-4 h-4" />
+                                    )}
+                                  </span>
+                                </div>
+                              </button>
+
+                              {isExpanded && (
+                                <div className="px-4 pb-3.5 pt-1 space-y-2.5 border-t border-stone-800/80">
+                                  <div className="space-y-2 text-[16px] leading-relaxed font-['Lato',sans-serif]">
+                                    <p className="text-stone-200 text-[16px] font-['Lato',sans-serif] leading-relaxed">
+                                      <span className="font-mono text-[10px] uppercase tracking-wider text-amber-300/90 font-bold mr-1.5">
+                                        Definition:
+                                      </span>
+                                      {item.definition}
+                                    </p>
+                                    <p className="text-stone-300 text-[16px] font-['Lato',sans-serif] leading-relaxed">
+                                      <span className="font-mono text-[10px] uppercase tracking-wider text-[#2A9D8F] font-bold mr-1.5">
+                                        Covenant Relation:
+                                      </span>
+                                      {item.covenantRelation}
+                                    </p>
+                                  </div>
+
+                                  <div className="mt-2 rounded-lg bg-[#0E1625] border border-[#C9973A]/30 px-3.5 py-2.5 flex items-start gap-2.5">
+                                    <Compass className="w-4 h-4 text-[#C9973A] shrink-0 mt-1" />
+                                    <p className="text-[16px] font-['Lato',sans-serif] text-amber-100/95 leading-relaxed">
+                                      <span className="font-mono text-[10px] uppercase tracking-wider font-extrabold text-[#C9973A] mr-1.5">
+                                        Theological Takeaway:
+                                      </span>
+                                      {item.theologicalTakeaway}
+                                    </p>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* PERSONAL EXEGETICAL COMMITMENT PANEL */}
+                    <div
+                      ref={commitmentSectionRef}
+                      className={`bg-stone-900 border p-4 sm:p-5 rounded-xl space-y-3.5 shadow-md transition-colors ${
+                        journalCommitted
+                          ? "border-[#2A9D8F]/60"
+                          : commitmentWarning
+                            ? "border-amber-500/70"
+                            : "border-stone-850"
+                      }`}
                     >
-                      {journalCommitted ? "Covenant response secured ✔" : "Secure Response"}
-                    </button>
-                  </div>
-                </div>
-              </div>
+                      <div className="flex items-start justify-between gap-2 flex-wrap">
+                        <div className="space-y-1">
+                          <span className="text-[10px] uppercase font-mono tracking-widest text-[#2A9D8F] font-extrabold flex items-center gap-1.5">
+                            <PenLine className="w-3.5 h-3.5" />
+                            <span>Articulate Your Personal Covenant Commitment</span>
+                          </span>
+                          <p className="text-[16px] font-['Lato',sans-serif] text-stone-200 leading-relaxed">
+                            {activeInsightsPayload.commitmentPrompt}
+                          </p>
+                        </div>
+                        <span
+                          className={`text-[10px] font-mono uppercase tracking-wider font-bold px-2.5 py-1 rounded-full border shrink-0 ${
+                            journalCommitted
+                              ? "bg-[#2A9D8F]/15 text-[#2A9D8F] border-[#2A9D8F]/40"
+                              : "bg-amber-500/10 text-amber-300 border-amber-500/30"
+                          }`}
+                        >
+                          {journalCommitted ? "Commitment Sealed ✔" : "Step 4 Action"}
+                        </span>
+                      </div>
+
+                      {/* Anchor Finding Selector */}
+                      {activeInsightsPayload.insights.length > 0 && (
+                        <div className="space-y-1.5">
+                          <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400 block">
+                            1. Anchor your commitment to an exegetical finding:
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {activeInsightsPayload.insights.map((item) => {
+                              const isSelected = selectedCommitmentTerms.includes(item.term);
+                              return (
+                                <button
+                                  key={item.term}
+                                  type="button"
+                                  disabled={journalCommitted}
+                                  onClick={() => toggleCommitmentTerm(item.term)}
+                                  className={`px-2.5 py-1 rounded-lg text-[10.5px] font-mono uppercase font-bold tracking-wider border transition-all cursor-pointer disabled:cursor-default ${
+                                    isSelected
+                                      ? "bg-[#C9973A]/20 border-[#C9973A] text-[#F3CF65]"
+                                      : "bg-[#161D2B] border-stone-800 text-stone-400 hover:border-stone-600 hover:text-stone-200"
+                                  }`}
+                                >
+                                  {isSelected ? "✓ " : "+ "}
+                                  {item.term}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Commitment Statement + Quick Stems */}
+                      <div className="space-y-2.5">
+                        <div className="space-y-2.5">
+                          <label className="text-[10px] font-mono uppercase tracking-wider text-stone-400 block">
+                            2. Personal Commitment Statement (based on {selectedScripture.reference}):
+                          </label>
+                          {!journalCommitted && (
+                            <div className="flex flex-wrap gap-2 pt-0.5">
+                              {commitmentStems.map((stem, sIdx) => (
+                                <button
+                                  key={sIdx}
+                                  type="button"
+                                  onClick={() => {
+                                    setCommitmentWarning("");
+                                    setJournalText((prev) =>
+                                      prev.trim() ? `${prev.trim()} ${stem}` : stem
+                                    );
+                                  }}
+                                  className="text-[10px] font-mono text-stone-400 hover:text-[#F3CF65] bg-[#161D2B] hover:bg-[#1D273B] border border-stone-800 px-2.5 py-1 rounded transition-colors cursor-pointer"
+                                >
+                                  + &ldquo;{stem.trim()}...&rdquo;
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        <textarea
+                          value={journalText}
+                          onChange={(e) => {
+                            setJournalText(e.target.value);
+                            if (commitmentWarning) setCommitmentWarning("");
+                          }}
+                          disabled={journalCommitted}
+                          placeholder={`Example: Because ${selectedScripture.reference} reveals God's covenant faithfulness, I commit to...`}
+                          className="w-full h-28 p-3.5 bg-[#161D2B] border border-stone-850 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#C9973A] text-stone-100 placeholder-stone-500 text-[16px] font-['Lato',sans-serif] leading-relaxed resize-none shadow-inner disabled:opacity-85"
+                        />
+
+                        {/* Concrete Weekly Action Step */}
+                        <div className="space-y-1">
+                          <label className="text-[10px] font-mono uppercase tracking-wider text-stone-400 block">
+                            3. One Concrete Practice This Week (Optional):
+                          </label>
+                          <input
+                            type="text"
+                            value={commitmentActionStep}
+                            onChange={(e) => setCommitmentActionStep(e.target.value)}
+                            disabled={journalCommitted}
+                            placeholder="e.g., Prepare for Sabbath before sunset Friday and dedicate uninterrupted time to Scripture..."
+                            className="w-full px-3.5 py-2.5 bg-[#161D2B] border border-stone-850 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#2A9D8F] text-stone-100 placeholder-stone-500 text-[16px] font-['Lato',sans-serif] disabled:opacity-85"
+                          />
+                        </div>
+
+                        {commitmentWarning && (
+                          <div className="px-3.5 py-2.5 rounded-lg bg-amber-500/10 border border-amber-500/35 text-amber-200 text-[16px] font-['Lato',sans-serif] leading-relaxed flex items-center gap-2">
+                            <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                            <span>{commitmentWarning}</span>
+                          </div>
+                        )}
+
+                        <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
+                          {journalCommitted ? (
+                            <button
+                              type="button"
+                              onClick={() => setJournalCommitted(false)}
+                              className="text-[11px] font-mono text-stone-400 hover:text-stone-200 underline cursor-pointer"
+                            >
+                              Edit Commitment
+                            </button>
+                          ) : (
+                            <span className="text-[10.5px] text-stone-500 font-mono">
+                              Saved to your personal Covenant Study Journal
+                            </span>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={handleSaveCommitment}
+                            disabled={journalCommitted || !journalText.trim()}
+                            className="px-5 py-2 bg-[#C9973A] hover:bg-[#B0822F] text-[#1C2333] text-[11px] font-extrabold rounded-lg uppercase tracking-wider transition-all cursor-pointer disabled:opacity-40"
+                          >
+                            {journalCommitted ? "Personal Commitment Sealed ✔" : "Seal Personal Commitment"}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
 
               {/* VISUAL MEMORY GRID PROGRESS CARD (ELEVATING MOTIVATION & NEURAL RETENTION) */}
               <div className="bg-[#0D1524] border border-[#DFC57B]/50 p-4 sm:p-5 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-lg">
@@ -1574,7 +2015,7 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
                     <h4 className="text-xs sm:text-sm font-bold text-white">
                       "{selectedScripture.reference}" recorded with {performance.score}% recall accuracy
                     </h4>
-                    <p className="text-[11px] text-stone-400">
+                    <p className="text-[16px] font-['Lato',sans-serif] text-stone-400 leading-relaxed">
                       Progress mapped across your 28 Fundamental Beliefs visual matrix.
                     </p>
                   </div>
@@ -1605,6 +2046,7 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
                   {performance.score >= 90 && (
                     <button
                       onClick={() => {
+                        playVaultSendWhoosh();
                         // Mimic vault saving
                         const valKey = "stba_vaulted_verses";
                         let valArr: string[] = [];
@@ -1615,6 +2057,14 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
                         if (!valArr.includes(selectedScripture.reference)) {
                           valArr.push(selectedScripture.reference);
                           localStorage.setItem(valKey, JSON.stringify(valArr));
+                          try {
+                            addScriptureToRecallQueue({
+                              reference: selectedScripture.reference,
+                              text: selectedScripture.text,
+                              trackTitle: "Scripture Vault"
+                            });
+                          } catch {}
+                          notifyJourneyStatsUpdated();
                         }
                         
                         setLocalPopup({
@@ -1630,16 +2080,36 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
                     </button>
                   )}
 
-                  <button
-                    onClick={handleCompletePractice}
-                    className="flex-1 sm:flex-none px-8 py-2.5 bg-[#C9973A] hover:bg-[#B0822F] text-[#1C2333] text-xs uppercase tracking-wider font-extrabold rounded-xl transition-all flex items-center justify-center cursor-pointer shadow-md"
-                  >
-                    <span>
-                      {queue && currentQueueIndex !== undefined && currentQueueIndex < queue.length - 1
-                        ? `Next Due Verse (${currentQueueIndex + 2}/${queue.length}) →`
-                        : "Complete Practice →"}
-                    </span>
-                  </button>
+                  <div className="flex flex-col items-end gap-1 flex-1 sm:flex-none">
+                    <button
+                      onClick={() => {
+                        if (!journalCommitted) {
+                          setCommitmentWarning(
+                            "Articulate and seal your personal commitment above to solidify Step 4 memorization—or choose 'Complete without commitment' below."
+                          );
+                          commitmentSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+                          return;
+                        }
+                        void handleCompletePractice();
+                      }}
+                      className="w-full sm:w-auto px-8 py-2.5 bg-[#C9973A] hover:bg-[#B0822F] text-[#1C2333] text-xs uppercase tracking-wider font-extrabold rounded-xl transition-all flex items-center justify-center cursor-pointer shadow-md"
+                    >
+                      <span>
+                        {queue && currentQueueIndex !== undefined && currentQueueIndex < queue.length - 1
+                          ? `Next Due Verse (${currentQueueIndex + 2}/${queue.length}) →`
+                          : "Complete Practice →"}
+                      </span>
+                    </button>
+                    {!journalCommitted && commitmentWarning && (
+                      <button
+                        type="button"
+                        onClick={() => void handleCompletePractice()}
+                        className="text-[10px] font-mono text-stone-400 hover:text-stone-200 underline cursor-pointer"
+                      >
+                        Complete without commitment
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
 

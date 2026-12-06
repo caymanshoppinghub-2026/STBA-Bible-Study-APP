@@ -124,3 +124,58 @@ export function playUserBubblePop(): void {
     osc.stop(now + 0.17);
   } catch {}
 }
+
+/** Crisp, airy "sending an email" whoosh sound when vaulting a mastered Scripture */
+export function playVaultSendWhoosh(): void {
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const duration = 0.38;
+
+    // 1. Filtered noise whoosh sweep (classic email-send swish)
+    const sampleCount = Math.floor(ctx.sampleRate * duration);
+    const noiseBuffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+    const output = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < sampleCount; i++) {
+      output[i] = Math.random() * 2 - 1;
+    }
+
+    const noiseSource = ctx.createBufferSource();
+    noiseSource.buffer = noiseBuffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.Q.setValueAtTime(1.5, now);
+    filter.frequency.setValueAtTime(360, now);
+    filter.frequency.exponentialRampToValueAtTime(2800, now + 0.22);
+    filter.frequency.exponentialRampToValueAtTime(1100, now + duration);
+
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(0.0001, now);
+    noiseGain.gain.exponentialRampToValueAtTime(0.14, now + 0.12);
+    noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    noiseSource.connect(filter);
+    filter.connect(noiseGain);
+    noiseGain.connect(ctx.destination);
+    noiseSource.start(now);
+    noiseSource.stop(now + duration + 0.02);
+
+    // 2. Subtle airy ascending shimmer tail confirming secure delivery to vault
+    const shimmer = ctx.createOscillator();
+    const shimmerGain = ctx.createGain();
+    shimmer.type = "sine";
+    shimmer.frequency.setValueAtTime(520, now + 0.05);
+    shimmer.frequency.exponentialRampToValueAtTime(1180, now + 0.32);
+
+    shimmerGain.gain.setValueAtTime(0.0001, now + 0.05);
+    shimmerGain.gain.exponentialRampToValueAtTime(0.032, now + 0.16);
+    shimmerGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+
+    shimmer.connect(shimmerGain);
+    shimmerGain.connect(ctx.destination);
+    shimmer.start(now + 0.05);
+    shimmer.stop(now + 0.37);
+  } catch {}
+}

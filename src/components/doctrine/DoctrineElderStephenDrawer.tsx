@@ -60,13 +60,16 @@ export const DoctrineElderStephenDrawer: React.FC<DoctrineElderStephenDrawerProp
   const [selectedMode, setSelectedMode] = useState<"velocity" | "prestige">("velocity");
   const [usedQuestionTags, setUsedQuestionTags] = useState<Set<string>>(() => new Set());
   const [questionsCompact, setQuestionsCompact] = useState<boolean>(false);
+  const [showPriorHistory, setShowPriorHistory] = useState<boolean>(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const autoIntroducedNodeIdsRef = useRef<Set<string>>(new Set());
 
   // Reset the 3 guided questions & expand them whenever the user selects a new doctrine node
   useEffect(() => {
     setUsedQuestionTags(new Set());
     setQuestionsCompact(false);
+    setShowPriorHistory(false);
   }, [focusedNode.id]);
 
   const concepts = useMemo(() => getSdaConceptsForNode(focusedNode), [focusedNode]);
@@ -76,6 +79,26 @@ export const DoctrineElderStephenDrawer: React.FC<DoctrineElderStephenDrawerProp
     [messages]
   );
 
+  const extractNodeTitleFromTopic = (topic?: string) => {
+    if (!topic) return "";
+    return topic.includes("•") ? topic.split("•").pop()?.trim() || topic : topic.trim();
+  };
+
+  const { activeNodeMessages, priorNodeMessages } = useMemo(() => {
+    const activeLabelLower = focusedNode.label.toLowerCase().trim();
+    const active: typeof doctrineMessages = [];
+    const prior: typeof doctrineMessages = [];
+    for (const msg of doctrineMessages) {
+      const msgNodeTitle = extractNodeTitleFromTopic(msg.topic).toLowerCase();
+      if (msgNodeTitle === activeLabelLower) {
+        active.push(msg);
+      } else {
+        prior.push(msg);
+      }
+    }
+    return { activeNodeMessages: active, priorNodeMessages: prior };
+  }, [doctrineMessages, focusedNode.label]);
+
   // Auto-resize composer textarea
   useEffect(() => {
     if (textareaRef.current) {
@@ -84,12 +107,28 @@ export const DoctrineElderStephenDrawer: React.FC<DoctrineElderStephenDrawerProp
     }
   }, [inputText]);
 
-  // Smooth scroll chat on new messages
+  // Auto-introduce any doctrine node the very first time the user clicks/opens it,
+  // giving Elder Stephen a concise 3-4 sentence introductory statement before the user dives deeper.
+  useEffect(() => {
+    if (!isOpen || !focusedNode?.id || isLoading) return;
+    if (activeNodeMessages.length > 0) {
+      autoIntroducedNodeIdsRef.current.add(focusedNode.id);
+      return;
+    }
+    if (autoIntroducedNodeIdsRef.current.has(focusedNode.id)) return;
+
+    autoIntroducedNodeIdsRef.current.add(focusedNode.id);
+    const refsSample = focusedNode.anchorRefs.slice(0, 3).join(", ") || "Scripture";
+    const introPrompt = `Briefly introduce ${focusedNode.label} (${refsSample}) in a warm, concise 3–4 sentence introductory statement—just enough to orient me to this doctrine before I explore the Outline, Why is it important?, and Ellen G. White insights.`;
+    void dispatchDoctrineQuery(introPrompt, "velocity", "Introduction");
+  }, [isOpen, focusedNode.id, activeNodeMessages.length, isLoading]);
+
+  // Smooth scroll chat on new messages or when switching to a new doctrine node
   useEffect(() => {
     if (isOpen) {
       chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }
-  }, [doctrineMessages.length, isLoading, isOpen]);
+  }, [doctrineMessages.length, isLoading, isOpen, focusedNode.id]);
 
   // Stop active voice playback when drawer unmounts
   useEffect(() => {
@@ -105,33 +144,36 @@ export const DoctrineElderStephenDrawer: React.FC<DoctrineElderStephenDrawerProp
         ? "Click 2/4 • Connected Doctrines"
         : "Click 1/4 • Anchor Scriptures";
 
-  // Three contextual pre-questions adapted dynamically to the active node + user click journey
+  // Three contextual pre-questions adapted tightly to the active node + user click journey
   const preQuestions = useMemo<PreQuestionItem[]>(() => {
+    const nodeLabel = focusedNode.label;
+    const isPluralLabel = /messages|beliefs|commandments|prophecies|doctrines|angels|scriptures/i.test(nodeLabel);
+    const whatIsPhrase = isPluralLabel ? `What are the ${nodeLabel}?` : `What is ${nodeLabel}?`;
     const refsSample = focusedNode.anchorRefs.slice(0, 3).join(", ") || "Scripture";
     const firstConnected = connectedNodeLabels[0] || "neighboring truths";
-    const connSample = connectedNodeLabels.slice(0, 3).join(", ") || "connected Adventist doctrines";
-    const conceptNames = concepts.slice(0, 2).map((c) => c.label).join(" & ") || "core sanctuary truth";
-    const firstConcept = concepts[0]?.label || focusedNode.label;
+    const connSample = connectedNodeLabels.slice(0, 3).join(", ") || "its connected truths";
+    const conceptNames = concepts.slice(0, 2).map((c) => c.label).join(" & ") || nodeLabel;
+    const firstConcept = concepts[0]?.label || nodeLabel;
 
     if (focusStep >= 3) {
       return [
         {
           id: `${focusedNode.id}-s3-q1`,
-          tag: "Overview",
-          label: `How do ${conceptNames} grow out of ${focusedNode.label}?`,
-          prompt: `As Elder Stephen, give a structured overview explaining from Scripture how ${conceptNames} harmonize with ${focusedNode.label} inside ${trackTitle}, and how they fit together in Seventh-day Adventist theology.`
+          tag: "Outline",
+          label: `Outline ${nodeLabel} & ${conceptNames}`,
+          prompt: `As Elder Stephen, stay strictly focused on ${nodeLabel} (${refsSample}). Provide a clear, structured biblical outline breaking down the core aspects of ${nodeLabel} and how ${conceptNames} unfold directly within it.`
         },
         {
           id: `${focusedNode.id}-s3-q2`,
           tag: "Why is it important?",
-          label: `Why are ${focusedNode.label} & ${firstConcept} vital?`,
-          prompt: `Explain why ${focusedNode.label} and ${firstConcept} are vital in Seventh-day Adventist theology and the Great Controversy, grounded in ${refsSample}.`
+          label: `Why ${isPluralLabel ? "are" : "is"} ${nodeLabel} vital today?`,
+          prompt: `Stay strictly focused on ${nodeLabel} (${refsSample}). Explain why ${nodeLabel} and ${firstConcept} are urgent and vital in Seventh-day Adventist theology and the Great Controversy.`
         },
         {
           id: `${focusedNode.id}-s3-q3`,
           tag: "What You Need to Understand",
-          label: `Ellen G. White insights on ${focusedNode.label} & ${firstConcept}`,
-          prompt: `Explain what a disciple needs to understand to live out and teach ${focusedNode.label} (${refsSample}), illuminated by verified quotes and themes from Ellen G. White's writings on ${focusedNode.label} and ${firstConcept}.`
+          label: `Ellen G. White insights on ${nodeLabel}`,
+          prompt: `Stay strictly focused on ${nodeLabel} (${refsSample}). Explain what a disciple needs to understand to live out and teach ${nodeLabel}, supported by verified quotes and themes from Ellen G. White's writings on ${nodeLabel}.`
         }
       ];
     }
@@ -140,21 +182,21 @@ export const DoctrineElderStephenDrawer: React.FC<DoctrineElderStephenDrawerProp
       return [
         {
           id: `${focusedNode.id}-s2-q1`,
-          tag: "Overview",
-          label: `How does ${focusedNode.label} connect with ${firstConnected}?`,
-          prompt: `Give a clear biblical and theological overview showing how ${focusedNode.label} connects with ${connSample} as one cohesive system in ${trackTitle}.`
+          tag: "Outline",
+          label: `Outline ${nodeLabel} & how it connects to ${firstConnected}`,
+          prompt: `Stay strictly focused on ${nodeLabel} (${refsSample}). Outline the core aspects of ${nodeLabel} and show specifically how it connects with ${connSample} inside ${trackTitle}.`
         },
         {
           id: `${focusedNode.id}-s2-q2`,
           tag: "Why is it important?",
-          label: `Why are these connections vital to understand together?`,
-          prompt: `Explain why it is spiritually important to understand ${focusedNode.label} alongside ${connSample} rather than in isolation, walking through ${refsSample}.`
+          label: `Why study ${nodeLabel} alongside ${firstConnected}?`,
+          prompt: `Stay strictly focused on ${nodeLabel} (${refsSample}). Explain why it is spiritually important to understand ${nodeLabel} together with ${connSample} rather than in isolation.`
         },
         {
           id: `${focusedNode.id}-s2-q3`,
           tag: "What You Need to Understand",
-          label: `Ellen G. White insights on ${focusedNode.label} & ${firstConnected}`,
-          prompt: `Explain what we need to understand about how ${focusedNode.label} and ${firstConnected} harmonize, sharing verified themes and passages from Ellen G. White's writings that reveal God's character in the Great Controversy.`
+          label: `Ellen G. White insights on ${nodeLabel} & ${firstConnected}`,
+          prompt: `Stay strictly focused on ${nodeLabel} (${refsSample}). Explain what we need to understand about how ${nodeLabel} and ${firstConnected} harmonize, sharing verified themes from Ellen G. White's writings.`
         }
       ];
     }
@@ -162,21 +204,21 @@ export const DoctrineElderStephenDrawer: React.FC<DoctrineElderStephenDrawerProp
     return [
       {
         id: `${focusedNode.id}-s1-q1`,
-        tag: "Overview",
-        label: `Overview of ${focusedNode.label} & its biblical foundation`,
-        prompt: `Provide a clear, structured biblical overview of ${focusedNode.label} (${refsSample}), explaining what it teaches line upon line.`
+        tag: "Outline",
+        label: `Outline the core aspects of ${nodeLabel}`,
+        prompt: `As Elder Stephen, directly answer "${whatIsPhrase}" by providing a clear, structured biblical outline of the key aspects and components of ${nodeLabel} (${refsSample})—staying strictly focused on ${nodeLabel} without drifting into unrelated doctrines.`
       },
       {
         id: `${focusedNode.id}-s1-q2`,
         tag: "Why is it important?",
-        label: `How do ${focusedNode.anchorRefs.slice(0, 2).join(" & ") || "these verses"} prove why it matters?`,
-        prompt: `Explain why ${focusedNode.label} is foundational in Seventh-day Adventist theology and the Great Controversy, walking line upon line through ${refsSample}.`
+        label: `How do ${focusedNode.anchorRefs.slice(0, 2).join(" & ") || "these verses"} prove why ${nodeLabel} matters?`,
+        prompt: `Stay strictly focused on ${nodeLabel} (${refsSample}). Explain why ${nodeLabel} is foundational in Seventh-day Adventist theology and the Great Controversy, walking line upon line through ${refsSample}.`
       },
       {
         id: `${focusedNode.id}-s1-q3`,
         tag: "What You Need to Understand",
-        label: `Ellen G. White insights on ${focusedNode.label}`,
-        prompt: `Explain what every student needs to understand about ${focusedNode.label}, supported by illuminating statements and Spirit of Prophecy insights from Ellen G. White for last-day discipleship.`
+        label: `Ellen G. White insights on ${nodeLabel}`,
+        prompt: `Stay strictly focused on ${nodeLabel} (${refsSample}). Explain what every student needs to understand about ${nodeLabel}, supported by illuminating statements and Spirit of Prophecy insights from Ellen G. White for last-day discipleship.`
       }
     ];
   }, [focusedNode, connectedNodeLabels, concepts, focusStep, trackTitle]);
@@ -380,32 +422,40 @@ export const DoctrineElderStephenDrawer: React.FC<DoctrineElderStephenDrawerProp
 
           {/* Chat Message Stream */}
           <div className="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3.5 text-xs">
-            {doctrineMessages.length === 0 && !isLoading && (
+            {/* Collapsible Previous Node Discussions (preserves full study history without cluttering active node) */}
+            {priorNodeMessages.length > 0 && (
+              <div className="mb-1">
+                <button
+                  type="button"
+                  onClick={() => setShowPriorHistory((prev) => !prev)}
+                  className="w-full px-3 py-1.5 rounded-lg bg-[#08152C] hover:bg-[#0D2142] border border-[#D4AF37]/25 text-[10px] font-mono uppercase tracking-wider text-[#9FB0CD] hover:text-[#F6E29B] flex items-center justify-between transition-colors cursor-pointer"
+                >
+                  <span>
+                    {showPriorHistory ? "Hide" : "Show"} Previous Doctrine Discussions ({priorNodeMessages.length})
+                  </span>
+                  <span>{showPriorHistory ? "▲" : "▼"}</span>
+                </button>
+              </div>
+            )}
+
+            {activeNodeMessages.length === 0 && !showPriorHistory && !isLoading && (
               <div className="flex flex-col items-center justify-center py-6 px-3 text-center text-[#9FB0CD]">
                 <Compass className="w-6 h-6 text-[#E5C158]/60 mb-2" />
                 <p className="font-serif text-sm text-[#FDF0BE]">
                   Ready to Explore {focusedNode.label}
                 </p>
                 <p className="text-[11px] text-[#9FB0CD] mt-1 leading-relaxed">
-                  Select one of the three guided questions above or ask Elder Stephen how Scripture and Ellen G. White harmonize these doctrine connections.
+                  Select one of the three guided questions above or ask Elder Stephen to outline {focusedNode.label}.
                 </p>
               </div>
             )}
 
-            {doctrineMessages.map((msg, idx) => {
+            {(showPriorHistory ? [...priorNodeMessages, ...activeNodeMessages] : activeNodeMessages).map((msg, idx, displayedList) => {
               const isElder = msg.role === "elder" || msg.sender === "elder";
               const isVelocity = msg.commentaryMode === "velocity";
-              const prevMsg = idx > 0 ? doctrineMessages[idx - 1] : null;
-              const nodeTitleForMsg = msg.topic
-                ? msg.topic.includes("•")
-                  ? msg.topic.split("•").pop()?.trim() || msg.topic
-                  : msg.topic
-                : "";
-              const prevNodeTitle = prevMsg?.topic
-                ? prevMsg.topic.includes("•")
-                  ? prevMsg.topic.split("•").pop()?.trim() || prevMsg.topic
-                  : prevMsg.topic
-                : "";
+              const prevMsg = idx > 0 ? displayedList[idx - 1] : null;
+              const nodeTitleForMsg = extractNodeTitleFromTopic(msg.topic);
+              const prevNodeTitle = extractNodeTitleFromTopic(prevMsg?.topic);
               const showNodeDivider = Boolean(nodeTitleForMsg) && nodeTitleForMsg !== prevNodeTitle;
               return (
                 <React.Fragment key={msg.id}>

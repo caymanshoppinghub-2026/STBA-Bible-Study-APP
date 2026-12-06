@@ -42,6 +42,7 @@ import {
 } from "lucide-react";
 import { useApp } from "../../context/AppContext";
 import { Scripture } from "../../types";
+import { getRecallQueue } from "../../utils/recallScheduler";
 import { getParallelVerses } from "../stba/bibleData";
 
 interface MemorizationBlueprintProps {
@@ -382,10 +383,53 @@ export const MemorizationBlueprint: React.FC<MemorizationBlueprintProps> = ({
     return [];
   });
 
-  const allBlueprintVerses = useMemo(
-    () => [...BLUEPRINT_VERSES, ...customVerses],
-    [customVerses]
-  );
+  const [queueSyncVersion, setQueueSyncVersion] = useState<number>(0);
+
+  useEffect(() => {
+    const onQueueUpdate = () => setQueueSyncVersion((v) => v + 1);
+    window.addEventListener("stba-recall-queue-updated", onQueueUpdate);
+    return () => window.removeEventListener("stba-recall-queue-updated", onQueueUpdate);
+  }, []);
+
+  const allBlueprintVerses = useMemo(() => {
+    const base = [...BLUEPRINT_VERSES, ...customVerses];
+    const seen = new Set(base.map((v) => v.reference.toLowerCase().replace(/\s+/g, "").trim()));
+    const fromQueue: BlueprintVerse[] = [];
+    try {
+      const queued = getRecallQueue();
+      for (const q of queued) {
+        const key = q.reference.toLowerCase().replace(/\s+/g, "").trim();
+        if (!key || seen.has(key) || !q.text) continue;
+        seen.add(key);
+        const words = q.text.trim().split(/\s+/).filter(Boolean);
+        const quarter = Math.max(2, Math.ceil(words.length / 4));
+        const p1 = words.slice(0, quarter).join(" ") || q.text;
+        const p2 = words.slice(quarter, quarter * 2).join(" ") || q.text;
+        const p3 = words.slice(quarter * 2, quarter * 3).join(" ") || q.text;
+        const p4 = words.slice(quarter * 3).join(" ") || q.text;
+        fromQueue.push({
+          id: `queue-${q.id}`,
+          reference: q.reference,
+          text: q.text,
+          chapterContext: q.theologicalContext || `Scheduled scripture mastery focus on ${q.reference}.`,
+          doctrineTheme: q.trackTitle || "Spaced Repetition Queue",
+          sanctuaryStationId: "candlestick",
+          sensoryPairs: [
+            { phrase: p1, cue: "Opening Covenant Declaration" },
+            { phrase: p2, cue: "Core Theological Principle" },
+            { phrase: p3, cue: "Spiritual Transformation & Action" },
+            { phrase: p4, cue: "Eternal Promise & Fulfillment" }
+          ],
+          firstLetterGuide: words.map((w) => w[0] || "").join(" "),
+          anchorQuestions: [
+            `What central truth does ${q.reference} anchor in your heart?`,
+            `How can you share ${q.reference} in witness this week?`
+          ]
+        });
+      }
+    } catch {}
+    return [...base, ...fromQueue];
+  }, [customVerses, queueSyncVersion]);
 
   // Selected Blueprint Verse
   const [selectedVerseIndex, setSelectedVerseIndex] = useState<number>(() => {

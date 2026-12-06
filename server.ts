@@ -28,6 +28,12 @@ import {
 } from "./src/server/sabbathSchoolSyncService.ts";
 import { ensureElderStephenOutlineCompletion, extractFirstName } from "./src/utils/elderSpacing.ts";
 import { removeScriptureAbbreviationPeriods } from "./src/utils/sabbathUtils.ts";
+import {
+  buildFallbackInsightsPayload,
+  buildFallbackTermInsight,
+  type RecallExegeticalInsightPayload,
+  type RecallTermInsight
+} from "./src/lib/recallExegeticalInsights.ts";
 export function getSystemInstruction(req: any) {
   const rawName = (req && req.body && (req.body.userName || req.body.user_name || (req.body.user && req.body.user.name))) || "Berean";
   const name = extractFirstName(rawName, "Berean");
@@ -2793,6 +2799,155 @@ app.post("/api/recall/transcribe", async (req, res) => {
   } catch (err) {
     console.warn("[Recall AI Transcribe Error]:", err);
     return res.status(500).json({ error: "Transcription failed.", transcript: "" });
+  }
+});
+
+// Server-side cache for tailored Step 4 Verbatim Recall Exegetical Insights
+const recallExegeticalInsightsCache = new Map<string, RecallExegeticalInsightPayload>();
+
+app.post("/api/recall/exegetical-insights", async (req, res) => {
+  const { reference, text, keywords, forceRefresh } = req.body || {};
+  const cleanRef = String(reference || "").trim();
+  const cleanText = String(text || "").trim();
+  const cleanKeywords: string[] = Array.isArray(keywords)
+    ? keywords
+        .map((k: any) => String(k || "").trim())
+        .filter(Boolean)
+        .slice(0, 8)
+    : [];
+
+  if (!cleanRef || cleanKeywords.length === 0) {
+    return res.status(400).json({ error: "reference and keywords are required." });
+  }
+
+  const cacheKey = `${cleanRef.toLowerCase()}::${cleanKeywords.map((k) => k.toLowerCase()).join("|")}`;
+  if (!forceRefresh && recallExegeticalInsightsCache.has(cacheKey)) {
+    return res.json({
+      success: true,
+      cached: true,
+      ...recallExegeticalInsightsCache.get(cacheKey)!
+    });
+  }
+
+  const fallbackPayload = buildFallbackInsightsPayload(cleanRef, cleanText, cleanKeywords);
+  const aiClient = getGeminiClient();
+  if (!aiClient) {
+    return res.json({ success: true, ...fallbackPayload });
+  }
+
+  // Pull optional grounding snippet from preloaded SDABC data if this verse is indexed
+  let sdabcSnippet = "";
+  try {
+    const normalizedRefKey = cleanRef.toLowerCase().replace(/\s+/g, " ").trim();
+    const sdabcRecord = (PRELOADED_SDABC_DATA as Record<string, any>)[cleanRef] ||
+      Object.entries(PRELOADED_SDABC_DATA as Record<string, any>).find(
+        ([k]) => k.toLowerCase().replace(/\s+/g, " ").trim() === normalizedRefKey
+      )?.[1];
+    if (sdabcRecord) {
+      sdabcSnippet = JSON.stringify(sdabcRecord).slice(0, 1400);
+    }
+  } catch {}
+
+  const prompt = `You are Elder Stephen, an expert Seventh-day Adventist biblical exegete grounded in Sola Scriptura, the Historical-Grammatical Method, the 7-volume Seventh-day Adventist Bible Commentary (SDABC), and Ellen G. White's writings.
+
+Analyze the following scripture for Step 4 of Verbatim Recall:
+- Reference: ${cleanRef}
+- Verse Text: "${cleanText}"
+- Key Headings / Terms to Analyze: ${JSON.stringify(cleanKeywords)}
+${sdabcSnippet ? `- Preloaded SDABC Context Snippet: ${sdabcSnippet}\n` : ""}
+For EVERY term in the list (preserving the exact order and exact term strings), produce a tailored analytical summary that:
+1. "source": Cites the relevant SDA Bible Commentary volume/passage (e.g., "SDA Bible Commentary, Vol. 1 (Deut. 5:12–15)") or Ellen G. White work if directly relevant.
+2. "definition": Defines the term accurately in the context of ${cleanRef}, including its Hebrew, Aramaic, or Greek root and meaning where relevant (1–2 concise sentences).
+3. "covenantRelation": Explains specifically how this term connects to biblical covenants (Creation, Everlasting Covenant, New Covenant, Sanctuary, or God's Law) in 1–2 concise sentences, AND MUST end with 1–2 validating cross-reference Bible scriptures in parentheses that directly confirm that covenant connection (e.g., "(Genesis 2:15; Colossians 3:23)" or "(Exodus 31:13; Ezekiel 20:12)").
+4. "theologicalTakeaway": Delivers ONE clear, memorable, high-impact theological takeaway sentence (max ~28 words).
+
+Also generate:
+- "commitmentPrompt": One specific, pastoral prompt inviting the user to articulate a concrete personal commitment directly grounded in these exegetical findings from ${cleanRef}.
+
+CRITICAL RULES:
+- Return ONLY valid JSON (no markdown fences, no prose outside the JSON object).
+- Never use generic filler phrases like "Active contemplation of the term..."
+- Maintain historic Seventh-day Adventist doctrinal fidelity (Sabbath, Sanctuary, Righteousness by Faith, Great Controversy, Three Angels' Messages).
+
+Required JSON shape:
+{
+  "insights": [
+    {
+      "term": "...",
+      "source": "...",
+      "definition": "...",
+      "covenantRelation": "...",
+      "theologicalTakeaway": "..."
+    }
+  ],
+  "commitmentPrompt": "..."
+}`;
+
+  try {
+    const response = await generateContentWithFallback(aiClient, {
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      config: {
+        temperature: 0.35,
+        responseMimeType: "application/json"
+      }
+    });
+
+    const rawText = (response.text || "").trim();
+    const cleanedJson = rawText
+      .replace(/^```(?:json)?\s*/i, "")
+      .replace(/\s*```$/i, "")
+      .trim();
+    const parsed = JSON.parse(cleanedJson);
+
+    const parsedList: any[] = Array.isArray(parsed?.insights) ? parsed.insights : [];
+    const normalizedInsights: RecallTermInsight[] = cleanKeywords.map((kw, idx) => {
+      const match =
+        parsedList.find(
+          (item) =>
+            String(item?.term || "")
+              .toLowerCase()
+              .replace(/[^a-z0-9]/g, "") === kw.toLowerCase().replace(/[^a-z0-9]/g, "")
+        ) || parsedList[idx];
+
+      const fb = buildFallbackTermInsight(kw, cleanRef, cleanText);
+      const def = typeof match?.definition === "string" && match.definition.trim().length >= 20
+        ? match.definition.trim()
+        : fb.definition;
+      const cov = typeof match?.covenantRelation === "string" && match.covenantRelation.trim().length >= 20
+        ? match.covenantRelation.trim()
+        : fb.covenantRelation;
+      const takeaway =
+        typeof match?.theologicalTakeaway === "string" && match.theologicalTakeaway.trim().length >= 16
+          ? match.theologicalTakeaway.trim()
+          : fb.theologicalTakeaway;
+      const source = typeof match?.source === "string" && match.source.trim().length >= 5
+        ? match.source.trim()
+        : fb.source;
+
+      return {
+        term: kw,
+        source,
+        definition: def,
+        covenantRelation: cov,
+        theologicalTakeaway: takeaway
+      };
+    });
+
+    const payload: RecallExegeticalInsightPayload = {
+      reference: cleanRef,
+      insights: normalizedInsights,
+      commitmentPrompt:
+        typeof parsed?.commitmentPrompt === "string" && parsed.commitmentPrompt.trim().length >= 20
+          ? parsed.commitmentPrompt.trim()
+          : fallbackPayload.commitmentPrompt,
+      generatedBy: "ai"
+    };
+
+    recallExegeticalInsightsCache.set(cacheKey, payload);
+    return res.json({ success: true, ...payload });
+  } catch (err) {
+    console.warn("[Recall Exegetical Insights] Falling back to curated SDA synthesis:", (err as any)?.message || err);
+    return res.json({ success: true, ...fallbackPayload });
   }
 });
 

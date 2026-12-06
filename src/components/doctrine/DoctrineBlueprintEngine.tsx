@@ -40,6 +40,8 @@ import { getArchitecturalBlueprintForNode } from "../../data/doctrineArchitectur
 import { ArchitecturalBlueprintView } from "./ArchitecturalBlueprintView";
 import { DoctrineElderStephenDrawer } from "./DoctrineElderStephenDrawer";
 import { useElderStephen } from "../../context/ElderStephenContext";
+import { useApp } from "../../context/AppContext";
+import { recordDoctrineNavigatorProgress } from "../../lib/journeyProgress";
 import featuredBibleCovenantImg from "../../assets/images/featured_bible_covenant_1788201887091.jpg";
 import threeAngelsCardImg from "../../assets/images/three_angels_messages_card.jpg";
 import heavenlySanctuaryCardImg from "../../assets/images/heavenly_sanctuary_card.jpg";
@@ -172,6 +174,9 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
   onLaunchBibleStudy
 }) => {
   const { updateDoctrineContext } = useElderStephen();
+  const { userTier, openUpgradeModal } = useApp();
+  const isFreeTier = userTier === "Beginner";
+  const FREE_TIER_MAX_FUNDAMENTALS = 7;
   const [stage, setStage] = useState<BlueprintStage>("overview");
   const activeSpec = TRACK_BLUEPRINTS[selectedTrackId] || TRACK_BLUEPRINTS["fundamental-beliefs"];
   const activeTrackDb = DEFAULT_DOCTRINE_TRACKS[selectedTrackId] || DEFAULT_DOCTRINE_TRACKS["fundamental-beliefs"];
@@ -181,6 +186,22 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
   const DOCTRINE_NODE_STEPS_STORAGE_KEY = "stba_doctrine_node_steps_v3";
   const DOCTRINE_TRACK_LOCATION_STORAGE_KEY = "stba_doctrine_track_location_v2";
   const DOCTRINE_CLICKED_LINKS_STORAGE_KEY = "stba_doctrine_clicked_links_v1";
+  const DOCTRINE_ACTIVE_LOCK_TRACK_KEY = "stba_doctrine_active_focus_track_v1";
+
+  const [activeLockedTrackId, setActiveLockedTrackId] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(DOCTRINE_ACTIVE_LOCK_TRACK_KEY) || null;
+    } catch {
+      return null;
+    }
+  });
+  const [lockNotice, setLockNotice] = useState<string | null>(null);
+  const showLockNotice = (msg: string) => {
+    setLockNotice(msg);
+    setTimeout(() => {
+      setLockNotice((curr) => (curr === msg ? null : curr));
+    }, 4200);
+  };
 
   const readJsonBoolMap = (storageKey: string): Record<string, boolean> => {
     try {
@@ -302,6 +323,7 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
         try {
           localStorage.setItem(DOCTRINE_NODE_STEPS_STORAGE_KEY, JSON.stringify(next));
         } catch {}
+        recordDoctrineNavigatorProgress(key);
         return next;
       });
     }
@@ -673,8 +695,68 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
     panStartRef.current = null;
   };
 
+  // Tier Gating + Sequential Unlocking Helpers
+  // Free (Beginner) tier: access to 28 Fundamental Beliefs (Beliefs #1-#7); Belief #8+ and all other 5 tracks require Scholar Tier.
+  const isTrackTierLocked = (trackId: string): boolean => {
+    return isFreeTier && trackId !== "fundamental-beliefs";
+  };
+
+  const isNodeTierLocked = (nodeId: string): boolean => {
+    if (!isFreeTier) return false;
+    if (selectedTrackId !== "fundamental-beliefs") return true;
+    const idx = activeSpec.nodes.findIndex((n) => n.id === nodeId);
+    return idx >= FREE_TIER_MAX_FUNDAMENTALS;
+  };
+
+  // Ensure Free-tier users always land on 28 Fundamental Beliefs if another track was selected previously
+  React.useEffect(() => {
+    if (isFreeTier && selectedTrackId !== "fundamental-beliefs") {
+      onSelectTrack("fundamental-beliefs");
+    }
+  }, [isFreeTier, selectedTrackId, onSelectTrack]);
+
+  const isNodeCompletedInTrack = (trackId: string, nodeId: string): boolean => {
+    return (nodeStepDepths[`${trackId}:${nodeId}`] || 0) >= 4;
+  };
+
+  const isTrackFullyCompleted = (trackId: string): boolean => {
+    const spec = TRACK_BLUEPRINTS[trackId];
+    if (!spec || spec.nodes.length === 0) return false;
+    return spec.nodes.every((n) => isNodeCompletedInTrack(trackId, n.id));
+  };
+
+  const effectiveActiveLockedTrackId =
+    activeLockedTrackId && !isTrackFullyCompleted(activeLockedTrackId)
+      ? activeLockedTrackId
+      : null;
+
+  const isTrackLocked = (trackId: string): boolean => {
+    if (isTrackTierLocked(trackId)) return true;
+    return Boolean(effectiveActiveLockedTrackId && effectiveActiveLockedTrackId !== trackId);
+  };
+
+  const isNodeUnlockedInActiveTrack = (nodeId: string): boolean => {
+    if (isNodeTierLocked(nodeId)) return false;
+    const idx = activeSpec.nodes.findIndex((n) => n.id === nodeId);
+    if (idx <= 0) return true;
+    const prevNode = activeSpec.nodes[idx - 1];
+    return isNodeCompletedInTrack(selectedTrackId, prevNode.id);
+  };
+
   // Smooth zoom-and-recenter transition into target doctrine portal as new central pillar
   const handlePortalTransition = (portal: ConstellationPortalNode) => {
+    if (isTrackTierLocked(portal.targetTrackId)) {
+      openUpgradeModal("Scholar", portal.label);
+      return;
+    }
+    if (isTrackLocked(portal.targetTrackId)) {
+      const activeTitle =
+        TRACK_BLUEPRINTS[effectiveActiveLockedTrackId || selectedTrackId]?.shortTitle || activeSpec.shortTitle;
+      showLockNotice(
+        `Complete all nodes in "${activeTitle}" first to unlock "${portal.label}".`
+      );
+      return;
+    }
     setPreviewScripture(null);
     setHasInteractedWithNode(false);
     setElderDrawerOpen(false);
@@ -710,6 +792,23 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
   };
 
   const handleSelectTrackCard = (trackId: string) => {
+    // Free tier: prompt Scholar upgrade on any locked paid doctrine track
+    if (isTrackTierLocked(trackId)) {
+      const targetTitle = TRACK_BLUEPRINTS[trackId]?.shortTitle || "Advanced Doctrine Track";
+      showLockNotice(`"${targetTitle}" is available on the Scholar Tier. Free Tier includes 28 Fundamental Beliefs (#1–#7).`);
+      openUpgradeModal("Scholar", targetTitle);
+      return;
+    }
+    // Single-click is a Selection/Preview only (never marks In-Progress or locks other tracks)
+    if (isTrackLocked(trackId)) {
+      const lockedByTitle =
+        TRACK_BLUEPRINTS[effectiveActiveLockedTrackId || ""]?.shortTitle || "your active doctrine track";
+      const targetTitle = TRACK_BLUEPRINTS[trackId]?.shortTitle || "this doctrine";
+      showLockNotice(
+        `Complete "${lockedByTitle}" first to unlock "${targetTitle}".`
+      );
+      return;
+    }
     onSelectTrack(trackId);
     const nextSpec = TRACK_BLUEPRINTS[trackId];
     if (nextSpec) {
@@ -717,39 +816,60 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
     }
   };
 
-  const enterConstellationAt = (preferredNodeId?: string) => {
-    markTrackInProgress(selectedTrackId);
-    const hub = activeSpec.nodes.find((n) => n.isHub) || activeSpec.nodes[0];
+  const enterConstellationForTrack = (targetTrackId: string, preferredNodeId?: string) => {
+    const targetSpec = TRACK_BLUEPRINTS[targetTrackId] || activeSpec;
+    if (isTrackTierLocked(targetTrackId)) {
+      openUpgradeModal("Scholar", targetSpec.shortTitle);
+      return;
+    }
+    if (isTrackLocked(targetTrackId)) {
+      const lockedByTitle =
+        TRACK_BLUEPRINTS[effectiveActiveLockedTrackId || ""]?.shortTitle || "your active doctrine track";
+      showLockNotice(
+        `Complete "${lockedByTitle}" first before entering "${targetSpec.shortTitle}".`
+      );
+      return;
+    }
+    if (targetTrackId !== selectedTrackId) {
+      onSelectTrack(targetTrackId);
+    }
+    if (!effectiveActiveLockedTrackId && !isTrackFullyCompleted(targetTrackId)) {
+      setActiveLockedTrackId(targetTrackId);
+      try {
+        localStorage.setItem(DOCTRINE_ACTIVE_LOCK_TRACK_KEY, targetTrackId);
+      } catch {}
+    }
+    markTrackInProgress(targetTrackId);
+    const hub = targetSpec.nodes.find((n) => n.isHub) || targetSpec.nodes[0];
     const restoredRevealed = new Set<string>([hub.id]);
-    for (const item of selectedTrackStats.nodeStats) {
-      if (item.stepDepth >= 1 || item.masteredCount > 0) {
-        restoredRevealed.add(item.node.id);
+    for (const node of targetSpec.nodes) {
+      const depth = nodeStepDepths[`${targetTrackId}:${node.id}`] || 0;
+      if (depth >= 1) {
+        restoredRevealed.add(node.id);
       }
-      if (item.stepDepth >= 2) {
-        for (const connId of item.node.connectedTo) {
+      if (depth >= 2) {
+        for (const connId of node.connectedTo) {
           restoredRevealed.add(connId);
         }
       }
     }
 
-    const preferredItem = preferredNodeId
-      ? selectedTrackStats.nodeStats.find((s) => s.node.id === preferredNodeId && restoredRevealed.has(s.node.id))
+    const preferredNode = preferredNodeId
+      ? targetSpec.nodes.find((n) => n.id === preferredNodeId && restoredRevealed.has(n.id))
       : undefined;
-    const resumeItem =
-      preferredItem ||
-      (selectedTrackStats.currentLocation && selectedTrackStats.currentLocation.stepDepth >= 1
-        ? selectedTrackStats.currentLocation
-        : undefined);
+    const savedLoc = trackLocations[targetTrackId];
+    const savedNode = savedLoc ? targetSpec.nodes.find((n) => n.id === savedLoc.nodeId) : undefined;
+    const savedNodeDepth = savedNode ? nodeStepDepths[`${targetTrackId}:${savedNode.id}`] || 0 : 0;
 
-    const targetNode = resumeItem?.node || hub;
-    const savedDepth = resumeItem?.stepDepth || 0;
+    const targetNode = preferredNode || (savedNode && savedNodeDepth >= 1 ? savedNode : hub);
+    const savedDepth = nodeStepDepths[`${targetTrackId}:${targetNode.id}`] || 0;
     const initialStep = (savedDepth > 0 ? Math.min(savedDepth, 3) : 0) as 0 | 1 | 2 | 3;
 
     if (savedDepth === 0) {
-      recordNodeProgress(selectedTrackId, targetNode.id, 0);
+      recordNodeProgress(targetTrackId, targetNode.id, 0);
     }
 
-    const unlockedFromNotch = !!preferredItem;
+    const unlockedFromNotch = !!preferredNode;
     setHasInteractedWithNode(unlockedFromNotch);
     setElderDrawerOpen(unlockedFromNotch);
     setFocusedNodeId(targetNode.id);
@@ -758,8 +878,12 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
     setRevealedNodeIds(restoredRevealed);
     setZoom(targetNode.isHub ? 1 : 1.05);
     setPan(targetNode.isHub ? { x: 0, y: 0 } : { x: 500 - targetNode.x, y: 300 - targetNode.y });
-    setBreadcrumbPath([activeSpec.shortTitle, targetNode.label]);
+    setBreadcrumbPath([targetSpec.shortTitle, targetNode.label]);
     setStage("constellation");
+  };
+
+  const enterConstellationAt = (preferredNodeId?: string) => {
+    enterConstellationForTrack(selectedTrackId, preferredNodeId);
   };
 
   const handleEnterConstellation = () => {
@@ -774,6 +898,25 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
    * - Click 4: Transitions directly into Stage 3 Detailed Architectural Blueprint.
    */
   const handleConstellationNodeClick = (node: ConstellationDoctrineNode) => {
+    const nodeIdx = activeSpec.nodes.findIndex((n) => n.id === node.id);
+    if (isNodeTierLocked(node.id)) {
+      const featureLabel = `Belief #${nodeIdx + 1}: ${node.label}`;
+      showLockNotice(
+        `Free Tier includes Beliefs #1–#7. Upgrade to Scholar Tier to unlock ${featureLabel} and all 6 Doctrine Tracks.`
+      );
+      openUpgradeModal("Scholar", featureLabel);
+      return;
+    }
+    if (!isNodeUnlockedInActiveTrack(node.id)) {
+      const prevNode = nodeIdx > 0 ? activeSpec.nodes[nodeIdx - 1] : null;
+      showLockNotice(
+        prevNode
+          ? `Sequential Path: Complete "${prevNode.label}" (all 4 steps & blueprint) first to unlock "${node.label}".`
+          : `Complete the previous doctrine step first to unlock "${node.label}".`
+      );
+      return;
+    }
+
     setPreviewScripture(null);
     setPreviewConcept(null);
 
@@ -955,6 +1098,14 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
                   </motion.div>
                 )}
               </AnimatePresence>
+
+              {/* Sequential Lock Notice Banner in Stage 2 Constellation */}
+              {lockNotice && (
+                <div className="absolute top-16 left-1/2 -translate-x-1/2 z-30 max-w-md px-4 py-2.5 rounded-xl bg-[#091831]/95 border border-[#E5C158]/70 text-[#FDF0BE] text-xs font-medium shadow-2xl flex items-center gap-2 backdrop-blur-md">
+                  <Lock className="w-3.5 h-3.5 text-[#E5C158] shrink-0" />
+                  <span>{lockNotice}</span>
+                </div>
+              )}
 
               {/* Isolated Floating Top-Right Pan & Zoom + Progressive Ring Build Controls */}
               <div className="absolute top-4 right-4 z-20 flex items-center gap-1 bg-[#071328]/90 border border-[#D4AF37]/35 rounded-xl p-1.5 shadow-xl backdrop-blur-md">
@@ -1295,11 +1446,14 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
                     );
                   })}
 
-                  {/* 6. Primary Doctrine Nodes & Central Core Hub (Consistent 3-Click Cue on Focused Node) */}
-                  {activeSpec.nodes.map((node) => {
+                  {/* 6. Primary Doctrine Nodes & Central Core Hub (Sequential Unlocking + 4-Click Progression) */}
+                  {activeSpec.nodes.map((node, nodeIdx) => {
                     if (!isNodeVisible(node)) return null;
                     const isFocused = focusedNodeId === node.id;
                     const isConnected = isNodeConnectedToHighlight(node.id);
+                    const isTierLocked = isNodeTierLocked(node.id);
+                    const isUnlocked = isNodeUnlockedInActiveTrack(node.id);
+                    const isNodeDone = isNodeCompletedInTrack(selectedTrackId, node.id);
                     const isDense = activeSpec.nodes.length > 10;
                     const radius = isFocused
                       ? isDense
@@ -1312,21 +1466,27 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
                         : isDense
                           ? 11
                           : 14;
-                    const subLabel = isFocused
-                      ? focusStep === 0
-                        ? "Click 1/4 • Scriptures"
-                        : focusStep === 1
-                          ? "Click 2/4 • Doctrines"
-                          : focusStep === 2
-                            ? "Click 3/4 • SDA Concepts"
-                            : "Click 4/4 • Blueprint"
-                      : node.shortTag;
+                    const subLabel = isTierLocked
+                      ? `Scholar Tier • Belief #${nodeIdx + 1}`
+                      : !isUnlocked
+                        ? `Locked • Complete #${nodeIdx} first`
+                        : isFocused
+                          ? focusStep === 0
+                            ? "Click 1/4 • Scriptures"
+                            : focusStep === 1
+                              ? "Click 2/4 • Doctrines"
+                              : focusStep === 2
+                                ? "Click 3/4 • SDA Concepts"
+                                : "Click 4/4 • Blueprint"
+                          : isNodeDone
+                            ? `✓ ${node.shortTag}`
+                            : node.shortTag;
                     return (
                       <motion.g
                         key={node.id}
                         data-constellation-node="true"
                         initial={node.isHub ? { opacity: 1, scale: 1 } : { x: 500 - node.x, y: 300 - node.y, opacity: 0, scale: 0.35 }}
-                        animate={{ x: 0, y: 0, opacity: 1, scale: 1 }}
+                        animate={{ x: 0, y: 0, opacity: isUnlocked ? 1 : 0.45, scale: 1 }}
                         transition={{ type: "spring", stiffness: 130, damping: 17 }}
                         onClick={(e) => {
                           e.stopPropagation();
@@ -1334,7 +1494,7 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
                         }}
                         onMouseEnter={() => setHoveredNodeId(node.id)}
                         onMouseLeave={() => setHoveredNodeId(null)}
-                        className="cursor-pointer"
+                        className={isUnlocked ? "cursor-pointer" : "cursor-not-allowed"}
                       >
                         {(node.isHub || isFocused) && (
                           <circle
@@ -1708,21 +1868,41 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
                   </span>
                 </div>
 
+                {lockNotice && (
+                  <div className="px-4 py-2.5 rounded-xl bg-[#091831]/95 border border-[#E5C158]/60 text-[#FDF0BE] text-xs font-medium flex items-center gap-2 shadow-lg">
+                    <Lock className="w-3.5 h-3.5 text-[#E5C158] shrink-0" />
+                    <span>{lockNotice}</span>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
                   {TRACK_BLUEPRINT_ORDER.map((tid) => {
                     const spec = TRACK_BLUEPRINTS[tid];
                     const isSelected = tid === selectedTrackId;
                     const cardImg = TRACK_CARD_IMAGES[tid] || featuredBibleCovenantImg;
                     const isActivelyStudying = inProgressTrackIds.has(tid);
+                    const tierLocked = isTrackTierLocked(tid);
+                    const locked = isTrackLocked(tid);
+                    const completed = isTrackFullyCompleted(tid);
                     return (
                       <button
                         key={tid}
                         type="button"
                         onClick={() => handleSelectTrackCard(tid)}
-                        className={`text-left rounded-xl border overflow-hidden transition-all cursor-pointer group flex flex-col bg-[#102038]/75 backdrop-blur-md ${
-                          isSelected
-                            ? "border-[#E5C158] ring-1 ring-[#E5C158]/60 shadow-[0_0_24px_rgba(212,175,55,0.28)]"
-                            : "border-[#D4AF37]/30 hover:border-[#E5C158]/80 hover:bg-[#142744]/85"
+                        onDoubleClick={() => enterConstellationForTrack(tid)}
+                        title={
+                          tierLocked
+                            ? "Upgrade to Scholar Tier to unlock this Doctrine Track"
+                            : locked
+                              ? `Locked until ${TRACK_BLUEPRINTS[effectiveActiveLockedTrackId || ""]?.shortTitle || "active track"} is complete`
+                              : "Click once to preview • Double-click to begin In-Progress study"
+                        }
+                        className={`text-left rounded-xl border overflow-hidden transition-all group flex flex-col bg-[#102038]/75 backdrop-blur-md ${
+                          locked
+                            ? "border-[#2A3B58] opacity-65 cursor-pointer"
+                            : isSelected
+                              ? "border-[#E5C158] ring-1 ring-[#E5C158]/60 shadow-[0_0_24px_rgba(212,175,55,0.28)] cursor-pointer"
+                              : "border-[#D4AF37]/30 hover:border-[#E5C158]/80 hover:bg-[#142744]/85 cursor-pointer"
                         }`}
                       >
                         {/* Top Atmospheric Image Banner + Dynamic Status Badge */}
@@ -1730,14 +1910,30 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
                           <img
                             src={cardImg}
                             alt={spec.shortTitle}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                            className={`w-full h-full object-cover transition-transform duration-500 ${
+                              locked ? "grayscale opacity-60" : "group-hover:scale-105"
+                            }`}
                           />
                           <div className="absolute inset-0 bg-gradient-to-t from-[#0B172A]/80 via-transparent to-black/25" />
-                          {isActivelyStudying && (
+                          {tierLocked ? (
+                            <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-semibold shadow-xs bg-[#091831]/95 text-[#F6E29B] border border-[#E5C158]/60 inline-flex items-center gap-1">
+                              <Lock className="w-2.5 h-2.5 text-[#E5C158]" />
+                              Scholar
+                            </span>
+                          ) : locked ? (
+                            <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-semibold shadow-xs bg-[#091831]/90 text-[#CFD9EC] border border-[#4A5E82] inline-flex items-center gap-1">
+                              <Lock className="w-2.5 h-2.5 text-[#E5C158]" />
+                              Locked
+                            </span>
+                          ) : completed ? (
+                            <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-semibold shadow-xs bg-emerald-600/95 text-white border border-emerald-300/60">
+                              Completed ✓
+                            </span>
+                          ) : isActivelyStudying ? (
                             <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-semibold shadow-xs bg-[#B88B2B]/95 text-white border border-[#F6E29B]/50">
                               In-Progress
                             </span>
-                          )}
+                          ) : null}
                           <span className="absolute bottom-1.5 right-2 text-[9.5px] font-mono px-1.5 py-0.5 rounded bg-black/55 text-[#F6E29B] border border-[#D4AF37]/30">
                             {spec.nodes.length} nodes
                           </span>

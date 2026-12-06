@@ -56,6 +56,10 @@ import {
   getVoiceQuotaStatus,
   VoiceQuotaStatus,
 } from "../../lib/voiceQuotaManager";
+import {
+  addScriptureToRecallQueue,
+  recordRecallCompletion
+} from "../../utils/recallScheduler";
 
 interface GeminiRecallModuleProps {
   initialScripture?: Scripture;
@@ -450,43 +454,6 @@ export const GeminiRecallModule: React.FC<GeminiRecallModuleProps> = ({
     }
   }, []);
 
-  const recordCompletedVerseMastery = useCallback(
-    (passage: CuratedRecallPassage, accuracyScore: number, notifyElder = false) => {
-      const normKey = passage.reference.toLowerCase().trim();
-      saveVerseToMemoryVault(passage, accuracyScore);
-
-      let nextCount = sessionCompletedCountRef.current;
-      if (!completedVerseKeysRef.current.has(normKey)) {
-        completedVerseKeysRef.current.add(normKey);
-        nextCount = Math.min(MAX_SESSION_VERSES, sessionCompletedCountRef.current + 1);
-        sessionCompletedCountRef.current = nextCount;
-        setSessionCompletedCount(nextCount);
-        setCompletedSessionVerses((prev) =>
-          prev.some((v) => v.reference.toLowerCase().trim() === normKey) ? prev : [...prev, passage]
-        );
-      }
-
-      playCelebrationChime();
-      showConfetti("recall");
-
-      if (nextCount >= MAX_SESSION_VERSES) {
-        setSessionCelebrationActive(true);
-        if (notifyElder) {
-          sendTextToLiveElder(
-            `${firstName} just completed ${passage.reference} with ${accuracyScore}% accuracy, finishing all ${MAX_SESSION_VERSES} of ${MAX_SESSION_VERSES} scriptures for today! All ${MAX_SESSION_VERSES} verses have been added to their Memory Vault. Give a joyful, warm congratulation, tell them "Great job today! Tomorrow we can continue to build on our memorization," and gently conclude the session.`
-          );
-        }
-      } else if (notifyElder) {
-        sendTextToLiveElder(
-          `${firstName} just completed ${passage.reference} with ${accuracyScore}% accuracy (${nextCount} of ${MAX_SESSION_VERSES} verses completed and saved to their Memory Vault). Praise them warmly and ask what other scripture they would like to memorize next.`
-        );
-      }
-
-      return nextCount;
-    },
-    [firstName, saveVerseToMemoryVault, sendTextToLiveElder, showConfetti]
-  );
-
   // ========================================================
   // ELDER STEPHEN REAL-TIME GEMINI LIVE VOICE SESSION STATE
   // ========================================================
@@ -674,6 +641,54 @@ export const GeminiRecallModule: React.FC<GeminiRecallModuleProps> = ({
       } catch {}
     }
   }, []);
+
+  const recordCompletedVerseMastery = useCallback(
+    (passage: CuratedRecallPassage, accuracyScore: number, notifyElder = false) => {
+      const normKey = passage.reference.toLowerCase().trim();
+      saveVerseToMemoryVault(passage, accuracyScore);
+
+      // Keep Spaced Repetition schedule & Active Verse Sequence in sync
+      try {
+        const queued = addScriptureToRecallQueue({
+          reference: passage.reference,
+          text: passage.text,
+          trackTitle: "Gemini AI Recall",
+          theologicalContext: passage.thematicContext
+        });
+        recordRecallCompletion(queued.id, accuracyScore);
+      } catch {}
+
+      let nextCount = sessionCompletedCountRef.current;
+      if (!completedVerseKeysRef.current.has(normKey)) {
+        completedVerseKeysRef.current.add(normKey);
+        nextCount = Math.min(MAX_SESSION_VERSES, sessionCompletedCountRef.current + 1);
+        sessionCompletedCountRef.current = nextCount;
+        setSessionCompletedCount(nextCount);
+        setCompletedSessionVerses((prev) =>
+          prev.some((v) => v.reference.toLowerCase().trim() === normKey) ? prev : [...prev, passage]
+        );
+      }
+
+      playCelebrationChime();
+      showConfetti("recall");
+
+      if (nextCount >= MAX_SESSION_VERSES) {
+        setSessionCelebrationActive(true);
+        if (notifyElder) {
+          sendTextToLiveElder(
+            `${firstName} just completed ${passage.reference} with ${accuracyScore}% accuracy, finishing all ${MAX_SESSION_VERSES} of ${MAX_SESSION_VERSES} scriptures for today! All ${MAX_SESSION_VERSES} verses have been added to their Memory Vault. Give a joyful, warm congratulation, tell them "Great job today! Tomorrow we can continue to build on our memorization," and gently conclude the session.`
+          );
+        }
+      } else if (notifyElder) {
+        sendTextToLiveElder(
+          `${firstName} just completed ${passage.reference} with ${accuracyScore}% accuracy (${nextCount} of ${MAX_SESSION_VERSES} verses completed and saved to their Memory Vault). Praise them warmly and ask what other scripture they would like to memorize next.`
+        );
+      }
+
+      return nextCount;
+    },
+    [firstName, saveVerseToMemoryVault, sendTextToLiveElder, showConfetti]
+  );
 
   const initializeAudioContexts = useCallback(() => {
     const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;

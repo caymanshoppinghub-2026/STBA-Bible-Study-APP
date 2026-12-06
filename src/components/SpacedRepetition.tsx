@@ -24,6 +24,12 @@ import {
 } from "lucide-react";
 import { Scripture } from "../types";
 import { SCRIPTURE_DATABASE } from "../data/scriptureDb";
+import {
+  getRecallQueue,
+  getUserRecallSettings,
+  syncSequenceToRecallQueue,
+  RecallQueueItem
+} from "../utils/recallScheduler";
 
 interface DueItem {
   scripture: Scripture;
@@ -32,6 +38,9 @@ interface DueItem {
   urgency: "now" | "soon" | "later";
   dueDateText: string;
   daysLate: number; // For sorting
+  stage?: number;
+  intervalDays?: number;
+  proficiencyScore?: number;
 }
 
 interface SpacedRepetitionProps {
@@ -165,57 +174,78 @@ export function recordSpacedRepetitionReview(
   return record;
 }
 
-const SPACED_REP_SEED_KEY = "stba_spaced_rep_seeded_at";
 const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const GYM_SEQUENCE_STORAGE_KEY = "stba_gym_verse_sequence_v1";
 
-function getOrCreateSeedTime(): number {
+function loadUnifiedRecallQueue(): RecallQueueItem[] {
+  // Ensure any Active Verse Sequence scriptures already saved in Verbatim Recall
+  // are reflected in the unified Spaced Repetition queue
   try {
-    const raw = localStorage.getItem(SPACED_REP_SEED_KEY);
-    const parsed = raw ? Number(raw) : NaN;
-    if (Number.isFinite(parsed) && parsed > 0) return parsed;
-    const now = Date.now();
-    localStorage.setItem(SPACED_REP_SEED_KEY, String(now));
-    return now;
-  } catch {
-    return Date.now();
-  }
+    const rawGym = localStorage.getItem(GYM_SEQUENCE_STORAGE_KEY);
+    if (rawGym) {
+      const parsedGym = JSON.parse(rawGym);
+      if (Array.isArray(parsedGym) && parsedGym.length > 0) {
+        syncSequenceToRecallQueue(
+          parsedGym.map((s: Scripture) => ({
+            id: s.id,
+            reference: s.reference,
+            text: s.text,
+            keywords: s.keywords,
+            trackTitle: "Active Verse Sequence"
+          }))
+        );
+      }
+    }
+  } catch {}
+
+  return getRecallQueue();
 }
 
-const filterActiveDueItems = (reviews: Record<string, SpacedReviewRecord>): DueItem[] => {
+const buildDueItemsFromQueue = (
+  queue: RecallQueueItem[],
+  reviews: Record<string, SpacedReviewRecord>
+): DueItem[] => {
   const now = Date.now();
-  const seededAt = getOrCreateSeedTime();
 
-  return DEFAULT_DUE_ITEMS.reduce<DueItem[]>((acc, item) => {
-    const byId = reviews[item.scripture.id];
-    const byRef = reviews[`ref:${normalizeRefKey(item.scripture.reference)}`];
+  return queue.map((qItem) => {
+    const byId = reviews[qItem.scriptureId] || reviews[qItem.id];
+    const byRef = reviews[`ref:${normalizeRefKey(qItem.reference)}`];
     const matched = byId || byRef;
 
-    // If reviewed and not yet due again, remove from the active due queue until its spaced date arrives
-    if (matched && matched.nextDueAt > now) {
-      return acc;
-    }
+    const queueDueTs = new Date(qItem.dueAt).getTime();
+    const effectiveDueAt =
+      matched && Number.isFinite(matched.nextDueAt)
+        ? Math.max(matched.nextDueAt, Number.isFinite(queueDueTs) ? queueDueTs : 0)
+        : Number.isFinite(queueDueTs)
+        ? queueDueTs
+        : now;
 
-    // Compute real-time due timestamp (either from last review's nextDueAt or initial offset from seededAt)
-    const initialDueAt = seededAt - item.daysLate * DAY_MS;
-    const effectiveDueAt = matched ? matched.nextDueAt : initialDueAt;
     const msUntilDue = effectiveDueAt - now;
+    const hoursUntilDue = msUntilDue / HOUR_MS;
     const daysUntilDue = Math.ceil(msUntilDue / DAY_MS);
 
-    let urgency: "now" | "soon" | "later" = item.urgency;
-    let dueDateText = item.dueDateText;
-    let daysLate = item.daysLate;
+    let urgency: "now" | "soon" | "later";
+    let dueDateText: string;
+    let daysLate: number;
 
     if (msUntilDue <= 0) {
+      const overdueHours = Math.floor(Math.abs(msUntilDue) / HOUR_MS);
       const overdueDays = Math.floor(Math.abs(msUntilDue) / DAY_MS);
       urgency = "now";
-      daysLate = Math.max(1, overdueDays || (matched ? 1 : item.daysLate));
+      daysLate = Math.max(1, overdueDays + 1);
       if (overdueDays >= 1) {
         dueDateText = `Due now (Overdue ${overdueDays} ${overdueDays === 1 ? "day" : "days"})`;
-      } else if (!matched && item.daysLate === 1) {
-        dueDateText = "Due now (Overdue 4 hrs)";
+      } else if (overdueHours >= 1) {
+        dueDateText = `Due now (${overdueHours}h ago)`;
       } else {
-        dueDateText = "Ready to review";
+        dueDateText = "Due now · Ready to recall";
       }
+    } else if (hoursUntilDue <= 24) {
+      urgency = "soon";
+      daysLate = -hoursUntilDue / 24;
+      const roundedHours = Math.max(1, Math.round(hoursUntilDue));
+      dueDateText = roundedHours <= 2 ? `Due in ${roundedHours}h (Pop-up window)` : `Due in ${roundedHours} hrs`;
     } else if (daysUntilDue === 1) {
       urgency = "soon";
       daysLate = -1;
@@ -226,44 +256,64 @@ const filterActiveDueItems = (reviews: Record<string, SpacedReviewRecord>): DueI
       dueDateText = `Due in ${daysUntilDue} days`;
     }
 
-    acc.push({
-      ...item,
+    return {
+      scripture: {
+        id: qItem.scriptureId || qItem.id,
+        reference: qItem.reference,
+        text: qItem.text,
+        keywords: qItem.keywords || []
+      },
+      trackId: qItem.id,
+      trackTitle: qItem.trackTitle || "Scripture Memory",
       urgency,
       dueDateText,
-      daysLate
-    });
-    return acc;
-  }, []);
+      daysLate,
+      stage: qItem.stage,
+      intervalDays: qItem.intervalDays,
+      proficiencyScore: qItem.proficiencyScore
+    };
+  });
 };
 
 export const SpacedRepetition: React.FC<SpacedRepetitionProps> = ({ onSelectReview }) => {
   const [reviewsMap, setReviewsMap] = useState<Record<string, SpacedReviewRecord>>(() =>
     getSpacedRepetitionReviews()
   );
+  const [recallSettings, setRecallSettings] = useState(() => getUserRecallSettings());
   const [items, setItems] = useState<DueItem[]>(() =>
-    filterActiveDueItems(getSpacedRepetitionReviews())
+    buildDueItemsFromQueue(loadUnifiedRecallQueue(), getSpacedRepetitionReviews())
   );
   const [sortMethod, setSortMethod] = useState<"urgency" | "reference">("urgency");
   const [showCompletedToast, setShowCompletedToast] = useState<string | null>(null);
 
   useEffect(() => {
-    const syncReviews = (evt?: Event) => {
-      const latest = getSpacedRepetitionReviews();
-      setReviewsMap(latest);
-      setItems(filterActiveDueItems(latest));
+    const syncAll = (evt?: Event) => {
+      const latestReviews = getSpacedRepetitionReviews();
+      const latestQueue = loadUnifiedRecallQueue();
+      setReviewsMap(latestReviews);
+      setRecallSettings(getUserRecallSettings());
+      setItems(buildDueItemsFromQueue(latestQueue, latestReviews));
 
       const detail = (evt as CustomEvent<SpacedReviewRecord> | undefined)?.detail;
-      if (detail?.reference) {
+      if (detail?.reference && typeof detail?.intervalDays === "number") {
         setShowCompletedToast(
-          `Reviewed ${detail.reference} — removed from due queue & scheduled for ${detail.intervalDays}d.`
+          `Reviewed ${detail.reference} — rescheduled for ${detail.intervalDays}d decay spacing.`
         );
         setTimeout(() => setShowCompletedToast(null), 4000);
       }
     };
 
-    syncReviews();
-    window.addEventListener("stba-spaced-rep-updated", syncReviews);
-    return () => window.removeEventListener("stba-spaced-rep-updated", syncReviews);
+    syncAll();
+    window.addEventListener("stba-spaced-rep-updated", syncAll);
+    window.addEventListener("stba-recall-queue-updated", syncAll);
+    window.addEventListener("stba-recall-completed", syncAll);
+    window.addEventListener("stba-recall-settings-changed", syncAll);
+    return () => {
+      window.removeEventListener("stba-spaced-rep-updated", syncAll);
+      window.removeEventListener("stba-recall-queue-updated", syncAll);
+      window.removeEventListener("stba-recall-completed", syncAll);
+      window.removeEventListener("stba-recall-settings-changed", syncAll);
+    };
   }, []);
 
   const reviewedTodayCount = React.useMemo(() => {
@@ -281,10 +331,9 @@ export const SpacedRepetition: React.FC<SpacedRepetitionProps> = ({ onSelectRevi
   const handleResetQueue = () => {
     try {
       localStorage.removeItem(SPACED_REP_STORAGE_KEY);
-      localStorage.setItem(SPACED_REP_SEED_KEY, String(Date.now()));
     } catch {}
     setReviewsMap({});
-    setItems(filterActiveDueItems({}));
+    setItems(buildDueItemsFromQueue(loadUnifiedRecallQueue(), {}));
   };
 
   // 7-Day Completion Log for Spaced Repetition Analytics
@@ -347,10 +396,13 @@ export const SpacedRepetition: React.FC<SpacedRepetitionProps> = ({ onSelectRevi
       {/* UPPER STUDY OVERVIEW BANNER */}
       <div className="p-6 bg-white border border-[#E8E4DA] rounded-2xl shadow-xs flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
         <div className="space-y-1.5">
-          <div className="flex items-center space-x-2 text-[#C9973A]">
+          <div className="flex flex-wrap items-center gap-2 text-[#C9973A]">
             <Brain className="w-5 h-5" />
             <span className="text-[10px] font-mono uppercase tracking-widest font-extrabold bg-[#C9973A]/10 px-2.5 py-0.5 rounded">
               Spaced Repetition System
+            </span>
+            <span className="text-[10px] font-mono uppercase tracking-wider font-bold bg-stone-100 text-stone-600 px-2.5 py-0.5 rounded">
+              {recallSettings.decayIntervalDays}-Day Decay · {recallSettings.dailyVerseLimit}/Day Goal
             </span>
           </div>
           <h2 className="font-serif text-2xl font-bold text-[#1A1A1A]">
@@ -419,23 +471,15 @@ export const SpacedRepetition: React.FC<SpacedRepetitionProps> = ({ onSelectRevi
           <div className="space-y-3" id="due-items-queue-list">
             {sortedItems.length === 0 ? (
               <div className="bg-white p-8 rounded-2xl border border-[#E8E4DA] text-center space-y-3">
-                <div className="w-12 h-12 rounded-full bg-[#2A9D8F]/10 text-[#2A9D8F] flex items-center justify-center mx-auto">
-                  <CheckCircle className="w-6 h-6" />
+                <div className="w-12 h-12 rounded-full bg-[#C9973A]/10 text-[#C9973A] flex items-center justify-center mx-auto">
+                  <Brain className="w-6 h-6" />
                 </div>
                 <h4 className="font-serif text-lg font-bold text-[#1A1A1A]">
-                  All Caught Up!
+                  No Scriptures Scheduled Yet
                 </h4>
                 <p className="text-xs text-[#6B6B6B] max-w-sm mx-auto">
-                  Every scheduled verse in your Consolidation Queue has been reviewed and rescheduled into your spaced repetition cycle.
+                  Select a scripture to memorize from the Bible Reader, Verbatim Recall, or the 30-Day Discipleship Plan and it will be automatically scheduled here using your {recallSettings.decayIntervalDays}-day decay spacing.
                 </p>
-                <button
-                  type="button"
-                  onClick={handleResetQueue}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Reset Sample Queue</span>
-                </button>
               </div>
             ) : (
               sortedItems.map((item) => {
