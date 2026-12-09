@@ -56,6 +56,100 @@ export interface HeatmapWeekColumn {
 const STORAGE_KEY = "stba_daily_activity_map_v2";
 const STREAK_KEY = "stba_study_streak_count_v2";
 const WEEKLY_DAYS_KEY = "stba_weekly_streak_days_v2";
+export const RETENTION_EVENTS_KEY = "stba_retention_chart_events_v3";
+
+export interface RetentionInteractionEvent {
+  timestamp: number;
+  status: "in_progress" | "completed";
+  reference: string;
+  source?: string;
+}
+
+/**
+ * Returns the local epoch timestamp of the most recent Sunday at 6:00 AM.
+ * Used as the weekly reset boundary for the 7-Day Retention Chart.
+ */
+export function getSunday6amResetTimestamp(now: Date = new Date()): number {
+  const boundary = new Date(now);
+  boundary.setHours(6, 0, 0, 0);
+  boundary.setDate(boundary.getDate() - boundary.getDay());
+  if (now.getTime() < boundary.getTime()) {
+    boundary.setDate(boundary.getDate() - 7);
+  }
+  return boundary.getTime();
+}
+
+export function getRetentionEvents(): RetentionInteractionEvent[] {
+  if (typeof window === "undefined" || !window.localStorage) return [];
+  try {
+    localStorage.removeItem("stba_retention_chart_events_v1");
+    localStorage.removeItem("stba_retention_chart_events_v2");
+    const raw = localStorage.getItem(RETENTION_EVENTS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function recordRetentionInProgress(reference: string, source?: string): void {
+  if (typeof window === "undefined" || !window.localStorage || !reference?.trim()) return;
+  try {
+    const events = getRetentionEvents();
+    const now = Date.now();
+    const cleanRef = reference.trim();
+    const norm = cleanRef.toLowerCase().replace(/\s+/g, "");
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+
+    // Avoid duplicate in_progress entries for the same verse today
+    const alreadyLoggedToday = events.some(
+      (ev) =>
+        ev.timestamp >= startOfToday.getTime() &&
+        ev.reference.toLowerCase().replace(/\s+/g, "") === norm
+    );
+    if (!alreadyLoggedToday) {
+      events.push({
+        timestamp: now,
+        status: "in_progress",
+        reference: cleanRef,
+        source
+      });
+      localStorage.setItem(RETENTION_EVENTS_KEY, JSON.stringify(events.slice(-500)));
+      window.dispatchEvent(new CustomEvent("stba-retention-chart-updated"));
+    }
+  } catch {}
+}
+
+export function recordRetentionCompleted(reference: string, source?: string): void {
+  if (typeof window === "undefined" || !window.localStorage || !reference?.trim()) return;
+  try {
+    const events = getRetentionEvents();
+    const now = Date.now();
+    const cleanRef = reference.trim();
+    const norm = cleanRef.toLowerCase().replace(/\s+/g, "");
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+
+    // Remove any pending in_progress entry for this verse today so it upgrades cleanly to completed
+    const filtered = events.filter(
+      (ev) =>
+        !(
+          ev.status === "in_progress" &&
+          ev.timestamp >= startOfToday.getTime() &&
+          ev.reference.toLowerCase().replace(/\s+/g, "") === norm
+        )
+    );
+    filtered.push({
+      timestamp: now,
+      status: "completed",
+      reference: cleanRef,
+      source
+    });
+    localStorage.setItem(RETENTION_EVENTS_KEY, JSON.stringify(filtered.slice(-500)));
+    window.dispatchEvent(new CustomEvent("stba-retention-chart-updated"));
+  } catch {}
+}
 
 /**
  * Format Date to YYYY-MM-DD in local time

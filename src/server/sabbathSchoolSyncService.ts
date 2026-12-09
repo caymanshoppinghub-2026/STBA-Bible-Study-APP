@@ -1158,15 +1158,20 @@ export async function executeSabbathSchoolSync(forceRefresh = false): Promise<Sa
 
   const cleanedPayload = sanitizeSyncPayloadScriptures(payload);
 
-  // Store in memory cache
-  inMemorySyncCache = cleanedPayload;
+  // Only persist to memory/disk cache when a live lesson was actually scraped,
+  // so temporary offline failures never lock the app into the Lesson 04 baseline.
+  if (scrapedLesson) {
+    inMemorySyncCache = cleanedPayload;
 
-  // Write to cache file safely
-  try {
-    fs.writeFileSync(CACHE_FILE, JSON.stringify(cleanedPayload, null, 2), "utf8");
-    console.log(`[Sabbath School Sync] Successfully synchronized and cached lesson "${lessonTitle}" with ${Object.keys(egwDailyBreakdown).length} EGW daily timestamps.`);
-  } catch (fsErr) {
-    console.warn("[Sabbath School Sync] Could not write cache file to disk (in-memory cache will be used):", fsErr);
+    // Write to cache file safely
+    try {
+      fs.writeFileSync(CACHE_FILE, JSON.stringify(cleanedPayload, null, 2), "utf8");
+      console.log(`[Sabbath School Sync] Successfully synchronized and cached lesson "${lessonTitle}" with ${Object.keys(egwDailyBreakdown).length} EGW daily timestamps.`);
+    } catch (fsErr) {
+      console.warn("[Sabbath School Sync] Could not write cache file to disk (in-memory cache will be used):", fsErr);
+    }
+  } else {
+    console.warn("[Sabbath School Sync] Live lesson scrape failed; returning baseline without overwriting cache.");
   }
 
   return cleanedPayload;

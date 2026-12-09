@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import {
   ArrowLeft,
@@ -35,7 +35,8 @@ import {
   Loader2,
   RefreshCw,
   Compass,
-  PenLine
+  PenLine,
+  X
 } from "lucide-react";
 import { Scripture } from "../types";
 import { callElderStephen } from "../lib/callElderStephen";
@@ -55,6 +56,7 @@ import {
   addScriptureToRecallQueue,
   recordRecallCompletion,
   syncSequenceToRecallQueue,
+  removeScriptureFromRecallQueue,
   getRecallQueue
 } from "../utils/recallScheduler";
 import confetti from "canvas-confetti";
@@ -64,6 +66,8 @@ import { recordActivity } from "../utils/activityTracker";
 import { SCRIPTURE_DATABASE } from "../data/scriptureDb";
 import { bibleService } from "../services/bibleService";
 import { autoCompleteThirtyDayByScripture, ACTIVE_VERSE_REF_KEY } from "./recall/ThirtyDayRecallPlan";
+import { useAutoWordDictation } from "../hooks/useAutoWordDictation";
+import { ScriptureLinkedText } from "./STBA/ScriptureLinkedText";
 
 const CANONICAL_BIBLE_BOOKS: string[] = [
   "Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy", "Joshua", "Judges", "Ruth",
@@ -293,10 +297,27 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
 }) => {
   const { showConfetti, user } = useApp();
   const location = useLocation();
+  const navigate = useNavigate();
+  const handleOpenScriptureInBibleApp = (reference: string) => {
+    const cleanRef = String(reference || "").trim();
+    if (!cleanRef) return;
+    navigate(`/stba?ref=${encodeURIComponent(cleanRef)}`);
+  };
   const locationScripture = location.state?.scripture as Scripture | undefined;
   
   const GYM_SEQUENCE_STORAGE_KEY = "stba_gym_verse_sequence_v1";
+  const REMOVED_VERSES_STORAGE_KEY = "stba_removed_gym_verses_v1";
   const normalizeRefKey = (ref: string) => ref.toLowerCase().replace(/\s+/g, "").trim();
+
+  const getRemovedVerseKeys = (): Set<string> => {
+    try {
+      const raw = localStorage.getItem(REMOVED_VERSES_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      return new Set();
+    }
+  };
 
   const prependVersesToSequence = (incoming: Scripture[], currentList: Scripture[]): Scripture[] => {
     const seen = new Set<string>();
@@ -315,13 +336,18 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
   const incomingScripture = propScripture || locationScripture;
   const incomingQueue = queue && queue.length > 0 ? queue : undefined;
   const [verseSequence, setVerseSequence] = useState<Scripture[]>(() => {
-    let baseList: Scripture[] = [...PRESET_SCRIPTURES];
+    const removedKeys = getRemovedVerseKeys();
+    const visiblePresets = PRESET_SCRIPTURES.filter((s) => !removedKeys.has(normalizeRefKey(s.reference)));
+    let baseList: Scripture[] = [...visiblePresets];
     try {
       const saved = localStorage.getItem(GYM_SEQUENCE_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          baseList = prependVersesToSequence(parsed, PRESET_SCRIPTURES);
+          const filteredSaved = parsed.filter(
+            (s: Scripture) => s?.reference && !removedKeys.has(normalizeRefKey(s.reference))
+          );
+          baseList = prependVersesToSequence(filteredSaved, visiblePresets);
         }
       }
     } catch {}
@@ -353,6 +379,16 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
       const priorityBatch = batchQueue && batchQueue.length > 0 ? [verse, ...batchQueue] : [verse];
       const next = prependVersesToSequence(priorityBatch, prev);
       try {
+        // If user explicitly re-adds a previously removed verse, clear it from removed list
+        const removed = getRemovedVerseKeys();
+        let removedChanged = false;
+        for (const v of priorityBatch) {
+          const k = normalizeRefKey(v.reference);
+          if (removed.delete(k)) removedChanged = true;
+        }
+        if (removedChanged) {
+          localStorage.setItem(REMOVED_VERSES_STORAGE_KEY, JSON.stringify(Array.from(removed)));
+        }
         localStorage.setItem(GYM_SEQUENCE_STORAGE_KEY, JSON.stringify(next));
         localStorage.setItem(ACTIVE_VERSE_REF_KEY, verse.reference);
         syncSequenceToRecallQueue(
@@ -370,6 +406,22 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
     // Smoothly scroll strip back to the front so the highlighted active verse is always in view
     requestAnimationFrame(() => {
       sequenceScrollRef.current?.scrollTo({ left: 0, behavior: "smooth" });
+    });
+  };
+
+  const handleRemoveVerseFromSequence = (scrip: Scripture, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const targetKey = normalizeRefKey(scrip.reference);
+    setVerseSequence((prev) => {
+      const next = prev.filter((item) => normalizeRefKey(item.reference) !== targetKey);
+      try {
+        localStorage.setItem(GYM_SEQUENCE_STORAGE_KEY, JSON.stringify(next));
+        const removed = getRemovedVerseKeys();
+        removed.add(targetKey);
+        localStorage.setItem(REMOVED_VERSES_STORAGE_KEY, JSON.stringify(Array.from(removed)));
+        removeScriptureFromRecallQueue(scrip.reference);
+      } catch {}
+      return next;
     });
   };
 
@@ -500,7 +552,20 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
 
   // User input states
   const [typedText, setTypedText] = useState<string>("");
+  // Committed (finalized) Type From Memory text, excluding any live interim dictation phrase
+  const memoryCommittedRef = React.useRef<string>("");
+  useEffect(() => {
+    if (typedText === "") {
+      memoryCommittedRef.current = "";
+    }
+  }, [typedText]);
   const [blankAnswers, setBlankAnswers] = useState<Record<number, string>>({});
+  const blankAnswersRef = React.useRef<Record<number, string>>({});
+  useEffect(() => {
+    blankAnswersRef.current = blankAnswers;
+  }, [blankAnswers]);
+  const blankInputRefs = React.useRef<Record<number, HTMLInputElement | null>>({});
+  const { listeningSlotKey, startDictation, blurDictation, stopDictation } = useAutoWordDictation();
   const autoSwitchedToMemoryRef = React.useRef<boolean>(false);
 
   // Loading locker simulation state between Step 1 and Step 2
@@ -1225,19 +1290,37 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
                       selectedScripture.id === scrip.id ||
                       normalizeRefKey(selectedScripture.reference) === normalizeRefKey(scrip.reference);
                     return (
-                      <button
+                      <div
                         key={`${scrip.id}-${idx}`}
-                        type="button"
+                        role="button"
+                        tabIndex={0}
                         data-active-verse={isSelected ? "true" : "false"}
                         onClick={() => activateAndFrontVerse(scrip)}
-                        className={`w-[172px] sm:w-[192px] shrink-0 snap-start p-3.5 rounded-xl transition-all text-left flex flex-col justify-between h-28 cursor-pointer ${
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            activateAndFrontVerse(scrip);
+                          }
+                        }}
+                        className={`group relative w-[172px] sm:w-[192px] shrink-0 snap-start p-3.5 rounded-xl transition-all text-left flex flex-col justify-between h-28 cursor-pointer ${
                           isSelected
                             ? "bg-[#0d3060]/85 border-2 border-[#F3CF65] ring-2 ring-[#DFC57B]/50 shadow-[0_0_18px_rgba(243,207,101,0.32)]"
                             : "bg-[#06162c]/90 border-2 border-[#DFC57B]/55 hover:border-[#F3CF65] hover:bg-[#0d3060]/65 shadow-[0_2px_10px_rgba(0,0,0,0.35)]"
                         }`}
                       >
+                        {!isSelected && (
+                          <button
+                            type="button"
+                            onClick={(e) => handleRemoveVerseFromSequence(scrip, e)}
+                            aria-label={`Remove ${scrip.reference} from sequence`}
+                            title={`Remove ${scrip.reference}`}
+                            className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-stone-900/90 hover:bg-red-600/90 text-stone-300 hover:text-white border border-stone-700 hover:border-red-400 flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-all cursor-pointer z-10 shadow-xs"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        )}
                         <div className="flex items-center justify-between gap-1 w-full">
-                          <span className={`text-[11px] font-sans font-bold truncate ${isSelected ? "text-[#F3CF65]" : "text-[#DFC57B]"}`}>
+                          <span className={`text-[11px] font-sans font-bold truncate ${isSelected ? "text-[#F3CF65]" : "text-[#DFC57B] pr-5"}`}>
                             {scrip.reference}
                           </span>
                           {isSelected && (
@@ -1249,7 +1332,7 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
                         <p className="text-[10.5px] text-stone-200 leading-snug line-clamp-3 font-bible font-normal">
                           "{scrip.text}"
                         </p>
-                      </button>
+                      </div>
                     );
                   })}
                 </div>
@@ -1391,12 +1474,52 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
               {inputMode === "memory" ? (
                 <div className="space-y-4">
                   <div className="relative">
-                    <textarea
-                      value={typedText}
-                      onChange={(e) => setTypedText(e.target.value)}
-                      placeholder="Type the scripture text word-for-word here. Do not look up notes. Trust your mind..."
-                      className="w-full h-44 text-base p-4.5 bg-stone-900 border border-stone-800 rounded-xl focus:outline-none focus:ring-1 focus:ring-[#C9973A] text-stone-100 placeholder-stone-500 font-sans leading-relaxed resize-none shadow-inner"
-                    />
+                    {(() => {
+                      const memorySlotKey = "type-from-memory";
+                      const isMemoryListening = listeningSlotKey === memorySlotKey;
+                      const joinPhrase = (base: string, phrase: string) =>
+                        [base.trim(), phrase.trim()].filter(Boolean).join(" ");
+                      const beginMemoryDictation = () => {
+                        if (listeningSlotKey === memorySlotKey) return;
+                        memoryCommittedRef.current = typedText;
+                        startDictation(
+                          memorySlotKey,
+                          (spokenPhrase, isFinal) => {
+                            if (isFinal) {
+                              memoryCommittedRef.current = joinPhrase(memoryCommittedRef.current, spokenPhrase);
+                              setTypedText(memoryCommittedRef.current);
+                            } else {
+                              setTypedText(joinPhrase(memoryCommittedRef.current, spokenPhrase));
+                            }
+                          },
+                          undefined,
+                          { phraseMode: true }
+                        );
+                      };
+                      return (
+                        <textarea
+                          value={typedText}
+                          onFocus={beginMemoryDictation}
+                          onClick={beginMemoryDictation}
+                          onBlur={() => blurDictation(memorySlotKey)}
+                          onKeyDown={() => {
+                            if (listeningSlotKey === memorySlotKey) {
+                              stopDictation();
+                            }
+                          }}
+                          onChange={(e) => {
+                            memoryCommittedRef.current = e.target.value;
+                            setTypedText(e.target.value);
+                          }}
+                          placeholder="Speak or type the scripture word-for-word here. Do not look up notes. Trust your mind..."
+                          className={`w-full h-44 text-base p-4.5 bg-stone-900 border rounded-xl focus:outline-none text-stone-100 placeholder-stone-500 font-sans leading-relaxed resize-none shadow-inner transition-all ${
+                            isMemoryListening
+                              ? "border-[#F3CF65] dictation-gold-glow"
+                              : "border-stone-800 focus:ring-1 focus:ring-[#C9973A]"
+                          }`}
+                        />
+                      );
+                    })()}
                     <div className="absolute bottom-3 right-3 text-[10px] font-mono text-stone-400 bg-[#161D2B] px-2.5 py-0.5 rounded border border-stone-800">
                       {typedText.length} Characters
                     </div>
@@ -1431,24 +1554,96 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
                         const isWrong =
                           cleanAns.length > 0 &&
                           !isExactMatch &&
-                          (allBlanksHaveInput || cleanAns.length >= cleanTarget.length);
+                          (!cleanTarget.startsWith(cleanAns) || allBlanksHaveInput || cleanAns.length >= cleanTarget.length);
+                        const slotKey = `recall-blank-${item.index}`;
+                        const isListeningHere = listeningSlotKey === slotKey;
                         const widthStr = `${Math.max(item.word.length * 10, 60)}px`;
                         return (
                           <input
                             key={`fill-box-${item.index}`}
+                            ref={(el) => {
+                              blankInputRefs.current[item.index] = el;
+                            }}
                             type="text"
                             value={answer}
+                            onClick={() => {
+                              if (isExactMatch || listeningSlotKey === slotKey) return;
+                              startDictation(
+                                slotKey,
+                                (spokenWord, isFinal) => {
+                                  const nextAnswers = { ...blankAnswersRef.current, [item.index]: spokenWord };
+                                  blankAnswersRef.current = nextAnswers;
+                                  setBlankAnswers(nextAnswers);
+                                  if (isFinal) {
+                                    const nextBlank =
+                                      requiredBlankItems.find(
+                                        (b) => b.index > item.index && cleanWord(nextAnswers[b.index] || "") !== cleanWord(b.word)
+                                      ) ||
+                                      requiredBlankItems.find(
+                                        (b) => b.index !== item.index && cleanWord(nextAnswers[b.index] || "") !== cleanWord(b.word)
+                                      );
+                                    if (nextBlank) {
+                                      setTimeout(() => {
+                                        blankInputRefs.current[nextBlank.index]?.focus();
+                                      }, 120);
+                                    } else {
+                                      stopDictation();
+                                    }
+                                  }
+                                },
+                                item.word
+                              );
+                            }}
+                            onFocus={() => {
+                              if (isExactMatch) return;
+                              startDictation(
+                                slotKey,
+                                (spokenWord, isFinal) => {
+                                  const nextAnswers = { ...blankAnswersRef.current, [item.index]: spokenWord };
+                                  blankAnswersRef.current = nextAnswers;
+                                  setBlankAnswers(nextAnswers);
+                                  if (isFinal) {
+                                    // Smoothly move to the next incomplete blank without requiring a manual click
+                                    const nextBlank =
+                                      requiredBlankItems.find(
+                                        (b) => b.index > item.index && cleanWord(nextAnswers[b.index] || "") !== cleanWord(b.word)
+                                      ) ||
+                                      requiredBlankItems.find(
+                                        (b) => b.index !== item.index && cleanWord(nextAnswers[b.index] || "") !== cleanWord(b.word)
+                                      );
+                                    if (nextBlank) {
+                                      setTimeout(() => {
+                                        blankInputRefs.current[nextBlank.index]?.focus();
+                                      }, 120);
+                                    } else {
+                                      stopDictation();
+                                    }
+                                  }
+                                },
+                                item.word
+                              );
+                            }}
+                            onBlur={() => {
+                              blurDictation(slotKey);
+                            }}
+                            onKeyDown={() => {
+                              if (listeningSlotKey === slotKey) {
+                                stopDictation();
+                              }
+                            }}
                             onChange={(e) => {
                               setBlankAnswers(prev => ({ ...prev, [item.index]: e.target.value }));
                             }}
                             placeholder="___"
                             style={{ width: widthStr }}
-                            className={`max-w-full rounded text-center focus:outline-none text-xs font-bold uppercase font-mono py-1 px-1.5 transition-colors border ${
+                            className={`max-w-full rounded text-center focus:outline-none text-xs font-bold uppercase font-mono py-1 px-1.5 transition-all border ${
                               isExactMatch
                                 ? "bg-emerald-500/15 border-emerald-500/70 text-emerald-200 focus:border-emerald-400"
                                 : isWrong
                                   ? "bg-rose-500/15 border-rose-500/80 text-rose-200 focus:border-rose-400"
-                                  : "bg-[#161D2B] border-stone-700 text-stone-100 focus:border-[#C9973A]"
+                                  : isListeningHere
+                                    ? "bg-[#161D2B] border-[#F3CF65] text-stone-100 dictation-gold-glow"
+                                    : "bg-[#161D2B] border-stone-700 text-stone-100 focus:border-[#C9973A]"
                             }`}
                           />
                         );
@@ -1823,13 +2018,19 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
                                       <span className="font-mono text-[10px] uppercase tracking-wider text-amber-300/90 font-bold mr-1.5">
                                         Definition:
                                       </span>
-                                      {item.definition}
+                                      <ScriptureLinkedText
+                                        text={item.definition}
+                                        onNavigateRef={handleOpenScriptureInBibleApp}
+                                      />
                                     </p>
                                     <p className="text-stone-300 text-[16px] font-['Lato',sans-serif] leading-relaxed">
                                       <span className="font-mono text-[10px] uppercase tracking-wider text-[#2A9D8F] font-bold mr-1.5">
                                         Covenant Relation:
                                       </span>
-                                      {item.covenantRelation}
+                                      <ScriptureLinkedText
+                                        text={item.covenantRelation}
+                                        onNavigateRef={handleOpenScriptureInBibleApp}
+                                      />
                                     </p>
                                   </div>
 
@@ -1839,7 +2040,10 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
                                       <span className="font-mono text-[10px] uppercase tracking-wider font-extrabold text-[#C9973A] mr-1.5">
                                         Theological Takeaway:
                                       </span>
-                                      {item.theologicalTakeaway}
+                                      <ScriptureLinkedText
+                                        text={item.theologicalTakeaway}
+                                        onNavigateRef={handleOpenScriptureInBibleApp}
+                                      />
                                     </p>
                                   </div>
                                 </div>

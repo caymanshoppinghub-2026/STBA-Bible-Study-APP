@@ -26,7 +26,8 @@ import {
 } from "lucide-react";
 import { useSabbathSchoolStore, EGW_NOTES_LESSON_8 } from "../../store/useSabbathSchoolStore";
 import { apiFetch, safeParseResponseJson } from "../../lib/apiFetch";
-import { cleanLessonTextForSpokenNarration, getMicrosoftEmmaVoice } from "../../utils/sabbathAudioNarrator";
+import { cleanLessonTextForSpokenNarration } from "../../utils/sabbathAudioNarrator";
+import { playGeminiSpeech, stopActiveGeminiSpeech } from "../../utils/geminiSpeechPlayer";
 
 interface SabbathAudioPlayerModalProps {
   isOpen: boolean;
@@ -133,6 +134,7 @@ export const SabbathAudioPlayerModal: React.FC<SabbathAudioPlayerModalProps> = (
       if (audioRef.current) {
         audioRef.current.pause();
       }
+      stopActiveGeminiSpeech();
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
@@ -148,6 +150,7 @@ export const SabbathAudioPlayerModal: React.FC<SabbathAudioPlayerModalProps> = (
   const togglePlay = () => {
     if (isPlaying) {
       if (audioRef.current) audioRef.current.pause();
+      stopActiveGeminiSpeech();
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
@@ -169,25 +172,29 @@ export const SabbathAudioPlayerModal: React.FC<SabbathAudioPlayerModalProps> = (
   };
 
   const playBuiltInNarration = () => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      showToast("Voice synthesis is unavailable in this browser.");
-      return;
+    stopActiveGeminiSpeech();
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
     }
-    window.speechSynthesis.cancel();
     const rawNarration =
       selectedAudioTab === "egwNotes"
         ? `${dynamicEgwTitle}. ${activeEgwDay.label}. ${activeEgwDay.topic}.`
         : `${quarterlyTitle}. ${lessonTitle}. ${activeDay?.label || ""}: ${activeDay?.title || ""}. ${(activeDay as any)?.content || (activeDay as any)?.summary || ""}`;
     const cleanSpeech = cleanLessonTextForSpokenNarration(rawNarration);
-    const utterance = new SpeechSynthesisUtterance(cleanSpeech);
-    const emma = getMicrosoftEmmaVoice();
-    if (emma?.voice) utterance.voice = emma.voice;
-    utterance.rate = playbackSpeed || 1;
-    utterance.onend = () => setIsPlaying(false);
-    utterance.onerror = () => setIsPlaying(false);
-    window.speechSynthesis.speak(utterance);
+    if (!cleanSpeech) {
+      setIsPlaying(false);
+      return;
+    }
     setIsPlaying(true);
-    showToast("Playing lesson via built-in AI Voice Narrator.");
+    playGeminiSpeech(cleanSpeech, {
+      voice: "Kore", // Microsoft Jenny (Female, US — en-US-JennyNeural)
+      verbatimReadAloud: true,
+      rate: playbackSpeed || 1,
+      onStart: () => setIsPlaying(true),
+      onEnd: () => setIsPlaying(false),
+      onError: () => setIsPlaying(false)
+    });
+    showToast("Playing lesson via Jenny (Female, US).");
   };
 
   const handleTimeUpdate = () => {

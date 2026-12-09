@@ -15,6 +15,8 @@ import {
   Sparkles,
   Bookmark,
   ChevronRight,
+  ChevronDown,
+  Layers,
   TrendingUp,
   Brain,
   ShieldAlert,
@@ -30,6 +32,42 @@ import {
   syncSequenceToRecallQueue,
   RecallQueueItem
 } from "../utils/recallScheduler";
+import {
+  getRetentionEvents,
+  getSunday6amResetTimestamp,
+  recordActivity,
+  recordRetentionInProgress,
+  recordRetentionCompleted,
+  RetentionInteractionEvent
+} from "../utils/activityTracker";
+
+const BOOK_ABBREVIATIONS: Record<string, string> = {
+  genesis: "Gen", exodus: "Exod", leviticus: "Lev", numbers: "Num", deuteronomy: "Deut",
+  joshua: "Josh", judges: "Judg", ruth: "Ruth", "1 samuel": "1 Sam", "2 samuel": "2 Sam",
+  "1 kings": "1 Kgs", "2 kings": "2 Kgs", "1 chronicles": "1 Chr", "2 chronicles": "2 Chr",
+  ezra: "Ezra", nehemiah: "Neh", esther: "Esth", job: "Job", psalm: "Ps", psalms: "Ps",
+  proverbs: "Prov", ecclesiastes: "Eccl", "song of solomon": "Song", isaiah: "Isa",
+  jeremiah: "Jer", lamentations: "Lam", ezekiel: "Ezek", daniel: "Dan", hosea: "Hos",
+  joel: "Joel", amos: "Amos", obadiah: "Obad", jonah: "Jonah", micah: "Mic", nahum: "Nah",
+  habakkuk: "Hab", zephaniah: "Zeph", haggai: "Hag", zechariah: "Zech", malachi: "Mal",
+  matthew: "Matt", mark: "Mark", luke: "Luke", john: "John", acts: "Acts", romans: "Rom",
+  "1 corinthians": "1 Cor", "2 corinthians": "2 Cor", galatians: "Gal", ephesians: "Eph",
+  philippians: "Phil", colossians: "Col", "1 thessalonians": "1 Thess", "2 thessalonians": "2 Thess",
+  "1 timothy": "1 Tim", "2 timothy": "2 Tim", titus: "Titus", philemon: "Phlm",
+  hebrews: "Heb", james: "Jas", "1 peter": "1 Pet", "2 peter": "2 Pet",
+  "1 john": "1 Jn", "2 john": "2 Jn", "3 john": "3 Jn", jude: "Jude", revelation: "Rev"
+};
+
+function abbreviateScriptureRef(reference: string): string {
+  const clean = String(reference || "").trim();
+  if (!clean) return "Scripture";
+  const match = clean.match(/^((?:[1-3]\s+)?[A-Za-z]+(?:\s+of\s+[A-Za-z]+)?)\s*(.*)$/i);
+  if (!match) return clean.slice(0, 14);
+  const bookRaw = match[1].replace(/\s+/g, " ").trim().toLowerCase();
+  const shortBook = BOOK_ABBREVIATIONS[bookRaw] || match[1].slice(0, 5);
+  const rest = (match[2] || "").trim();
+  return rest ? `${shortBook} ${rest}` : shortBook;
+}
 
 interface DueItem {
   scripture: Scripture;
@@ -37,7 +75,10 @@ interface DueItem {
   trackTitle: string;
   urgency: "now" | "soon" | "later";
   dueDateText: string;
-  daysLate: number; // For sorting
+  dayGroupKey: string;
+  dayGroupLabel: string;
+  daysLate: number; // Positive = overdue (exact fractional days), negative = upcoming
+  effectiveDueAt: number; // Exact epoch ms for strict sequential sorting
   stage?: number;
   intervalDays?: number;
   proficiencyScore?: number;
@@ -166,6 +207,14 @@ export function recordSpacedRepetitionReview(
 
   try {
     localStorage.setItem(SPACED_REP_STORAGE_KEY, JSON.stringify(reviews));
+    recordActivity("activeRecall", {
+      count: 1,
+      minutes: 5,
+      note: `Spaced review: ${reference || scriptureId || "Scripture"}`
+    });
+    if (reference) {
+      recordRetentionCompleted(reference, "Spaced Repetition");
+    }
     window.dispatchEvent(
       new CustomEvent("stba-spaced-rep-updated", { detail: record })
     );
@@ -227,13 +276,16 @@ const buildDueItemsFromQueue = (
 
     let urgency: "now" | "soon" | "later";
     let dueDateText: string;
-    let daysLate: number;
+    let dayGroupKey: string;
+    let dayGroupLabel: string;
+    const daysLate = -msUntilDue / DAY_MS;
 
     if (msUntilDue <= 0) {
       const overdueHours = Math.floor(Math.abs(msUntilDue) / HOUR_MS);
       const overdueDays = Math.floor(Math.abs(msUntilDue) / DAY_MS);
       urgency = "now";
-      daysLate = Math.max(1, overdueDays + 1);
+      dayGroupKey = "urgent-now";
+      dayGroupLabel = "Urgent · Due Now";
       if (overdueDays >= 1) {
         dueDateText = `Due now (Overdue ${overdueDays} ${overdueDays === 1 ? "day" : "days"})`;
       } else if (overdueHours >= 1) {
@@ -243,17 +295,20 @@ const buildDueItemsFromQueue = (
       }
     } else if (hoursUntilDue <= 24) {
       urgency = "soon";
-      daysLate = -hoursUntilDue / 24;
       const roundedHours = Math.max(1, Math.round(hoursUntilDue));
       dueDateText = roundedHours <= 2 ? `Due in ${roundedHours}h (Pop-up window)` : `Due in ${roundedHours} hrs`;
-    } else if (daysUntilDue === 1) {
+      dayGroupKey = "due-hours";
+      dayGroupLabel = "Due Within Hours";
+    } else if (daysUntilDue <= 4) {
       urgency = "soon";
-      daysLate = -1;
-      dueDateText = "Due tomorrow";
+      dueDateText = daysUntilDue === 1 ? "Due tomorrow" : `Due in ${daysUntilDue} days`;
+      dayGroupKey = "due-1-4-days";
+      dayGroupLabel = "Due in 1–4 Days";
     } else {
       urgency = "later";
-      daysLate = -daysUntilDue;
       dueDateText = `Due in ${daysUntilDue} days`;
+      dayGroupKey = "due-5-plus-days";
+      dayGroupLabel = "Due in 5–10+ Days";
     }
 
     return {
@@ -267,7 +322,10 @@ const buildDueItemsFromQueue = (
       trackTitle: qItem.trackTitle || "Scripture Memory",
       urgency,
       dueDateText,
+      dayGroupKey,
+      dayGroupLabel,
       daysLate,
+      effectiveDueAt,
       stage: qItem.stage,
       intervalDays: qItem.intervalDays,
       proficiencyScore: qItem.proficiencyScore
@@ -284,7 +342,16 @@ export const SpacedRepetition: React.FC<SpacedRepetitionProps> = ({ onSelectRevi
     buildDueItemsFromQueue(loadUnifiedRecallQueue(), getSpacedRepetitionReviews())
   );
   const [sortMethod, setSortMethod] = useState<"urgency" | "reference">("urgency");
+  const [activeStackKey, setActiveStackKey] = useState<string | null>(null);
   const [showCompletedToast, setShowCompletedToast] = useState<string | null>(null);
+  const [retentionEvents, setRetentionEvents] = useState<RetentionInteractionEvent[]>(() =>
+    getRetentionEvents()
+  );
+  const [clockTick, setClockTick] = useState<number>(() => Date.now());
+
+  const toggleStack = (groupKey: string) => {
+    setActiveStackKey((prev) => (prev === groupKey ? null : groupKey));
+  };
 
   useEffect(() => {
     const syncAll = (evt?: Event) => {
@@ -293,6 +360,8 @@ export const SpacedRepetition: React.FC<SpacedRepetitionProps> = ({ onSelectRevi
       setReviewsMap(latestReviews);
       setRecallSettings(getUserRecallSettings());
       setItems(buildDueItemsFromQueue(latestQueue, latestReviews));
+      setRetentionEvents(getRetentionEvents());
+      setClockTick(Date.now());
 
       const detail = (evt as CustomEvent<SpacedReviewRecord> | undefined)?.detail;
       if (detail?.reference && typeof detail?.intervalDays === "number") {
@@ -304,15 +373,21 @@ export const SpacedRepetition: React.FC<SpacedRepetitionProps> = ({ onSelectRevi
     };
 
     syncAll();
+    const timer = window.setInterval(() => setClockTick(Date.now()), 60000);
     window.addEventListener("stba-spaced-rep-updated", syncAll);
     window.addEventListener("stba-recall-queue-updated", syncAll);
     window.addEventListener("stba-recall-completed", syncAll);
     window.addEventListener("stba-recall-settings-changed", syncAll);
+    window.addEventListener("stba-retention-chart-updated", syncAll);
+    window.addEventListener("stba-activity-recorded", syncAll);
     return () => {
+      window.clearInterval(timer);
       window.removeEventListener("stba-spaced-rep-updated", syncAll);
       window.removeEventListener("stba-recall-queue-updated", syncAll);
       window.removeEventListener("stba-recall-completed", syncAll);
       window.removeEventListener("stba-recall-settings-changed", syncAll);
+      window.removeEventListener("stba-retention-chart-updated", syncAll);
+      window.removeEventListener("stba-activity-recorded", syncAll);
     };
   }, []);
 
@@ -336,36 +411,115 @@ export const SpacedRepetition: React.FC<SpacedRepetitionProps> = ({ onSelectRevi
     setItems(buildDueItemsFromQueue(loadUnifiedRecallQueue(), {}));
   };
 
-  // 7-Day Completion Log for Spaced Repetition Analytics
-  const completionData = [
-    { day: "Sun", completed: 4, target: 4 },
-    { day: "Mon", completed: 6, target: 4 },
-    { day: "Tue", completed: 2, target: 4 },
-    { day: "Wed", completed: 5, target: 4 },
-    { day: "Thu", completed: 7, target: 4 },
-    { day: "Fri", completed: 3, target: 4 },
-    { day: "Sat", completed: 0, target: 0 } // Holy Sabbath rest
-  ];
+  const remainingUrgentCount = React.useMemo(
+    () => items.filter((i) => i.urgency === "now").length,
+    [items]
+  );
 
-  // Sorting
+  // Live 7-Day Retention Chart: resets blank every Sunday at 6:00 AM local time.
+  // Nothing appears on the bar until the user explicitly clicks Complete on a review.
+  // Partial completion shows gold ("In Progress"); completing all urgent due scriptures turns teal ("Target Met").
+  // Historical data remains permanently logged in User Stats (stba_daily_activity_map_v2).
+  const completionData = React.useMemo(() => {
+    const now = new Date(clockTick);
+    const todayIdx = now.getDay();
+    const weekResetMs = getSunday6amResetTimestamp(now);
+    const dailyTarget = Math.max(1, recallSettings.dailyVerseLimit || 4);
+    const dayLabels = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const completedCounts = [0, 0, 0, 0, 0, 0, 0];
+    const completedRefs: string[][] = [[], [], [], [], [], [], []];
+
+    for (const ev of retentionEvents) {
+      if (typeof ev?.timestamp !== "number" || ev.timestamp < weekResetMs) continue;
+      if (ev.status !== "completed") continue;
+      const evDate = new Date(ev.timestamp);
+      const dayIdx = evDate.getDay(); // 0 = Sun ... 6 = Sat
+      if (dayIdx < 0 || dayIdx > 6) continue;
+
+      completedCounts[dayIdx] += 1;
+      if (ev.reference && !completedRefs[dayIdx].includes(ev.reference)) {
+        completedRefs[dayIdx].push(ev.reference);
+      }
+    }
+
+    return dayLabels.map((day, idx) => {
+      const isToday = idx === todayIdx;
+      const completed = completedCounts[idx];
+      const target = isToday
+        ? Math.max(1, completed + remainingUrgentCount)
+        : idx === 6
+        ? 0
+        : dailyTarget;
+
+      return {
+        day,
+        isToday,
+        completed,
+        completedRefs: completedRefs[idx],
+        target,
+        targetMet: isToday
+          ? completed > 0 && remainingUrgentCount === 0
+          : completed > 0 && (idx === 6 || completed >= target)
+      };
+    });
+  }, [retentionEvents, clockTick, recallSettings.dailyVerseLimit, remainingUrgentCount]);
+
+  const maxWeeklyCount = React.useMemo(
+    () => Math.max(recallSettings.dailyVerseLimit || 4, ...completionData.map((d) => Math.max(d.completed, d.target)), 4),
+    [completionData, recallSettings.dailyVerseLimit]
+  );
+
+  // Sorting: strict chronological urgency (most overdue -> least overdue -> due now -> soonest upcoming)
   const sortedItems = [...items].sort((a, b) => {
     if (sortMethod === "urgency") {
-      return b.daysLate - a.daysLate; // Greater delay first
+      const timeDiff = a.effectiveDueAt - b.effectiveDueAt;
+      if (Math.abs(timeDiff) > 500) {
+        return timeDiff;
+      }
+      return a.scripture.reference.localeCompare(b.scripture.reference);
     } else {
       return a.scripture.reference.localeCompare(b.scripture.reference);
     }
   });
 
-  // Launch a review for a single item -> activates Verbatim Recall tab
+  // Group sequentially sorted items by day bucket so same-day items stack cleanly
+  const groupedStacks = React.useMemo(() => {
+    const groups: Array<{
+      key: string;
+      label: string;
+      urgency: "now" | "soon" | "later";
+      items: DueItem[];
+    }> = [];
+    const byKey = new Map<string, (typeof groups)[number]>();
+
+    for (const item of sortedItems) {
+      let group = byKey.get(item.dayGroupKey);
+      if (!group) {
+        group = {
+          key: item.dayGroupKey,
+          label: item.dayGroupLabel,
+          urgency: item.urgency,
+          items: []
+        };
+        byKey.set(item.dayGroupKey, group);
+        groups.push(group);
+      }
+      group.items.push(item);
+    }
+
+    return groups;
+  }, [sortedItems]);
+
+  // Launch a review for a single item -> activates Verbatim Recall tab (no chart credit until Complete is clicked)
   const handleReviewSingle = (item: DueItem) => {
     if (onSelectReview) {
       onSelectReview(item.scripture);
     }
   };
 
-  // Launch full study of all "now" items -> activates Verbatim Recall tab with full due queue
+  // Launch full study of all "now" items -> activates Verbatim Recall tab in exact overdue-first sequence
   const handleStudyAllDue = () => {
-    const dueNow = items.filter(i => i.urgency === "now");
+    const dueNow = sortedItems.filter(i => i.urgency === "now");
     if (dueNow.length === 0) {
       alert("All caught up! No items currently due for urgent study.");
       return;
@@ -481,7 +635,7 @@ export const SpacedRepetition: React.FC<SpacedRepetitionProps> = ({ onSelectRevi
                   Select a scripture to memorize from the Bible Reader, Verbatim Recall, or the 30-Day Discipleship Plan and it will be automatically scheduled here using your {recallSettings.decayIntervalDays}-day decay spacing.
                 </p>
               </div>
-            ) : (
+            ) : sortMethod === "reference" ? (
               sortedItems.map((item) => {
                 const pillColors = {
                   now: "bg-red-500/10 text-red-600 border border-red-500/15",
@@ -516,8 +670,25 @@ export const SpacedRepetition: React.FC<SpacedRepetitionProps> = ({ onSelectRevi
                       </div>
                     </div>
 
-                    <button
+                    <motion.button
                       onClick={() => handleReviewSingle(item)}
+                      animate={
+                        item.urgency === "now"
+                          ? {
+                              backgroundColor: ["#C9973A", "#C0392B", "#C9973A"],
+                              boxShadow: [
+                                "0 0 0 0 rgba(201, 151, 58, 0.45)",
+                                "0 0 12px 2px rgba(192, 57, 43, 0.45)",
+                                "0 0 0 0 rgba(201, 151, 58, 0.45)"
+                              ]
+                            }
+                          : undefined
+                      }
+                      transition={
+                        item.urgency === "now"
+                          ? { duration: 2.4, repeat: Infinity, ease: "easeInOut" }
+                          : undefined
+                      }
                       className={`px-4.5 py-2.5 rounded-xl text-xs uppercase tracking-wider font-bold transition-all shadow-xs cursor-pointer inline-flex items-center space-x-1 w-full sm:w-auto justify-center ${
                         item.urgency === "now"
                           ? "bg-[#C9973A] hover:bg-[#B0822F] text-white"
@@ -526,7 +697,235 @@ export const SpacedRepetition: React.FC<SpacedRepetitionProps> = ({ onSelectRevi
                     >
                       <span>Review now</span>
                       <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
+                    </motion.button>
+                  </div>
+                );
+              })
+            ) : (
+              groupedStacks.map((group) => {
+                const pillColors = {
+                  now: "bg-red-500/10 text-red-600 border border-red-500/15",
+                  soon: "bg-[#C9973A]/10 text-[#A67D2E] border border-[#C9973A]/15",
+                  later: "bg-[#2A9D8F]/10 text-[#2A9D8F] border border-[#2A9D8F]/15"
+                };
+
+                // Single verse in this day bucket -> render clean standalone card
+                if (group.items.length === 1) {
+                  const item = group.items[0];
+                  return (
+                    <div
+                      key={item.scripture.id}
+                      className="bg-white p-4 rounded-xl border border-[#E8E4DA] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 hover:shadow-xs transition-shadow text-left"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center space-x-2">
+                          <span className="font-serif font-bold text-base text-[#1A1A1A]">
+                            {item.scripture.reference}
+                          </span>
+                          <span className="text-[10px] font-mono uppercase bg-stone-100 text-stone-500 px-2 py-0.5 rounded-full font-bold">
+                            {item.trackTitle}
+                          </span>
+                        </div>
+
+                        <p className="font-bible text-xs text-[#6B6B6B] line-clamp-1 leading-normal">
+                          "{item.scripture.text.split(" ").slice(0, 10).join(" ")}..."
+                        </p>
+
+                        <div className="flex items-center space-x-1.5 pt-0.5">
+                          <Clock className="w-3.5 h-3.5 text-stone-400" />
+                          <span className={`text-[11px] font-medium font-mono px-2 py-0.5 rounded ${pillColors[item.urgency]}`}>
+                            {item.dueDateText}
+                          </span>
+                        </div>
+                      </div>
+
+                      <button
+                        onClick={() => handleReviewSingle(item)}
+                        className={`px-4.5 py-2.5 rounded-xl text-xs uppercase tracking-wider font-bold transition-all shadow-xs cursor-pointer inline-flex items-center space-x-1 w-full sm:w-auto justify-center ${
+                          item.urgency === "now"
+                            ? "bg-[#C9973A] hover:bg-[#B0822F] text-white"
+                            : "bg-stone-100 hover:bg-stone-200 text-stone-800"
+                        }`}
+                      >
+                        <span>Review now</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  );
+                }
+
+                // Multiple verses aligned on the same day -> render interactive stacked card deck
+                const isExpanded = activeStackKey === group.key;
+                const previewRefs = group.items
+                  .slice(0, 3)
+                  .map((i) => i.scripture.reference)
+                  .join(" · ");
+                const remainingCount = Math.max(0, group.items.length - 3);
+
+                return (
+                  <div key={group.key} className={`relative ${!isExpanded ? "pb-3" : ""}`}>
+                    {/* Clearly visible layered peeking card edges when collapsed */}
+                    {!isExpanded && (
+                      <>
+                        <div className="pointer-events-none absolute inset-x-4 bottom-0 h-5 rounded-b-xl bg-[#EAE4D7] border border-[#D4CCB9] shadow-2xs z-0" />
+                        <div className="pointer-events-none absolute inset-x-2 bottom-1.5 h-5 rounded-b-xl bg-[#F5F1E8] border border-[#DDD6C5] shadow-2xs z-0" />
+                      </>
+                    )}
+
+                    <div
+                      className={`relative z-10 bg-white rounded-xl border transition-all ${
+                        isExpanded
+                          ? "border-[#C9973A]/55 shadow-md"
+                          : "border-[#DDD6C5] hover:border-[#C9973A]/55 shadow-xs hover:shadow-sm"
+                      }`}
+                    >
+                      {/* Clickable Stack Header */}
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => toggleStack(group.key)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            toggleStack(group.key);
+                          }
+                        }}
+                        className="w-full p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 cursor-pointer select-none text-left"
+                      >
+                        <div className="space-y-1.5 flex-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className={`inline-flex items-center gap-1.5 text-[11px] font-bold font-mono px-2.5 py-0.5 rounded ${pillColors[group.urgency]}`}>
+                              <Clock className="w-3 h-3" />
+                              <span>{group.label}</span>
+                            </span>
+                            <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase bg-[#1C2333] text-[#DFC57B] px-2.5 py-0.5 rounded-full font-bold">
+                              <Layers className="w-3 h-3" />
+                              <span>{group.items.length} Verses Stacked</span>
+                            </span>
+                          </div>
+
+                          <p className="font-serif font-semibold text-sm text-[#1A1A1A] truncate">
+                            {previewRefs}
+                            {remainingCount > 0 ? ` + ${remainingCount} more` : ""}
+                          </p>
+                          <p className="text-[11px] text-[#6B6B6B]">
+                            {isExpanded
+                              ? "Click to collapse this day's stack"
+                              : "Click to open and review each stacked scripture"}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2.5 self-end sm:self-center shrink-0">
+                          {group.urgency === "now" && (
+                            <motion.button
+                              type="button"
+                              animate={{
+                                backgroundColor: ["#C9973A", "#C0392B", "#C9973A"],
+                                boxShadow: [
+                                  "0 0 0 0 rgba(201, 151, 58, 0.45)",
+                                  "0 0 12px 2px rgba(192, 57, 43, 0.45)",
+                                  "0 0 0 0 rgba(201, 151, 58, 0.45)"
+                                ]
+                              }}
+                              transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (onSelectReview) {
+                                  onSelectReview(
+                                    group.items[0].scripture,
+                                    group.items.map((g) => g.scripture)
+                                  );
+                                }
+                              }}
+                              className="px-3.5 py-2 rounded-xl bg-[#C9973A] hover:bg-[#B0822F] text-white text-[11px] uppercase tracking-wider font-bold transition-all shadow-xs cursor-pointer inline-flex items-center gap-1"
+                            >
+                              <Play className="w-3 h-3" />
+                              <span>Study Stack ({group.items.length})</span>
+                            </motion.button>
+                          )}
+                          <div className="w-8 h-8 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 flex items-center justify-center transition-colors">
+                            <ChevronDown
+                              className={`w-4 h-4 transition-transform duration-200 ${
+                                isExpanded ? "rotate-180 text-[#C9973A]" : ""
+                              }`}
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Fan-out Expanded Stack Items */}
+                      <AnimatePresence initial={false}>
+                        {isExpanded && (
+                          <motion.div
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: "auto", opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: 0.22, ease: "easeOut" }}
+                            className="overflow-hidden border-t border-[#E8E4DA] bg-[#FAF8F4]/70 rounded-b-xl"
+                          >
+                            <div className="p-3 space-y-2.5">
+                              {group.items.map((item) => (
+                                <div
+                                  key={item.scripture.id}
+                                  className="bg-white p-3.5 rounded-xl border border-[#E8E4DA] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 hover:shadow-xs transition-shadow text-left"
+                                >
+                                  <div className="space-y-1">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span className="font-serif font-bold text-sm text-[#1A1A1A]">
+                                        {item.scripture.reference}
+                                      </span>
+                                      <span className="text-[10px] font-mono uppercase bg-stone-100 text-stone-500 px-2 py-0.5 rounded-full font-bold">
+                                        {item.trackTitle}
+                                      </span>
+                                    </div>
+
+                                    <p className="font-bible text-xs text-[#6B6B6B] line-clamp-1 leading-normal">
+                                      "{item.scripture.text.split(" ").slice(0, 10).join(" ")}..."
+                                    </p>
+
+                                    <div className="flex items-center space-x-1.5 pt-0.5">
+                                      <Clock className="w-3 h-3 text-stone-400" />
+                                      <span className={`text-[10.5px] font-medium font-mono px-2 py-0.5 rounded ${pillColors[item.urgency]}`}>
+                                        {item.dueDateText}
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  <motion.button
+                                    onClick={() => handleReviewSingle(item)}
+                                    animate={
+                                      item.urgency === "now"
+                                        ? {
+                                            backgroundColor: ["#C9973A", "#C0392B", "#C9973A"],
+                                            boxShadow: [
+                                              "0 0 0 0 rgba(201, 151, 58, 0.45)",
+                                              "0 0 12px 2px rgba(192, 57, 43, 0.45)",
+                                              "0 0 0 0 rgba(201, 151, 58, 0.45)"
+                                            ]
+                                          }
+                                        : undefined
+                                    }
+                                    transition={
+                                      item.urgency === "now"
+                                        ? { duration: 2.4, repeat: Infinity, ease: "easeInOut" }
+                                        : undefined
+                                    }
+                                    className={`px-4 py-2 rounded-xl text-xs uppercase tracking-wider font-bold transition-all shadow-xs cursor-pointer inline-flex items-center space-x-1 w-full sm:w-auto justify-center ${
+                                      item.urgency === "now"
+                                        ? "bg-[#C9973A] hover:bg-[#B0822F] text-white"
+                                        : "bg-stone-100 hover:bg-stone-200 text-stone-800"
+                                    }`}
+                                  >
+                                    <span>Review now</span>
+                                    <ArrowRight className="w-3.5 h-3.5" />
+                                  </motion.button>
+                                </div>
+                              ))}
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
                   </div>
                 );
               })
@@ -547,21 +946,44 @@ export const SpacedRepetition: React.FC<SpacedRepetitionProps> = ({ onSelectRevi
                 7-Day Retention Chart
               </h3>
               <p className="text-[11px] text-stone-400 leading-normal mt-0.5">
-                Active memory path completions. Saturday logged as holy rest.
+                Weekly memory interactions · Resets every Sunday at 6:00 AM (all history saved to User Stats).
               </p>
             </header>
 
-            {/* Custom Bar Chart representing daily verifications */}
+            {/* Custom Bar Chart representing live weekly memory interactions (logged strictly on Complete) */}
             <div className="flex items-end justify-between gap-2 h-36 pt-6 px-1" id="custom-bar-chart">
               {completionData.map((d) => {
-                const heightPercentage = d.completed > 0 ? (d.completed / 8) * 100 : 4;
+                const isTargetMet = d.targetMet;
                 const isSabbath = d.day === "Sat";
+                const heightPercentage = isTargetMet
+                  ? 100
+                  : d.completed > 0
+                  ? Math.min(88, Math.max(24, Math.round((d.completed / Math.max(1, d.target)) * 100)))
+                  : 4;
+
+                const latestDoneShort =
+                  d.completedRefs.length > 0
+                    ? abbreviateScriptureRef(d.completedRefs[d.completedRefs.length - 1])
+                    : "";
+
+                let tooltipLabel: string;
+                if (isTargetMet) {
+                  tooltipLabel = `Target Met (${d.completed}/${Math.max(1, d.target)})`;
+                } else if (d.completed > 0) {
+                  tooltipLabel = latestDoneShort
+                    ? `${latestDoneShort} · In Progress (${d.completed}/${Math.max(1, d.target)})`
+                    : `In Progress (${d.completed}/${Math.max(1, d.target)})`;
+                } else if (isSabbath) {
+                  tooltipLabel = "Sabbath Rest 🕊️";
+                } else {
+                  tooltipLabel = "0 Reviews";
+                }
 
                 return (
                   <div key={d.day} className="flex-1 flex flex-col items-center group relative h-full">
-                    {/* Tooltip on hover */}
-                    <div className="absolute -top-7 opacity-0 group-hover:opacity-100 transition-opacity bg-stone-900 border border-[#C9973A]/25 text-[10px] text-[#C9973A] px-1.5 py-0.5 rounded font-mono font-bold whitespace-nowrap z-10 shadow-md">
-                      {isSabbath ? "Sabbath Rest 🕊️" : `${d.completed} Reviews`}
+                    {/* Compact Tooltip on hover */}
+                    <div className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity bg-stone-900 border border-[#C9973A]/35 text-[10px] text-[#F3CF65] px-2 py-0.5 rounded font-mono font-bold whitespace-nowrap z-20 shadow-md">
+                      {tooltipLabel}
                     </div>
 
                     {/* Cylinder representation */}
@@ -569,11 +991,11 @@ export const SpacedRepetition: React.FC<SpacedRepetitionProps> = ({ onSelectRevi
                       <motion.div
                         initial={{ height: 0 }}
                         animate={{ height: `${heightPercentage}%` }}
-                        transition={{ duration: 0.8, ease: "easeOut" }}
+                        transition={{ duration: 0.6, ease: "easeOut" }}
                         className={`w-full rounded-t-md transition-all ${
-                          isSabbath
-                            ? "bg-stone-700/50 hover:bg-stone-600/50"
-                            : d.completed >= d.target
+                          d.completed === 0
+                            ? "bg-stone-700/40 hover:bg-stone-600/50"
+                            : isTargetMet
                             ? "bg-[#2A9D8F] hover:bg-[#20796E]"
                             : "bg-[#C9973A] hover:bg-[#B0822F]"
                         }`}

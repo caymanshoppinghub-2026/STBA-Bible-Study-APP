@@ -33,7 +33,7 @@ const initialNarratorState: NarratorState = {
   isPaused: false,
   isLoading: false,
   speed: 1.0,
-  narratorVoiceName: "Microsoft Aria (US Neural)"
+  narratorVoiceName: "Jenny (Female, US)"
 };
 
 let globalState: NarratorState = { ...initialNarratorState };
@@ -204,8 +204,8 @@ function playNextSpeechClause() {
 
   stopActiveGeminiSpeech();
 
-  // Permanently lock Read Lesson narration to Microsoft Aria US (en-US-AriaNeural) — consistent voice across all chunks
-  const lessonVoice = "Aria";
+  // Permanently lock Read Lesson narration to Microsoft Jenny US (en-US-JennyNeural via "Kore") — matching Notebook Read Aloud
+  const lessonVoice = "Kore";
 
   playGeminiSpeech(clauseText, {
     voice: lessonVoice,
@@ -264,7 +264,7 @@ function startSpeechSynthesis(narrationScript: string) {
     isSpeaking: true,
     isPaused: false,
     isLoading: false,
-    narratorVoiceName: "Microsoft Aria (US Neural)"
+    narratorVoiceName: "Jenny (Female, US)"
   });
   playNextSpeechClause();
 }

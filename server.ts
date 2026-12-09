@@ -3177,6 +3177,16 @@ async function synthesizeMicrosoftNeuralAudio(
       } catch (retryErr) {
         console.warn("[STBA Edge Neural TTS] Multilingual Andrew retry failed:", (retryErr as any)?.message || retryErr);
       }
+    } else if (options?.bypassCircuit && edgeVoice === "en-US-JennyNeural") {
+      try {
+        const retryAudio = await synthesizeOnce("en-US-JennyMultilingualNeural");
+        if (retryAudio) {
+          edgeNeuralCircuitOpenUntil = 0;
+          return retryAudio;
+        }
+      } catch (retryErr) {
+        console.warn("[STBA Edge Neural TTS] Multilingual Jenny retry failed:", (retryErr as any)?.message || retryErr);
+      }
     }
     if (!options?.bypassCircuit) {
       edgeNeuralCircuitOpenUntil = Date.now() + 45_000;
@@ -3194,7 +3204,7 @@ app.post("/api/study/narrate", async (req, res) => {
   }
 
   const selectedVoice = strictMicrosoftNatural ? "Andrew" : (voice || "Charon");
-  const cacheKey = `${verbatimReadAloud || strictMicrosoftNatural ? "edge_" : ""}${verbatimText.toLowerCase()}_${selectedVoice}`;
+  const cacheKey = `${verbatimReadAloud || strictMicrosoftNatural ? "edge2_" : ""}${verbatimText.toLowerCase()}_${selectedVoice}`;
 
   // Instantaneous 0ms cached playback if already synthesized
   if (serverTtsCache.has(cacheKey)) {
@@ -3215,8 +3225,9 @@ app.post("/api/study/narrate", async (req, res) => {
   // use Microsoft Edge Neural (en-US-AndrewNeural) directly so it reads 100% word-for-word
   // what is on screen with zero generative drift and zero daily quota caps.
   if (strictMicrosoftNatural || verbatimReadAloud || selectedVoice === "Andrew") {
-    const mp3Base64 = await synthesizeMicrosoftNeuralAudio(verbatimText, "Andrew", {
-      bypassCircuit: Boolean(strictMicrosoftNatural),
+    const edgeTargetVoice = strictMicrosoftNatural ? "Andrew" : selectedVoice;
+    const mp3Base64 = await synthesizeMicrosoftNeuralAudio(verbatimText, edgeTargetVoice, {
+      bypassCircuit: Boolean(strictMicrosoftNatural || verbatimReadAloud),
     });
     if (mp3Base64) {
       saveServerTtsCache(cacheKey, `mp3:${mp3Base64}`);

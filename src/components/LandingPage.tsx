@@ -288,12 +288,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   };
 
   return (
-    <div id="stba-landing-page" className="min-h-screen bg-[#041336] text-stone-100 font-lato antialiased selection:bg-[#C9973A] selection:text-[#041336]">
+    <div id="stba-landing-page" className="relative min-h-screen w-full overflow-x-clip bg-[#041336] text-stone-100 font-lato antialiased selection:bg-[#C9973A] selection:text-[#041336]">
 
       {/* BACKGROUND ATMOSPHERIC COSMIC GLOWS */}
-      <div className="absolute top-0 left-1/4 w-[600px] h-[600px] bg-gradient-to-br from-[#C9973A]/10 to-transparent rounded-full filter blur-[150px] pointer-events-none" />
-      <div className="absolute top-[800px] right-20 w-[700px] h-[700px] bg-gradient-to-bl from-[#2A9D8F]/5 to-transparent rounded-full filter blur-[180px] pointer-events-none" />
-      <div className="absolute bottom-1/4 left-5 w-[600px] h-[600px] bg-gradient-to-tr from-[#C9973A]/5 to-transparent rounded-full filter blur-[140px] pointer-events-none" />
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute top-0 left-1/4 w-[600px] h-[600px] bg-gradient-to-br from-[#C9973A]/10 to-transparent rounded-full filter blur-[150px] pointer-events-none" />
+        <div className="absolute top-[800px] right-20 w-[700px] h-[700px] bg-gradient-to-bl from-[#2A9D8F]/5 to-transparent rounded-full filter blur-[180px] pointer-events-none" />
+        <div className="absolute bottom-1/4 left-5 w-[600px] h-[600px] bg-gradient-to-tr from-[#C9973A]/5 to-transparent rounded-full filter blur-[140px] pointer-events-none" />
+      </div>
 
       {/* NAVBAR */}
       <nav 
@@ -742,25 +744,25 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
                   {/* Interactive Cues and Labels */}
                   <rect x="25" y="15" width="8" height="8" rx="4" fill="#2A9D8F" />
-                  <text x="38" y="23" fill="#2A9D8F" className="text-[8px] font-mono font-bold uppercase">Start</text>
+                  <text x="38" y="23" fill="#2A9D8F" style={{ fontSize: "13px" }} className="font-mono font-bold uppercase">Start</text>
 
                   <rect x="86" y="16" width="8" height="8" rx="4" fill="#C9973A" />
-                  <text x="96" y="15" fill="#DFC57B" className="text-[8px] font-mono font-bold uppercase">1st Recall</text>
+                  <text x="64" y="96" fill="#DFC57B" style={{ fontSize: "13px" }} className="font-mono font-bold uppercase">1st Recall</text>
 
                   <rect x="156" y="16" width="8" height="8" rx="4" fill="#C9973A" />
-                  <text x="166" y="15" fill="#DFC57B" className="text-[8px] font-mono font-bold uppercase">2nd Recall</text>
+                  <text x="168" y="14" fill="#DFC57B" style={{ fontSize: "13px" }} className="font-mono font-bold uppercase">2nd Recall</text>
 
                   <rect x="296" y="16" width="8" height="8" rx="4" fill="#C9973A" />
-                  <text x="306" y="15" fill="#DFC57B" className="text-[8px] font-mono font-bold uppercase">Vault Solidified</text>
+                  <text x="308" y="14" fill="#DFC57B" style={{ fontSize: "13px" }} className="font-mono font-bold uppercase">Vault Solidified</text>
 
                   {/* Metric Legend */}
-                  <g transform="translate(315, 110)">
-                    <rect width="165" height="40" rx="6" fill="#090B0F" stroke="#1F2937" />
-                    <line x1="10" y1="13" x2="30" y2="13" stroke="#EF4444" strokeWidth="2.5" strokeDasharray="3 3" />
-                    <text x="36" y="16" fill="#9CA3AF" className="text-[8px] font-mono font-bold uppercase">Passive Forgetting Curve</text>
+                  <g transform="translate(260, 102)">
+                    <rect width="225" height="46" rx="6" fill="#090B0F" stroke="#1F2937" />
+                    <line x1="10" y1="15" x2="30" y2="15" stroke="#EF4444" strokeWidth="2.5" strokeDasharray="3 3" />
+                    <text x="36" y="19" fill="#9CA3AF" style={{ fontSize: "11px" }} className="font-mono font-bold uppercase">Passive Forgetting Curve</text>
                     
-                    <line x1="10" y1="27" x2="30" y2="27" stroke="#2A9D8F" strokeWidth="3" />
-                    <text x="36" y="30" fill="#2A9D8F" className="text-[8px] font-mono font-bold">STBA Spaced recall</text>
+                    <line x1="10" y1="32" x2="30" y2="32" stroke="#2A9D8F" strokeWidth="3" />
+                    <text x="36" y="36" fill="#2A9D8F" style={{ fontSize: "11px" }} className="font-mono font-bold">STBA Spaced recall</text>
                   </g>
                 </svg>
               </div>

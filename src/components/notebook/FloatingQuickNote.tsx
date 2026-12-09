@@ -122,6 +122,28 @@ export const FloatingQuickNote: React.FC = () => {
   const { showConfetti } = useApp();
 
   const isStudy = isStudyModeRoute(pathname);
+  const [isRecallHubHidden, setIsRecallHubHidden] = useState<boolean>(() => {
+    if (typeof document === "undefined") return false;
+    return pathname.toLowerCase().startsWith("/recall") && document.body.dataset.recallStudioHub !== "false";
+  });
+
+  useEffect(() => {
+    const syncHub = (evt?: Event) => {
+      const custom = evt as CustomEvent<{ isHub?: boolean }> | undefined;
+      if (!pathname.toLowerCase().startsWith("/recall")) {
+        setIsRecallHubHidden(false);
+        return;
+      }
+      if (typeof custom?.detail?.isHub === "boolean") {
+        setIsRecallHubHidden(custom.detail.isHub);
+      } else if (typeof document !== "undefined") {
+        setIsRecallHubHidden(document.body.dataset.recallStudioHub !== "false");
+      }
+    };
+    syncHub();
+    window.addEventListener("stba-recall-hub-visibility", syncHub);
+    return () => window.removeEventListener("stba-recall-hub-visibility", syncHub);
+  }, [pathname]);
 
   // Slide-Out Discipleship Vault Side Panel States
   const [isOpen, setIsOpen] = useState(false);
@@ -408,8 +430,8 @@ export const FloatingQuickNote: React.FC = () => {
     }
   };
 
-  // Restricted strictly to the specified study sections (excluding Doctrine Navigator)
-  if (!isStudy) return null;
+  // Restricted strictly to the specified study sections (excluding Doctrine Navigator & initial Active Learning Studio hub)
+  if (!isStudy || isRecallHubHidden) return null;
 
   return (
     <>

@@ -5,7 +5,7 @@
 
 import { Scripture, UserAccount } from "../types";
 import { SCRIPTURE_DATABASE } from "../data/scriptureDb";
-import { recordActivity } from "./activityTracker";
+import { recordActivity, recordRetentionCompleted } from "./activityTracker";
 
 export interface RecallQueueItem {
   id: string;
@@ -315,6 +315,7 @@ export function addScriptureToRecallQueue(scripture: {
   text: string;
   trackTitle?: string;
   theologicalContext?: string;
+  dueInDays?: number;
 }): RecallQueueItem {
   const queue = getRecallQueue();
   const now = Date.now();
@@ -390,9 +391,11 @@ export function addScriptureToRecallQueue(scripture: {
     Math.round((baseDecayDays * 24) / Math.max(dailyGoal, existingUnreviewedCount + 1))
   );
   const dueTimestamp =
-    existingUnreviewedCount === 0
-      ? now
-      : now + existingUnreviewedCount * staggerStepHours * 60 * 60 * 1000;
+    typeof scripture.dueInDays === "number" && scripture.dueInDays > 0
+      ? now + scripture.dueInDays * 24 * 60 * 60 * 1000
+      : existingUnreviewedCount === 0
+        ? now
+        : now + existingUnreviewedCount * staggerStepHours * 60 * 60 * 1000;
   const dueIso = new Date(dueTimestamp).toISOString();
 
   const newItem: RecallQueueItem = {
@@ -569,6 +572,21 @@ export function syncSequenceToRecallQueue(
   }
 
   return queue;
+}
+
+/**
+ * Removes a scripture from both the Spaced Repetition queue and Active Verse Sequence
+ */
+export function removeScriptureFromRecallQueue(reference: string): RecallQueueItem[] {
+  if (typeof window === "undefined" || !reference) return getRecallQueue();
+  const targetKey = normalizeRef(reference);
+  const queue = getRecallQueue();
+  const nextQueue = queue.filter((q) => normalizeRef(q.reference) !== targetKey);
+  if (nextQueue.length !== queue.length) {
+    saveRecallQueue(nextQueue);
+    window.dispatchEvent(new CustomEvent("stba-recall-queue-updated", { detail: { queue: nextQueue, removedReference: reference } }));
+  }
+  return nextQueue;
 }
 
 /**
@@ -945,6 +963,9 @@ export function recordRecallCompletion(
     count: 1,
     note: `Recalled ${matched?.reference || scriptureId} (${score}% accuracy)`
   });
+  if (matched?.reference) {
+    recordRetentionCompleted(matched.reference, "Active Recall");
+  }
 
   const updatedProgress: DailyRecallProgress = {
     date: todayStr,

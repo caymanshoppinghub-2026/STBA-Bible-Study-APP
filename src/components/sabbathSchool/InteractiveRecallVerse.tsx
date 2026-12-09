@@ -5,6 +5,7 @@
 
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { Check, Sparkles, RotateCcw, Lightbulb, Eye, EyeOff, Award, ArrowRight } from "lucide-react";
+import { useAutoWordDictation } from "../../hooks/useAutoWordDictation";
 
 export const STOP_WORDS = new Set([
   "and", "a", "an", "the", "in", "on", "at", "to", "for", "of", "with",
@@ -56,6 +57,7 @@ export const InteractiveRecallVerse: React.FC<InteractiveRecallVerseProps> = ({
   const [showHints, setShowHints] = useState<boolean>(false);
   const [showCelebration, setShowCelebration] = useState<boolean>(false);
   const inputRefs = useRef<Record<number, HTMLInputElement | null>>({});
+  const { listeningSlotKey, startDictation, blurDictation, stopDictation } = useAutoWordDictation();
 
   // Parse verse tokens into plain text and interactive blanks
   const { tokens, blanks } = useMemo(() => {
@@ -318,8 +320,14 @@ export const InteractiveRecallVerse: React.FC<InteractiveRecallVerseProps> = ({
           const currentVal = userInputs[blankIdx] || "";
           const cleanVal = currentVal.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
           const isCorrect = cleanVal === token.cleanExpected;
-          const isPartiallyFilled = currentVal.length > 0 && !isCorrect;
+          const isWrong =
+            cleanVal.length > 0 &&
+            !isCorrect &&
+            (!token.cleanExpected?.startsWith(cleanVal) || cleanVal.length >= (token.cleanExpected?.length || 1));
+          const isPartiallyFilled = currentVal.length > 0 && !isCorrect && !isWrong;
 
+          const slotKey = `ss-blank-${blankIdx}`;
+          const isListeningHere = listeningSlotKey === slotKey;
           const widthCh = Math.max((token.cleanExpected?.length || 4) + 1.2, 4.5);
 
           return (
@@ -335,14 +343,68 @@ export const InteractiveRecallVerse: React.FC<InteractiveRecallVerseProps> = ({
                 spellCheck="false"
                 value={currentVal}
                 placeholder={showHints ? `${token.raw.charAt(0)}${".".repeat(Math.max(token.raw.length - 1, 1))}` : "______"}
+                onClick={() => {
+                  if (isCorrect || listeningSlotKey === slotKey) return;
+                  startDictation(
+                    slotKey,
+                    (spokenWord, isFinal) => {
+                      handleInputChange(blankIdx, spokenWord);
+                      if (isFinal) {
+                        const cleanSpoken = spokenWord.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+                        if (cleanSpoken !== token.cleanExpected) {
+                          const nextInput = inputRefs.current[blankIdx + 1];
+                          if (nextInput) {
+                            setTimeout(() => nextInput.focus(), 120);
+                          }
+                        }
+                      }
+                    },
+                    token.raw
+                  );
+                }}
+                onFocus={() => {
+                  if (isCorrect) return;
+                  startDictation(
+                    slotKey,
+                    (spokenWord, isFinal) => {
+                      handleInputChange(blankIdx, spokenWord);
+                      if (isFinal) {
+                        const cleanSpoken = spokenWord.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+                        if (cleanSpoken !== token.cleanExpected) {
+                          const nextInput = inputRefs.current[blankIdx + 1];
+                          if (nextInput) {
+                            setTimeout(() => nextInput.focus(), 120);
+                          }
+                        }
+                      }
+                    },
+                    token.raw
+                  );
+                }}
+                onBlur={() => {
+                  blurDictation(slotKey);
+                }}
                 onChange={(e) => handleInputChange(blankIdx, e.target.value)}
-                onKeyDown={(e) => handleKeyDown(blankIdx, e)}
+                onKeyDown={(e) => {
+                  if (listeningSlotKey === slotKey) {
+                    stopDictation();
+                  }
+                  handleKeyDown(blankIdx, e);
+                }}
                 style={{ width: `${widthCh}ch` }}
                 className={`px-1.5 py-0.5 text-center font-mono text-xs sm:text-sm font-bold rounded-md transition-all outline-none border focus:ring-2 focus:ring-amber-500/50 ${
                   isCorrect
                     ? isLight
                       ? "bg-emerald-100/90 border-emerald-500 text-emerald-900 shadow-xs ring-1 ring-emerald-400"
                       : "bg-emerald-950/70 border-emerald-500 text-emerald-300 shadow-xs ring-1 ring-emerald-500"
+                    : isWrong
+                    ? isLight
+                      ? "bg-rose-100 border-rose-500 text-rose-900 ring-1 ring-rose-400/70"
+                      : "bg-rose-500/20 border-rose-500 text-rose-200 ring-1 ring-rose-500/70"
+                    : isListeningHere
+                    ? isLight
+                      ? "bg-amber-50 border-amber-500 text-stone-900 dictation-gold-glow"
+                      : "bg-[#121E3E] border-[#F3CF65] text-white dictation-gold-glow"
                     : isPartiallyFilled
                     ? isLight
                       ? "bg-amber-100 border-amber-400 text-amber-950"
@@ -351,7 +413,7 @@ export const InteractiveRecallVerse: React.FC<InteractiveRecallVerseProps> = ({
                     ? "bg-stone-100/90 border-stone-300 text-stone-800 placeholder-stone-400 hover:border-amber-400"
                     : "bg-[#121E3E] border-neutral-700 text-white placeholder-neutral-500 hover:border-amber-500/50"
                 }`}
-                title={`Type word #${blankIdx + 1} (Target length: ${token.raw.length} letters)`}
+                title={`Click to speak or type word #${blankIdx + 1} (Target length: ${token.raw.length} letters)`}
               />
               {/* Mini checkmark indicator when correctly entered */}
               {isCorrect && (

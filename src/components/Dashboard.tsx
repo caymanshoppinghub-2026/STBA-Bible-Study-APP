@@ -2590,9 +2590,9 @@ Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy
                             </span>
                             <button
                               type="button"
-                              onClick={() => speechReader.togglePlay(aiResponse, "male-stevens")}
+                              onClick={() => speechReader.togglePlay(aiResponse, "female-jenny")}
                               className="p-1 rounded-lg bg-[#0d3060] hover:bg-[#153e74] text-[#F3CF65] cursor-pointer"
-                              title={speechReader.isPaused ? "Resume Audio (Andrew)" : "Pause Audio (Andrew)"}
+                              title={speechReader.isPaused ? "Resume Audio (Jenny)" : "Pause Audio (Jenny)"}
                             >
                               {speechReader.isPaused ? (
                                 <Play className="w-3 h-3 fill-current" />
@@ -2651,14 +2651,14 @@ Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy
                         <div className="flex items-center gap-2 flex-wrap">
                           <button
                             type="button"
-                            onClick={() => speechReader.togglePlay(aiResponse, "male-stevens")}
+                            onClick={() => speechReader.togglePlay(aiResponse, "female-jenny")}
                             className="flex items-center gap-2 px-3 py-1.5 rounded-xl gold-metallic-btn text-[#06162c] font-mono text-xs font-bold transition-all cursor-pointer shadow-xs active:scale-95 shrink-0"
                             title={
                               speechReader.isSpeaking && !speechReader.isPaused
-                                ? "Pause read aloud (Andrew)"
+                                ? "Pause read aloud (Jenny)"
                                 : speechReader.isPaused
-                                ? "Resume read aloud (Andrew)"
-                                : "Listen to Elder Stephen's written commentary read aloud by Andrew"
+                                ? "Resume read aloud (Jenny)"
+                                : "Listen to Ask STBA AI document read aloud by Jenny (Female, US)"
                             }
                           >
                             {speechReader.isSpeaking && !speechReader.isPaused ? (
@@ -2768,36 +2768,12 @@ Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy
                           </button>
                         </div>
 
-                        {/* Simplified Voice Selector: 2 Male & 2 Female American Voices */}
-                        {speechReader.availableVoices.length > 0 && (
-                          <div className="flex items-center">
-                            <select
-                              value={speechReader.selectedVoiceId}
-                              onChange={(e) => speechReader.selectVoiceById(e.target.value)}
-                              className="bg-[#06162c] border border-[#DFC57B]/50 text-[#F3CF65] text-xs font-mono rounded-xl px-2.5 py-1.5 focus:outline-none focus:border-[#F3CF65] focus:ring-1 focus:ring-[#F3CF65]/50 cursor-pointer max-w-[230px] truncate shadow-inner"
-                              title="Select American Voice for Elder Stevens Exegesis Guide reader"
-                            >
-                              <optgroup label="Male Voices (American)" className="bg-[#06162c] text-[#F3CF65] font-bold">
-                                {speechReader.availableVoices
-                                  .filter((v) => v.gender === "male")
-                                  .map((v) => (
-                                    <option key={v.id} value={v.id} className="bg-[#06162c] text-white">
-                                      {v.name}
-                                    </option>
-                                  ))}
-                              </optgroup>
-                              <optgroup label="Female Voices (American)" className="bg-[#06162c] text-[#F3CF65] font-bold">
-                                {speechReader.availableVoices
-                                  .filter((v) => v.gender === "female")
-                                  .map((v) => (
-                                    <option key={v.id} value={v.id} className="bg-[#06162c] text-white">
-                                      {v.name}
-                                    </option>
-                                  ))}
-                              </optgroup>
-                            </select>
-                          </div>
-                        )}
+                        {/* Locked Narrator: Jenny (Female, US) — no alternative voice options */}
+                        <div className="flex items-center">
+                          <span className="bg-[#06162c] border border-[#DFC57B]/40 text-[#F3CF65] text-xs font-mono rounded-xl px-3 py-1.5 select-none">
+                            Jenny (Female, US)
+                          </span>
+                        </div>
                       </div>
                     </div>
                   )}

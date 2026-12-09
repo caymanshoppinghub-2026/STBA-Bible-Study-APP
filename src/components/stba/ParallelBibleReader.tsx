@@ -778,7 +778,8 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
     const scheduledItem = addScriptureToRecallQueue({
       reference: parsedVerseRef,
       text: fullVerseText,
-      trackTitle: "Bible Study Selection"
+      trackTitle: "Bible Study Selection",
+      dueInDays: 5
     });
 
     clearSelection();

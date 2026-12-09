@@ -292,7 +292,7 @@ export const DailyLessonView: React.FC = () => {
                   {isCurrentlyReading && narrator.isLoading ? (
                     <>
                       <RefreshCw size={13} className="animate-spin text-amber-500" />
-                      <span>Starting Microsoft Emma's Narration...</span>
+                      <span>Starting Jenny's Narration...</span>
                     </>
                   ) : isCurrentlyReading && narrator.isSpeaking && !narrator.isPaused ? (
                     <>

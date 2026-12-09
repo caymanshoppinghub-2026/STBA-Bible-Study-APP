@@ -26,6 +26,7 @@ import { Scripture } from "../../types";
 import { useApp } from "../../context/AppContext";
 import { playTransitionChime } from "../../utils/pleasantSounds";
 import { autoCompleteThirtyDayByScripture, ACTIVE_VERSE_REF_KEY } from "./ThirtyDayRecallPlan";
+import { recordActivity, recordRetentionCompleted } from "../../utils/activityTracker";
 
 interface ScriptureGamePackProps {
   initialScripture?: Scripture;
@@ -229,6 +230,12 @@ export const ScriptureGamePack: React.FC<ScriptureGamePackProps> = ({
         localStorage.setItem(VICTORY_STORAGE_KEY, JSON.stringify([...arr, key]));
       }
       autoCompleteThirtyDayByScripture(currentScripture?.id, reference);
+      recordActivity("activeRecall", {
+        count: 1,
+        minutes: 5,
+        note: `Scripture Game Pack mastery: ${reference}`
+      });
+      recordRetentionCompleted(reference, "Scripture Game Pack");
     } catch {}
   };
 

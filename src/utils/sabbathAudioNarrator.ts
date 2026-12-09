@@ -372,9 +372,24 @@ export function stripScriptureReferencesAndMetadata(text: string): string {
 
   let finalSpoken = cleanSentences.join(" ");
   finalSpoken = finalSpoken.replace(/\.{2,}/g, ".");
-  finalSpoken = finalSpoken.replace(/—|–/g, ", ");
+  finalSpoken = finalSpoken.replace(/\s*[—–]\s*|\s+-\s+/g, ", ");
   finalSpoken = finalSpoken.replace(/;/g, ",");
-  finalSpoken = finalSpoken.replace(/\s+/g, " ").trim();
+  finalSpoken = expandScriptureReferences(finalSpoken);
+  // Expand any remaining standalone or chapter-only Bible book abbreviations (e.g. "Gen." or "Gen 1")
+  finalSpoken = finalSpoken.replace(
+    /\b([1-3]\s*[A-Za-z]+|[A-Za-z]+)\.(?=\s+\d|\s*[,.;:!?]|$)|\b([1-3]\s*[A-Za-z]+|[A-Za-z]+)(?=\s+\d{1,3}\b)/g,
+    (match, dottedBook, chapterBook) => {
+      const candidate = (dottedBook || chapterBook || "").toLowerCase().replace(/\./g, "").trim().replace(/\s+/g, " ");
+      const fullName = BIBLE_BOOKS[candidate];
+      if (!fullName) return match;
+      return fullName;
+    }
+  );
+  finalSpoken = finalSpoken
+    .replace(/\s+([,.;:!?])/g, "$1")
+    .replace(/,\s*,+/g, ",")
+    .replace(/\s+/g, " ")
+    .trim();
 
   return finalSpoken;
 }

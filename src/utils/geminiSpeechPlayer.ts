@@ -177,6 +177,36 @@ export function getMicrosoftAndrewUSVoice(): SpeechSynthesisVoice | null {
   return null;
 }
 
+export function getMicrosoftJennyUSVoice(): SpeechSynthesisVoice | null {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
+  const voices = window.speechSynthesis.getVoices();
+  if (!voices || voices.length === 0) return null;
+
+  // 1. Exact Microsoft Jenny Online/Multilingual/Natural (en-US)
+  const jennyNaturalUS = voices.find((v) => {
+    const n = v.name.toLowerCase();
+    return (
+      n.includes("jenny") &&
+      (n.includes("natural") || n.includes("online") || n.includes("multilingual")) &&
+      (v.lang.toLowerCase().includes("en-us") || n.includes("united states"))
+    );
+  });
+  if (jennyNaturalUS) return jennyNaturalUS;
+
+  // 2. Any Microsoft Jenny Natural / Online voice
+  const jennyNatural = voices.find((v) => {
+    const n = v.name.toLowerCase();
+    return n.includes("jenny") && (n.includes("natural") || n.includes("online") || n.includes("microsoft"));
+  });
+  if (jennyNatural) return jennyNatural;
+
+  // 3. Any Jenny voice
+  const anyJenny = voices.find((v) => v.name.toLowerCase().includes("jenny"));
+  if (anyJenny) return anyJenny;
+
+  return null;
+}
+
 interface FetchedAudioChunk {
   audio: string;
   format: "mp3" | "pcm";
@@ -204,7 +234,7 @@ async function fetchGeminiChunkBase64(
   if (typeof window !== "undefined") {
     const w = window as any;
     w.__STBA_TTS_CACHE__ = w.__STBA_TTS_CACHE__ || {};
-    const cacheKey = `v3_${verbatimReadAloud || strictMicrosoftNatural ? "edge_" : ""}${chunkText}_${voice}`;
+    const cacheKey = `v4_${verbatimReadAloud || strictMicrosoftNatural ? "edge_" : ""}${chunkText}_${voice}`;
     if (w.__STBA_TTS_CACHE__[cacheKey]) {
       const cached: FetchedAudioChunk = w.__STBA_TTS_CACHE__[cacheKey];
       if (!strictMicrosoftNatural || cached.format === "mp3") {
@@ -405,7 +435,10 @@ export function playGeminiSpeech(
       activeUtteranceRef = utt;
       (window as any).__STBA_ACTIVE_UTTERANCE__ = utt;
 
-      const voice = getMicrosoftAndrewUSVoice();
+      const isJennyVoice = finalVoice === "Kore" || finalVoice === "Jenny";
+      const voice = isJennyVoice
+        ? getMicrosoftJennyUSVoice()
+        : getMicrosoftAndrewUSVoice();
       if (voice) {
         utt.voice = voice;
         utt.lang = voice.lang || "en-US";

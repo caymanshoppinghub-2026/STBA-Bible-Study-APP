@@ -274,34 +274,49 @@ export const CollapsibleDailyLessonsSection: React.FC = () => {
   };
 
   const getLessonDateDisplay = (day: { label?: string; date?: string }, index: number): string => {
+    const sabbathDayNames = [
+      "Sabbath",
+      "Sunday",
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday"
+    ];
+    const dayName = sabbathDayNames[index % 7];
+
+    const formatReadableDate = (raw: string): string => {
+      const cleanedRaw = raw.replace(/^Day\s*\d+[\s:–—\-()]+/i, "").replace(/\)$/, "").trim();
+      const dmyMatch = cleanedRaw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+      if (dmyMatch) {
+        const dayNum = parseInt(dmyMatch[1], 10);
+        const monthNum = parseInt(dmyMatch[2], 10);
+        const yearNum = dmyMatch[3].length === 2 ? 2000 + parseInt(dmyMatch[3], 10) : parseInt(dmyMatch[3], 10);
+        const parsed = new Date(yearNum, monthNum - 1, dayNum);
+        if (!Number.isNaN(parsed.getTime())) {
+          const monthLabel = parsed.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+          return `${dayName} · ${monthLabel}`;
+        }
+      }
+      if (cleanedRaw && /^(?:Sabbath|Saturday|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday)\b/i.test(cleanedRaw)) {
+        return cleanedRaw.replace(/^Saturday\b/i, "Sabbath");
+      }
+      return cleanedRaw ? `${dayName} · ${cleanedRaw}` : dayName;
+    };
+
     if (day.date && typeof day.date === "string" && day.date.trim().length > 0) {
-      let d = day.date.trim();
-      d = d.replace(/^Day\s*\d+[\s:–—\-()]+/i, "").replace(/\)$/, "").trim();
-      if (d) return d;
+      return formatReadableDate(day.date.trim());
     }
     const label = day.label || "";
-    // Check if label contains parenthesis: e.g. "Day 1 (Saturday, August 1)" or "Day 1 (Saturday, September 5th)"
     const parenMatch = label.match(/\(([^)]+)\)/);
     if (parenMatch && parenMatch[1]) {
-      let d = parenMatch[1].trim();
-      d = d.replace(/^Day\s*\d+[\s:–—\-()]+/i, "").trim();
-      if (d) return d;
+      return formatReadableDate(parenMatch[1].trim());
     }
-    // Check if label starts with "Day X - Date" or "Day X: Date"
-    let cleaned = label.replace(/^Day\s*\d+[\s:–—\-()]+/i, "").replace(/\)$/, "").trim();
+    const cleaned = label.replace(/^Day\s*\d+[\s:–—\-()]+/i, "").replace(/\)$/, "").trim();
     if (cleaned && !/^Day\s*\d+$/i.test(cleaned)) {
-      return cleaned;
+      return formatReadableDate(cleaned);
     }
-    const defaultDays = [
-      "Saturday, September 5th",
-      "Sunday, September 6th",
-      "Monday, September 7th",
-      "Tuesday, September 8th",
-      "Wednesday, September 9th",
-      "Thursday, September 10th",
-      "Friday, September 11th"
-    ];
-    return defaultDays[index % 7];
+    return dayName;
   };
 
   const toggleDayOpen = (index: number) => {
@@ -596,7 +611,7 @@ export const CollapsibleDailyLessonsSection: React.FC = () => {
                         {isCurrentlyReadingThisDay && narrator.isLoading ? (
                           <>
                             <RefreshCw size={12} className="animate-spin text-amber-500" />
-                            <span>Preparing Microsoft Emma's Narration...</span>
+                            <span>Preparing Jenny's Narration...</span>
                           </>
                         ) : isCurrentlyReadingThisDay && narrator.isSpeaking && !narrator.isPaused ? (
                           <>

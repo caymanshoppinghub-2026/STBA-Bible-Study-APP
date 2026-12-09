@@ -315,13 +315,28 @@ export const ActiveRecallStudio: React.FC = () => {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   // Scroll main content area to top whenever switching into a subpage or returning to the hub
+  // and signal hub visibility so FloatingQuickNote stays hidden on the initial Active Learning Studio screen
   useEffect(() => {
+    if (typeof document !== "undefined") {
+      document.body.dataset.recallStudioHub = isSubpage ? "false" : "true";
+      window.dispatchEvent(
+        new CustomEvent("stba-recall-hub-visibility", { detail: { isHub: !isSubpage } })
+      );
+    }
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
     }
     if (!isSubpage) {
       setTimeout(checkScroll, 50);
     }
+    return () => {
+      if (typeof document !== "undefined") {
+        delete document.body.dataset.recallStudioHub;
+        window.dispatchEvent(
+          new CustomEvent("stba-recall-hub-visibility", { detail: { isHub: false } })
+        );
+      }
+    };
   }, [activeTab, isSubpage]);
 
   const handleReturnToHub = () => {
