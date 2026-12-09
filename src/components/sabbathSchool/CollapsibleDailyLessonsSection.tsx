@@ -283,7 +283,19 @@ export const CollapsibleDailyLessonsSection: React.FC = () => {
       "Thursday",
       "Friday"
     ];
+    const shortMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     const dayName = sabbathDayNames[index % 7];
+
+    const toOrdinal = (n: number): string => {
+      const mod100 = n % 100;
+      if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+      switch (n % 10) {
+        case 1: return `${n}st`;
+        case 2: return `${n}nd`;
+        case 3: return `${n}rd`;
+        default: return `${n}th`;
+      }
+    };
 
     const formatReadableDate = (raw: string): string => {
       const cleanedRaw = raw.replace(/^Day\s*\d+[\s:–—\-()]+/i, "").replace(/\)$/, "").trim();
@@ -291,17 +303,18 @@ export const CollapsibleDailyLessonsSection: React.FC = () => {
       if (dmyMatch) {
         const dayNum = parseInt(dmyMatch[1], 10);
         const monthNum = parseInt(dmyMatch[2], 10);
-        const yearNum = dmyMatch[3].length === 2 ? 2000 + parseInt(dmyMatch[3], 10) : parseInt(dmyMatch[3], 10);
-        const parsed = new Date(yearNum, monthNum - 1, dayNum);
-        if (!Number.isNaN(parsed.getTime())) {
-          const monthLabel = parsed.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-          return `${dayName} · ${monthLabel}`;
+        if (monthNum >= 1 && monthNum <= 12 && dayNum >= 1 && dayNum <= 31) {
+          return `${dayName}, ${toOrdinal(dayNum)} ${shortMonths[monthNum - 1]}`;
         }
       }
-      if (cleanedRaw && /^(?:Sabbath|Saturday|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday)\b/i.test(cleanedRaw)) {
-        return cleanedRaw.replace(/^Saturday\b/i, "Sabbath");
+      // Handle strings like "Saturday, August 1" or "Monday · Dec 7, 2026"
+      const monthDayMatch = cleanedRaw.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{1,2})(?:st|nd|rd|th)?\b/i);
+      if (monthDayMatch) {
+        const mon3 = monthDayMatch[1].slice(0, 1).toUpperCase() + monthDayMatch[1].slice(1, 3).toLowerCase();
+        const dayNum = parseInt(monthDayMatch[2], 10);
+        return `${dayName}, ${toOrdinal(dayNum)} ${mon3}`;
       }
-      return cleanedRaw ? `${dayName} · ${cleanedRaw}` : dayName;
+      return cleanedRaw ? `${dayName}, ${cleanedRaw.replace(/,?\s*\d{4}\b/, "").trim()}` : dayName;
     };
 
     if (day.date && typeof day.date === "string" && day.date.trim().length > 0) {

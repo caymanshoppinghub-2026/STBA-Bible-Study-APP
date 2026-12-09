@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { 
   BookOpen, 
   Quote, 
@@ -20,7 +20,8 @@ import {
   Clock,
   AlertCircle,
   Calendar,
-  ChevronLeft
+  ChevronLeft,
+  ChevronRight
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { useSabbathSchoolStore } from "../../store/useSabbathSchoolStore";
@@ -69,12 +70,36 @@ export const UnifiedSabbathSchoolQuarterlyPanel: React.FC = () => {
 
   const [isNavigatingDate, setIsNavigatingDate] = useState(false);
   const [currentLessonDate, setCurrentLessonDate] = useState<string>(activeLessonDate || "2026-10-17");
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+  const [calendarView, setCalendarView] = useState<{ year: number; month: number }>(() => {
+    const initial = (activeLessonDate || "2026-10-17").split("-").map(Number);
+    return {
+      year: initial[0] || new Date().getFullYear(),
+      month: (initial[1] ? initial[1] - 1 : new Date().getMonth())
+    };
+  });
+  const calendarPopoverRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (activeLessonDate) {
       setCurrentLessonDate(activeLessonDate);
+      const parts = activeLessonDate.split("-").map(Number);
+      if (parts[0] && parts[1]) {
+        setCalendarView({ year: parts[0], month: parts[1] - 1 });
+      }
     }
   }, [activeLessonDate]);
+
+  useEffect(() => {
+    if (!isCalendarOpen) return;
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (calendarPopoverRef.current && !calendarPopoverRef.current.contains(e.target as Node)) {
+        setIsCalendarOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [isCalendarOpen]);
 
   const handleDateSelect = async (targetDateStr: string) => {
     if (!targetDateStr) return;
@@ -532,28 +557,208 @@ export const UnifiedSabbathSchoolQuarterlyPanel: React.FC = () => {
                 <span>{isNavigatingDate ? "Loading..." : "Previous Week"}</span>
               </button>
 
-              {/* Dynamic Calendar Date Picker */}
-              <div 
-                id="ssq-calendar-picker-wrapper"
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono font-bold transition-all shadow-xs ${
-                  isLight
-                    ? "border-[#C9973A]/60 bg-amber-50/90 text-amber-950"
-                    : "border-[#C9973A]/50 bg-[#142040] text-amber-300"
-                }`}
-                title="Select date on calendar to fetch and display corresponding Sabbath School lesson data"
-              >
-                <Calendar size={13} className="shrink-0 text-[#C9973A]" />
-                <input
-                  type="date"
-                  id="ssq-calendar-date-input"
-                  value={currentLessonDate}
-                  onChange={(e) => handleDateSelect(e.target.value)}
+              {/* Dynamic Calendar Date Picker with right-side Calendar Icon & Full Month/Day Popover */}
+              <div ref={calendarPopoverRef} className="relative inline-block">
+                <button
+                  type="button"
+                  id="ssq-calendar-picker-wrapper"
+                  onClick={() => {
+                    const parts = (currentLessonDate || "").split("-").map(Number);
+                    if (parts[0] && parts[1]) {
+                      setCalendarView({ year: parts[0], month: parts[1] - 1 });
+                    }
+                    setIsCalendarOpen((prev) => !prev);
+                  }}
                   disabled={isNavigatingDate}
-                  className={`bg-transparent text-xs font-mono font-bold focus:outline-none cursor-pointer disabled:opacity-50 ${
-                    isLight ? "text-amber-950" : "text-amber-300"
-                  }`}
                   aria-label="Sabbath School lesson date picker"
-                />
+                  title="Open full calendar to select any month, day, or lesson"
+                  className={`inline-flex items-center justify-between gap-2.5 px-3.5 py-1.5 rounded-full border text-xs font-mono font-bold transition-all cursor-pointer shadow-xs whitespace-nowrap leading-none disabled:opacity-50 ${
+                    isLight
+                      ? "border-[#C9973A]/60 bg-amber-50/90 hover:bg-amber-100 text-amber-950 hover:border-amber-500"
+                      : "border-[#C9973A]/50 bg-[#142040] hover:bg-[#1D2B4E] text-amber-300 hover:text-white hover:border-amber-400"
+                  }`}
+                >
+                  <span>
+                    {(() => {
+                      const parts = (currentLessonDate || "").split("-").map(Number);
+                      if (parts[0] && parts[1] && parts[2]) {
+                        const d = new Date(parts[0], parts[1] - 1, parts[2]);
+                        return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+                      }
+                      return currentLessonDate || "Select Date";
+                    })()}
+                  </span>
+                  <Calendar size={14} className="shrink-0 text-[#C9973A]" />
+                </button>
+
+                {isCalendarOpen && (
+                  <div
+                    id="ssq-full-calendar-popover"
+                    className={`absolute right-0 sm:left-1/2 sm:-translate-x-1/2 mt-2 w-72 rounded-2xl border p-3.5 shadow-2xl z-50 ${
+                      isLight
+                        ? "bg-white border-[#C9973A]/50 text-stone-900"
+                        : "bg-[#0B1530] border-[#C9973A]/60 text-stone-100"
+                    }`}
+                  >
+                    {/* Month & Year Controls */}
+                    <div className="flex items-center justify-between gap-1.5 mb-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCalendarView((v) =>
+                            v.month === 0 ? { year: v.year - 1, month: 11 } : { year: v.year, month: v.month - 1 }
+                          )
+                        }
+                        className={`p-1.5 rounded-lg border transition cursor-pointer ${
+                          isLight
+                            ? "border-stone-200 hover:bg-amber-50 text-stone-700"
+                            : "border-white/10 hover:bg-white/10 text-amber-300"
+                        }`}
+                        aria-label="Previous month"
+                      >
+                        <ChevronLeft size={14} />
+                      </button>
+
+                      <div className="flex items-center gap-1.5">
+                        <select
+                          value={calendarView.month}
+                          onChange={(e) => setCalendarView((v) => ({ ...v, month: Number(e.target.value) }))}
+                          className={`text-xs font-mono font-bold rounded-lg px-2 py-1 border cursor-pointer focus:outline-none ${
+                            isLight
+                              ? "bg-amber-50/80 border-amber-300 text-stone-900"
+                              : "bg-[#142040] border-[#C9973A]/40 text-amber-200"
+                          }`}
+                          aria-label="Select month"
+                        >
+                          {["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"].map(
+                            (mName, mIdx) => (
+                              <option key={mName} value={mIdx}>
+                                {mName}
+                              </option>
+                            )
+                          )}
+                        </select>
+                        <select
+                          value={calendarView.year}
+                          onChange={(e) => setCalendarView((v) => ({ ...v, year: Number(e.target.value) }))}
+                          className={`text-xs font-mono font-bold rounded-lg px-2 py-1 border cursor-pointer focus:outline-none ${
+                            isLight
+                              ? "bg-amber-50/80 border-amber-300 text-stone-900"
+                              : "bg-[#142040] border-[#C9973A]/40 text-amber-200"
+                          }`}
+                          aria-label="Select year"
+                        >
+                          {Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - 2 + i).map((yr) => (
+                            <option key={yr} value={yr}>
+                              {yr}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCalendarView((v) =>
+                            v.month === 11 ? { year: v.year + 1, month: 0 } : { year: v.year, month: v.month + 1 }
+                          )
+                        }
+                        className={`p-1.5 rounded-lg border transition cursor-pointer ${
+                          isLight
+                            ? "border-stone-200 hover:bg-amber-50 text-stone-700"
+                            : "border-white/10 hover:bg-white/10 text-amber-300"
+                        }`}
+                        aria-label="Next month"
+                      >
+                        <ChevronRight size={14} />
+                      </button>
+                    </div>
+
+                    {/* Weekday Headers */}
+                    <div className="grid grid-cols-7 gap-1 text-center mb-1.5">
+                      {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((wd) => (
+                        <span
+                          key={wd}
+                          className={`text-[11px] font-mono font-bold ${
+                            wd === "Sa" ? "text-[#C9973A]" : isLight ? "text-stone-500" : "text-stone-400"
+                          }`}
+                        >
+                          {wd}
+                        </span>
+                      ))}
+                    </div>
+
+                    {/* Days Grid */}
+                    <div className="grid grid-cols-7 gap-1">
+                      {(() => {
+                        const firstWeekday = new Date(calendarView.year, calendarView.month, 1).getDay();
+                        const daysInMonth = new Date(calendarView.year, calendarView.month + 1, 0).getDate();
+                        const todayNow = new Date();
+                        const todayStr = `${todayNow.getFullYear()}-${String(todayNow.getMonth() + 1).padStart(2, "0")}-${String(todayNow.getDate()).padStart(2, "0")}`;
+                        const cells: React.ReactNode[] = [];
+
+                        for (let blank = 0; blank < firstWeekday; blank++) {
+                          cells.push(<div key={`blank-${blank}`} className="h-8" />);
+                        }
+
+                        for (let dayNum = 1; dayNum <= daysInMonth; dayNum++) {
+                          const iso = `${calendarView.year}-${String(calendarView.month + 1).padStart(2, "0")}-${String(dayNum).padStart(2, "0")}`;
+                          const isSelected = currentLessonDate === iso;
+                          const isToday = todayStr === iso;
+                          cells.push(
+                            <button
+                              key={iso}
+                              type="button"
+                              onClick={() => {
+                                setIsCalendarOpen(false);
+                                handleDateSelect(iso);
+                              }}
+                              className={`h-8 w-full rounded-lg text-xs font-mono font-bold transition cursor-pointer flex items-center justify-center ${
+                                isSelected
+                                  ? "bg-[#C9973A] text-[#09132A] shadow-sm"
+                                  : isToday
+                                  ? isLight
+                                    ? "border border-[#C9973A] text-[#8C6B28] bg-amber-50"
+                                    : "border border-[#C9973A]/80 text-amber-300 bg-[#142040]"
+                                  : isLight
+                                  ? "hover:bg-amber-100/80 text-stone-800"
+                                  : "hover:bg-white/10 text-stone-200"
+                              }`}
+                            >
+                              {dayNum}
+                            </button>
+                          );
+                        }
+                        return cells;
+                      })()}
+                    </div>
+
+                    {/* Quick Today Jump */}
+                    <div className="mt-2.5 pt-2 border-t border-[#C9973A]/20 flex justify-between items-center">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const now = new Date();
+                          const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+                          setIsCalendarOpen(false);
+                          handleDateSelect(todayIso);
+                        }}
+                        className="text-[11px] font-mono font-bold text-[#C9973A] hover:underline cursor-pointer"
+                      >
+                        Jump to Today
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsCalendarOpen(false)}
+                        className={`text-[11px] font-mono font-semibold cursor-pointer ${
+                          isLight ? "text-stone-500 hover:text-stone-800" : "text-stone-400 hover:text-white"
+                        }`}
+                      >
+                        Close
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
