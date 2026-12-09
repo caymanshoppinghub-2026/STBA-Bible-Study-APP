@@ -79,7 +79,7 @@ import { loadNotes, saveResponseAsNewNote } from "../data/notebookData";
 import { aggregateUserStats } from "../utils/userStatsAggregator";
 import { extractFirstName } from "../utils/elderSpacing";
 import { supabase } from "../lib/supabase";
-import { fetchNotesFromSupabase } from "../lib/notebookSync";
+import { fetchNotesFromSupabase, getDeterministicUUID } from "../lib/notebookSync";
 import { resolveTrackName } from "../lib/trackSync";
 import { getCurrentWeekHeatmap } from "../utils/activityTracker";
 import {
@@ -1543,21 +1543,46 @@ Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy
     };
   };
 
-  // Dynamically load saved notes directly from Supabase (strictly reflecting live database state)
-  const [allNotebookEntries, setAllNotebookEntries] = useState<any[]>([]);
+  // Dynamically load saved notes by merging local notebook storage, server DB, and Supabase (newest updated first)
+  const [allNotebookEntries, setAllNotebookEntries] = useState<any[]>(() => {
+    try {
+      return loadNotes()
+        .slice()
+        .sort((a, b) => new Date(b.updatedAt || b.createdAt || 0).getTime() - new Date(a.updatedAt || a.createdAt || 0).getTime())
+        .map(mapStudyNoteToEntry);
+    } catch {
+      return [];
+    }
+  });
 
   useEffect(() => {
     let isMounted = true;
     const loadLiveNotes = async () => {
+      const localNotes = loadNotes();
+      const mergedMap = new Map<string, any>();
+      localNotes.forEach((n) => {
+        const uid = getDeterministicUUID(n.id);
+        mergedMap.set(uid, { ...n, id: uid });
+      });
+
       try {
         const liveNotes = await fetchNotesFromSupabase();
-        if (isMounted) {
-          setAllNotebookEntries(liveNotes.map(mapStudyNoteToEntry));
-        }
-      } catch (e) {
-        if (isMounted) {
-          setAllNotebookEntries([]);
-        }
+        liveNotes.forEach((cn) => {
+          const cid = getDeterministicUUID(cn.id);
+          const existing = mergedMap.get(cid);
+          if (!existing || new Date(cn.updatedAt) >= new Date(existing.updatedAt)) {
+            mergedMap.set(cid, { ...cn, id: cid });
+          }
+        });
+      } catch {}
+
+      if (isMounted) {
+        const sorted = Array.from(mergedMap.values()).sort(
+          (a, b) =>
+            new Date(b.updatedAt || b.createdAt || 0).getTime() -
+            new Date(a.updatedAt || a.createdAt || 0).getTime()
+        );
+        setAllNotebookEntries(sorted.map(mapStudyNoteToEntry));
       }
     };
 

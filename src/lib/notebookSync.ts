@@ -230,26 +230,27 @@ export async function checkSupabaseConnection(): Promise<{ ok: boolean; error?: 
 export async function fetchNotesFromSupabase(): Promise<StudyNote[]> {
   try {
     const user = await ensureSupabaseAuth();
-    const userId = user?.id;
-    if (!userId) return [];
+    const userId = user?.id || "stba_default_user";
 
     const mergedMap = new Map<string, StudyNote>();
 
-    // 1. Query Supabase stba_study_notes table (bounded by 4.5s timeout)
-    const sbRes = await withSyncTimeout(
-      supabase
-        .from('stba_study_notes')
-        .select('*')
-        .eq('user_id', userId)
-        .order('order', { ascending: true }),
-      4500,
-      { data: null, error: { message: 'TIMEOUT' } } as any
-    );
+    // 1. Query Supabase stba_study_notes table when authenticated (bounded by 4.5s timeout)
+    if (user?.id) {
+      const sbRes = await withSyncTimeout(
+        supabase
+          .from('stba_study_notes')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('order', { ascending: true }),
+        4500,
+        { data: null, error: { message: 'TIMEOUT' } } as any
+      );
 
-    if (!sbRes.error && Array.isArray(sbRes.data)) {
-      sbRes.data.map(fromSupabase).forEach((n) => {
-        mergedMap.set(getDeterministicUUID(n.id), { ...n, id: getDeterministicUUID(n.id) });
-      });
+      if (!sbRes.error && Array.isArray(sbRes.data)) {
+        sbRes.data.map(fromSupabase).forEach((n) => {
+          mergedMap.set(getDeterministicUUID(n.id), { ...n, id: getDeterministicUUID(n.id) });
+        });
+      }
     }
 
     // 2. Also query server API and merge whichever copy has the newer updatedAt

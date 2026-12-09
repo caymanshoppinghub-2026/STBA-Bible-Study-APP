@@ -51,7 +51,7 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
   const { sabbathMode } = useSabbathMode();
   return (
     <div
-      className={`min-h-screen w-full transition-colors duration-1000 ${
+      className={`min-h-screen w-full max-w-full overflow-x-clip transition-colors duration-1000 ${
         sabbathMode ? "bg-[#FAF7F0] text-[#2C2314]" : "bg-[#FAF9F5] text-[#1A1A1A]"
       }`}
       id="public-routing-layout"

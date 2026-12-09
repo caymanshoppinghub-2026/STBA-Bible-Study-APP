@@ -843,7 +843,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </section>
 
       {/* SECTION 3 — NARRATIVE FEATURE WALKTHROUGH (IMMERSIVE EXPERIENCE) */}
-      <section id="features" className="py-14 sm:py-16 bg-[#041336] relative border-t border-b border-stone-800/50 scroll-mt-20">
+      <section id="features" className="py-14 sm:py-16 bg-[#041336] relative overflow-hidden border-t border-b border-stone-800/50 scroll-mt-20">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(201,151,58,0.03),transparent_70%)] pointer-events-none" />
         
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -1210,7 +1210,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </section>
 
       {/* SECTION 4 — SUBSCRIPTION PRICING AND TIERS */}
-      <section id="pricing" className="py-14 sm:py-16 bg-[#08132E] relative border-t border-b border-stone-900 scroll-mt-20">
+      <section id="pricing" className="py-14 sm:py-16 bg-[#08132E] relative overflow-hidden border-t border-b border-stone-900 scroll-mt-20">
         
         {/* Subtle background gradient shift to midnight cosmic color */}
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-gradient-to-r from-[#C9973A]/5 to-[#2A9D8F]/5 rounded-full filter blur-[150px] pointer-events-none" />
