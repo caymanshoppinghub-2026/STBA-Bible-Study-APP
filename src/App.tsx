@@ -475,6 +475,37 @@ function AnimatedRoutes() {
 }
 
 export function App() {
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const resetMobileHorizontalCenter = () => {
+      if (window.innerWidth > 767) return;
+      if (window.scrollX !== 0) {
+        window.scrollTo({ left: 0, top: window.scrollY, behavior: "auto" });
+      }
+      document.documentElement.scrollLeft = 0;
+      document.body.scrollLeft = 0;
+    };
+
+    const handleFocusOut = (e: FocusEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      const tag = target.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+        setTimeout(resetMobileHorizontalCenter, 80);
+      }
+    };
+
+    const vv = window.visualViewport;
+    document.addEventListener("focusout", handleFocusOut);
+    vv?.addEventListener("resize", resetMobileHorizontalCenter);
+
+    return () => {
+      document.removeEventListener("focusout", handleFocusOut);
+      vv?.removeEventListener("resize", resetMobileHorizontalCenter);
+    };
+  }, []);
+
   return (
     <Router>
       <ThemeProvider>

@@ -197,6 +197,13 @@ main {
     font-size: 0.8125rem !important; /* 13px */
     line-height: 1.35 !important;
   }
+
+  /* Prevent iOS Safari auto-zoom on input focus (<16px triggers zoom & off-center lock) */
+  input:not([type="checkbox"]):not([type="radio"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
 }
 
 .font-sabbath-body,
@@ -870,6 +877,13 @@ main {
     font-size: 0.8125rem !important; /* 13px */
     line-height: 1.35 !important;
   }
+
+  /* Prevent iOS Safari auto-zoom on input focus (<16px triggers zoom & off-center lock) */
+  input:not([type="checkbox"]):not([type="radio"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
 }
 
 #stba-landing-page section p,
@@ -943,6 +957,13 @@ main {
   #stba-global-footer .text-\[11px\] {
     font-size: 0.8125rem !important; /* 13px */
     line-height: 1.35 !important;
+  }
+
+  /* Prevent iOS Safari auto-zoom on input focus (<16px triggers zoom & off-center lock) */
+  input:not([type="checkbox"]):not([type="radio"]),
+  textarea,
+  select {
+    font-size: 16px !important;
   }
 }
 
