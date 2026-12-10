@@ -145,12 +145,22 @@ export interface ElderStephenContextType {
 
 const STORAGE_STATE_KEY = "stba_elder_stephen_persistent_state_v2";
 
+const hasElderAlreadyIntroduced = (() => {
+  try {
+    return typeof localStorage !== "undefined" && localStorage.getItem("stba_elder_introduced_v1") === "true";
+  } catch {
+    return false;
+  }
+})();
+
 const DEFAULT_WELCOME_MESSAGE: ElderStephenMessage = {
   id: "welcome-unified",
   sender: "elder",
   role: "elder",
   text: formatProperElderSpacing(
-    "Shalom, my friend. I am Elder Stephen, your pastoral study mentor. Whether you are drafting in your Notebook, analyzing verses in Study Mode, or exploring Biblical Doctrine, I walk beside you to compare Scripture with Scripture line upon line. What passage or question is on your heart today?"
+    hasElderAlreadyIntroduced
+      ? "Welcome back, my friend. What passage or question is on your heart today?"
+      : "Shalom, my friend. I am Elder Stephen, your AI mentor. Whether you are drafting in your Notebook, analyzing verses in Study Mode, or exploring Biblical Doctrine, I walk beside you to compare Scripture with Scripture line upon line. What passage or question is on your heart today?"
   ),
   timestamp: new Date().toISOString(),
   modeOrigin: "Notebook",

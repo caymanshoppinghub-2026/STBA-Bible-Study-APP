@@ -2372,7 +2372,7 @@ app.post("/api/teach/chat", async (req, res) => {
       score = 0;
       reply = hasPriorHistory
         ? `Welcome back, **${studentName}**! It is a blessing to study with you again in Teach It Studio. In our last session, we were exploring **${priorTopic}**. Our session adapts completely to your pace with no time limits—you may pause and resume whenever you wish.\n\n**Would you like to continue our study on ${priorTopic}, or is there a new biblical topic or scripture verse you would like us to discuss today?**`
-        : `Welcome, **${studentName}**! I am Elder Stephen, your pastoral mentor in Teach It Studio. Our session adapts completely to your pace with no time limits—you may pause and resume whenever you wish.\n\n**What biblical topic or scripture verse would you like us to discuss and prepare to teach today?**`;
+        : `Welcome, **${studentName}**! I am Elder Stephen, your AI mentor in Teach It Studio. Our session adapts completely to your pace with no time limits—you may pause and resume whenever you wish.\n\n**What biblical topic or scripture verse would you like us to discuss and prepare to teach today?**`;
       stageFeedback = hasPriorHistory
         ? `Session resumed — recalled prior topic: ${priorTopic}.`
         : "Session initialized — awaiting topic or scripture selection.";

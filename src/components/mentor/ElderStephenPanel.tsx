@@ -147,7 +147,17 @@ export const ElderStephenPanel: React.FC = () => {
 
     // Only add initial greeting if discussion is empty
     if (elderDiscussion.length === 0) {
-      const greetingText = `Welcome, ${displayName}, to the Sabbath School study mode. I am Elder Stephen, your spiritual mentor and Sabbath School administrator. What topic or question would you like to discuss today regarding "${lessonTitle || "our Sabbath School lesson"}"?`;
+      let alreadyIntroduced = false;
+      try {
+        alreadyIntroduced = typeof localStorage !== "undefined" && localStorage.getItem("stba_elder_introduced_v1") === "true";
+        if (!alreadyIntroduced && typeof localStorage !== "undefined") {
+          localStorage.setItem("stba_elder_introduced_v1", "true");
+        }
+      } catch {}
+
+      const greetingText = alreadyIntroduced
+        ? `Welcome back, ${displayName}! What topic or question would you like to discuss today regarding "${lessonTitle || "our Sabbath School lesson"}"?`
+        : `Welcome, ${displayName}, to the Sabbath School study mode. I am Elder Stephen, your AI mentor and Sabbath School administrator. What topic or question would you like to discuss today regarding "${lessonTitle || "our Sabbath School lesson"}"?`;
 
       addElderMessage({ role: "elder", text: greetingText });
       console.log("[ElderStephenPanel] Initialized Sabbath School welcome greeting for:", displayName);
