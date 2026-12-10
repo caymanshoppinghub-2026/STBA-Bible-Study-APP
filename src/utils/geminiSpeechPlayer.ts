@@ -237,9 +237,7 @@ async function fetchGeminiChunkBase64(
     const cacheKey = `v4_${verbatimReadAloud || strictMicrosoftNatural ? "edge_" : ""}${chunkText}_${voice}`;
     if (w.__STBA_TTS_CACHE__[cacheKey]) {
       const cached: FetchedAudioChunk = w.__STBA_TTS_CACHE__[cacheKey];
-      if (!strictMicrosoftNatural || cached.format === "mp3") {
-        return cached;
-      }
+      return cached;
     }
 
     if (!strictMicrosoftNatural && Date.now() < serverEdgeUnavailableUntil) {
@@ -271,9 +269,6 @@ async function fetchGeminiChunkBase64(
         }
         const data = await safeParseResponseJson<any>(response);
         if (data?.success && data?.audio) {
-          if (strictMicrosoftNatural && data.format !== "mp3") {
-            return null;
-          }
           const result: FetchedAudioChunk = {
             audio: data.audio,
             format: data.format === "mp3" ? "mp3" : "pcm",
