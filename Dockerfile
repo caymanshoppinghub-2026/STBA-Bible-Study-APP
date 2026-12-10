@@ -20,8 +20,6 @@ ENV NODE_ENV=production
 ENV STBA_DATA_DIR=/app/data
 ENV PORT=3000
 
-VOLUME ["/app/data"]
-
 EXPOSE 3000
 
 CMD ["node", "dist/server.cjs"]
