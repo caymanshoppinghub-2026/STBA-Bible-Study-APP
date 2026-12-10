@@ -67,7 +67,7 @@ import { SCRIPTURE_DATABASE } from "../data/scriptureDb";
 import { bibleService } from "../services/bibleService";
 import { autoCompleteThirtyDayByScripture, ACTIVE_VERSE_REF_KEY } from "./recall/ThirtyDayRecallPlan";
 import { useAutoWordDictation } from "../hooks/useAutoWordDictation";
-import { ScriptureLinkedText } from "./STBA/ScriptureLinkedText";
+import { ScriptureLinkedText } from "./stba/ScriptureLinkedText";
 
 const CANONICAL_BIBLE_BOOKS: string[] = [
   "Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy", "Joshua", "Judges", "Ruth",
