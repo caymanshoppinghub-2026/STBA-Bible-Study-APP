@@ -1809,7 +1809,7 @@ app.post("/api/admin/sync-commentary", async (req, res) => {
     const fileSize = buffer.length;
 
     // Cache to local directory
-    const storageDir = path.join(process.cwd(), "data", "sda-commentary-imports");
+    const storageDir = path.join(getPersistentDataDir(), "sda-commentary-imports");
     if (!fs.existsSync(storageDir)) {
       fs.mkdirSync(storageDir, { recursive: true });
     }
@@ -3039,11 +3039,17 @@ function cleanServerGeminiPcmBase64(base64Audio: string, _sampleRate = 24000): s
   }
 }
 
+function getPersistentDataDir(): string {
+  if (process.env.STBA_DATA_DIR) return process.env.STBA_DATA_DIR;
+  if (fs.existsSync("/app/data")) return "/app/data";
+  return path.join(process.cwd(), "data");
+}
+
 // Persistent Server-Side Audio Cache for Instant 0ms Narration
 const BUNDLED_TOUR_TTS_CACHE_FILE = path.join(process.cwd(), "data", "tour_audio_cache.json");
 const TOUR_TTS_CACHE_FILE = process.env.VERCEL
   ? "/tmp/tour_audio_cache.json"
-  : BUNDLED_TOUR_TTS_CACHE_FILE;
+  : path.join(getPersistentDataDir(), "tour_audio_cache.json");
 const serverTtsCache = new Map<string, string>();
 
 function loadServerTtsCache() {
@@ -9929,7 +9935,7 @@ function isBiblicalAramaicReference(reference?: string, fallbackVerseNumber?: nu
 // -------------------------------------------------------------
 // STBA NOTEBOOK CLOUD STORAGE & SYNC BACKEND
 // -------------------------------------------------------------
-const NOTEBOOK_DB_FILE = path.join(process.cwd(), "data", "stba_notebook_db.json");
+const NOTEBOOK_DB_FILE = path.join(getPersistentDataDir(), "stba_notebook_db.json");
 
 interface NotebookCloudStorage {
   notesByUser: Record<string, any[]>;

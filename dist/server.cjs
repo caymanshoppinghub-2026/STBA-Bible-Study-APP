@@ -4559,7 +4559,10 @@ function sanitizeSyncPayloadScriptures(payload) {
     }))
   };
 }
-var STORAGE_DIR = process.env.VERCEL ? "/tmp/sabbath-school-sync" : import_path.default.join(process.cwd(), "data", "sabbath-school-sync");
+var STORAGE_DIR = process.env.VERCEL ? "/tmp/sabbath-school-sync" : import_path.default.join(
+  process.env.STBA_DATA_DIR || (import_fs.default.existsSync("/app/data") ? "/app/data" : import_path.default.join(process.cwd(), "data")),
+  "sabbath-school-sync"
+);
 var CACHE_FILE = import_path.default.join(STORAGE_DIR, "current_week.json");
 var TAKEAWAYS_CACHE_FILE = import_path.default.join(STORAGE_DIR, "theological_takeaways.json");
 var CANONICAL_BASELINE = {
@@ -7286,7 +7289,7 @@ app.post("/api/admin/sync-commentary", async (req, res) => {
     const arrayBuffer = await fetchResponse.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
     const fileSize = buffer.length;
-    const storageDir = import_path2.default.join(process.cwd(), "data", "sda-commentary-imports");
+    const storageDir = import_path2.default.join(getPersistentDataDir(), "sda-commentary-imports");
     if (!import_fs2.default.existsSync(storageDir)) {
       import_fs2.default.mkdirSync(storageDir, { recursive: true });
     }
@@ -8305,8 +8308,13 @@ function cleanServerGeminiPcmBase64(base64Audio, _sampleRate = 24e3) {
     return base64Audio;
   }
 }
+function getPersistentDataDir() {
+  if (process.env.STBA_DATA_DIR) return process.env.STBA_DATA_DIR;
+  if (import_fs2.default.existsSync("/app/data")) return "/app/data";
+  return import_path2.default.join(process.cwd(), "data");
+}
 var BUNDLED_TOUR_TTS_CACHE_FILE = import_path2.default.join(process.cwd(), "data", "tour_audio_cache.json");
-var TOUR_TTS_CACHE_FILE = process.env.VERCEL ? "/tmp/tour_audio_cache.json" : BUNDLED_TOUR_TTS_CACHE_FILE;
+var TOUR_TTS_CACHE_FILE = process.env.VERCEL ? "/tmp/tour_audio_cache.json" : import_path2.default.join(getPersistentDataDir(), "tour_audio_cache.json");
 var serverTtsCache = /* @__PURE__ */ new Map();
 function loadServerTtsCache() {
   const candidateFiles = [
@@ -14573,7 +14581,7 @@ function isBiblicalAramaicReference(reference, fallbackVerseNumber) {
   }
   return false;
 }
-var NOTEBOOK_DB_FILE = import_path2.default.join(process.cwd(), "data", "stba_notebook_db.json");
+var NOTEBOOK_DB_FILE = import_path2.default.join(getPersistentDataDir(), "stba_notebook_db.json");
 function loadNotebookStorage() {
   try {
     const dir = import_path2.default.dirname(NOTEBOOK_DB_FILE);
