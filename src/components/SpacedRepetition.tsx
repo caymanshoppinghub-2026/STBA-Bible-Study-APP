@@ -32,6 +32,7 @@ import {
   syncSequenceToRecallQueue,
   RecallQueueItem
 } from "../utils/recallScheduler";
+import { hydrateRecallStateFromCloud } from "../lib/recallCloudSync";
 import {
   getRetentionEvents,
   getSunday6amResetTimestamp,
@@ -373,6 +374,7 @@ export const SpacedRepetition: React.FC<SpacedRepetitionProps> = ({ onSelectRevi
     };
 
     syncAll();
+    hydrateRecallStateFromCloud().catch(() => {});
     const timer = window.setInterval(() => setClockTick(Date.now()), 60000);
     window.addEventListener("stba-spaced-rep-updated", syncAll);
     window.addEventListener("stba-recall-queue-updated", syncAll);

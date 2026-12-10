@@ -5,6 +5,7 @@
 
 import { Scripture, UserAccount } from "../types";
 import { SCRIPTURE_DATABASE } from "../data/scriptureDb";
+import { scheduleRecallCloudSync } from "../lib/recallCloudSync";
 import { recordActivity, recordRetentionCompleted } from "./activityTracker";
 
 export interface RecallQueueItem {
@@ -265,6 +266,7 @@ export function updateUserRecallSettings(partial: Partial<UserRecallSettings>): 
     }
 
     window.dispatchEvent(new CustomEvent("stba-recall-settings-changed", { detail: updated }));
+    scheduleRecallCloudSync();
   }
 
   return updated;
@@ -305,6 +307,7 @@ export function getRecallQueue(): RecallQueueItem[] {
 export function saveRecallQueue(items: RecallQueueItem[]): void {
   if (typeof window === "undefined") return;
   localStorage.setItem(STORAGE_KEYS.QUEUE_ITEMS, JSON.stringify(items));
+  scheduleRecallCloudSync();
 }
 
 /**

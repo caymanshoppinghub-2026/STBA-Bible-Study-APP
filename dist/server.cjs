@@ -14756,6 +14756,39 @@ app.post("/api/notebook/delete-highlight", (req, res) => {
   }
   res.json({ ok: true });
 });
+var RECALL_STATE_DB_FILE = import_path2.default.join(getPersistentDataDir(), "stba_recall_state_db.json");
+function loadRecallStateDb() {
+  try {
+    const dir = import_path2.default.dirname(RECALL_STATE_DB_FILE);
+    if (!import_fs2.default.existsSync(dir)) import_fs2.default.mkdirSync(dir, { recursive: true });
+    if (import_fs2.default.existsSync(RECALL_STATE_DB_FILE)) {
+      return JSON.parse(import_fs2.default.readFileSync(RECALL_STATE_DB_FILE, "utf-8")) || {};
+    }
+  } catch (e) {
+    console.warn("[RecallStateDB] Error reading persistent recall state:", e);
+  }
+  return {};
+}
+var recallStateMemoryDb = loadRecallStateDb();
+app.get("/api/recall/state", (req, res) => {
+  const userId = req.query.userId || "stba_default_user";
+  res.json({ ok: true, snapshot: recallStateMemoryDb[userId] || null });
+});
+app.post("/api/recall/state", (req, res) => {
+  const { userId = "stba_default_user", snapshot } = req.body || {};
+  if (!snapshot || typeof snapshot !== "object") {
+    return res.status(400).json({ ok: false, error: "Invalid recall snapshot payload." });
+  }
+  recallStateMemoryDb[userId] = snapshot;
+  try {
+    const dir = import_path2.default.dirname(RECALL_STATE_DB_FILE);
+    if (!import_fs2.default.existsSync(dir)) import_fs2.default.mkdirSync(dir, { recursive: true });
+    import_fs2.default.writeFileSync(RECALL_STATE_DB_FILE, JSON.stringify(recallStateMemoryDb, null, 2), "utf-8");
+  } catch (e) {
+    console.warn("[RecallStateDB] Error saving persistent recall state:", e);
+  }
+  res.json({ ok: true });
+});
 var strongsStore = null;
 var strongsLoadAttempted = false;
 function foldStrongsText(s) {

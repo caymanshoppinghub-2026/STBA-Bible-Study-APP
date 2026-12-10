@@ -10163,6 +10163,47 @@ app.post("/api/notebook/delete-highlight", (req, res) => {
   res.json({ ok: true });
 });
 
+// -------------------------------------------------------------
+// ACTIVE LEARNING STUDIO / SPACED REPETITION PERSISTENT STATE
+// -------------------------------------------------------------
+const RECALL_STATE_DB_FILE = path.join(getPersistentDataDir(), "stba_recall_state_db.json");
+
+function loadRecallStateDb(): Record<string, any> {
+  try {
+    const dir = path.dirname(RECALL_STATE_DB_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    if (fs.existsSync(RECALL_STATE_DB_FILE)) {
+      return JSON.parse(fs.readFileSync(RECALL_STATE_DB_FILE, "utf-8")) || {};
+    }
+  } catch (e) {
+    console.warn("[RecallStateDB] Error reading persistent recall state:", e);
+  }
+  return {};
+}
+
+let recallStateMemoryDb: Record<string, any> = loadRecallStateDb();
+
+app.get("/api/recall/state", (req, res) => {
+  const userId = (req.query.userId as string) || "stba_default_user";
+  res.json({ ok: true, snapshot: recallStateMemoryDb[userId] || null });
+});
+
+app.post("/api/recall/state", (req, res) => {
+  const { userId = "stba_default_user", snapshot } = req.body || {};
+  if (!snapshot || typeof snapshot !== "object") {
+    return res.status(400).json({ ok: false, error: "Invalid recall snapshot payload." });
+  }
+  recallStateMemoryDb[userId] = snapshot;
+  try {
+    const dir = path.dirname(RECALL_STATE_DB_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(RECALL_STATE_DB_FILE, JSON.stringify(recallStateMemoryDb, null, 2), "utf-8");
+  } catch (e) {
+    console.warn("[RecallStateDB] Error saving persistent recall state:", e);
+  }
+  res.json({ ok: true });
+});
+
 // ==============================================
 // FULL OFFLINE STRONG'S LEXICON (5,523 Greek + 8,674 Hebrew entries; in-memory, sub-millisecond lookups)
 // Source: Open Scriptures (CC-BY-SA) — see src/data/STRONGS_ATTRIBUTION.txt

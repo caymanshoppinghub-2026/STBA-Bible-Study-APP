@@ -26,6 +26,7 @@ import { useSabbathMode } from "../context/SabbathMode";
 import { useApp } from "../context/AppContext";
 import { Scripture } from "../types";
 import { logRecentStudySession, addStudySessionElapsedSeconds } from "../utils/recentStudiesTracker";
+import { hydrateRecallStateFromCloud } from "../lib/recallCloudSync";
 
 // Import modules
 import { RecallSession } from "./RecallSession";
@@ -198,6 +199,10 @@ export const ActiveRecallStudio: React.FC = () => {
   ];
 
   const tabsContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    hydrateRecallStateFromCloud().catch(() => {});
+  }, []);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
 
