@@ -322,6 +322,7 @@ export const ElderStephenProvider: React.FC<{ children: React.ReactNode }> = ({ 
     playGeminiSpeech(clean, {
       voice: "Andrew",
       verbatimReadAloud: true,
+      strictMicrosoftNatural: true,
       onStart: () => setSpeakingMsgId(msgId),
       onEnd: () => setSpeakingMsgId(null),
       onError: () => setSpeakingMsgId(null),

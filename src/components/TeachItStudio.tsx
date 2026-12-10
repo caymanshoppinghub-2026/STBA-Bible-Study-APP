@@ -54,6 +54,7 @@ import { useApp } from "../context/AppContext";
 import { callElderStephen } from "../lib/callElderStephen";
 import { ElderStephenMemoryEngine } from "../lib/elderStephenEngine";
 import { getElderStephenVoice } from "./stba/RightPaneTools";
+import { playGeminiSpeech, stopActiveGeminiSpeech } from "../utils/geminiSpeechPlayer";
 import { useLocation, useNavigate } from "react-router-dom";
 import { bibleService } from "../services/bibleService";
 import { VerseModal } from "./VerseModal";
@@ -1318,13 +1319,16 @@ export const TeachItStudio: React.FC<TeachItStudioProps> = ({
     setTimeout(() => setToastMessage(null), 3000);
   };
 
-  // Speaks prompt aloud using browser speech synthesis ONLY when Gemini Live voice stream is not active
+  // Speaks prompt aloud using Microsoft Natural / Gemini Neural voice ONLY when Gemini Live voice stream is not active
   const triggerVoiceResponse = (text: string) => {
     if (useLiveVoiceAPI && (liveWebSocketActive || liveStateRef.current === "connecting" || liveStateRef.current === "playing" || liveStateRef.current === "ready")) {
       return; // Gemini Live (gemini-3.8-live) handles real-time spoken voice directly
     }
-    if (isAudioPrompterEnabled && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
+    if (isAudioPrompterEnabled) {
+      stopActiveGeminiSpeech();
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
 
       // Clean up markdown markers for a pure reading cadence matching CSMS Guide
       const parsedText = text
@@ -1332,20 +1336,19 @@ export const TeachItStudio: React.FC<TeachItStudioProps> = ({
         .replace(/[\[\]]/g, "")
         .trim();
 
-      const utterance = new SpeechSynthesisUtterance(parsedText);
-      utterance.rate = 0.92; // Consistent pacing with CSMS (0.92)
-      utterance.pitch = 0.85; // Warmer elder voice tuning (0.85)
+      if (!parsedText) return;
 
-      const bestVoice = getElderStephenVoice();
-      if (bestVoice) {
-        utterance.voice = bestVoice;
-      }
-
-      window.speechSynthesis.speak(utterance);
+      playGeminiSpeech(parsedText, {
+        voice: "Andrew",
+        verbatimReadAloud: true,
+        strictMicrosoftNatural: true,
+        rate: 0.92
+      });
     }
   };
 
   const stopVoiceResponse = () => {
+    stopActiveGeminiSpeech();
     if ("speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }

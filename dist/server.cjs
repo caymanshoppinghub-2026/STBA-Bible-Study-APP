@@ -8488,11 +8488,11 @@ app.post("/api/study/narrate", async (req, res) => {
         engine: "edge-neural"
       });
     }
-    if (strictMicrosoftNatural) {
+    if (strictMicrosoftNatural && !getGeminiClient()) {
       return res.status(503).json({
         success: false,
         strictMicrosoftNatural: true,
-        error: "Microsoft Natural Voice Andrew is temporarily unreachable."
+        error: "Microsoft Natural Voice is temporarily unreachable and GEMINI_API_KEY is not configured."
       });
     }
   }
