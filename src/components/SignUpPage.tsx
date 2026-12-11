@@ -23,7 +23,8 @@ import {
   FileText, 
   ChevronRight,
   RefreshCw,
-  Award
+  Award,
+  X
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { useApp } from "../context/AppContext";
@@ -252,6 +253,7 @@ export const SignUpPage: React.FC = () => {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [activeLegalModal, setActiveLegalModal] = useState<"terms" | "privacy" | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -1216,7 +1218,7 @@ export const SignUpPage: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* STBA Covenant Checkbox */}
+                  {/* Terms & Conditions and Privacy Policy Checkbox */}
                   <div className="flex items-start gap-2.5 bg-[#0F182B]/50 p-2.5 rounded-xl border border-white/10">
                     <input
                       type="checkbox"
@@ -1225,8 +1227,32 @@ export const SignUpPage: React.FC = () => {
                       onChange={(e) => setTermsAccepted(e.target.checked)}
                       className="mt-0.5 w-3.5 h-3.5 rounded border-white/20 bg-stone-900 text-[#C9973A] focus:ring-[#C9973A] cursor-pointer shrink-0"
                     />
-                    <label htmlFor="covenant-checkbox" className="text-[10.5px] text-stone-300 leading-tight select-none cursor-pointer">
-                      I covenant to rightly divide the Word of truth (2 Tim 2:15), study in good faith, and adhere to the STBA Scripture Mastery principles.
+                    <label htmlFor="covenant-checkbox" className="text-[11px] sm:text-xs text-stone-300 leading-snug select-none cursor-pointer">
+                      I agree to the{" "}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setActiveLegalModal("terms");
+                        }}
+                        className="text-[#DFC57B] hover:text-white underline font-semibold cursor-pointer"
+                      >
+                        Terms &amp; Conditions
+                      </button>{" "}
+                      and{" "}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setActiveLegalModal("privacy");
+                        }}
+                        className="text-[#DFC57B] hover:text-white underline font-semibold cursor-pointer"
+                      >
+                        Privacy Policy
+                      </button>
+                      .
                     </label>
                   </div>
 
@@ -1392,6 +1418,90 @@ export const SignUpPage: React.FC = () => {
         </div>
 
       </main>
+
+      {/* Full Terms & Conditions / Privacy Policy Modal */}
+      {activeLegalModal && (
+        <div
+          className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setActiveLegalModal(null)}
+        >
+          <div
+            className="w-full max-w-2xl max-h-[85vh] bg-[#0B1528] border border-[#C9973A]/40 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-left"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-5 py-4 border-b border-white/10 bg-[#0F1A33]">
+              <div className="flex items-center gap-2.5">
+                <ShieldCheck className="w-5 h-5 text-[#C9973A]" />
+                <h3 className="font-serif font-bold text-base sm:text-lg text-white">
+                  {activeLegalModal === "terms"
+                    ? "Terms & Conditions — Study To Be Approved™"
+                    : "Privacy Policy — Study To Be Approved™"}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveLegalModal(null)}
+                className="p-1.5 rounded-lg text-stone-400 hover:text-white hover:bg-white/10 cursor-pointer"
+                aria-label="Close legal policy modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-4 text-xs sm:text-sm text-stone-200 leading-relaxed font-sans">
+              {activeLegalModal === "terms" ? (
+                <>
+                  <p><strong className="text-[#DFC57B]">1. Acceptance of Terms:</strong> By creating an account or using Study To Be Approved™ (StudyToBeApproved.com), you agree to these Terms &amp; Conditions and our Privacy Policy.</p>
+                  <p><strong className="text-[#DFC57B]">2. Educational &amp; Spiritual Study Purpose:</strong> STBA provides Scripture study, active recall, spaced repetition, Seventh-day Adventist commentary references, and AI-assisted study tools (Elder Stephen, Ask STBA AI, Teach It Studio) for personal discipleship and educational use. AI responses are study aids and do not replace personal Bible study, pastoral counsel, or medical, legal, or financial advice.</p>
+                  <p><strong className="text-[#DFC57B]">3. Accounts &amp; Subscription Tiers:</strong> You are responsible for keeping your login credentials secure. Paid tiers (Scholar Partner, Leader, etc.) unlock additional AI and study features according to the plan selected at sign-up or upgrade.</p>
+                  <p><strong className="text-[#DFC57B]">4. Acceptable Use:</strong> You agree not to misuse the platform, attempt unauthorized access, scrape or redistribute proprietary app content commercially, or use AI tools for abusive or unlawful activity.</p>
+                  <p><strong className="text-[#DFC57B]">5. User Content:</strong> Notes, highlights, journal entries, and study progress you create remain yours; you grant STBA permission to store and sync them solely to provide your study experience.</p>
+                  <p><strong className="text-[#DFC57B]">6. Service Availability &amp; Changes:</strong> We may update features, content, or these Terms from time to time. Continued use after updates constitutes acceptance.</p>
+                  <p><strong className="text-[#DFC57B]">7. Limitation of Liability:</strong> STBA is provided &ldquo;as is&rdquo; without warranties of uninterrupted availability.</p>
+                  <p><strong className="text-[#DFC57B]">8. Contact:</strong> Questions regarding these Terms can be sent to <span className="text-[#DFC57B]">STSTSApprovedMinistry@gmail.com</span>.</p>
+                </>
+              ) : (
+                <>
+                  <p><strong className="text-[#DFC57B]">1. Information We Collect:</strong> We collect account details (name, email address, selected subscription tier, and authentication identifiers including Google Sign-In if chosen), study data (saved notes, Bible highlights, spaced repetition queues, retention metrics, Sabbath School progress, and AI study conversations), and voice/dictation audio processed solely to transcribe or respond to your study prompts.</p>
+                  <p><strong className="text-[#DFC57B]">2. How We Use Information:</strong> To authenticate your account, sync your study progress across devices, generate AI-assisted Bible study responses, deliver text-to-speech narration, and respond to support requests.</p>
+                  <p><strong className="text-[#DFC57B]">3. Third-Party Services:</strong> STBA relies on trusted infrastructure providers—including Supabase (authentication and database sync), Google Gemini (AI study and speech processing), Microsoft Edge Neural TTS (audio narration), and Brevo SMTP (support and account emails)—strictly to operate platform features.</p>
+                  <p><strong className="text-[#DFC57B]">4. Data Security &amp; Storage:</strong> Your data is stored securely via Supabase and protected server storage, alongside local browser storage for fast responsive access. We do not sell your personal information or study notes to third parties.</p>
+                  <p><strong className="text-[#DFC57B]">5. Your Choices &amp; Deletion:</strong> You may update your profile, clear local study caches, or request account and data deletion at any time by contacting <span className="text-[#DFC57B]">STSTSApprovedMinistry@gmail.com</span>.</p>
+                </>
+              )}
+            </div>
+
+            <div className="px-5 py-3.5 border-t border-white/10 bg-[#0F1A33] flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveLegalModal(activeLegalModal === "terms" ? "privacy" : "terms")}
+                className="text-xs font-mono text-[#DFC57B] hover:underline cursor-pointer"
+              >
+                {activeLegalModal === "terms" ? "View Privacy Policy →" : "← View Terms & Conditions"}
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveLegalModal(null)}
+                  className="px-3.5 py-1.5 rounded-lg border border-white/15 text-xs text-stone-300 hover:text-white cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTermsAccepted(true);
+                    setActiveLegalModal(null);
+                  }}
+                  className="px-4 py-1.5 rounded-lg bg-[#C9973A] hover:bg-[#d8a542] text-[#070B14] text-xs font-bold cursor-pointer"
+                >
+                  Agree &amp; Continue
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
