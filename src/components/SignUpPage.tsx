@@ -958,7 +958,7 @@ export const SignUpPage: React.FC = () => {
                       <ul className="mt-5 space-y-2 text-xs text-stone-300 font-lato border-t border-white/5 pt-4">
                         <li className="flex items-center gap-2">
                           <Check className="w-3.5 h-3.5 text-teal-400 shrink-0" />
-                          <span className="font-lato">Leitner Spaced Repetition Vaults</span>
+                          <span className="font-lato">Recall Spaced Repetition Vaults</span>
                         </li>
                         <li className="flex items-center gap-2">
                           <Check className="w-3.5 h-3.5 text-teal-400 shrink-0" />
