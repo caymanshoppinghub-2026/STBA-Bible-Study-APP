@@ -313,7 +313,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       >
         <div
           className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-4 flex items-center justify-between"
-          style={{ paddingTop: "max(16px, calc(env(safe-area-inset-top, 12px) + 12px))" }}
+          style={{ paddingTop: "max(16px, calc(env(safe-area-inset-top, 0px) + 6px))" }}
         >
           
           {/* Brand Identity Seal */}
