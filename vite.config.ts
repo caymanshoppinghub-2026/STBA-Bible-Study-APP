@@ -139,11 +139,14 @@ export default defineConfig(({ mode }) => {
         transformIndexHtml: {
           order: 'post',
           handler(html) {
-            // 1. Remove bare crossorigin attributes on local /assets/ tags so partitioned auth cookies are always sent
+            // 1. Remove bare crossorigin attributes on local /assets/ tags so partitioned auth cookies are always sent,
+            // and append a build version query parameter to the CSS stylesheet link to bust mobile browser caches.
+            const cssBuildVersion = Date.now().toString(36);
             let cleaned = html
               .replace(/<script\s+type="module"\s+crossorigin\s+src="\/assets\//g, '<script type="module" src="/assets/')
               .replace(/<link\s+rel="modulepreload"\s+crossorigin\s+href="\/assets\//g, '<link rel="modulepreload" href="/assets/')
-              .replace(/<link\s+rel="stylesheet"\s+crossorigin\s+href="\/assets\//g, '<link rel="stylesheet" href="/assets/');
+              .replace(/<link\s+rel="stylesheet"\s+crossorigin\s+href="\/assets\//g, '<link rel="stylesheet" href="/assets/')
+              .replace(/(<link\s+rel="stylesheet"\s+href="\/assets\/[^"?]+\.css)(")/g, `$1?v=${cssBuildVersion}$2`);
 
             // 2. Move any <script type="module" src="/assets/..."> injected in <head> to <body> after <div id="root"></div>
             // so </head> (_aistudio-iframe.js) and the body error guards execute before module evaluation
