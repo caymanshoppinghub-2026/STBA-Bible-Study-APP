@@ -1226,7 +1226,14 @@ export const SignUpPage: React.FC = () => {
                       type="checkbox"
                       id="covenant-checkbox"
                       checked={termsAccepted}
-                      onChange={(e) => setTermsAccepted(e.target.checked)}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setTermsAccepted(checked);
+                        if (!checked) {
+                          setAcceptedTermsDoc(false);
+                          setAcceptedPrivacyDoc(false);
+                        }
+                      }}
                       className="mt-0.5 w-3.5 h-3.5 rounded border-white/20 bg-stone-900 text-[#C9973A] focus:ring-[#C9973A] cursor-pointer shrink-0"
                     />
                     <label htmlFor="covenant-checkbox" className="text-[11px] sm:text-xs text-stone-300 leading-snug select-none cursor-pointer">
@@ -1425,7 +1432,13 @@ export const SignUpPage: React.FC = () => {
       {activeLegalModal && (
         <div
           className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setActiveLegalModal(null)}
+          onClick={() => {
+            if (!termsAccepted) {
+              setAcceptedTermsDoc(false);
+              setAcceptedPrivacyDoc(false);
+            }
+            setActiveLegalModal(null);
+          }}
         >
           <div
             className="w-full max-w-2xl max-h-[85vh] bg-[#0B1528] border border-[#C9973A]/40 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-left font-lato"
@@ -1443,7 +1456,13 @@ export const SignUpPage: React.FC = () => {
               </div>
               <button
                 type="button"
-                onClick={() => setActiveLegalModal(null)}
+                onClick={() => {
+                  if (!termsAccepted) {
+                    setAcceptedTermsDoc(false);
+                    setAcceptedPrivacyDoc(false);
+                  }
+                  setActiveLegalModal(null);
+                }}
                 className="p-1.5 rounded-lg text-stone-400 hover:text-white hover:bg-white/10 cursor-pointer"
                 aria-label="Close legal policy modal"
               >
@@ -1490,7 +1509,13 @@ export const SignUpPage: React.FC = () => {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setActiveLegalModal(null)}
+                  onClick={() => {
+                    if (!termsAccepted) {
+                      setAcceptedTermsDoc(false);
+                      setAcceptedPrivacyDoc(false);
+                    }
+                    setActiveLegalModal(null);
+                  }}
                   className="px-3.5 py-1.5 rounded-lg border border-white/15 text-xs text-stone-300 hover:text-white cursor-pointer"
                 >
                   Close
