@@ -165,7 +165,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   return (
     <header
       id="stba-top-bar"
-      className="h-[68px] bg-[#06162c]/95 backdrop-blur-md border-b border-[#E5B842]/20 px-3 sm:px-6 flex items-center justify-between gap-2 shrink-0 relative z-30 transition-all duration-300 select-none text-left shadow-lg shadow-black/20"
+      className="min-h-[68px] py-2.5 bg-[#06162c]/95 backdrop-blur-md border-b border-[#E5B842]/20 px-3 sm:px-6 flex items-center justify-between gap-2 shrink-0 relative z-30 transition-all duration-300 select-none text-left shadow-lg shadow-black/20"
+      style={{ paddingTop: "max(10px, calc(env(safe-area-inset-top, 12px) + 8px))" }}
     >
       {/* LEFT: SLIDE-OUT MENU TOGGLE & STBA LOGO BRANDING */}
       <div className="flex items-center space-x-2.5 sm:space-x-4 min-w-0 flex-1">

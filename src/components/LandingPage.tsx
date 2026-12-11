@@ -311,7 +311,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           boxShadow: hasScrolled ? "0 4px 20px rgba(0,0,0,0.35)" : "none"
         }}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
+        <div
+          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-4 flex items-center justify-between"
+          style={{ paddingTop: "max(16px, calc(env(safe-area-inset-top, 12px) + 12px))" }}
+        >
           
           {/* Brand Identity Seal */}
           <div 
