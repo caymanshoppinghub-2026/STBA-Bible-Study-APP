@@ -253,6 +253,8 @@ export const SignUpPage: React.FC = () => {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [acceptedTermsDoc, setAcceptedTermsDoc] = useState(false);
+  const [acceptedPrivacyDoc, setAcceptedPrivacyDoc] = useState(false);
   const [activeLegalModal, setActiveLegalModal] = useState<"terms" | "privacy" | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -1426,13 +1428,14 @@ export const SignUpPage: React.FC = () => {
           onClick={() => setActiveLegalModal(null)}
         >
           <div
-            className="w-full max-w-2xl max-h-[85vh] bg-[#0B1528] border border-[#C9973A]/40 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-left"
+            className="w-full max-w-2xl max-h-[85vh] bg-[#0B1528] border border-[#C9973A]/40 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-left font-lato"
+            style={{ fontFamily: '"Lato", ui-sans-serif, system-ui, -apple-system, sans-serif' }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-5 py-4 border-b border-white/10 bg-[#0F1A33]">
               <div className="flex items-center gap-2.5">
                 <ShieldCheck className="w-5 h-5 text-[#C9973A]" />
-                <h3 className="font-serif font-bold text-base sm:text-lg text-white">
+                <h3 className="font-bold text-base sm:text-lg text-white">
                   {activeLegalModal === "terms"
                     ? "Terms & Conditions — Study To Be Approved™"
                     : "Privacy Policy — Study To Be Approved™"}
@@ -1448,7 +1451,7 @@ export const SignUpPage: React.FC = () => {
               </button>
             </div>
 
-            <div className="p-5 overflow-y-auto space-y-4 text-xs sm:text-sm text-stone-200 leading-relaxed font-sans">
+            <div className="p-5 overflow-y-auto space-y-4 text-sm text-stone-200 leading-relaxed">
               {activeLegalModal === "terms" ? (
                 <>
                   <p><strong className="text-[#DFC57B]">1. Acceptance of Terms:</strong> By creating an account or using Study To Be Approved™ (StudyToBeApproved.com), you agree to these Terms &amp; Conditions and our Privacy Policy.</p>
@@ -1472,13 +1475,18 @@ export const SignUpPage: React.FC = () => {
             </div>
 
             <div className="px-5 py-3.5 border-t border-white/10 bg-[#0F1A33] flex flex-wrap items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => setActiveLegalModal(activeLegalModal === "terms" ? "privacy" : "terms")}
-                className="text-xs font-mono text-[#DFC57B] hover:underline cursor-pointer"
-              >
-                {activeLegalModal === "terms" ? "View Privacy Policy →" : "← View Terms & Conditions"}
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setActiveLegalModal(activeLegalModal === "terms" ? "privacy" : "terms")}
+                  className="text-xs font-mono text-[#DFC57B] hover:underline cursor-pointer"
+                >
+                  {activeLegalModal === "terms" ? "View Privacy Policy →" : "← View Terms & Conditions"}
+                </button>
+                <span className="text-[11px] text-stone-400">
+                  {acceptedTermsDoc ? "Terms ✓" : "Terms"} · {acceptedPrivacyDoc ? "Privacy ✓" : "Privacy"}
+                </span>
+              </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -1490,12 +1498,33 @@ export const SignUpPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    setTermsAccepted(true);
-                    setActiveLegalModal(null);
+                    if (activeLegalModal === "terms") {
+                      setAcceptedTermsDoc(true);
+                      if (!acceptedPrivacyDoc) {
+                        setActiveLegalModal("privacy");
+                        return;
+                      }
+                      setTermsAccepted(true);
+                      setActiveLegalModal(null);
+                    } else {
+                      setAcceptedPrivacyDoc(true);
+                      if (!acceptedTermsDoc) {
+                        setActiveLegalModal("terms");
+                        return;
+                      }
+                      setTermsAccepted(true);
+                      setActiveLegalModal(null);
+                    }
                   }}
                   className="px-4 py-1.5 rounded-lg bg-[#C9973A] hover:bg-[#d8a542] text-[#070B14] text-xs font-bold cursor-pointer"
                 >
-                  Agree &amp; Continue
+                  {activeLegalModal === "terms"
+                    ? acceptedPrivacyDoc
+                      ? "Agree & Complete"
+                      : "Agree & Next: Privacy Policy →"
+                    : acceptedTermsDoc
+                      ? "Agree & Complete"
+                      : "Agree & Next: Terms & Conditions →"}
                 </button>
               </div>
             </div>
