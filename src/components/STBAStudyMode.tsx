@@ -724,6 +724,20 @@ export function STBAStudyMode() {
         } else {
           setCustomVerses(data.verses);
           setCustomReference(`Topic: ${cleanTopic}`);
+          const topTopicVerseRef = data.verses[0]?.reference;
+          if (topTopicVerseRef) {
+            panelSyncBus.publish("PASSAGE_LOADED", { reference: topTopicVerseRef, source: "STBAStudyMode" });
+            panelSyncBus.publish("VERSE_SELECTED", {
+              reference: topTopicVerseRef,
+              verseNumber: data.verses[0]?.verseNumber,
+              source: "STBAStudyMode"
+            });
+            panelSyncBus.publish("COMMENTARY_SYNC", {
+              reference: topTopicVerseRef,
+              verse: data.verses[0]?.verseNumber,
+              source: "STBAStudyMode"
+            });
+          }
           showConfetti('search');
         }
         setTopicPage(page);
@@ -832,6 +846,9 @@ export function STBAStudyMode() {
         const syncRef = lookup?.isSingleVerse
           ? lookup.canonicalRef
           : passageData.canonicalReference;
+        panelSyncBus.publish("PASSAGE_LOADED", { reference: syncRef, source: "STBAStudyMode" });
+        panelSyncBus.publish("VERSE_SELECTED", { reference: syncRef, verseNumber: targetVerseNum, source: "STBAStudyMode" });
+        panelSyncBus.publish("COMMENTARY_SYNC", { reference: syncRef, verse: targetVerseNum, source: "STBAStudyMode" });
         triggerBackgroundTheologicalSynthesis(syncRef, trimmedTopic || "Scripture Study");
       } else {
         setActiveVerseIndex(null);
@@ -1414,14 +1431,96 @@ export function STBAStudyMode() {
                   stephenPendingPrompt={stephenPendingPrompt}
                   clearStephenPendingPrompt={() => setStephenPendingPrompt("")}
                   currentPassageRef={report?.reference || queryRef || customReference || ""}
-                  onNavigateTab={(tab) => setActiveRightTab(tab as any)}
+                  onNavigateTab={(tab) => handleTabChange(tab as any)}
                   autoStartLive={stephenAutoStartLive}
                   onLiveStarted={() => setStephenAutoStartLive(false)}
                   activeWorkspaceTool={activeRightTab}
                 />
               </div>
 
-              {activeRightTab !== "stephen" && (
+              {/* Persistent Background-Synced Workspace Tools — stay mounted so SDA Commentary, CSMS Guide, Word Study, and Cross-Reference pre-sync in the background and open instantaneously without blank screens */}
+              <div className={`w-full h-full overflow-hidden ${activeRightTab === "csms" ? "block" : "hidden"}`}>
+                <CSMSActiveRecall
+                  report={report}
+                  activeVerseIndex={activeVerseIndex}
+                  activeStepIndex={activeStepIndex}
+                  setActiveStepIndex={setActiveStepIndex}
+                  chatInputs={chatInputs}
+                  setChatInputs={setChatInputs}
+                  stepChats={stepChats}
+                  setStepChats={setStepChats}
+                  handleSendChat={handleSendGuidedChat}
+                  onReferenceChange={(ref) => handleLoadExegesis(ref, "")}
+                  theme={theme}
+                  userProfile={user}
+                  chatLoading={chatLoading}
+                  onNavigateTab={(tab) => handleTabChange(tab as any)}
+                />
+              </div>
+
+              <div className={`w-full h-full overflow-hidden ${activeRightTab === "word" ? "block" : "hidden"}`}>
+                <WordStudy
+                  report={report}
+                  customVerses={customVerses}
+                  activeVerseIndex={activeVerseIndex}
+                  activeStepIndex={activeStepIndex}
+                  setActiveStepIndex={setActiveStepIndex}
+                  chatInputs={chatInputs}
+                  setChatInputs={setChatInputs}
+                  stepChats={stepChats}
+                  setStepChats={setStepChats}
+                  handleSendChat={handleSendGuidedChat}
+                  onReferenceChange={(ref) => handleLoadExegesis(ref, "")}
+                  theme={theme}
+                  selectedWord={selectedWord}
+                  setSelectedWord={setSelectedWord}
+                  setActiveVerseIndex={setActiveVerseIndex}
+                />
+              </div>
+
+              <div className={`w-full h-full overflow-hidden ${activeRightTab === "xref" ? "block" : "hidden"}`}>
+                <CrossReferenceEngine
+                  report={report}
+                  customVerses={customVerses}
+                  currentPassageRef={customReference || report?.reference || queryRef || ""}
+                  activeVerseIndex={activeVerseIndex}
+                  activeStepIndex={activeStepIndex}
+                  setActiveStepIndex={setActiveStepIndex}
+                  chatInputs={chatInputs}
+                  setChatInputs={setChatInputs}
+                  stepChats={stepChats}
+                  setStepChats={setStepChats}
+                  handleSendChat={handleSendGuidedChat}
+                  onReferenceChange={(ref) => handleLoadExegesis(ref, "")}
+                  theme={theme}
+                />
+              </div>
+
+              <div className={`w-full h-full overflow-hidden ${activeRightTab === "review" ? "block" : "hidden"}`}>
+                <SDABibleCommentary
+                  report={report}
+                  activeVerseIndex={activeVerseIndex}
+                  activeStepIndex={activeStepIndex}
+                  setActiveStepIndex={setActiveStepIndex}
+                  chatInputs={chatInputs}
+                  setChatInputs={setChatInputs}
+                  stepChats={stepChats}
+                  setStepChats={setStepChats}
+                  handleSendChat={handleSendGuidedChat}
+                  onReferenceChange={(ref) => handleLoadExegesis(ref, "")}
+                  theme={theme}
+                  bibleFontSize={bibleFontSize}
+                  setBibleFontSize={setBibleFontSize}
+                  currentPassageRef={customReference || report?.reference || queryRef || ""}
+                  onNavigateTab={(tab) => handleTabChange(tab as any)}
+                />
+              </div>
+
+              {activeRightTab !== "stephen" &&
+                activeRightTab !== "csms" &&
+                activeRightTab !== "word" &&
+                activeRightTab !== "xref" &&
+                activeRightTab !== "review" && (
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={activeRightTab}
@@ -1431,25 +1530,6 @@ export function STBAStudyMode() {
                     transition={{ duration: 0.12 }}
                     className="w-full h-full overflow-hidden"
                   >
-                    {activeRightTab === "csms" && (
-                      <CSMSActiveRecall
-                        report={report}
-                        activeVerseIndex={activeVerseIndex}
-                        activeStepIndex={activeStepIndex}
-                        setActiveStepIndex={setActiveStepIndex}
-                        chatInputs={chatInputs}
-                        setChatInputs={setChatInputs}
-                        stepChats={stepChats}
-                        setStepChats={setStepChats}
-                        handleSendChat={handleSendGuidedChat}
-                        onReferenceChange={(ref) => handleLoadExegesis(ref, "")}
-                        theme={theme}
-                        userProfile={user}
-                        chatLoading={chatLoading}
-                        onNavigateTab={(tab) => setActiveRightTab(tab as any)}
-                      />
-                    )}
-
                   {activeRightTab === "notebook" && (
                     <STBANotebook
                       report={report}
@@ -1471,42 +1551,6 @@ export function STBAStudyMode() {
                     />
                   )}
 
-                  {activeRightTab === "word" && (
-                    <WordStudy
-                      report={report}
-                      customVerses={customVerses}
-                      activeVerseIndex={activeVerseIndex}
-                      activeStepIndex={activeStepIndex}
-                      setActiveStepIndex={setActiveStepIndex}
-                      chatInputs={chatInputs}
-                      setChatInputs={setChatInputs}
-                      stepChats={stepChats}
-                      handleSendChat={handleSendGuidedChat}
-                      onReferenceChange={(ref) => handleLoadExegesis(ref, "")}
-                      theme={theme}
-                      selectedWord={selectedWord}
-                      setSelectedWord={setSelectedWord}
-                      setActiveVerseIndex={setActiveVerseIndex}
-                    />
-                  )}
-
-                  {activeRightTab === "xref" && (
-                    <CrossReferenceEngine
-                      report={report}
-                      customVerses={customVerses}
-                      currentPassageRef={customReference || report?.reference || queryRef || ""}
-                      activeVerseIndex={activeVerseIndex}
-                      activeStepIndex={activeStepIndex}
-                      setActiveStepIndex={setActiveStepIndex}
-                      chatInputs={chatInputs}
-                      setChatInputs={setChatInputs}
-                      stepChats={stepChats}
-                      handleSendChat={handleSendGuidedChat}
-                      onReferenceChange={(ref) => handleLoadExegesis(ref, "")}
-                      theme={theme}
-                    />
-                  )}
-
                   {activeRightTab === "visual" && (
                     <VisualReaderTools
                       report={report}
@@ -1522,25 +1566,6 @@ export function STBAStudyMode() {
                       bibleFontSize={bibleFontSize}
                       setBibleFontSize={setBibleFontSize}
                       selectedBiblicalName={selectedBiblicalName}
-                    />
-                  )}
-
-                  {activeRightTab === "review" && (
-                    <SDABibleCommentary
-                      report={report}
-                      activeVerseIndex={activeVerseIndex}
-                      activeStepIndex={activeStepIndex}
-                      setActiveStepIndex={setActiveStepIndex}
-                      chatInputs={chatInputs}
-                      setChatInputs={setChatInputs}
-                      stepChats={stepChats}
-                      handleSendChat={handleSendGuidedChat}
-                      onReferenceChange={(ref) => handleLoadExegesis(ref, "")}
-                      theme={theme}
-                      bibleFontSize={bibleFontSize}
-                      setBibleFontSize={setBibleFontSize}
-                      currentPassageRef={report?.reference}
-                      onNavigateTab={(tab) => setActiveRightTab(tab as any)}
                     />
                   )}
 
