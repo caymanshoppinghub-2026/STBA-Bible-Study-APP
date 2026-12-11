@@ -339,7 +339,7 @@ export const SignUpPage: React.FC = () => {
     }
 
     if (!termsAccepted) {
-      setErrorMsg("Please accept the STBA Academy Covenant to proceed.");
+      setErrorMsg("Please agree to the Terms & Conditions and Privacy Policy to proceed.");
       return;
     }
 
