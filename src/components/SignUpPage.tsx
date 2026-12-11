@@ -158,7 +158,7 @@ const TIER_CONFIGS: Record<TierType, TierDetail> = {
         desc: "High-fidelity voice synthesis recordings and homiletic delivery feedback."
       },
       {
-        title: "Exportable Handouts & Slides",
+        title: "Exportable Handouts & DOCs",
         desc: "One-click generation of PDF study handouts, printable study guides, and lesson notes."
       }
     ]
@@ -1049,7 +1049,7 @@ export const SignUpPage: React.FC = () => {
                         </li>
                         <li className="flex items-center gap-2">
                           <Check className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                          <span className="font-lato">Exportable Handouts, PDFs & Slides</span>
+                          <span className="font-lato">Exportable Handouts, PDFs & DOCs</span>
                         </li>
                       </ul>
                     </div>
