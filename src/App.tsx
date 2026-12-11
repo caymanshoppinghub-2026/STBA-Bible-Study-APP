@@ -36,6 +36,7 @@ import { Confetti } from "./components/Confetti";
 import { RecallPopupModal } from "./components/recall/RecallPopupModal";
 import { UpgradePricingModal } from "./components/UpgradePricingModal";
 import { HelpCenterPage } from "./pages/HelpCenterPage";
+import { PWAInstallBanner } from "./components/PWAInstallBanner";
 
 import { AppProvider, useApp } from "./context/AppContext";
 import { SabbathSchoolProvider } from "./context/SabbathSchoolContext";
@@ -516,6 +517,7 @@ export function App() {
                 <SabbathSchoolProvider>
                   <ElderStephenProvider>
                     <AnimatedRoutes />
+                    <PWAInstallBanner />
                   </ElderStephenProvider>
                 </SabbathSchoolProvider>
               </AppProvider>
