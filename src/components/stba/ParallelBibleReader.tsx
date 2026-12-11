@@ -1868,7 +1868,7 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
       {pronouncingName && (
         <div
           ref={pronounceCardRef}
-          className={`absolute bottom-4 right-4 z-50 max-w-md w-full p-5 rounded-xl border shadow-2xl transition-all duration-300 animate-in fade-in slide-in-from-bottom-3 ${
+          className={`fixed bottom-4 left-4 right-4 mx-auto sm:mx-0 sm:left-auto sm:right-4 sm:absolute z-50 max-w-md w-auto sm:w-full p-5 rounded-xl border shadow-2xl transition-all duration-300 animate-in fade-in slide-in-from-left-6 sm:slide-in-from-bottom-3 ${
             theme === "dark" 
               ? "bg-[#1E2530] border-[#2C3545] text-gray-200" 
               : "bg-[#FDFBF7] border-[#E8E4DA] text-gray-900"
