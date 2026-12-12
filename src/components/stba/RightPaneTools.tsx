@@ -678,6 +678,7 @@ export const ElderStephenCommentary: React.FC<ToolProps> = ({
 
   // Audio / Speech States
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [isSpeechPaused, setIsSpeechPaused] = useState(false);
   const [currentlySpeakingIdx, setCurrentlySpeakingIdx] = useState<number | null>(null);
   const [isListening, setIsListening] = useState(false);
   const recognitionRef = useRef<any>(null);
@@ -2423,10 +2424,18 @@ ${formattedNotes}
     setTimeout(() => setCopiedToast(""), 1800);
   };
 
-  // 🔊 Text-To-Speech (TTS) Logic — Google Gemini TTS primary with Edge Neural fallback
+  // 🔊 Text-To-Speech (TTS) Logic — Strict Microsoft Neural Andrew with Listen/Pause toggle & Stop
   const handleSpeak = (text: string, idx: number) => {
+    unlockGeminiSpeechAudio();
+
     if (currentlySpeakingIdx === idx && isSpeaking) {
-      handleStopSpeech();
+      if (!isSpeechPaused) {
+        pauseActiveGeminiSpeech();
+        setIsSpeechPaused(true);
+      } else {
+        resumeActiveGeminiSpeech();
+        setIsSpeechPaused(false);
+      }
       return;
     }
 
@@ -2441,22 +2450,27 @@ ${formattedNotes}
     if (!parsedText) return;
 
     setIsSpeaking(true);
+    setIsSpeechPaused(false);
     setCurrentlySpeakingIdx(idx);
 
     playGeminiSpeech(parsedText, {
       voice: "Andrew",
       verbatimReadAloud: true,
+      strictMicrosoftNatural: true,
       rate: 0.96,
       onStart: () => {
         setIsSpeaking(true);
+        setIsSpeechPaused(false);
         setCurrentlySpeakingIdx(idx);
       },
       onEnd: () => {
         setIsSpeaking(false);
+        setIsSpeechPaused(false);
         setCurrentlySpeakingIdx(null);
       },
       onError: () => {
         setIsSpeaking(false);
+        setIsSpeechPaused(false);
         setCurrentlySpeakingIdx(null);
       },
     });
@@ -2468,6 +2482,7 @@ ${formattedNotes}
       window.speechSynthesis.cancel();
     }
     setIsSpeaking(false);
+    setIsSpeechPaused(false);
     setCurrentlySpeakingIdx(null);
   };
 
@@ -2719,17 +2734,24 @@ ${formattedNotes}
                   <div className="flex flex-row flex-nowrap items-center gap-1.5 shrink-0">
                     {m.sender === "elder" && (
                       <>
+                        {/* Listen / Pause Toggle Button (Left) */}
                         <button
                           onClick={() => handleSpeak(m.text, idx)}
-                          className="px-1 py-0.5 rounded hover:bg-stone-500/10 hover:text-amber-500 transition-colors cursor-pointer flex items-center gap-1 font-mono leading-none whitespace-nowrap border-none outline-none touch-manipulation"
+                          className="px-1.5 py-0.5 rounded hover:bg-stone-500/10 hover:text-amber-500 transition-colors cursor-pointer flex items-center gap-1 font-mono leading-none whitespace-nowrap border-none outline-none touch-manipulation"
                           style={{ fontSize: "10px" }}
-                          title={currentlySpeakingIdx === idx ? "Mute Readback" : "Listen Aloud"}
+                          title={
+                            currentlySpeakingIdx === idx && isSpeaking
+                              ? isSpeechPaused
+                                ? "Resume Listening"
+                                : "Pause Readback"
+                              : "Listen Aloud"
+                          }
                         >
-                          {currentlySpeakingIdx === idx ? (
+                          {currentlySpeakingIdx === idx && isSpeaking && !isSpeechPaused ? (
                             <>
                               <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />
-                              <VolumeX className="w-2.5 h-2.5 animate-pulse text-amber-500" />
-                              <span>MUTE</span>
+                              <Pause className="w-2.5 h-2.5 text-amber-500" />
+                              <span>PAUSE</span>
                             </>
                           ) : (
                             <>
@@ -2737,6 +2759,22 @@ ${formattedNotes}
                               <span>LISTEN</span>
                             </>
                           )}
+                        </button>
+
+                        {/* Dedicated Stop Button (Right of Listen) */}
+                        <button
+                          onClick={handleStopSpeech}
+                          disabled={currentlySpeakingIdx !== idx || !isSpeaking}
+                          className={`px-1.5 py-0.5 rounded transition-colors flex items-center gap-1 font-mono leading-none whitespace-nowrap border-none outline-none touch-manipulation ${
+                            currentlySpeakingIdx === idx && isSpeaking
+                              ? "text-rose-400 hover:bg-rose-500/15 hover:text-rose-300 cursor-pointer"
+                              : "text-stone-500/50 cursor-not-allowed"
+                          }`}
+                          style={{ fontSize: "10px" }}
+                          title="Stop Readback"
+                        >
+                          <Square className="w-2.5 h-2.5 fill-current" />
+                          <span>STOP</span>
                         </button>
 
                         {/* Save to Notebook as New Note (icon removed, horizontal single line) */}

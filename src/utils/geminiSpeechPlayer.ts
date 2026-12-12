@@ -283,7 +283,7 @@ async function fetchGeminiChunkBase64(
 
     const requestNarrate = async (useVerbatimEdge: boolean, overrideVoice?: string): Promise<FetchedAudioChunk | null> => {
       const controller = new AbortController();
-      const timeoutMs = strictMicrosoftNatural ? 14000 : isFirstChunk ? 9000 : 12000;
+      const timeoutMs = strictMicrosoftNatural || verbatimReadAloud ? 20000 : isFirstChunk ? 12000 : 16000;
       const timerId = setTimeout(() => controller.abort(), timeoutMs);
       try {
         const response = await apiFetch("/api/study/narrate", {
@@ -299,8 +299,8 @@ async function fetchGeminiChunkBase64(
           }),
         });
         if (!response.ok || isAuthRedirectResponse(response)) {
-          if (!strictMicrosoftNatural) {
-            serverEdgeUnavailableUntil = Date.now() + 60_000;
+          if (!strictMicrosoftNatural && !verbatimReadAloud) {
+            serverEdgeUnavailableUntil = Date.now() + 15_000;
           }
           return null;
         }
@@ -313,15 +313,15 @@ async function fetchGeminiChunkBase64(
           w.__STBA_TTS_CACHE__[cacheKey] = result;
           return result;
         }
-        if (data?.fallback && !strictMicrosoftNatural) {
-          serverEdgeUnavailableUntil = Date.now() + 60_000;
+        if (data?.fallback && !strictMicrosoftNatural && !verbatimReadAloud) {
+          serverEdgeUnavailableUntil = Date.now() + 15_000;
           return null;
         }
       } catch (err) {
-        if (!strictMicrosoftNatural) {
+        if (!strictMicrosoftNatural && !verbatimReadAloud) {
           serverEdgeUnavailableUntil = Date.now() + 5_000;
         }
-        console.warn("[GeminiSpeechPlayer] Narrate fetch fast-fallback:", err);
+        console.warn("[GeminiSpeechPlayer] Narrate fetch warning:", err);
       } finally {
         clearTimeout(timerId);
       }
@@ -332,9 +332,14 @@ async function fetchGeminiChunkBase64(
     if (primaryResult) {
       return primaryResult;
     }
-    if (strictMicrosoftNatural) {
-      // Single clean retry for strict Microsoft Natural Voice before reporting error
-      return await requestNarrate(true, "Andrew");
+
+    // Retry transient chunk failures so long commentaries never drop mid-readback to robotic voice
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await new Promise((r) => setTimeout(r, 350 * (attempt + 1)));
+      const retryResult = await requestNarrate(Boolean(verbatimReadAloud) || strictMicrosoftNatural, strictMicrosoftNatural ? "Andrew" : voice);
+      if (retryResult) {
+        return retryResult;
+      }
     }
   }
   return null;
@@ -611,6 +616,15 @@ export function playGeminiSpeech(
 
         if (!buffer || cancelled || !activeCtx) {
           continue;
+        }
+
+        // If user clicked Pause while this chunk was loading, wait until resumed or stopped
+        while (paused && !cancelled) {
+          await new Promise((r) => setTimeout(r, 100));
+        }
+        if (cancelled || !activeCtx) return;
+        if (activeCtx.state === "suspended") {
+          await activeCtx.resume().catch(() => {});
         }
 
         if (!hasStarted) {
