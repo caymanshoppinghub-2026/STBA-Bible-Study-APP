@@ -16,7 +16,15 @@ import {
   Settings,
   X,
   ShieldAlert,
-  Lock
+  Lock,
+  Layers,
+  Compass,
+  MessageSquare,
+  FileText,
+  Search,
+  Volume2,
+  BookMarked,
+  ChevronUp
 } from "lucide-react";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
@@ -200,6 +208,51 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
   };
 
   // Bottom nav elements mapping
+  const isInStbaWorkspace = location.pathname === "/stba";
+  const [isToolsDrawerOpen, setIsToolsDrawerOpen] = useState(false);
+  const [activeStbaView, setActiveStbaView] = useState<string>("bible");
+
+  useEffect(() => {
+    if (!isInStbaWorkspace) {
+      setIsToolsDrawerOpen(false);
+    }
+  }, [isInStbaWorkspace]);
+
+  useEffect(() => {
+    const handleViewState = (e: Event) => {
+      const detail = (e as CustomEvent<{ viewMode?: string; activeRightTab?: string }>).detail;
+      if (!detail) return;
+      if (detail.viewMode === "bible") {
+        setActiveStbaView("bible");
+      } else if (detail.activeRightTab) {
+        setActiveStbaView(detail.activeRightTab);
+      }
+    };
+    window.addEventListener("stba:mobile-view-state", handleViewState);
+    return () => window.removeEventListener("stba:mobile-view-state", handleViewState);
+  }, []);
+
+  const stbaWorkspaceTools = [
+    { id: "bible", label: "Bible View", icon: BookOpen },
+    { id: "csms", label: "CSMS Guide", icon: Compass },
+    { id: "stephen", label: "Elder Stephen", icon: MessageSquare },
+    { id: "notebook", label: "My Notebook", icon: FileText },
+    { id: "word", label: "Word Study", icon: Search },
+    { id: "xref", label: "Cross-Ref", icon: Layers },
+    { id: "visual", label: "Bible Reader", icon: Volume2 },
+    { id: "review", label: "SDA Commentary", icon: BookOpen },
+    { id: "syllabus", label: "Daily Syllabus", icon: BookMarked },
+  ];
+
+  const handleSelectWorkspaceTool = (targetId: string) => {
+    setActiveStbaView(targetId);
+    window.dispatchEvent(
+      new CustomEvent("stba:mobile-select-view", { detail: { target: targetId } })
+    );
+    setIsToolsDrawerOpen(false);
+    resetBottomBarTimer(4000);
+  };
+
   const mobileNavItems = [
     { label: "Home", path: "/dashboard", icon: LayoutDashboard },
     { label: "Study", path: "/stba", icon: BookOpen },
@@ -363,11 +416,76 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
               </div>
             )}
 
+            {/* Slide-up Workspace Tools Carousel Drawer (STBA Workspace only, directly above bottom nav) */}
+            <AnimatePresence>
+              {isInStbaWorkspace && isToolsDrawerOpen && (
+                <>
+                  {/* Lightweight tap-outside backdrop (transparent so Bible passage stays fully visible) */}
+                  <div
+                    onClick={() => setIsToolsDrawerOpen(false)}
+                    className="fixed inset-0 z-34 bg-transparent"
+                    aria-hidden="true"
+                  />
+                  <motion.div
+                    initial={{ y: 24, opacity: 0 }}
+                    animate={{ y: 0, opacity: 1 }}
+                    exit={{ y: 20, opacity: 0 }}
+                    transition={{ duration: 0.2, ease: "easeOut" }}
+                    onTouchStart={() => resetBottomBarTimer(8000)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      resetBottomBarTimer(8000);
+                    }}
+                    className="fixed bottom-16 inset-x-0 z-36 px-3 pb-2.5 pt-2 bg-[#06162c]/95 backdrop-blur-xl border-t border-[#DFC57B]/35 shadow-[0_-12px_32px_rgba(0,0,0,0.45)]"
+                    role="region"
+                    aria-label="Workspace Tools Quick Switcher"
+                  >
+                    <div className="flex items-center justify-between px-1 mb-1.5">
+                      <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#DFC57B] font-bold flex items-center gap-1.5">
+                        <Layers className="w-3 h-3" />
+                        <span>Workspace Tools</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setIsToolsDrawerOpen(false)}
+                        className="p-1 rounded-md text-stone-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                        aria-label="Close workspace tools drawer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                      {stbaWorkspaceTools.map((tool) => {
+                        const ToolIcon = tool.icon;
+                        const isToolActive = activeStbaView === tool.id;
+                        return (
+                          <button
+                            key={tool.id}
+                            type="button"
+                            onClick={() => handleSelectWorkspaceTool(tool.id)}
+                            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-sans font-semibold whitespace-nowrap shrink-0 transition-all active:scale-95 cursor-pointer touch-manipulation ${
+                              isToolActive
+                                ? "bg-[#C9973A] text-[#06162c] border-[#F3CF65] shadow-[0_0_12px_rgba(223,197,123,0.4)]"
+                                : "bg-[#0d2447]/90 text-stone-100 border-[#DFC57B]/30 hover:border-[#DFC57B]/70"
+                            }`}
+                          >
+                            <ToolIcon className={`w-3.5 h-3.5 shrink-0 ${isToolActive ? "text-[#06162c]" : "text-[#DFC57B]"}`} />
+                            <span>{tool.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </motion.div>
+                </>
+              )}
+            </AnimatePresence>
+
             <nav
-              onTouchStart={() => resetBottomBarTimer(5000)}
-              onClick={() => resetBottomBarTimer(5000)}
+              onTouchStart={() => resetBottomBarTimer(isToolsDrawerOpen ? 10000 : 5000)}
+              onClick={() => resetBottomBarTimer(isToolsDrawerOpen ? 10000 : 5000)}
               className={`fixed bottom-0 inset-x-0 h-16 border-t grid grid-cols-5 items-center z-35 transition-all duration-300 ease-in-out select-none will-change-transform ${
-                isBottomBarVisible
+                isBottomBarVisible || isToolsDrawerOpen
                   ? "translate-y-0 opacity-100 shadow-2xl pointer-events-auto"
                   : "translate-y-full opacity-0 pointer-events-none"
               } ${
@@ -380,6 +498,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
+                  setIsToolsDrawerOpen(false);
                   setIsBottomBarVisible(false);
                 }}
                 className={`absolute -top-2.5 left-1/2 -translate-x-1/2 h-3 px-3 rounded-t-md border-t border-x flex items-center justify-center cursor-pointer active:scale-95 transition-colors ${
@@ -394,11 +513,47 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
               </button>
               {mobileNavItems.map((item) => {
                 const Icon = item.icon;
+                if (isInStbaWorkspace && item.path === "/stba") {
+                  return (
+                    <button
+                      key="workspace-tools-trigger"
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsToolsDrawerOpen((prev) => !prev);
+                        resetBottomBarTimer(8000);
+                      }}
+                      className={`flex flex-col items-center justify-center h-full w-full py-1.5 focus:outline-none transition-all cursor-pointer active:scale-95 ${
+                        isToolsDrawerOpen
+                          ? "text-[#C9973A] bg-[#C9973A]/10"
+                          : "text-[#C9973A]"
+                      }`}
+                      title="Workspace Tools"
+                      aria-expanded={isToolsDrawerOpen}
+                      id="mobile-bottom-tab-tools"
+                    >
+                      <div className="relative flex items-center justify-center">
+                        <Layers className="w-5 h-5 shrink-0 mx-auto" />
+                        <ChevronUp
+                          className={`w-3 h-3 absolute -top-2 -right-2.5 transition-transform duration-200 ${
+                            isToolsDrawerOpen ? "rotate-180" : ""
+                          }`}
+                        />
+                      </div>
+                      <span className="text-[10px] font-sans font-bold mt-1 block text-center truncate w-full px-1">
+                        Tools
+                      </span>
+                    </button>
+                  );
+                }
                 return (
                   <NavLink
                     key={item.label}
                     to={item.path}
-                    onClick={() => resetBottomBarTimer(4000)}
+                    onClick={() => {
+                      setIsToolsDrawerOpen(false);
+                      resetBottomBarTimer(4000);
+                    }}
                     className={({ isActive }) =>
                       `flex flex-col items-center justify-center h-full w-full py-1.5 focus:outline-none transition-all ${
                         isActive ? "text-[#C9973A]" : "text-stone-500 hover:text-stone-800"

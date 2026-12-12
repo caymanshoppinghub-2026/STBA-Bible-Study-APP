@@ -192,9 +192,34 @@ export function STBAStudyMode() {
     setActiveRightTab(tab);
     setRightPanelCollapsed(false);
     if (viewMode === "bible") {
-      setViewMode("split");
+      setViewMode(isMobile ? "tools" : "split");
     }
   };
+
+  // Sync mobile bottom-bar Workspace Tools drawer with STBAStudyMode view/tool state
+  useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent("stba:mobile-view-state", {
+        detail: { viewMode, activeRightTab },
+      })
+    );
+  }, [viewMode, activeRightTab]);
+
+  useEffect(() => {
+    const handleMobileSelectView = (e: Event) => {
+      const target = (e as CustomEvent<{ target?: string }>).detail?.target;
+      if (!target) return;
+      if (target === "bible") {
+        setViewMode("bible");
+      } else {
+        setActiveRightTab(target as any);
+        setViewMode("tools");
+        setRightPanelCollapsed(false);
+      }
+    };
+    window.addEventListener("stba:mobile-select-view", handleMobileSelectView);
+    return () => window.removeEventListener("stba:mobile-select-view", handleMobileSelectView);
+  }, []);
 
   // Input states - start empty on fresh load/refresh unless a pending cross-page search was queued
   const [queryRef, setQueryRef] = useState<string>(() => {
