@@ -14,6 +14,8 @@ export interface GeminiSpeechOptions {
   onStart?: () => void;
   onEnd?: () => void;
   onError?: (err?: any) => void;
+  /** Emits approximate live character index in rawText as neural audio plays (for gliding word highlights & verse auto-advance) */
+  onProgress?: (charIndex: number) => void;
 }
 
 export interface GeminiSpeechController {
@@ -120,7 +122,7 @@ export function isActiveGeminiSpeechPaused(): boolean {
  * long study notes and each day's Sabbath School lesson start speaking quickly
  * and never hit TTS length limits or cut off mid-sentence.
  */
-function splitTextIntoSpeechChunks(text: string, maxChunkLength = 420, firstChunkLength = 220): string[] {
+function splitTextIntoSpeechChunks(text: string, maxChunkLength = 400, firstChunkLength = 130): string[] {
   const cleaned = sanitizeVerbatimSpeechText(text);
   if (!cleaned) return [];
   if (cleaned.length <= firstChunkLength) return [cleaned];
@@ -346,6 +348,27 @@ async function fetchGeminiChunkBase64(
 }
 
 /**
+ * Silently pre-warms the client TTS cache for the first chunk of text so
+ * clicking Listen/Play starts Andrew's voice instantaneously with zero wait.
+ */
+export function prefetchGeminiSpeech(
+  rawText: string,
+  options: { voice?: string; verbatimReadAloud?: boolean; strictMicrosoftNatural?: boolean } = {}
+): void {
+  if (typeof window === "undefined") return;
+  const chunks = splitTextIntoSpeechChunks(rawText);
+  if (chunks.length === 0) return;
+  const voice = options.strictMicrosoftNatural ? "Andrew" : options.voice || "Andrew";
+  fetchGeminiChunkBase64(
+    chunks[0],
+    voice,
+    options.verbatimReadAloud ?? true,
+    true,
+    Boolean(options.strictMicrosoftNatural)
+  ).catch(() => {});
+}
+
+/**
  * Plays text aloud using Gemini 3.8 Charon voice (/api/study/narrate) by default,
  * with seamless multi-chunk prefetching for long notes and commentaries.
  * Respects user preference if they explicitly selected "browser" (Edge Natural Voice).
@@ -554,6 +577,14 @@ export function playGeminiSpeech(
         strictMicrosoftNatural
       );
 
+      // Precompute each chunk's starting character offset in the sanitized text for live word-pill tracking
+      const chunkStartOffsets: number[] = [];
+      let runningOffset = 0;
+      for (const ch of chunks) {
+        chunkStartOffsets.push(runningOffset);
+        runningOffset += ch.length + 1;
+      }
+
       for (let i = 0; i < chunks.length; i++) {
         if (cancelled) return;
 
@@ -642,7 +673,59 @@ export function playGeminiSpeech(
           source.playbackRate.value = playbackRate;
           source.connect(activeCtx.destination);
           activeSource = source;
+
+          const chunkText = chunks[i] || "";
+          const chunkBaseOffset = chunkStartOffsets[i] || 0;
+          const durationSec = Math.max(0.15, buffer.duration / Math.max(0.5, playbackRate));
+          const startedAtCtxTime = activeCtx.currentTime;
+          let rafId: number | null = null;
+          let lastEmittedIdx = -1;
+
+          // Build word start positions inside this chunk so the highlight pill glides cleanly word-by-word
+          const wordStarts: number[] = [];
+          const wordRegex = /\S+/g;
+          let wm: RegExpExecArray | null;
+          while ((wm = wordRegex.exec(chunkText)) !== null) {
+            wordStarts.push(wm.index);
+          }
+
+          const tickProgress = () => {
+            if (cancelled || !activeCtx || activeSource !== source) return;
+            if (!paused && options.onProgress && wordStarts.length > 0) {
+              const elapsed = Math.max(0, activeCtx.currentTime - startedAtCtxTime);
+              const ratio = Math.min(0.999, elapsed / durationSec);
+              const approxChar = Math.floor(ratio * chunkText.length);
+              // Snap to the start of the active word for a crisp gliding pill
+              let wIdx = 0;
+              for (let k = 0; k < wordStarts.length; k++) {
+                if (wordStarts[k] <= approxChar) {
+                  wIdx = k;
+                } else {
+                  break;
+                }
+              }
+              const globalCharIdx = chunkBaseOffset + wordStarts[wIdx];
+              if (globalCharIdx !== lastEmittedIdx) {
+                lastEmittedIdx = globalCharIdx;
+                options.onProgress(globalCharIdx);
+              }
+            }
+            rafId = requestAnimationFrame(tickProgress);
+          };
+
+          if (options.onProgress && typeof requestAnimationFrame !== "undefined") {
+            if (wordStarts.length > 0) {
+              lastEmittedIdx = chunkBaseOffset + wordStarts[0];
+              options.onProgress(lastEmittedIdx);
+            }
+            rafId = requestAnimationFrame(tickProgress);
+          }
+
           source.onended = () => {
+            if (rafId !== null && typeof cancelAnimationFrame !== "undefined") {
+              cancelAnimationFrame(rafId);
+              rafId = null;
+            }
             if (activeSource === source) {
               activeSource = null;
             }

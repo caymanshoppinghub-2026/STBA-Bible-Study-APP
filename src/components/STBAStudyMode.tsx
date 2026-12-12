@@ -124,7 +124,11 @@ export function STBAStudyMode() {
     return (saved as any) || "csms";
   });
 
-  const mobileSwipeTouchRef = useRef<{ x: number; y: number; time: number; ignored: boolean } | null>(null);
+  const mobileSwipeTouchRef = useRef<{ x: number; y: number; time: number; ignored: boolean; lockedHorizontal: boolean } | null>(null);
+  const [mobileSwipeOffsetX, setMobileSwipeOffsetX] = useState<number>(0);
+  const [mobileSwipeTransitioning, setMobileSwipeTransitioning] = useState<boolean>(false);
+  const [mobileSwipePreviewLabel, setMobileSwipePreviewLabel] = useState<{ label: string; side: "left" | "right" } | null>(null);
+
   const MOBILE_SWIPE_ORDER: Array<"bible" | "csms" | "stephen" | "notebook" | "word" | "xref" | "visual" | "review" | "syllabus"> = [
     "bible",
     "csms",
@@ -137,6 +141,18 @@ export function STBAStudyMode() {
     "syllabus",
   ];
 
+  const MOBILE_SWIPE_LABELS: Record<string, string> = {
+    bible: "Bible View",
+    csms: "CSMS Guide",
+    stephen: "Elder Stephen",
+    notebook: "My Notebook",
+    word: "Word Study",
+    xref: "Cross-References",
+    visual: "Bible Reader",
+    review: "SDA Commentary",
+    syllabus: "Daily Syllabus",
+  };
+
   const handleMobileSwipeStart = (e: React.TouchEvent<HTMLElement>) => {
     if (!isMobile || e.touches.length !== 1) return;
     const target = e.target as HTMLElement | null;
@@ -144,46 +160,115 @@ export function STBAStudyMode() {
       target?.closest("input, textarea, select, [contenteditable='true'], .no-swipe, .overflow-x-auto")
     );
     const touch = e.touches[0];
+    setMobileSwipeTransitioning(false);
+    setMobileSwipeOffsetX(0);
+    setMobileSwipePreviewLabel(null);
     mobileSwipeTouchRef.current = {
       x: touch.clientX,
       y: touch.clientY,
       time: Date.now(),
       ignored: isInteractiveInput,
+      lockedHorizontal: false,
     };
   };
 
-  const handleMobileSwipeEnd = (e: React.TouchEvent<HTMLElement>) => {
-    if (!isMobile || !mobileSwipeTouchRef.current) return;
-    const start = mobileSwipeTouchRef.current;
-    mobileSwipeTouchRef.current = null;
-    if (start.ignored || e.changedTouches.length !== 1) return;
+  const handleMobileSwipeMove = (e: React.TouchEvent<HTMLElement>) => {
+    if (!isMobile || !mobileSwipeTouchRef.current || e.touches.length !== 1) return;
+    const state = mobileSwipeTouchRef.current;
+    if (state.ignored) return;
 
-    const touch = e.changedTouches[0];
-    const dx = touch.clientX - start.x;
-    const dy = touch.clientY - start.y;
-    const elapsed = Date.now() - start.time;
+    const touch = e.touches[0];
+    const dx = touch.clientX - state.x;
+    const dy = touch.clientY - state.y;
 
-    // Require clear horizontal intent (> 55px, 1.5x more horizontal than vertical, < 700ms)
-    if (elapsed > 700 || Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.5) {
-      return;
+    if (!state.lockedHorizontal) {
+      if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) {
+        state.ignored = true;
+        return;
+      }
+      if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+        state.lockedHorizontal = true;
+      } else {
+        return;
+      }
     }
 
     const currentKey = viewMode === "bible" ? "bible" : activeRightTab;
     const currentIdx = MOBILE_SWIPE_ORDER.indexOf(currentKey as any);
     if (currentIdx === -1) return;
 
-    // Right-to-left swipe (dx < 0) advances forward; left-to-right (dx > 0) goes back
     const nextIdx = dx < 0 ? currentIdx + 1 : currentIdx - 1;
-    if (nextIdx < 0 || nextIdx >= MOBILE_SWIPE_ORDER.length) return;
+    const hasNext = nextIdx >= 0 && nextIdx < MOBILE_SWIPE_ORDER.length;
+
+    // Gentle rubber-band resistance at edges; smooth live tracking when a neighbor exists
+    const clampedDx = hasNext
+      ? Math.max(-window.innerWidth * 0.65, Math.min(window.innerWidth * 0.65, dx))
+      : dx * 0.18;
+
+    setMobileSwipeOffsetX(clampedDx);
+    if (hasNext) {
+      const targetKey = MOBILE_SWIPE_ORDER[nextIdx];
+      setMobileSwipePreviewLabel({
+        label: MOBILE_SWIPE_LABELS[targetKey] || targetKey,
+        side: dx < 0 ? "right" : "left",
+      });
+    } else {
+      setMobileSwipePreviewLabel(null);
+    }
+  };
+
+  const handleMobileSwipeEnd = (e: React.TouchEvent<HTMLElement>) => {
+    if (!isMobile || !mobileSwipeTouchRef.current) return;
+    const start = mobileSwipeTouchRef.current;
+    mobileSwipeTouchRef.current = null;
+    if (start.ignored || e.changedTouches.length !== 1) {
+      setMobileSwipeTransitioning(true);
+      setMobileSwipeOffsetX(0);
+      setMobileSwipePreviewLabel(null);
+      return;
+    }
+
+    const touch = e.changedTouches[0];
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    const elapsed = Date.now() - start.time;
+    const threshold = Math.min(85, window.innerWidth * 0.18);
+
+    const currentKey = viewMode === "bible" ? "bible" : activeRightTab;
+    const currentIdx = MOBILE_SWIPE_ORDER.indexOf(currentKey as any);
+    const nextIdx = dx < 0 ? currentIdx + 1 : currentIdx - 1;
+    const canCommit =
+      currentIdx !== -1 &&
+      nextIdx >= 0 &&
+      nextIdx < MOBILE_SWIPE_ORDER.length &&
+      elapsed < 850 &&
+      Math.abs(dx) >= threshold &&
+      Math.abs(dx) > Math.abs(dy) * 1.4;
+
+    if (!canCommit) {
+      setMobileSwipeTransitioning(true);
+      setMobileSwipeOffsetX(0);
+      setMobileSwipePreviewLabel(null);
+      return;
+    }
 
     const nextTarget = MOBILE_SWIPE_ORDER[nextIdx];
-    if (nextTarget === "bible") {
-      setViewMode("bible");
-    } else {
-      setActiveRightTab(nextTarget);
-      setViewMode("tools");
-      setRightPanelCollapsed(false);
-    }
+    // Complete the slide smoothly across the viewport, then swap cleanly into the incoming panel
+    setMobileSwipeTransitioning(true);
+    setMobileSwipeOffsetX(dx < 0 ? -window.innerWidth * 0.35 : window.innerWidth * 0.35);
+
+    setTimeout(() => {
+      if (nextTarget === "bible") {
+        setViewMode("bible");
+      } else {
+        setActiveRightTab(nextTarget);
+        setViewMode("tools");
+        setRightPanelCollapsed(false);
+      }
+      setMobileSwipeTransitioning(false);
+      setMobileSwipeOffsetX(0);
+      setMobileSwipePreviewLabel(null);
+    }, 150);
   };
 
   const handleTabChange = (
@@ -1378,8 +1463,39 @@ export function STBAStudyMode() {
       <main
         className="flex-1 w-full flex flex-col md:flex-row overflow-hidden relative overscroll-x-none touch-pan-y"
         onTouchStart={handleMobileSwipeStart}
+        onTouchMove={handleMobileSwipeMove}
         onTouchEnd={handleMobileSwipeEnd}
       >
+        {/* Mobile live edge-peek preview card as you pull the next/previous screen out */}
+        {isMobile && mobileSwipePreviewLabel && Math.abs(mobileSwipeOffsetX) > 16 && (
+          <div
+            className={`pointer-events-none fixed top-1/2 -translate-y-1/2 z-40 px-3.5 py-2.5 rounded-2xl bg-[#06162c]/95 backdrop-blur-xl border border-[#DFC57B]/50 shadow-[0_10px_30px_rgba(0,0,0,0.5)] flex items-center gap-2 text-xs font-sans font-bold text-[#F3CF65] ${
+              mobileSwipePreviewLabel.side === "right" ? "right-3" : "left-3"
+            }`}
+            style={{
+              opacity: Math.min(1, Math.abs(mobileSwipeOffsetX) / 70),
+            }}
+          >
+            {mobileSwipePreviewLabel.side === "left" && <ChevronLeft className="w-4 h-4 shrink-0" />}
+            <span>{mobileSwipePreviewLabel.label}</span>
+            {mobileSwipePreviewLabel.side === "right" && <ChevronRight className="w-4 h-4 shrink-0" />}
+          </div>
+        )}
+
+        <div
+          className="flex-1 w-full h-full flex flex-col md:flex-row overflow-hidden relative"
+          style={
+            isMobile && (mobileSwipeOffsetX !== 0 || mobileSwipeTransitioning)
+              ? {
+                  transform: `translate3d(${mobileSwipeOffsetX}px, 0, 0)`,
+                  transition: mobileSwipeTransitioning
+                    ? "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)"
+                    : "none",
+                  willChange: "transform",
+                }
+              : undefined
+          }
+        >
         
         {/* Left parallel Bible reader wrapper */}
         {viewMode !== "tools" && (
@@ -1698,6 +1814,7 @@ export function STBAStudyMode() {
           </div>
           </div>
         )}
+        </div>
       </main>
 
       {/* Storage and Cross-Panel Synchronization Modal */}

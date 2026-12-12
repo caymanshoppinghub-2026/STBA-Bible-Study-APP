@@ -33,6 +33,7 @@ import {
   pauseActiveGeminiSpeech,
   resumeActiveGeminiSpeech,
   unlockGeminiSpeechAudio,
+  prefetchGeminiSpeech,
 } from "../../utils/geminiSpeechPlayer";
 import { saveNoteToSupabase, deleteNoteFromSupabase, fetchCategoriesFromSupabase, checkCategoriesTable, fetchNotesFromSupabase, checkSupabaseConnection } from "../../lib/notebookSync";
 import { useNavigate } from "react-router-dom";
@@ -6110,9 +6111,30 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
     }
   };
 
+  // Pre-warm Andrew's neural audio for the active verse/chapter in the background so Play starts instantaneously
+  useEffect(() => {
+    if (isCustom || !verses || verses.length === 0) return;
+    const startVerse = activeVerseNumber || verses[0]?.verseNumber || 1;
+    const filtered = verses.filter((v) => v.verseNumber >= startVerse);
+    if (filtered.length === 0) return;
+    const previewText = filtered
+      .slice(0, 2)
+      .map((v) => `Verse ${v.verseNumber}. ${v.text[selectedVersion] || v.text.NKJV}`)
+      .join(" ");
+    const timer = setTimeout(() => {
+      prefetchGeminiSpeech(previewText, {
+        voice: "Andrew",
+        verbatimReadAloud: true,
+        strictMicrosoftNatural: true,
+      });
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [verses, activeVerseNumber, selectedVersion, isCustom]);
+
   const startReadingFromVerse = (verseNum: number) => {
     if (typeof window === "undefined") return;
 
+    unlockGeminiSpeechAudio();
     stopActiveGeminiSpeech();
     if (window.speechSynthesis) {
       window.speechSynthesis.cancel();
@@ -6127,15 +6149,19 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
     setActiveVerseNumber(verseNum);
     currentUtteranceStartVerseRef.current = verseNum;
     setIsPlaying(true);
-    setActiveCharIndex(null);
+    setActiveCharIndex(0);
 
     playGeminiSpeech(textForSpeech, {
       voice: "Andrew",
       verbatimReadAloud: true,
+      strictMicrosoftNatural: true,
       rate: speed,
       onStart: () => {
         setIsPlaying(true);
         setIsPaused(false);
+      },
+      onProgress: (charIdx) => {
+        setActiveCharIndex(charIdx);
       },
       onEnd: () => {
         setIsPlaying(false);

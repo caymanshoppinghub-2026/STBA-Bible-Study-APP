@@ -14,7 +14,7 @@ import { stbaStorage } from "../../lib/storage/indexedDbClient";
 import { TieredHighlightDropdown, getHighlightInlineStyle } from "./HighlightDropdownMenu";
 import { apiFetch, safeParseResponseJson } from "../../lib/apiFetch";
 import { decodeAndCleanGeminiPcm, sanitizeVerbatimSpeechText } from "../../utils/cleanGeminiAudio";
-import { playGeminiSpeech, stopActiveGeminiSpeech } from "../../utils/geminiSpeechPlayer";
+import { playGeminiSpeech, stopActiveGeminiSpeech, unlockGeminiSpeechAudio, prefetchGeminiSpeech } from "../../utils/geminiSpeechPlayer";
 import { addScriptureToRecallQueue } from "../../utils/recallScheduler";
 
 interface ParallelBibleReaderProps {
@@ -408,9 +408,32 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
     return getElderStephenVoice();
   };
 
-  // Speak verse aloud using Google Gemini TTS (Charon) primary -> Microsoft Edge Neural (Andrew US) fallback
+  // Pre-warm Andrew's neural audio for the focused/first verse in the background so clicking Listen starts instantaneously
+  useEffect(() => {
+    if (!verses || verses.length === 0) return;
+    const targetVerse =
+      (activeVerseIndex !== null
+        ? verses.find((v) => v.verseNumber === activeVerseIndex)
+        : null) || verses[0];
+    if (!targetVerse) return;
+    const primaryVer = selectedVersions[0] || "KJV";
+    const textToWarm = (targetVerse.text?.[primaryVer] || targetVerse.text?.KJV || targetVerse.text?.NKJV || "").trim();
+    if (!textToWarm) return;
+    const timer = setTimeout(() => {
+      prefetchGeminiSpeech(textToWarm, {
+        voice: "Andrew",
+        verbatimReadAloud: true,
+        strictMicrosoftNatural: true,
+      });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [verses, activeVerseIndex, selectedVersions]);
+
+  // Speak verse aloud using strict Microsoft Edge Neural (Andrew US) with live word-pill tracking
   const speakVerseAloud = (verseNumber: string | number, textToSpeak: string) => {
     if (typeof window === "undefined") return;
+
+    unlockGeminiSpeechAudio();
 
     if (speakingVerse === verseNumber) {
       stopActiveGeminiSpeech();
@@ -431,14 +454,18 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
     if (!cleanVerseText) return;
 
     setSpeakingVerse(verseNumber);
-    setSpeakingCharIndex(null);
+    setSpeakingCharIndex(0);
 
     playGeminiSpeech(cleanVerseText, {
       voice: "Andrew",
       verbatimReadAloud: true,
+      strictMicrosoftNatural: true,
       rate: 0.96,
       onStart: () => {
         setSpeakingVerse(verseNumber);
+      },
+      onProgress: (charIdx) => {
+        setSpeakingCharIndex(charIdx);
       },
       onEnd: () => {
         setSpeakingVerse(null);
