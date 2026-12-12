@@ -408,9 +408,9 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
     return getElderStephenVoice();
   };
 
-  // Pre-warm Andrew's neural audio for the focused/first verse in the background so clicking Listen starts instantaneously
+  // Pre-warm Andrew's neural audio for the focused/first verse in the background when idle so clicking Listen starts instantaneously
   useEffect(() => {
-    if (!verses || verses.length === 0) return;
+    if (speakingVerse !== null || !verses || verses.length === 0) return;
     const targetVerse =
       (activeVerseIndex !== null
         ? verses.find((v) => v.verseNumber === activeVerseIndex)
@@ -427,7 +427,7 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
       });
     }, 300);
     return () => clearTimeout(timer);
-  }, [verses, activeVerseIndex, selectedVersions]);
+  }, [verses, activeVerseIndex, selectedVersions, speakingVerse]);
 
   // Speak verse aloud using strict Microsoft Edge Neural (Andrew US) with live word-pill tracking
   const speakVerseAloud = (verseNumber: string | number, textToSpeak: string) => {

@@ -3173,6 +3173,19 @@ async function synthesizeMicrosoftNeuralAudio(
     }
   } catch (err) {
     console.warn(`[STBA Edge Neural TTS] Primary attempt failed for ${edgeVoice}:`, (err as any)?.message || err);
+    if (options?.bypassCircuit) {
+      // Quick retry of the same primary voice first (handles transient Edge WS drops cleanly)
+      try {
+        await new Promise((r) => setTimeout(r, 280));
+        const quickRetry = await synthesizeOnce(edgeVoice);
+        if (quickRetry) {
+          edgeNeuralCircuitOpenUntil = 0;
+          return quickRetry;
+        }
+      } catch (quickErr) {
+        console.warn(`[STBA Edge Neural TTS] Quick retry failed for ${edgeVoice}:`, (quickErr as any)?.message || quickErr);
+      }
+    }
     if (options?.bypassCircuit && edgeVoice === "en-US-AndrewNeural") {
       try {
         const retryAudio = await synthesizeOnce("en-US-AndrewMultilingualNeural");
@@ -3255,7 +3268,9 @@ app.post("/api/study/narrate", async (req, res) => {
 
   // If we recently hit a Gemini quota limit or 503 cooldown, synthesize via Microsoft Neural immediately
   if (Date.now() < ttsQuotaExceededUntil || Date.now() < ttsUnavailableUntil) {
-    const mp3Base64 = await synthesizeMicrosoftNeuralAudio(verbatimText, selectedVoice);
+    const mp3Base64 = await synthesizeMicrosoftNeuralAudio(verbatimText, selectedVoice, {
+      bypassCircuit: Boolean(strictMicrosoftNatural || verbatimReadAloud),
+    });
     if (mp3Base64) {
       saveServerTtsCache(cacheKey, `mp3:${mp3Base64}`);
       return res.json({

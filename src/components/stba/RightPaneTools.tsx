@@ -6111,9 +6111,9 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
     }
   };
 
-  // Pre-warm Andrew's neural audio for the active verse/chapter in the background so Play starts instantaneously
+  // Pre-warm Andrew's neural audio for the active verse/chapter in the background when idle so Play starts instantaneously
   useEffect(() => {
-    if (isCustom || !verses || verses.length === 0) return;
+    if (isPlaying || isCustom || !verses || verses.length === 0) return;
     const startVerse = activeVerseNumber || verses[0]?.verseNumber || 1;
     const filtered = verses.filter((v) => v.verseNumber >= startVerse);
     if (filtered.length === 0) return;
@@ -6129,7 +6129,7 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
       });
     }, 350);
     return () => clearTimeout(timer);
-  }, [verses, activeVerseNumber, selectedVersion, isCustom]);
+  }, [verses, activeVerseNumber, selectedVersion, isCustom, isPlaying]);
 
   const startReadingFromVerse = (verseNum: number) => {
     if (typeof window === "undefined") return;
