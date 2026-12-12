@@ -2252,17 +2252,7 @@ export const ElderStephenCommentary: React.FC<ToolProps> = ({
       return `${header}\n${m.text.trim()}`;
     }).join("\n\n---\n\n");
 
-    const fullStudyFileContent = `# ${studyTitle}
-
-**Scripture Passage:** ${activeRef}  
-**Date Recorded:** ${formattedDate} at ${formattedTime}  
-**Guide & Mentor:** Elder Stephen (STBA Bible Study System)  
-**Topic:** ${report?.topic || activeRef}  
-**Total Dialogue Exchanges:** ${messages.length}  
-
----
-
-## 📖 Scripture Text Context
+    const fullStudyFileContent = `## 📖 Scripture Text Context
 > "${report?.text || activeRef}"
 
 ---

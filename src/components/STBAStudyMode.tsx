@@ -124,6 +124,16 @@ export function STBAStudyMode() {
     return (saved as any) || "csms";
   });
 
+  const handleTabChange = (
+    tab: "stephen" | "notebook" | "csms" | "word" | "xref" | "visual" | "review" | "syllabus"
+  ) => {
+    setActiveRightTab(tab);
+    setRightPanelCollapsed(false);
+    if (viewMode === "bible") {
+      setViewMode("split");
+    }
+  };
+
   // Input states - start empty on fresh load/refresh unless a pending cross-page search was queued
   const [queryRef, setQueryRef] = useState<string>(() => {
     const pendingRef = localStorage.getItem("stba_pending_search_ref");
