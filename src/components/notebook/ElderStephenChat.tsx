@@ -346,21 +346,21 @@ export const ElderStephenChat: React.FC<ElderStephenChatProps> = ({ note, trigge
         <button
           type="button"
           onClick={() => handleChipClick("Show me the prophetic/theological cross references matching this note's study theme.")}
-          className="flex-1 text-center whitespace-nowrap px-1.5 py-1 text-[10px] font-mono rounded bg-stone-900 border border-[var(--nb-border)] text-[var(--nb-text-muted)] hover:text-[var(--nb-gold)] hover:border-[var(--nb-border-gold)] transition-colors cursor-pointer"
+          className="flex-1 text-center whitespace-nowrap px-1.5 py-1 text-[10px] font-mono rounded-md font-bold bg-[var(--nb-gold-muted)] border border-[var(--nb-border-gold)] text-[var(--nb-gold)] hover:brightness-110 hover:shadow-sm active:scale-[0.98] transition-all cursor-pointer"
         >
           Cross Refs
         </button>
         <button
           type="button"
           onClick={() => handleChipClick("Are there any notable Ellen White quotes or visions that shed light on this specific topic?")}
-          className="flex-1 text-center whitespace-nowrap px-1.5 py-1 text-[10px] font-mono rounded bg-stone-900 border border-[var(--nb-border)] text-[var(--nb-text-muted)] hover:text-[var(--nb-gold)] hover:border-[var(--nb-border-gold)] transition-colors cursor-pointer"
+          className="flex-1 text-center whitespace-nowrap px-1.5 py-1 text-[10px] font-mono rounded-md font-bold bg-[var(--nb-gold-muted)] border border-[var(--nb-border-gold)] text-[var(--nb-gold)] hover:brightness-110 hover:shadow-sm active:scale-[0.98] transition-all cursor-pointer"
         >
           EGW Insights
         </button>
         <button
           type="button"
           onClick={() => handleChipClick("Give me a practical, devotional lesson or outline from this to share in family worship or Sabbath school.")}
-          className="flex-1 text-center whitespace-nowrap px-1.5 py-1 text-[10px] font-mono rounded bg-stone-900 border border-[var(--nb-border)] text-[var(--nb-text-muted)] hover:text-[var(--nb-gold)] hover:border-[var(--nb-border-gold)] transition-colors cursor-pointer"
+          className="flex-1 text-center whitespace-nowrap px-1.5 py-1 text-[10px] font-mono rounded-md font-bold bg-[var(--nb-gold-muted)] border border-[var(--nb-border-gold)] text-[var(--nb-gold)] hover:brightness-110 hover:shadow-sm active:scale-[0.98] transition-all cursor-pointer"
         >
           Practical Devotion
         </button>
