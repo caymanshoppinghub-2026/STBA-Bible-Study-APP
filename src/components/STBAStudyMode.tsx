@@ -1376,7 +1376,7 @@ export function STBAStudyMode() {
 
       {/* 4. MAIN STAGE LAYOUT */}
       <main
-        className="flex-1 w-full flex flex-col md:flex-row overflow-hidden relative"
+        className="flex-1 w-full flex flex-col md:flex-row overflow-hidden relative overscroll-x-none touch-pan-y"
         onTouchStart={handleMobileSwipeStart}
         onTouchEnd={handleMobileSwipeEnd}
       >

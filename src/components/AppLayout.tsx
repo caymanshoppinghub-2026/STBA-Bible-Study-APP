@@ -208,7 +208,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
   };
 
   // Bottom nav elements mapping
-  const isInStbaWorkspace = location.pathname === "/stba";
+  const isInStbaWorkspace = pathname === "/stba";
   const [isToolsDrawerOpen, setIsToolsDrawerOpen] = useState(false);
   const [activeStbaView, setActiveStbaView] = useState<string>("bible");
 
@@ -423,7 +423,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
                   {/* Lightweight tap-outside backdrop (transparent so Bible passage stays fully visible) */}
                   <div
                     onClick={() => setIsToolsDrawerOpen(false)}
-                    className="fixed inset-0 z-34 bg-transparent"
+                    className="fixed inset-0 z-[55] bg-transparent"
                     aria-hidden="true"
                   />
                   <motion.div
@@ -436,7 +436,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
                       e.stopPropagation();
                       resetBottomBarTimer(8000);
                     }}
-                    className="fixed bottom-16 inset-x-0 z-36 px-3 pb-2.5 pt-2 bg-[#06162c]/95 backdrop-blur-xl border-t border-[#DFC57B]/35 shadow-[0_-12px_32px_rgba(0,0,0,0.45)]"
+                    className="fixed bottom-16 inset-x-0 z-[60] px-3 pb-2.5 pt-2 bg-[#06162c]/95 backdrop-blur-xl border-t border-[#DFC57B]/35 shadow-[0_-12px_32px_rgba(0,0,0,0.45)]"
                     role="region"
                     aria-label="Workspace Tools Quick Switcher"
                   >
