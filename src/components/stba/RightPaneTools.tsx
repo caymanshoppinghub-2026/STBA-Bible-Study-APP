@@ -29,6 +29,7 @@ import { apiFetch, isAuthRedirectResponse, safeParseResponseJson } from "../../l
 import { decodeAndCleanGeminiPcm, encodeFloat32To16kHzPcmBase64, sanitizeVerbatimSpeechText } from "../../utils/cleanGeminiAudio";
 import {
   playGeminiSpeech,
+  playGeminiSpeechQueue,
   stopActiveGeminiSpeech,
   pauseActiveGeminiSpeech,
   resumeActiveGeminiSpeech,
@@ -6038,43 +6039,16 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
     return getElderStephenVoice();
   };
 
-  // Compute currently reading verse index and exact local character offset within that verse
+  // Compute local character offset for Custom Text mode (chapter verse mode updates directly via playGeminiSpeechQueue)
   useEffect(() => {
     if (isCustom) {
       setActiveVerseLocalCharIndex(activeCharIndex);
       return;
     }
-    if (isPlaying && !isPaused && activeCharIndex !== null && verses.length > 0) {
-      const startingVerse = currentUtteranceStartVerseRef.current || 1;
-      const spokenVerses = verses.filter((v) => v.verseNumber >= startingVerse);
-      let accumulatedLen = 0;
-      let matched = false;
-
-      for (let i = 0; i < spokenVerses.length; i++) {
-        const v = spokenVerses[i];
-        const prefix = `Verse ${v.verseNumber}. `;
-        const body = v.text[selectedVersion] || v.text.NKJV;
-        const fullChunk = `${prefix}${body} `;
-        const start = accumulatedLen;
-        const end = accumulatedLen + fullChunk.length;
-
-        if (activeCharIndex >= start && activeCharIndex < end) {
-          setActiveVerseNumber(v.verseNumber);
-          const localOffset = activeCharIndex - (start + prefix.length);
-          setActiveVerseLocalCharIndex(localOffset);
-          matched = true;
-          break;
-        }
-        accumulatedLen = end;
-      }
-
-      if (!matched && spokenVerses.length > 0) {
-        setActiveVerseLocalCharIndex(null);
-      }
-    } else {
+    if (!isPlaying) {
       setActiveVerseLocalCharIndex(null);
     }
-  }, [activeCharIndex, isPlaying, isPaused, isCustom, verses, selectedVersion]);
+  }, [activeCharIndex, isPlaying, isCustom]);
 
   // Handle Verse Click:
   // - 1st click: Starts narration from that verse onward using the selected AI Voice (Charon / Andrew US / etc.)
@@ -6111,21 +6085,21 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
     }
   };
 
-  // Pre-warm Andrew's neural audio for the active verse/chapter in the background when idle so Play starts instantaneously
+  // Pre-warm Andrew's neural audio for the first two verses in the background when idle so Play starts instantaneously
   useEffect(() => {
     if (isPlaying || isCustom || !verses || verses.length === 0) return;
     const startVerse = activeVerseNumber || verses[0]?.verseNumber || 1;
-    const filtered = verses.filter((v) => v.verseNumber >= startVerse);
+    const filtered = verses.filter((v) => v.verseNumber >= startVerse).slice(0, 2);
     if (filtered.length === 0) return;
-    const previewText = filtered
-      .slice(0, 2)
-      .map((v) => `Verse ${v.verseNumber}. ${v.text[selectedVersion] || v.text.NKJV}`)
-      .join(" ");
     const timer = setTimeout(() => {
-      prefetchGeminiSpeech(previewText, {
-        voice: "Andrew",
-        verbatimReadAloud: true,
-        strictMicrosoftNatural: true,
+      filtered.forEach((v) => {
+        const body = (v.text[selectedVersion] || v.text.NKJV || v.text.KJV || v.text.ESV || v.text.NASB || "").trim();
+        if (!body) return;
+        prefetchGeminiSpeech(`Verse ${v.verseNumber}. ${body}`, {
+          voice: "Andrew",
+          verbatimReadAloud: true,
+          strictMicrosoftNatural: true,
+        });
       });
     }, 350);
     return () => clearTimeout(timer);
@@ -6142,36 +6116,54 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
     setIsPaused(false);
 
     const filteredVerses = verses.filter((v) => v.verseNumber >= verseNum);
-    const textForSpeech = filteredVerses
-      .map((v) => `Verse ${v.verseNumber}. ${v.text[selectedVersion] || v.text.NKJV}`)
-      .join(" ");
+    const queueItems = filteredVerses
+      .map((v) => {
+        const body = (v.text[selectedVersion] || v.text.NKJV || v.text.KJV || v.text.ESV || v.text.NASB || "").trim();
+        const prefix = `Verse ${v.verseNumber}. `;
+        return {
+          id: v.verseNumber,
+          text: body ? `${prefix}${body}` : "",
+          prefixLength: prefix.length,
+        };
+      })
+      .filter((item) => item.text.length > 0);
+
+    if (queueItems.length === 0) return;
 
     setActiveVerseNumber(verseNum);
     currentUtteranceStartVerseRef.current = verseNum;
     setIsPlaying(true);
-    setActiveCharIndex(0);
+    setActiveCharIndex(null);
+    setActiveVerseLocalCharIndex(0);
 
-    playGeminiSpeech(textForSpeech, {
+    playGeminiSpeechQueue(queueItems, {
       voice: "Andrew",
       verbatimReadAloud: true,
       strictMicrosoftNatural: true,
       rate: speed,
+      lookahead: 2,
       onStart: () => {
         setIsPlaying(true);
         setIsPaused(false);
       },
-      onProgress: (charIdx) => {
-        setActiveCharIndex(charIdx);
+      onItemStart: (verseId) => {
+        setActiveVerseNumber(Number(verseId));
+        setActiveVerseLocalCharIndex(0);
+      },
+      onItemProgress: (_verseId, localCharIdx) => {
+        setActiveVerseLocalCharIndex(localCharIdx);
       },
       onEnd: () => {
         setIsPlaying(false);
         setIsPaused(false);
         setActiveCharIndex(null);
+        setActiveVerseLocalCharIndex(null);
       },
       onError: () => {
         setIsPlaying(false);
         setIsPaused(false);
         setActiveCharIndex(null);
+        setActiveVerseLocalCharIndex(null);
       },
     });
   };

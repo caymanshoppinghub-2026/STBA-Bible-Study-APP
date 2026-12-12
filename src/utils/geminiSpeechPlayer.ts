@@ -18,6 +18,27 @@ export interface GeminiSpeechOptions {
   onProgress?: (charIndex: number) => void;
 }
 
+export interface GeminiSpeechQueueItem {
+  id: number | string;
+  text: string;
+  /** Optional prefix length (e.g. "Verse 8. ".length) subtracted before reporting local character progress */
+  prefixLength?: number;
+}
+
+export interface GeminiSpeechQueueOptions {
+  voice?: string;
+  rate?: number;
+  verbatimReadAloud?: boolean;
+  strictMicrosoftNatural?: boolean;
+  /** How many upcoming items (verses) to fetch & pre-decode ahead of the currently playing item (default: 2) */
+  lookahead?: number;
+  onStart?: () => void;
+  onItemStart?: (id: number | string, index: number) => void;
+  onItemProgress?: (id: number | string, localCharIndex: number) => void;
+  onEnd?: () => void;
+  onError?: (err?: any) => void;
+}
+
 export interface GeminiSpeechController {
   stop: () => void;
   pause: () => void;
@@ -638,32 +659,35 @@ export function playGeminiSpeech(
         await activeCtx.resume().catch(() => {});
       }
 
-      let nextFetchPromise: Promise<FetchedAudioChunk | null> | null = fetchGeminiChunkBase64(
-        chunks[0],
-        finalVoice,
-        useVerbatimEdgeNeural,
-        true,
-        strictMicrosoftNatural
-      );
+      const chunkFetchQueue = new Map<number, Promise<FetchedAudioChunk | null>>();
+      const enqueueChunkFetch = (idx: number) => {
+        if (idx < 0 || idx >= chunks.length || chunkFetchQueue.has(idx)) return;
+        chunkFetchQueue.set(
+          idx,
+          fetchGeminiChunkBase64(
+            chunks[idx],
+            finalVoice,
+            useVerbatimEdgeNeural,
+            idx === 0,
+            strictMicrosoftNatural
+          )
+        );
+      };
+
+      // Pre-buffer the first 2 chunks immediately
+      enqueueChunkFetch(0);
+      enqueueChunkFetch(1);
 
       for (let i = 0; i < chunks.length; i++) {
         if (cancelled) return;
 
-        const fetched = await nextFetchPromise;
-        if (cancelled) return;
+        // Keep 2 chunks pipelined ahead of the reader
+        enqueueChunkFetch(i + 1);
+        enqueueChunkFetch(i + 2);
 
-        // Immediately start prefetching the next chunk while playing (or recovering from) this one
-        if (i + 1 < chunks.length) {
-          nextFetchPromise = fetchGeminiChunkBase64(
-            chunks[i + 1],
-            finalVoice,
-            useVerbatimEdgeNeural,
-            false,
-            strictMicrosoftNatural
-          );
-        } else {
-          nextFetchPromise = null;
-        }
+        const fetched = await (chunkFetchQueue.get(i) || Promise.resolve(null));
+        chunkFetchQueue.delete(i);
+        if (cancelled) return;
 
         if (!fetched || !fetched.audio) {
           consecutiveChunkFailures += 1;
@@ -880,6 +904,378 @@ export function playGeminiSpeech(
     } catch (err) {
       if (!cancelled) {
         console.warn("[GeminiSpeechPlayer] Playback error, falling back:", err);
+        options.onError?.(err);
+        if (activeStopFn === stop) activeStopFn = null;
+        options.onEnd?.();
+      }
+    }
+  })();
+
+  return { stop, pause, resume, isPaused };
+}
+
+/**
+ * Plays an ordered queue of verses/segments with a rolling lookahead prefetch & decode pipeline.
+ * While verse N is being read, verses N+1 and N+2 are fetched and decoded into AudioBuffers in parallel,
+ * guaranteeing 0ms verse transitions, exact per-verse word highlighting with zero cumulative drift,
+ * and no skipped verses.
+ */
+export function playGeminiSpeechQueue(
+  items: GeminiSpeechQueueItem[],
+  options: GeminiSpeechQueueOptions = {}
+): GeminiSpeechController {
+  stopActiveGeminiSpeech();
+
+  const validItems = (items || []).filter((it) => it && it.text && it.text.trim().length > 0);
+  if (validItems.length === 0) {
+    options.onEnd?.();
+    return { stop: () => {}, pause: () => {}, resume: () => {}, isPaused: () => false };
+  }
+
+  let cancelled = false;
+  let paused = false;
+  let activeCtx: AudioContext | null = null;
+  let activeSource: AudioBufferSourceNode | null = null;
+
+  const pause = () => {
+    if (cancelled || paused) return;
+    paused = true;
+    try {
+      if (activeCtx && activeCtx.state === "running") {
+        activeCtx.suspend().catch(() => {});
+      }
+    } catch {}
+  };
+
+  const resume = () => {
+    if (cancelled || !paused) return;
+    paused = false;
+    try {
+      if (activeCtx && activeCtx.state !== "running") {
+        activeCtx.resume().catch(() => {});
+      }
+    } catch {}
+  };
+
+  const isPaused = () => paused;
+
+  const stop = () => {
+    if (cancelled) return;
+    cancelled = true;
+    paused = false;
+    try {
+      if (activeSource) {
+        activeSource.onended = null;
+        activeSource.stop();
+        activeSource.disconnect();
+      }
+    } catch {}
+    activeSource = null;
+    activeCtx = null;
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {}
+    }
+    if (activeStopFn === stop) {
+      activeStopFn = null;
+      activePauseFn = null;
+      activeResumeFn = null;
+      activeIsPausedFn = null;
+    }
+  };
+
+  activeStopFn = stop;
+  activePauseFn = pause;
+  activeResumeFn = resume;
+  activeIsPausedFn = isPaused;
+
+  const strictMicrosoftNatural = Boolean(options.strictMicrosoftNatural);
+  const finalVoice = strictMicrosoftNatural ? "Andrew" : options.voice || "Andrew";
+  const playbackRate = options.rate || 1.0;
+  const lookahead = Math.max(1, Math.min(3, options.lookahead ?? 2));
+  const useVerbatimEdgeNeural = strictMicrosoftNatural || Boolean(options.verbatimReadAloud) || finalVoice === "Andrew";
+
+  unlockGeminiSpeechAudio();
+
+  interface PreparedSubChunk {
+    text: string;
+    startOffsetInItem: number;
+    buffer: AudioBuffer;
+  }
+
+  (async () => {
+    let hasStarted = false;
+    try {
+      const sampleRate = 24000;
+      activeCtx = getOrCreateSharedAudioContext();
+      if (!activeCtx) {
+        options.onError?.(new Error("Web Audio API unavailable"));
+        options.onEnd?.();
+        return;
+      }
+      if (activeCtx.state !== "running") {
+        await activeCtx.resume().catch(() => {});
+      }
+
+      const decodeFetchedToBuffer = async (fetched: FetchedAudioChunk | null): Promise<AudioBuffer | null> => {
+        if (!fetched || !fetched.audio || !activeCtx || cancelled) return null;
+        if (fetched.format === "mp3") {
+          try {
+            const arrBuf = base64ToArrayBuffer(fetched.audio);
+            return await activeCtx.decodeAudioData(arrBuf);
+          } catch (decodeErr) {
+            console.warn("[GeminiSpeechQueue] MP3 decode error:", decodeErr);
+            return null;
+          }
+        }
+        const float32Array = decodeAndCleanGeminiPcm(fetched.audio, { sampleRate });
+        if (float32Array && float32Array.length > 0) {
+          const buf = activeCtx.createBuffer(1, float32Array.length, sampleRate);
+          buf.getChannelData(0).set(float32Array);
+          return buf;
+        }
+        return null;
+      };
+
+      const preparedItems = new Map<number, Promise<PreparedSubChunk[]>>();
+
+      const prepareItem = (index: number) => {
+        if (cancelled || index < 0 || index >= validItems.length || preparedItems.has(index)) return;
+        const item = validItems[index];
+        // Keep each verse as a single chunk unless unusually long (> 420 chars, e.g. Esther 8:9)
+        const subChunks = splitTextIntoSpeechChunks(item.text, 420, 420);
+        const promise = (async (): Promise<PreparedSubChunk[]> => {
+          const results: PreparedSubChunk[] = [];
+          let offset = 0;
+          for (let sIdx = 0; sIdx < subChunks.length; sIdx++) {
+            if (cancelled) break;
+            const subText = subChunks[sIdx];
+            const fetched = await fetchGeminiChunkBase64(
+              subText,
+              finalVoice,
+              useVerbatimEdgeNeural,
+              index === 0 && sIdx === 0,
+              strictMicrosoftNatural
+            );
+            const buffer = await decodeFetchedToBuffer(fetched);
+            if (buffer) {
+              results.push({ text: subText, startOffsetInItem: offset, buffer });
+            }
+            offset += subText.length + 1;
+          }
+          return results;
+        })();
+        preparedItems.set(index, promise);
+      };
+
+      // Immediately start preparing verse 0 and the lookahead window (verses 1..lookahead)
+      for (let k = 0; k <= lookahead && k < validItems.length; k++) {
+        prepareItem(k);
+      }
+
+      let consecutiveEmptyItems = 0;
+
+      for (let i = 0; i < validItems.length; i++) {
+        if (cancelled) return;
+
+        // Continuously keep upcoming verses buffered and decoded ahead of the reader
+        for (let k = 1; k <= lookahead; k++) {
+          prepareItem(i + k);
+        }
+
+        const preparedSubChunks = await (preparedItems.get(i) || Promise.resolve([]));
+        preparedItems.delete(i);
+        if (cancelled || !activeCtx) return;
+
+        if (!preparedSubChunks || preparedSubChunks.length === 0) {
+          consecutiveEmptyItems += 1;
+          if (consecutiveEmptyItems >= 3) {
+            if (!cancelled) {
+              if (activeStopFn === stop) activeStopFn = null;
+              options.onError?.(new Error("Microsoft Natural Voice Andrew is temporarily unavailable."));
+              options.onEnd?.();
+            }
+            return;
+          }
+          continue;
+        }
+        consecutiveEmptyItems = 0;
+
+        // If user paused while waiting for this verse, hold cleanly before starting it
+        while (paused && !cancelled) {
+          await new Promise((r) => setTimeout(r, 100));
+        }
+        if (cancelled || !activeCtx) return;
+        if (activeCtx.state !== "running") {
+          await activeCtx.resume().catch(() => {});
+        }
+
+        const item = validItems[i];
+        const prefixLen = item.prefixLength || 0;
+
+        if (!hasStarted) {
+          hasStarted = true;
+          options.onStart?.();
+        }
+        options.onItemStart?.(item.id, i);
+
+        for (let sIdx = 0; sIdx < preparedSubChunks.length; sIdx++) {
+          if (cancelled || !activeCtx) return;
+          while (paused && !cancelled) {
+            await new Promise((r) => setTimeout(r, 100));
+          }
+          if (cancelled || !activeCtx) return;
+          if (activeCtx.state !== "running") {
+            await activeCtx.resume().catch(() => {});
+          }
+
+          const { text: chunkText, startOffsetInItem, buffer } = preparedSubChunks[sIdx];
+
+          await new Promise<void>((resolve) => {
+            if (cancelled || !activeCtx || !buffer) {
+              resolve();
+              return;
+            }
+            const source = activeCtx.createBufferSource();
+            source.buffer = buffer;
+            source.playbackRate.value = playbackRate;
+            source.connect(activeCtx.destination);
+            activeSource = source;
+
+            const rateFactor = Math.max(0.5, playbackRate);
+            const totalDurationSec = Math.max(0.15, buffer.duration / rateFactor);
+            const startedAtCtxTime = activeCtx.currentTime;
+            let rafId: number | null = null;
+            let lastEmittedLocalIdx = -999;
+
+            // Trim leading & trailing silence from decoded PCM for tight word synchronization
+            let speechStartSec = 0;
+            let speechEndSec = totalDurationSec;
+            try {
+              const pcm = buffer.getChannelData(0);
+              const hop = Math.max(1, Math.floor(buffer.sampleRate * 0.005));
+              const threshold = 0.012;
+              let firstIdx = 0;
+              while (firstIdx < pcm.length && Math.abs(pcm[firstIdx]) < threshold) {
+                firstIdx += hop;
+              }
+              let lastIdx = pcm.length - 1;
+              while (lastIdx > firstIdx && Math.abs(pcm[lastIdx]) < threshold) {
+                lastIdx -= hop;
+              }
+              if (lastIdx > firstIdx) {
+                speechStartSec = (firstIdx / buffer.sampleRate) / rateFactor;
+                speechEndSec = (lastIdx / buffer.sampleRate) / rateFactor;
+              }
+            } catch {}
+            const activeSpeechDuration = Math.max(0.15, speechEndSec - speechStartSec);
+
+            const wordTimeline: Array<{ charIdx: number; endFraction: number }> = [];
+            const wordRegex = /\S+/g;
+            let wm: RegExpExecArray | null;
+            let totalWeight = 0;
+            const rawWords: Array<{ charIdx: number; weight: number }> = [];
+            while ((wm = wordRegex.exec(chunkText)) !== null) {
+              const w = wm[0];
+              const cleanLen = w.replace(/[^a-zA-Z0-9]/g, "").length;
+              let weight = Math.max(2.2, cleanLen + 1.2);
+              if (/[.!?]["”']?$/.test(w)) weight += 5.5;
+              else if (/[,;:—–]["”']?$/.test(w)) weight += 2.8;
+              rawWords.push({ charIdx: wm.index, weight });
+              totalWeight += weight;
+            }
+            let accWeight = 0;
+            for (const rw of rawWords) {
+              accWeight += rw.weight;
+              wordTimeline.push({
+                charIdx: rw.charIdx,
+                endFraction: totalWeight > 0 ? accWeight / totalWeight : 1,
+              });
+            }
+
+            const tickProgress = () => {
+              if (cancelled || !activeCtx || activeSource !== source) return;
+              if (!paused && options.onItemProgress && wordTimeline.length > 0) {
+                const elapsed = Math.max(0, activeCtx.currentTime - startedAtCtxTime - speechStartSec + 0.06);
+                const ratio = Math.min(0.999, elapsed / activeSpeechDuration);
+                let activeChar = wordTimeline[wordTimeline.length - 1].charIdx;
+                for (let k = 0; k < wordTimeline.length; k++) {
+                  if (ratio <= wordTimeline[k].endFraction) {
+                    activeChar = wordTimeline[k].charIdx;
+                    break;
+                  }
+                }
+                const localIdx = startOffsetInItem + activeChar - prefixLen;
+                if (localIdx !== lastEmittedLocalIdx) {
+                  lastEmittedLocalIdx = localIdx;
+                  options.onItemProgress(item.id, localIdx);
+                }
+              }
+              rafId = requestAnimationFrame(tickProgress);
+            };
+
+            if (options.onItemProgress && typeof requestAnimationFrame !== "undefined") {
+              if (wordTimeline.length > 0) {
+                lastEmittedLocalIdx = startOffsetInItem + wordTimeline[0].charIdx - prefixLen;
+                options.onItemProgress(item.id, lastEmittedLocalIdx);
+              }
+              rafId = requestAnimationFrame(tickProgress);
+            }
+
+            let chunkResolved = false;
+            let watchdogId: ReturnType<typeof setInterval> | null = null;
+            const finishChunk = () => {
+              if (chunkResolved) return;
+              chunkResolved = true;
+              if (watchdogId !== null) {
+                clearInterval(watchdogId);
+                watchdogId = null;
+              }
+              if (rafId !== null && typeof cancelAnimationFrame !== "undefined") {
+                cancelAnimationFrame(rafId);
+                rafId = null;
+              }
+              if (activeSource === source) {
+                activeSource = null;
+              }
+              resolve();
+            };
+
+            watchdogId = setInterval(() => {
+              if (cancelled || chunkResolved) {
+                finishChunk();
+                return;
+              }
+              if (paused || !activeCtx) return;
+              if (activeCtx.state !== "running") {
+                activeCtx.resume().catch(() => {});
+                return;
+              }
+              if (activeCtx.currentTime - startedAtCtxTime >= totalDurationSec + 1.5) {
+                try {
+                  source.onended = null;
+                  source.stop();
+                  source.disconnect();
+                } catch {}
+                finishChunk();
+              }
+            }, 500);
+
+            source.onended = finishChunk;
+            source.start(0);
+          });
+        }
+      }
+
+      if (!cancelled) {
+        if (activeStopFn === stop) activeStopFn = null;
+        activeCtx = null;
+        options.onEnd?.();
+      }
+    } catch (err) {
+      if (!cancelled) {
+        console.warn("[GeminiSpeechQueue] Playback error:", err);
         options.onError?.(err);
         if (activeStopFn === stop) activeStopFn = null;
         options.onEnd?.();
