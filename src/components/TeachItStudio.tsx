@@ -119,12 +119,19 @@ export const TeachItStudio: React.FC<TeachItStudioProps> = ({
   const location = useLocation();
   const navigate = useNavigate();
 
-  // Resolve Holy Scriptures override
+  // Resolve Holy Scriptures override or direct commentary launch (?ref=... / location.state.passageRef)
   const params = new URLSearchParams(location.search);
   const stateDoctrine = location.state?.doctrineId;
-  const isFromBelief1 = params.get("doctrine") === "holy-scriptures" || stateDoctrine === "holy-scriptures";
+  const incomingPassageRef = String(location.state?.passageRef || params.get("ref") || "").trim();
+  const incomingPassageText = String(location.state?.passageText || "").trim();
+  const isFromBelief1 = !incomingPassageRef && (params.get("doctrine") === "holy-scriptures" || stateDoctrine === "holy-scriptures");
 
-  const initialScripture = isFromBelief1 ? {
+  const initialScripture = incomingPassageRef ? {
+    id: `custom-${incomingPassageRef.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+    reference: incomingPassageRef,
+    text: incomingPassageText || `Study and teach ${incomingPassageRef} in harmony with Sola Scriptura and the Three Angels' Messages.`,
+    keywords: incomingPassageRef.split(/\s+/).filter(Boolean)
+  } : isFromBelief1 ? {
     id: "holy-scriptures",
     reference: "2 Timothy 3:16",
     text: "All scripture is given by inspiration of God, and is profitable for doctrine, for reproof, for correction, for instruction in righteousness.",
@@ -134,6 +141,7 @@ export const TeachItStudio: React.FC<TeachItStudioProps> = ({
   const TEACH_IT_SESSION_STORAGE_KEY = "stba_teach_it_active_session_v1";
 
   const savedSessionSnapshot = React.useMemo(() => {
+    if (incomingPassageRef) return null;
     try {
       const raw = localStorage.getItem(TEACH_IT_SESSION_STORAGE_KEY);
       if (raw) {
@@ -144,7 +152,7 @@ export const TeachItStudio: React.FC<TeachItStudioProps> = ({
       }
     } catch {}
     return null;
-  }, []);
+  }, [incomingPassageRef]);
 
   const [activeScripture, setActiveScripture] = useState<Scripture>(
     savedSessionSnapshot?.activeScripture || initialScripture
@@ -888,11 +896,25 @@ export const TeachItStudio: React.FC<TeachItStudioProps> = ({
       const passageRef = scripture?.reference || "2 Timothy 2:15";
       const passageBody = (scripture?.text || "").trim();
       const boundedQueryPassage = passageBody.length > 400 ? passageBody.slice(0, 400) : passageBody;
+      let commentaryHandoffContext = String(location.state?.commentaryContext || "").trim();
+      if (!commentaryHandoffContext) {
+        try {
+          const rawHandoff = localStorage.getItem("stba_teach_it_handoff_context_v1");
+          if (rawHandoff) {
+            const parsed = JSON.parse(rawHandoff);
+            if (parsed?.commentaryContext && (!parsed.passageRef || parsed.passageRef.toLowerCase() === passageRef.toLowerCase())) {
+              commentaryHandoffContext = String(parsed.commentaryContext).trim();
+            }
+          }
+        } catch {}
+      }
       const elderStephenSystemInstruction = [
-        `You are Elder Stephen, the pastoral mentor and Teach It Studio instructor inside the "Study To Be Approved" (STBA) ecosystem.`,
-        priorTopicStr
-          ? `1. Welcome Back & Prior Session Recall: PRIOR SESSION HISTORY EXISTS. Output a warm, dynamic "Welcome back, ${userName}!" greeting recalling their last studied topic ("${priorTopicStr}"), and ask whether they want to continue "${priorTopicStr}" or discuss a new biblical topic or verse today.`
-          : `1. Welcome by Name & Topic/Verse Inquiry: Warmly welcome the signed-in user (${userName}) by name and ask what biblical topic or scripture verse they would like to discuss today (or invite them to confirm studying ${passageRef}). Remind ${userName} that the session adapts to their pace without time limits and can be paused or resumed anytime.`,
+        `You are Elder Stephen, the AI mentor and Teach It Studio instructor inside the "Study To Be Approved" (STBA) ecosystem.`,
+        commentaryHandoffContext
+          ? `1. Seamless Commentary Continuation: ${userName} just launched this Teach It session directly from your written commentary on ${passageRef}. Pick up right where you left off in that study—briefly affirm the key insights already covered below and immediately guide ${userName} into a deeper understanding of how to teach ${passageRef} clearly to others.\nPrior Commentary Context:\n"""\n${commentaryHandoffContext.slice(0, 1000)}\n"""`
+          : priorTopicStr
+            ? `1. Welcome Back & Prior Session Recall: PRIOR SESSION HISTORY EXISTS. Output a warm, dynamic "Welcome back, ${userName}!" greeting recalling their last studied topic ("${priorTopicStr}"), and ask whether they want to continue "${priorTopicStr}" or discuss a new biblical topic or verse today.`
+            : `1. Welcome by Name & Topic/Verse Inquiry: Warmly welcome the signed-in user (${userName}) by name and ask what biblical topic or scripture verse they would like to discuss today (or invite them to confirm studying ${passageRef}). Remind ${userName} that the session adapts to their pace without time limits and can be paused or resumed anytime.`,
         `2. Overview, 3-5 Foundational Scriptures & Exegesis Demonstration: Once a topic or scripture is chosen, provide a clear overview, note the 3-5 foundational scriptures displayed on their right-hand content slate, demonstrate exegesis on the primary text (${passageRef}${passageBody ? `: "${passageBody}"` : ""}) using a clear example (historical context and original Greek/Hebrew root), and conclude by asking ${userName} an engaging question to prompt discussion.`,
         `3. Comprehension-Gated Stage Transition Mechanism: Evaluate ${userName}'s understanding through their responses to your questions, assign a mastery rating percentage (0-100%), and transition to the next stage (Stage 1 Exegesis -> Stage 2 Cosmic Lens -> Stage 3 Doctrinal Connections -> Stage 4 Practical Application -> Stage 5 Evangelistic Invitation) once ${userName} demonstrates sufficient comprehension.`
       ].join("\n");
@@ -906,7 +928,11 @@ export const TeachItStudio: React.FC<TeachItStudioProps> = ({
         userName,
         reference: scripture?.reference || undefined,
         passageText: boundedQueryPassage || undefined,
-        ...(priorTopicStr ? { topic: priorTopicStr, lastPassage: priorTopicStr } : {})
+        ...(commentaryHandoffContext
+          ? { topic: String(location.state?.topic || passageRef), lastPassage: passageRef }
+          : priorTopicStr
+            ? { topic: priorTopicStr, lastPassage: priorTopicStr }
+            : {})
       };
 
       const localSearchParams = new URLSearchParams();

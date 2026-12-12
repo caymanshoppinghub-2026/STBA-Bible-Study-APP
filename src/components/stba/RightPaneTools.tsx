@@ -47,6 +47,7 @@ import {
   resolveBatchQuickVerseLookups,
   type QuickVerseLookupData,
 } from "./ScriptureLinkedText";
+import { StrongsHoverTrigger } from "./StrongsHoverTrigger";
 import { stbaStorage } from "../../lib/storage/indexedDbClient";
 import { panelSyncBus } from "../../lib/storage/panelSyncChannel";
 import { useSabbathSchoolStore } from "../../store/useSabbathSchoolStore";
@@ -2476,6 +2477,51 @@ ${formattedNotes}
     });
   };
 
+  const handleOpenStrongsInWordStudy = (strongsCode: string) => {
+    const clean = strongsCode.trim().toUpperCase();
+    if (!clean) return;
+    panelSyncBus.publish("WORD_SELECTED", {
+      word: clean,
+      reference: activeRef,
+      verseNumber: activeVerseIndex,
+    }, "ElderStephenCommentary");
+    if (onNavigateTab) {
+      onNavigateTab("word");
+    }
+  };
+
+  const renderCommentarySegment = (segmentText: string) => {
+    const parts = segmentText.split(/(\b[GH]\d{1,4}\b)/g);
+    if (parts.length === 1) {
+      return (
+        <ScriptureLinkedText
+          text={segmentText}
+          onNavigateRef={(ref) => onReferenceChange(ref)}
+        />
+      );
+    }
+    return parts.map((part, pIdx) => {
+      if (/^[GH]\d{1,4}$/.test(part)) {
+        return (
+          <StrongsHoverTrigger
+            key={`strongs-${part}-${pIdx}`}
+            code={part}
+            theme={theme}
+            onOpenWordStudy={handleOpenStrongsInWordStudy}
+          />
+        );
+      }
+      if (!part) return null;
+      return (
+        <ScriptureLinkedText
+          key={`seg-${pIdx}`}
+          text={part}
+          onNavigateRef={(ref) => onReferenceChange(ref)}
+        />
+      );
+    });
+  };
+
   const handleStopSpeech = () => {
     stopActiveGeminiSpeech();
     if ("speechSynthesis" in window) {
@@ -2705,8 +2751,16 @@ ${formattedNotes}
                   : "bg-[#F3EFE9] text-gray-800 border border-[#E5DFD5] rounded-bl-none shadow-xs elder-stephen-output font-['SF_Pro_Text',_-apple-system,_BlinkMacSystemFont,_'San_Francisco',_'Helvetica_Neue',_Helvetica,_sans-serif] tracking-[0.65px] antialiased"
             }`}>
               
-              {/* Header Title: Elder Stephen centered on top line; Verse Exegesis + LISTEN + SAVE NOTE + Trash aligned on one horizontal row below */}
-              <div className="flex flex-col gap-1.5 font-mono uppercase tracking-wider mb-2 opacity-90 border-b pb-1.5 border-current/15">
+              {/* Header Title: Elder Stephen centered on top line; Verse Exegesis + LISTEN + STOP + SAVE NOTE + Trash aligned on one horizontal row below */}
+              <div
+                className={`flex flex-col gap-1.5 font-mono uppercase tracking-wider mb-2 border-b pb-1.5 border-current/15 ${
+                  m.sender === "elder" && !isDynamicLiveActive
+                    ? `sticky top-0 z-20 -mx-4 px-4 pt-2.5 -mt-3 rounded-t-xl backdrop-blur-md ${
+                        theme === "dark" ? "bg-[#1E2530]/95" : "bg-[#F3EFE9]/95"
+                      }`
+                    : "opacity-90"
+                }`}
+              >
                 {/* Row 1: Elder Stephen Commentary centered at top on one horizontal line */}
                 <div className="w-full text-center">
                   <span className="font-bold whitespace-nowrap" style={{ fontSize: "11px", lineHeight: 1.25 }}>
@@ -2843,10 +2897,7 @@ ${formattedNotes}
                                   }`}
                                   style={{ fontSize: "19px", lineHeight: 1.35 }}
                                 >
-                                  <ScriptureLinkedText
-                                    text={headingText}
-                                    onNavigateRef={(ref) => onReferenceChange(ref)}
-                                  />
+                                  {renderCommentarySegment(headingText)}
                                 </h4>
                               );
                             }
@@ -2863,11 +2914,56 @@ ${formattedNotes}
                                   }`}
                                   style={{ fontSize: "16.5px", lineHeight: 1.4 }}
                                 >
-                                  <ScriptureLinkedText
-                                    text={subText}
-                                    onNavigateRef={(ref) => onReferenceChange(ref)}
-                                  />
+                                  {renderCommentarySegment(subText)}
                                 </h5>
+                              );
+                            }
+
+                            const launchTeachItMatch = line.match(
+                              /^(?:[-•*]\s*)?(?:\*\*)?\[?\s*Launch\s+Teach\s+It\s+Session(?:\s+on\s+([^\]]+?))?\s*\]?(?:\*\*)?\.?$/i
+                            );
+                            if (launchTeachItMatch) {
+                              const targetRef = (launchTeachItMatch[1] || m.verseRef || activeRef || "").replace(/[\]*_]+/g, "").trim();
+                              return (
+                                <div key={lineIdx} className="pt-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      try {
+                                        if (targetRef) {
+                                          localStorage.setItem("stba_last_studied_passage", targetRef);
+                                        }
+                                        localStorage.setItem(
+                                          "stba_teach_it_handoff_context_v1",
+                                          JSON.stringify({
+                                            passageRef: targetRef || activeRef,
+                                            passageText: report?.text || "",
+                                            topic: report?.topic || targetRef || activeRef,
+                                            commentaryContext: m.text.slice(0, 1400),
+                                            timestamp: Date.now(),
+                                          })
+                                        );
+                                      } catch {}
+                                      navigate(
+                                        targetRef ? `/teach?ref=${encodeURIComponent(targetRef)}` : "/teach",
+                                        {
+                                          state: {
+                                            passageRef: targetRef || activeRef,
+                                            passageText: report?.text || "",
+                                            topic: report?.topic || targetRef || activeRef,
+                                            commentaryContext: m.text.slice(0, 1400),
+                                            fromCommentary: true,
+                                          },
+                                        }
+                                      );
+                                    }}
+                                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#C9973A] to-[#DFC57B] hover:from-[#d8a542] hover:to-[#ecd48d] text-[#070B14] font-bold text-sm shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer"
+                                  >
+                                    <Sparkles className="w-4 h-4 shrink-0" />
+                                    <span>Launch Teach It Session{targetRef ? ` on ${targetRef}` : ""}</span>
+                                    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                                  </button>
+                                </div>
                               );
                             }
 
@@ -2885,18 +2981,10 @@ ${formattedNotes}
                                           {leadBold[1]}
                                           {leadBold[2] ? ": " : ""}
                                         </strong>
-                                        {leadBold[2] && (
-                                          <ScriptureLinkedText
-                                            text={leadBold[2].replace(/\*\*/g, "")}
-                                            onNavigateRef={(ref) => onReferenceChange(ref)}
-                                          />
-                                        )}
+                                        {leadBold[2] && renderCommentarySegment(leadBold[2].replace(/\*\*/g, ""))}
                                       </>
                                     ) : (
-                                      <ScriptureLinkedText
-                                        text={bulletBody.replace(/\*\*/g, "")}
-                                        onNavigateRef={(ref) => onReferenceChange(ref)}
-                                      />
+                                      renderCommentarySegment(bulletBody.replace(/\*\*/g, ""))
                                     )}
                                   </p>
                                 </div>
@@ -2910,20 +2998,14 @@ ${formattedNotes}
                                   <strong className={`font-bold ${theme === "dark" ? "text-white" : "text-stone-950"}`}>
                                     {inlineLeadBold[1]}:{" "}
                                   </strong>
-                                  <ScriptureLinkedText
-                                    text={inlineLeadBold[2].replace(/\*\*/g, "")}
-                                    onNavigateRef={(ref) => onReferenceChange(ref)}
-                                  />
+                                  {renderCommentarySegment(inlineLeadBold[2].replace(/\*\*/g, ""))}
                                 </p>
                               );
                             }
 
                             return (
                               <p key={lineIdx} className="leading-[1.65]">
-                                <ScriptureLinkedText
-                                  text={line.replace(/\*\*/g, "")}
-                                  onNavigateRef={(ref) => onReferenceChange(ref)}
-                                />
+                                {renderCommentarySegment(line.replace(/\*\*/g, ""))}
                               </p>
                             );
                           })}

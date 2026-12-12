@@ -15812,6 +15812,44 @@ setImmediate(() => {
   } catch {
   }
 });
+app.get("/api/strongs/:code", (req, res) => {
+  const rawCode = String(req.params.code || "").trim().toUpperCase();
+  const match = rawCode.match(/^([GH])0*(\d{1,5})$/);
+  if (!match) {
+    return res.status(400).json({ ok: false, error: "Invalid Strong's code." });
+  }
+  const store = loadStrongsStore();
+  if (!store) {
+    return res.status(503).json({ ok: false, error: "Strong's lexicon unavailable." });
+  }
+  const lang = match[1];
+  const num = match[2];
+  const table = lang === "G" ? store.g : store.h;
+  const row = table[num];
+  if (!row) {
+    return res.status(404).json({ ok: false, error: `Strong's ${lang}${num} not found.` });
+  }
+  const [rawLemma, rawTranslit, pron, def, deriv, kjv] = row;
+  const isGk = lang === "G";
+  const isAramaic = !isGk && isAramaicStrongsRow(row);
+  const language = isGk ? "Greek" : isAramaic ? "Aramaic" : "Hebrew";
+  const lemma = isGk ? String(rawLemma || "").normalize("NFC").trim() : normalizeHebrewLemma(String(rawLemma || ""));
+  const transliteration = normalizeReadableTranslit(String(rawTranslit || ""), isGk);
+  const definition = def ? String(def).replace(/^[\s,;:]+/, "").trim() : "No definition recorded.";
+  const derivation = deriv ? String(deriv).replace(/[;,\s]+$/, "").trim() : "";
+  const kjvUsage = kjv ? String(kjv).replace(/[.\s]+$/, "").trim() : "";
+  return res.json({
+    ok: true,
+    strongs: `${lang}${num}`,
+    language,
+    lemma,
+    transliteration,
+    pronunciation: String(pron || transliteration).trim(),
+    definition,
+    derivation,
+    kjvUsage
+  });
+});
 app.post("/api/study/word-study", async (req, res) => {
   const { word, reference, verseNumber } = req.body;
   if (!word) {
