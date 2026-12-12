@@ -256,7 +256,10 @@ interface LogosScriptureHoverTriggerProps {
 export const LogosScriptureHoverCard: React.FC<{
   reference: string;
   anchorRect: { top: number; bottom: number; left: number; width: number };
-}> = ({ reference, anchorRect }) => {
+  interactive?: boolean;
+  onCardClick?: () => void;
+  cardRef?: React.RefObject<HTMLDivElement | null>;
+}> = ({ reference, anchorRect, interactive = false, onCardClick, cardRef }) => {
   const [lookupData, setLookupData] = useState<QuickVerseLookupData | null>(null);
   const parsed = useMemo(() => parseScriptureLookup(reference), [reference]);
   const fallbackPericope = useMemo(
@@ -283,20 +286,27 @@ export const LogosScriptureHoverCard: React.FC<{
 
   if (typeof document === "undefined") return null;
 
+  const cardW = Math.min(340, window.innerWidth - 24);
   const showAbove = anchorRect.top > 210;
-  const left = Math.min(Math.max(16, anchorRect.left + anchorRect.width / 2 - 170), window.innerWidth - 356);
+  const left = Math.min(Math.max(12, anchorRect.left + anchorRect.width / 2 - cardW / 2), window.innerWidth - cardW - 12);
   const top = showAbove ? anchorRect.top - 10 : anchorRect.bottom + 10;
 
   return createPortal(
     <div
+      ref={cardRef}
+      onClick={interactive ? (e) => {
+        e.stopPropagation();
+        onCardClick?.();
+      } : undefined}
       style={{
         position: "fixed",
         top,
         left,
+        width: `${cardW}px`,
         transform: showAbove ? "translateY(-100%)" : "translateY(0)",
         zIndex: 99999,
       }}
-      className="w-[340px] max-w-[92vw] pointer-events-none select-none"
+      className={`max-w-[92vw] ${interactive ? "pointer-events-auto cursor-pointer" : "pointer-events-none select-none"}`}
     >
       <div className="rounded-2xl bg-gradient-to-br from-[#08214A] via-[#061836] to-[#041126] text-[#EEF2FA] border border-[#E5B842]/80 ring-1 ring-[#3B82F6]/35 shadow-[0_18px_50px_rgba(0,0,0,0.65),inset_0_1px_1px_rgba(255,255,255,0.28)] px-4 py-3.5 font-sans not-italic">
         {(lookupData?.pericope || fallbackPericope) && (
@@ -345,16 +355,30 @@ export const LogosScriptureHoverTrigger: React.FC<LogosScriptureHoverTriggerProp
   asBlock = false,
 }) => {
   const [hoverRect, setHoverRect] = useState<{ top: number; bottom: number; left: number; width: number } | null>(null);
+  const [isMobilePreview, setIsMobilePreview] = useState(false);
   const hoverTimeoutRef = useRef<any>(null);
+  const triggerElRef = useRef<HTMLElement | null>(null);
+  const cardElRef = useRef<HTMLDivElement | null>(null);
+
+  const isTouchMobile = () => {
+    if (typeof window === "undefined") return false;
+    return (
+      window.matchMedia("(hover: none), (pointer: coarse)").matches ||
+      (window.navigator.maxTouchPoints > 0 && window.innerWidth < 1024)
+    );
+  };
 
   const handleMouseEnter = (e: React.MouseEvent<HTMLElement>) => {
+    if (isTouchMobile()) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const snapshot = { top: rect.top, bottom: rect.bottom, left: rect.left, width: rect.width };
     if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
+    setIsMobilePreview(false);
     setHoverRect(snapshot);
   };
 
   const handleMouseLeave = () => {
+    if (isTouchMobile()) return;
     if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
     setHoverRect(null);
   };
@@ -367,8 +391,45 @@ export const LogosScriptureHoverTrigger: React.FC<LogosScriptureHoverTriggerProp
     };
   }, [reference]);
 
+  useEffect(() => {
+    if (!hoverRect || !isMobilePreview) return;
+    const handleOutside = (ev: MouseEvent | TouchEvent) => {
+      const target = ev.target as Node | null;
+      if (!target) return;
+      if (triggerElRef.current?.contains(target) || cardElRef.current?.contains(target)) {
+        return;
+      }
+      setHoverRect(null);
+      setIsMobilePreview(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("touchstart", handleOutside, { passive: true });
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("touchstart", handleOutside);
+    };
+  }, [hoverRect, isMobilePreview]);
+
+  const handleCardNavigate = () => {
+    setHoverRect(null);
+    setIsMobilePreview(false);
+    if (onNavigateRef) {
+      onNavigateRef(reference);
+    } else if (triggerElRef.current) {
+      // Fallback for wrapped child buttons (e.g. ExegesisRenderer) that handle their own navigation
+      const innerBtn = triggerElRef.current.querySelector("button");
+      innerBtn?.click();
+    }
+  };
+
   const tooltipPortal = hoverRect ? (
-    <LogosScriptureHoverCard reference={reference} anchorRect={hoverRect} />
+    <LogosScriptureHoverCard
+      reference={reference}
+      anchorRect={hoverRect}
+      interactive={isMobilePreview}
+      onCardClick={handleCardNavigate}
+      cardRef={cardElRef}
+    />
   ) : null;
 
   if (children) {
@@ -376,8 +437,22 @@ export const LogosScriptureHoverTrigger: React.FC<LogosScriptureHoverTriggerProp
     return (
       <>
         <WrapperTag
+          ref={(node: any) => { triggerElRef.current = node; }}
           onMouseEnter={handleMouseEnter}
           onMouseLeave={handleMouseLeave}
+          onClickCapture={(e: React.MouseEvent<HTMLElement>) => {
+            if (!isTouchMobile()) return;
+            if (!hoverRect) {
+              e.preventDefault();
+              e.stopPropagation();
+              const rect = e.currentTarget.getBoundingClientRect();
+              setIsMobilePreview(true);
+              setHoverRect({ top: rect.top, bottom: rect.bottom, left: rect.left, width: rect.width });
+            } else {
+              setHoverRect(null);
+              setIsMobilePreview(false);
+            }
+          }}
           className={className}
         >
           {children}
@@ -390,12 +465,23 @@ export const LogosScriptureHoverTrigger: React.FC<LogosScriptureHoverTriggerProp
   return (
     <>
       <button
+        ref={(node) => { triggerElRef.current = node; }}
         type="button"
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
+          if (isTouchMobile()) {
+            if (!hoverRect) {
+              const rect = e.currentTarget.getBoundingClientRect();
+              setIsMobilePreview(true);
+              setHoverRect({ top: rect.top, bottom: rect.bottom, left: rect.left, width: rect.width });
+              return;
+            }
+            setHoverRect(null);
+            setIsMobilePreview(false);
+          }
           onNavigateRef?.(reference);
         }}
         className={

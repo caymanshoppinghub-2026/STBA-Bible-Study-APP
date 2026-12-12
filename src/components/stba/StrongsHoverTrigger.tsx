@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { Languages, ArrowUpRight, Loader2 } from "lucide-react";
+import { Languages, ArrowUpRight, Loader2, X } from "lucide-react";
 import { apiFetch, safeParseResponseJson } from "../../lib/apiFetch";
 
 interface StrongsPreviewData {
@@ -54,8 +54,17 @@ export const StrongsHoverTrigger: React.FC<StrongsHoverTriggerProps> = ({
   });
 
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
   const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const isTouchInteraction = () => {
+    if (typeof window === "undefined") return false;
+    return (
+      window.matchMedia("(hover: none), (pointer: coarse)").matches ||
+      (window.navigator.maxTouchPoints > 0 && window.innerWidth < 1024)
+    );
+  };
 
   const clearTimers = () => {
     if (openTimerRef.current) clearTimeout(openTimerRef.current);
@@ -64,14 +73,32 @@ export const StrongsHoverTrigger: React.FC<StrongsHoverTriggerProps> = ({
 
   useEffect(() => () => clearTimers(), []);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleOutside = (ev: MouseEvent | TouchEvent) => {
+      const target = ev.target as Node | null;
+      if (!target) return;
+      if (triggerRef.current?.contains(target) || popoverRef.current?.contains(target)) {
+        return;
+      }
+      setIsOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("touchstart", handleOutside, { passive: true });
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("touchstart", handleOutside);
+    };
+  }, [isOpen]);
+
   const updatePosition = () => {
     const el = triggerRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const cardWidth = 320;
     const viewportW = window.innerWidth;
     const viewportH = window.innerHeight;
-    const placeAbove = rect.bottom + 240 > viewportH && rect.top > 240;
+    const cardWidth = Math.min(320, viewportW - 24);
+    const placeAbove = rect.bottom + 220 > viewportH && rect.top > 220;
     let left = rect.left + rect.width / 2 - cardWidth / 2;
     left = Math.max(12, Math.min(left, viewportW - cardWidth - 12));
     const top = placeAbove ? rect.top - 10 : rect.bottom + 10;
@@ -111,6 +138,7 @@ export const StrongsHoverTrigger: React.FC<StrongsHoverTriggerProps> = ({
   };
 
   const handleMouseEnter = () => {
+    if (isTouchInteraction()) return;
     clearTimers();
     openTimerRef.current = setTimeout(() => {
       updatePosition();
@@ -120,13 +148,32 @@ export const StrongsHoverTrigger: React.FC<StrongsHoverTriggerProps> = ({
   };
 
   const handleMouseLeave = () => {
+    if (isTouchInteraction()) return;
     clearTimers();
     closeTimerRef.current = setTimeout(() => {
       setIsOpen(false);
     }, 180);
   };
 
-  const handleClick = (e: React.MouseEvent) => {
+  const handleTriggerClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    clearTimers();
+    if (isTouchInteraction()) {
+      if (!isOpen) {
+        updatePosition();
+        setIsOpen(true);
+        fetchPreview();
+      } else {
+        setIsOpen(false);
+        onOpenWordStudy(normalizedCode);
+      }
+      return;
+    }
+    setIsOpen(false);
+    onOpenWordStudy(normalizedCode);
+  };
+
+  const handleOpenFullStudy = (e: React.MouseEvent) => {
     e.stopPropagation();
     clearTimers();
     setIsOpen(false);
@@ -140,15 +187,15 @@ export const StrongsHoverTrigger: React.FC<StrongsHoverTriggerProps> = ({
       <button
         ref={triggerRef}
         type="button"
-        onClick={handleClick}
+        onClick={handleTriggerClick}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
-        className={`inline-flex items-center gap-1 px-1.5 py-0.5 mx-0.5 rounded-md border font-mono text-[0.78em] font-bold tracking-wide align-baseline transition-all cursor-pointer active:scale-95 ${
+        className={`inline-flex items-center gap-1 px-1.5 py-0.5 mx-0.5 rounded-md border font-mono text-[0.78em] font-bold tracking-wide align-baseline transition-all cursor-pointer active:scale-95 touch-manipulation ${
           isDark
             ? "bg-teal-500/15 hover:bg-teal-500/30 border-teal-400/40 text-teal-300 hover:text-white"
             : "bg-teal-50 hover:bg-teal-100 border-teal-600/35 text-teal-800 hover:text-teal-950"
         }`}
-        title={`Hover to preview or click to open Strong's ${normalizedCode} in Word Study`}
+        title={`Hover or tap to preview Strong's ${normalizedCode} and open in Word Study`}
       >
         <span>{normalizedCode}</span>
       </button>
@@ -157,15 +204,17 @@ export const StrongsHoverTrigger: React.FC<StrongsHoverTriggerProps> = ({
         typeof document !== "undefined" &&
         createPortal(
           <div
+            ref={popoverRef}
             onMouseEnter={clearTimers}
             onMouseLeave={handleMouseLeave}
-            onClick={handleClick}
-            role="tooltip"
+            onClick={handleOpenFullStudy}
+            role="dialog"
+            aria-label={`Strong's ${data?.strongs || normalizedCode} preview`}
             style={{
               position: "fixed",
               top: coords.top,
               left: coords.left,
-              width: "320px",
+              width: "min(320px, calc(100vw - 24px))",
               transform: coords.placeAbove ? "translateY(-100%)" : "none",
               zIndex: 99999,
             }}
@@ -181,9 +230,23 @@ export const StrongsHoverTrigger: React.FC<StrongsHoverTriggerProps> = ({
                   Strong&apos;s {data?.strongs || normalizedCode}
                 </span>
               </div>
-              <span className="text-[10px] font-mono uppercase tracking-widest px-2 py-0.5 rounded-full bg-white/10 text-amber-300">
-                {data?.language || (normalizedCode.startsWith("G") ? "Greek" : "Hebrew")}
-              </span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] font-mono uppercase tracking-widest px-2 py-0.5 rounded-full bg-white/10 text-amber-300">
+                  {data?.language || (normalizedCode.startsWith("G") ? "Greek" : "Hebrew")}
+                </span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    clearTimers();
+                    setIsOpen(false);
+                  }}
+                  aria-label="Close Strong's preview"
+                  className="p-1 rounded-lg text-stone-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
 
             {loading && !data ? (
