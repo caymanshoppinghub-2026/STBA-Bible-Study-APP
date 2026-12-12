@@ -124,20 +124,18 @@ export function STBAStudyMode() {
     return (saved as any) || "csms";
   });
 
-  // Input states - start empty as per instructions
+  // Input states - start empty on fresh load/refresh unless a pending cross-page search was queued
   const [queryRef, setQueryRef] = useState<string>(() => {
     const pendingRef = localStorage.getItem("stba_pending_search_ref");
     if (pendingRef) return pendingRef;
-    const saved = localStorage.getItem(`stba_queryRef_${user?.email || "guest"}`);
-    return saved || "";
+    return "";
   });
   const [queryTopic, setQueryTopic] = useState<string>(() => {
     const pendingRef = localStorage.getItem("stba_pending_search_ref");
     if (pendingRef) {
       return localStorage.getItem("stba_pending_search_topic") || "";
     }
-    const saved = localStorage.getItem(`stba_queryTopic_${user?.email || "guest"}`);
-    return saved || "";
+    return "";
   });
 
   // Custom Bible panel passage override states

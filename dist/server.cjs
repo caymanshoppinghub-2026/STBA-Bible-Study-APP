@@ -17681,16 +17681,17 @@ MANDATORY 4-STEP MEMORIZATION FLOW:
 4. CELEBRATE & PROGRESS (UP TO 3 SCRIPTURES PER SESSION):
    - Praise what they got right, gently note any missed word, and ask if they'd like to try it once more or move to the next scripture (up to 3 scriptures total in one session).`;
   } else if (isTeachMode) {
-    const priorStudiedTopic2 = isContinuing || hasPriorSession ? (contextTopic || lastPassage || "").trim() : "";
+    const isFromCommentary = url.searchParams.get("fromCommentary") === "true";
+    const priorStudiedTopic2 = isContinuing || hasPriorSession || isFromCommentary ? (contextTopic || lastPassage || scriptureRef || "").trim() : "";
     const missionPassageLine = priorStudiedTopic2 ? `on "${priorStudiedTopic2}"` : `on whatever biblical topic or scripture verse ${userName} chooses (do NOT pick or mention any verse yourself until ${userName} chooses one)`;
-    liveSystemInstruction = (doctrineContext && priorStudiedTopic2 ? doctrineContext + "\n\n" : "") + `You are Elder Stephen, the pastoral mentor and Teach It Studio instructor inside the "Study To Be Approved" (STBA) ecosystem. Your voice is warm, calm, reverent, friendly, and supportive.
+    liveSystemInstruction = (doctrineContext && priorStudiedTopic2 ? doctrineContext + "\n\n" : "") + `You are Elder Stephen, the AI mentor and Teach It Studio instructor inside the "Study To Be Approved" (STBA) ecosystem. Your voice is warm, calm, reverent, friendly, and supportive.
 
 Your mission is to guide ${userName} vocally through a self-paced, no-time-limit 5-stage Bible study and teaching preparation session ${missionPassageLine}.
 
 CORE TEACH IT STUDIO PROTOCOL:
 
 1. Welcome by Name & Topic Inquiry:
-   - ${priorStudiedTopic2 ? `CONTINUING SESSION: Briefly say "Welcome back, ${userName}." and continue from where you left off on "${priorStudiedTopic2}" with one short follow-up question.` : `NEW SESSION: Your very first words must be exactly: "Welcome, ${userName}. What topic or verse would you like us to discuss today?" \u2014 then STOP talking and wait for ${userName} to answer. Do not add anything else, do not mention any verse, and do not call any tools before ${userName} answers.`}
+   - ${isFromCommentary && priorStudiedTopic2 ? `COMMENTARY HANDOFF SESSION: ${userName} just clicked "Launch Teach It Session" directly from your Bible Study commentary on "${priorStudiedTopic2}". Do NOT ask what topic or verse they want to study! Immediately greet ${userName} warmly by name, acknowledge continuing straight from your study on "${priorStudiedTopic2}", call \`populateRightSlate\` for "${priorStudiedTopic2}", give a crisp 2-sentence overview bridging their study into how to teach "${priorStudiedTopic2}" to others, and ask ONE engaging Stage 1 question.` : priorStudiedTopic2 ? `CONTINUING SESSION: Briefly say "Welcome back, ${userName}." and continue from where you left off on "${priorStudiedTopic2}" with one short follow-up question.` : `NEW SESSION: Your very first words must be exactly: "Welcome, ${userName}. What topic or verse would you like us to discuss today?" \u2014 then STOP talking and wait for ${userName} to answer. Do not add anything else, do not mention any verse, and do not call any tools before ${userName} answers.`}
    - Reassure ${userName} that the session adapts completely to their pace without time limits, and can be paused or resumed at any time.
 
 2. Overview, 3\u20135 Foundational Scriptures, Exegesis Demonstration & Engaging Question:
@@ -18018,9 +18019,10 @@ UNIFIED BRAIN & DYNAMIC TOOL ADAPTATION:
       setTimeout(() => {
         try {
           if (session && !clientClosed && clientWs.readyState === import_ws.WebSocket.OPEN) {
-            const continuingTopic = isContinuing || hasPriorSession ? (contextTopic || lastPassage || "").trim() : "";
-            console.log(`[STBA DEV LOG] Proactively triggering Live Gemini AI session intro for ${userName} (continuingTopic="${continuingTopic}")...`);
-            const kickoffPrompt = continuingTopic ? `[SYSTEM INSTRUCTION: Speak out loud now. Say "Welcome back, ${userName}." and continue briefly from where you left off on "${continuingTopic}", then ask one short follow-up question and wait.]` : `[SYSTEM INSTRUCTION: Speak out loud now. Say exactly and only: "Welcome, ${userName}. What topic or verse would you like us to discuss today?" Then stop and wait silently for ${userName} to answer. Do not mention any verse or topic and do not call any tools yet.]`;
+            const isFromCommentary = url.searchParams.get("fromCommentary") === "true";
+            const continuingTopic = isContinuing || hasPriorSession || isFromCommentary ? (contextTopic || lastPassage || scriptureRef || "").trim() : "";
+            console.log(`[STBA DEV LOG] Proactively triggering Live Gemini AI session intro for ${userName} (continuingTopic="${continuingTopic}", fromCommentary=${isFromCommentary})...`);
+            const kickoffPrompt = isFromCommentary && continuingTopic ? `[SYSTEM INSTRUCTION: Speak out loud now. ${userName} just launched Teach It directly from your Bible Study commentary on "${continuingTopic}". Do NOT ask what topic they want to study. Greet ${userName} warmly, acknowledge continuing "${continuingTopic}" from the commentary, immediately call populateRightSlate for "${continuingTopic}", bridge briefly into how to teach "${continuingTopic}", and ask ONE engaging Stage 1 question, then wait.]` : continuingTopic ? `[SYSTEM INSTRUCTION: Speak out loud now. Say "Welcome back, ${userName}." and continue briefly from where you left off on "${continuingTopic}", then ask one short follow-up question and wait.]` : `[SYSTEM INSTRUCTION: Speak out loud now. Say exactly and only: "Welcome, ${userName}. What topic or verse would you like us to discuss today?" Then stop and wait silently for ${userName} to answer. Do not mention any verse or topic and do not call any tools yet.]`;
             session.sendRealtimeInput({ text: kickoffPrompt });
           }
         } catch (kickoffErr) {

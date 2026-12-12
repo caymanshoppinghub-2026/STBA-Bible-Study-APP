@@ -939,7 +939,14 @@ export const TeachItStudio: React.FC<TeachItStudioProps> = ({
       Object.entries(studyContext).forEach(([key, val]) => {
         if (val) localSearchParams.set(key, val);
       });
-      if (priorTopicStr) {
+      if (commentaryHandoffContext || location.state?.fromCommentary || incomingPassageRef) {
+        localSearchParams.set("fromCommentary", "true");
+        localSearchParams.set("continuing", "true");
+        localSearchParams.set("hasPriorSession", "true");
+        if (!localSearchParams.get("topic") && passageRef) {
+          localSearchParams.set("topic", passageRef);
+        }
+      } else if (priorTopicStr) {
         localSearchParams.set("hasPriorSession", "true");
       }
       if (sessionInitMeta?.isContinuing || priorTopicStr) {

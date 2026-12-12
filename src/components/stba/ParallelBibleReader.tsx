@@ -369,18 +369,26 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
     }
   }, [reference, translationsFromReport, customVerses]);
 
-  // Smoothly locate and scroll to the active verse when selected via Study Deeper or Daily Syllabus
+  const lastAutoScrolledTargetRef = useRef<string>("");
+
+  // Smoothly locate and scroll to the active verse when selected via Study Deeper or Daily Syllabus,
+  // without snapping back to verse 1 when infinite-scroll appends more topic search results.
   useEffect(() => {
     if (activeVerseIndex !== null && verses.length > 0) {
+      const targetKey = `${reference}::${activeVerseIndex}`;
+      if (lastAutoScrolledTargetRef.current === targetKey) {
+        return;
+      }
       const timer = setTimeout(() => {
         const el = document.getElementById(`bible-verse-${activeVerseIndex}`);
         if (el) {
+          lastAutoScrolledTargetRef.current = targetKey;
           el.scrollIntoView({ behavior: "smooth", block: "center" });
         }
       }, 80);
       return () => clearTimeout(timer);
     }
-  }, [activeVerseIndex, verses]);
+  }, [activeVerseIndex, reference, verses.length]);
 
   const toggleVersion = (version: string) => {
     setSelectedVersions((prev) => {
@@ -1147,7 +1155,7 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
                         handleLoadExegesis(toSearch, "");
                       }
                     }}
-                    placeholder="e.g. Jam 1 or John 1 4"
+                    placeholder="e.g. John 3:16 or Gen 1:1-5"
                     autoComplete="off"
                     autoCorrect="off"
                     spellCheck={false}
@@ -1275,7 +1283,7 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
                       handleLoadExegesis("", queryTopic);
                     }
                   }}
-                  placeholder='Topic, "exact phrase", [word1 word2]...'
+                  placeholder='Topic, "exact phrase"'
                   autoComplete="off"
                   autoCorrect="off"
                   spellCheck={false}
