@@ -124,6 +124,68 @@ export function STBAStudyMode() {
     return (saved as any) || "csms";
   });
 
+  const mobileSwipeTouchRef = useRef<{ x: number; y: number; time: number; ignored: boolean } | null>(null);
+  const MOBILE_SWIPE_ORDER: Array<"bible" | "csms" | "stephen" | "notebook" | "word" | "xref" | "visual" | "review" | "syllabus"> = [
+    "bible",
+    "csms",
+    "stephen",
+    "notebook",
+    "word",
+    "xref",
+    "visual",
+    "review",
+    "syllabus",
+  ];
+
+  const handleMobileSwipeStart = (e: React.TouchEvent<HTMLElement>) => {
+    if (!isMobile || e.touches.length !== 1) return;
+    const target = e.target as HTMLElement | null;
+    const isInteractiveInput = Boolean(
+      target?.closest("input, textarea, select, [contenteditable='true'], .no-swipe, .overflow-x-auto")
+    );
+    const touch = e.touches[0];
+    mobileSwipeTouchRef.current = {
+      x: touch.clientX,
+      y: touch.clientY,
+      time: Date.now(),
+      ignored: isInteractiveInput,
+    };
+  };
+
+  const handleMobileSwipeEnd = (e: React.TouchEvent<HTMLElement>) => {
+    if (!isMobile || !mobileSwipeTouchRef.current) return;
+    const start = mobileSwipeTouchRef.current;
+    mobileSwipeTouchRef.current = null;
+    if (start.ignored || e.changedTouches.length !== 1) return;
+
+    const touch = e.changedTouches[0];
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    const elapsed = Date.now() - start.time;
+
+    // Require clear horizontal intent (> 55px, 1.5x more horizontal than vertical, < 700ms)
+    if (elapsed > 700 || Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.5) {
+      return;
+    }
+
+    const currentKey = viewMode === "bible" ? "bible" : activeRightTab;
+    const currentIdx = MOBILE_SWIPE_ORDER.indexOf(currentKey as any);
+    if (currentIdx === -1) return;
+
+    // Right-to-left swipe (dx < 0) advances forward; left-to-right (dx > 0) goes back
+    const nextIdx = dx < 0 ? currentIdx + 1 : currentIdx - 1;
+    if (nextIdx < 0 || nextIdx >= MOBILE_SWIPE_ORDER.length) return;
+
+    const nextTarget = MOBILE_SWIPE_ORDER[nextIdx];
+    if (nextTarget === "bible") {
+      setViewMode("bible");
+    } else {
+      setActiveRightTab(nextTarget);
+      setViewMode("tools");
+      setRightPanelCollapsed(false);
+    }
+  };
+
   const handleTabChange = (
     tab: "stephen" | "notebook" | "csms" | "word" | "xref" | "visual" | "review" | "syllabus"
   ) => {
@@ -1288,7 +1350,11 @@ export function STBAStudyMode() {
       )}
 
       {/* 4. MAIN STAGE LAYOUT */}
-      <main className="flex-1 w-full flex flex-col md:flex-row overflow-hidden relative">
+      <main
+        className="flex-1 w-full flex flex-col md:flex-row overflow-hidden relative"
+        onTouchStart={handleMobileSwipeStart}
+        onTouchEnd={handleMobileSwipeEnd}
+      >
         
         {/* Left parallel Bible reader wrapper */}
         {viewMode !== "tools" && (

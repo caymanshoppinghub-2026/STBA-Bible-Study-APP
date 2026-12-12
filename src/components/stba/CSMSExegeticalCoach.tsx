@@ -970,7 +970,7 @@ ${stepsContent}
     switch (idx) {
       case 0:
         return (
-          <div className={`space-y-3 text-[15px] sm:text-base leading-relaxed ${textColor}`}>
+          <div className={`space-y-3 text-[18px] leading-relaxed ${textColor}`}>
             <p>
               <strong className="font-semibold">Introduction:</strong>{" "}
               <ScriptureLinkedText text={report.introduction} onNavigateRef={onReferenceChange} />
@@ -983,7 +983,7 @@ ${stepsContent}
         );
       case 1:
         return (
-          <div className={`space-y-3 text-[15px] sm:text-base leading-relaxed ${textColor}`}>
+          <div className={`space-y-3 text-[18px] leading-relaxed ${textColor}`}>
             <p>
               <strong className="font-semibold">Genre:</strong> {report.step2?.genre} Genre
             </p>
@@ -992,7 +992,7 @@ ${stepsContent}
                 <strong className="font-semibold block">Key Observations:</strong>
                 <ul className="list-disc pl-5 space-y-1">
                   {report.step2.observations.map((o: any, oIdx: number) => (
-                    <li key={oIdx} className="text-[15px] sm:text-base leading-relaxed">
+                    <li key={oIdx} className="text-[18px] leading-relaxed">
                       <ScriptureLinkedText text={String(o)} onNavigateRef={onReferenceChange} />
                     </li>
                   ))}
@@ -1013,7 +1013,7 @@ ${stepsContent}
         );
       case 2:
         return (
-          <div className={`space-y-3 text-[15px] sm:text-base leading-relaxed ${textColor}`}>
+          <div className={`space-y-3 text-[18px] leading-relaxed ${textColor}`}>
             <p>
               <strong className="font-semibold">Authorial Intent:</strong>{" "}
               <ScriptureLinkedText text={report.step3?.author_intent || ""} onNavigateRef={onReferenceChange} />
@@ -1026,7 +1026,7 @@ ${stepsContent}
         );
       case 3:
         return (
-          <div className={`space-y-3 text-[15px] sm:text-base leading-relaxed ${textColor}`}>
+          <div className={`space-y-3 text-[18px] leading-relaxed ${textColor}`}>
             <p>
               <strong className="font-semibold">Enduring Principle:</strong>{" "}
               <ScriptureLinkedText text={report.step4?.timeless_principle || ""} onNavigateRef={onReferenceChange} />
@@ -1043,7 +1043,7 @@ ${stepsContent}
         );
       case 4:
         return (
-          <div className={`space-y-3 text-[15px] sm:text-base leading-relaxed ${textColor}`}>
+          <div className={`space-y-3 text-[18px] leading-relaxed ${textColor}`}>
             <p>
               <strong className="font-semibold">Sins to Avoid:</strong>{" "}
               <ScriptureLinkedText text={(report.step5?.sins_to_avoid || []).join(" • ")} onNavigateRef={onReferenceChange} />
@@ -1060,7 +1060,7 @@ ${stepsContent}
         );
       case 5:
         return (
-          <div className={`space-y-3 text-[15px] sm:text-base leading-relaxed ${textColor}`}>
+          <div className={`space-y-3 text-[18px] leading-relaxed ${textColor}`}>
             <p>
               <strong className="font-semibold">Great Controversy Perspective:</strong>{" "}
               <ScriptureLinkedText text={report.step6?.great_controversy_angle || ""} onNavigateRef={onReferenceChange} />
@@ -1073,7 +1073,7 @@ ${stepsContent}
         );
       case 6:
         return (
-          <div className={`space-y-3 text-[15px] sm:text-base leading-relaxed ${textColor}`}>
+          <div className={`space-y-3 text-[18px] leading-relaxed ${textColor}`}>
             <p>
               <strong className="font-semibold">Devotional Takeaway:</strong>{" "}
               <ScriptureLinkedText text={report.step7?.devotional_takeaway || ""} onNavigateRef={onReferenceChange} />
@@ -1412,7 +1412,7 @@ ${stepsContent}
                       </div>
 
                       {primerOpen && (
-                        <div className="p-4 space-y-3 text-[15px] sm:text-base leading-relaxed">
+                        <div className="p-4 space-y-3 text-[18px] leading-relaxed">
                           <div
                             className={`p-3 rounded-lg border-l-2 border-[#C9973A] ${
                               theme === "dark" ? "bg-[#121923] text-gray-200" : "bg-white text-stone-800 border border-stone-200/80"
@@ -1502,7 +1502,7 @@ ${stepsContent}
                       </div>
 
                       {savedSubmission && !isEditing ? (
-                        <div className="space-y-3 text-[15px] sm:text-base">
+                        <div className="space-y-3 text-[18px]">
                           <div
                             className={`p-3 rounded-lg border ${
                               theme === "dark" ? "bg-[#0F1722]/80 border-[#283546] text-gray-200" : "bg-white border-stone-200 text-stone-800"
@@ -1580,7 +1580,7 @@ ${stepsContent}
                                 </span>
                               </button>
                             </div>
-                            <p className={`text-sm sm:text-[15px] leading-relaxed ${theme === "dark" ? "text-gray-300" : "text-stone-600"}`}>
+                            <p className={`text-[16px] leading-relaxed ${theme === "dark" ? "text-gray-300" : "text-stone-600"}`}>
                               {curriculum.reflectionPrompt}
                             </p>
                             <textarea
@@ -1649,7 +1649,7 @@ ${stepsContent}
                                 </button>
                               </div>
                             </div>
-                            <p className={`text-sm sm:text-[15px] leading-relaxed ${theme === "dark" ? "text-gray-300" : "text-stone-600"}`}>
+                            <p className={`text-[16px] leading-relaxed ${theme === "dark" ? "text-gray-300" : "text-stone-600"}`}>
                               {curriculum.keyTermPrompt}
                             </p>
                             <div className="grid grid-cols-1 gap-2">
@@ -1807,7 +1807,7 @@ ${stepsContent}
                             return (
                               <div key={mIdx} className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
                                 <div
-                                  className={`max-w-[92%] rounded-xl px-3.5 py-2.5 text-[15px] sm:text-base leading-relaxed ${
+                                  className={`max-w-[92%] rounded-xl px-3.5 py-2.5 text-[18px] leading-relaxed ${
                                     isUser
                                       ? "bg-[#C9973A] text-white rounded-br-none"
                                       : theme === "dark"
