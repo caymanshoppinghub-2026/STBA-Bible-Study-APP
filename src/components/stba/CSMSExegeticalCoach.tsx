@@ -970,7 +970,7 @@ ${stepsContent}
     switch (idx) {
       case 0:
         return (
-          <div className={`space-y-3 text-xs sm:text-sm leading-relaxed ${textColor}`}>
+          <div className={`space-y-3 text-[15px] sm:text-base leading-relaxed ${textColor}`}>
             <p>
               <strong className="font-semibold">Introduction:</strong>{" "}
               <ScriptureLinkedText text={report.introduction} onNavigateRef={onReferenceChange} />
@@ -983,7 +983,7 @@ ${stepsContent}
         );
       case 1:
         return (
-          <div className={`space-y-3 text-xs sm:text-sm leading-relaxed ${textColor}`}>
+          <div className={`space-y-3 text-[15px] sm:text-base leading-relaxed ${textColor}`}>
             <p>
               <strong className="font-semibold">Genre:</strong> {report.step2?.genre} Genre
             </p>
@@ -992,7 +992,7 @@ ${stepsContent}
                 <strong className="font-semibold block">Key Observations:</strong>
                 <ul className="list-disc pl-5 space-y-1">
                   {report.step2.observations.map((o: any, oIdx: number) => (
-                    <li key={oIdx} className="text-xs leading-relaxed">
+                    <li key={oIdx} className="text-[15px] sm:text-base leading-relaxed">
                       <ScriptureLinkedText text={String(o)} onNavigateRef={onReferenceChange} />
                     </li>
                   ))}
@@ -1013,7 +1013,7 @@ ${stepsContent}
         );
       case 2:
         return (
-          <div className={`space-y-3 text-xs sm:text-sm leading-relaxed ${textColor}`}>
+          <div className={`space-y-3 text-[15px] sm:text-base leading-relaxed ${textColor}`}>
             <p>
               <strong className="font-semibold">Authorial Intent:</strong>{" "}
               <ScriptureLinkedText text={report.step3?.author_intent || ""} onNavigateRef={onReferenceChange} />
@@ -1026,7 +1026,7 @@ ${stepsContent}
         );
       case 3:
         return (
-          <div className={`space-y-3 text-xs sm:text-sm leading-relaxed ${textColor}`}>
+          <div className={`space-y-3 text-[15px] sm:text-base leading-relaxed ${textColor}`}>
             <p>
               <strong className="font-semibold">Enduring Principle:</strong>{" "}
               <ScriptureLinkedText text={report.step4?.timeless_principle || ""} onNavigateRef={onReferenceChange} />
@@ -1043,7 +1043,7 @@ ${stepsContent}
         );
       case 4:
         return (
-          <div className={`space-y-3 text-xs sm:text-sm leading-relaxed ${textColor}`}>
+          <div className={`space-y-3 text-[15px] sm:text-base leading-relaxed ${textColor}`}>
             <p>
               <strong className="font-semibold">Sins to Avoid:</strong>{" "}
               <ScriptureLinkedText text={(report.step5?.sins_to_avoid || []).join(" • ")} onNavigateRef={onReferenceChange} />
@@ -1060,7 +1060,7 @@ ${stepsContent}
         );
       case 5:
         return (
-          <div className={`space-y-3 text-xs sm:text-sm leading-relaxed ${textColor}`}>
+          <div className={`space-y-3 text-[15px] sm:text-base leading-relaxed ${textColor}`}>
             <p>
               <strong className="font-semibold">Great Controversy Perspective:</strong>{" "}
               <ScriptureLinkedText text={report.step6?.great_controversy_angle || ""} onNavigateRef={onReferenceChange} />
@@ -1073,7 +1073,7 @@ ${stepsContent}
         );
       case 6:
         return (
-          <div className={`space-y-3 text-xs sm:text-sm leading-relaxed ${textColor}`}>
+          <div className={`space-y-3 text-[15px] sm:text-base leading-relaxed ${textColor}`}>
             <p>
               <strong className="font-semibold">Devotional Takeaway:</strong>{" "}
               <ScriptureLinkedText text={report.step7?.devotional_takeaway || ""} onNavigateRef={onReferenceChange} />
@@ -1216,7 +1216,7 @@ ${stepsContent}
           {/* Expandable Cross-Session Comprehension & Skill Profile */}
           {showProfilePanel && (
             <div
-              className={`mt-1.5 p-3 rounded-xl border text-xs space-y-2.5 ${
+              className={`mt-1.5 p-3 rounded-xl border text-sm space-y-2.5 ${
                 theme === "dark" ? "bg-[#171F2C] border-[#2D394C] text-gray-200" : "bg-white border-stone-200 text-stone-800"
               }`}
             >
@@ -1225,7 +1225,7 @@ ${stepsContent}
                   <div className="font-serif font-bold text-sm text-[#C9973A]">
                     {tierMeta.label} — Cross-Session Coach Profile
                   </div>
-                  <p className="text-[11px] opacity-80 mt-0.5 leading-relaxed">{tierMeta.description}</p>
+                  <p className="text-sm opacity-85 mt-0.5 leading-relaxed">{tierMeta.description}</p>
                 </div>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#C9973A]/15 text-[#C9973A] shrink-0">
                   {coachProfile.totalEvaluatedSteps} steps • {coachProfile.completedPassages.length} passages
@@ -1412,7 +1412,7 @@ ${stepsContent}
                       </div>
 
                       {primerOpen && (
-                        <div className="p-4 space-y-3 text-xs sm:text-[13px] leading-relaxed">
+                        <div className="p-4 space-y-3 text-[15px] sm:text-base leading-relaxed">
                           <div
                             className={`p-3 rounded-lg border-l-2 border-[#C9973A] ${
                               theme === "dark" ? "bg-[#121923] text-gray-200" : "bg-white text-stone-800 border border-stone-200/80"
@@ -1502,7 +1502,7 @@ ${stepsContent}
                       </div>
 
                       {savedSubmission && !isEditing ? (
-                        <div className="space-y-3 text-xs sm:text-sm">
+                        <div className="space-y-3 text-[15px] sm:text-base">
                           <div
                             className={`p-3 rounded-lg border ${
                               theme === "dark" ? "bg-[#0F1722]/80 border-[#283546] text-gray-200" : "bg-white border-stone-200 text-stone-800"
@@ -1555,7 +1555,7 @@ ${stepsContent}
                           {/* Structured Field 1: Observation / Reflection */}
                           <div className="space-y-1.5">
                             <div className="flex items-center justify-between gap-2">
-                              <label className={`text-xs font-semibold ${theme === "dark" ? "text-gray-100" : "text-stone-900"}`}>
+                              <label className={`text-sm sm:text-[15px] font-semibold ${theme === "dark" ? "text-gray-100" : "text-stone-900"}`}>
                                 1. {curriculum.observationLabel}
                               </label>
                               <button
@@ -1580,7 +1580,7 @@ ${stepsContent}
                                 </span>
                               </button>
                             </div>
-                            <p className={`text-xs leading-relaxed ${theme === "dark" ? "text-gray-300" : "text-stone-600"}`}>
+                            <p className={`text-sm sm:text-[15px] leading-relaxed ${theme === "dark" ? "text-gray-300" : "text-stone-600"}`}>
                               {curriculum.reflectionPrompt}
                             </p>
                             <textarea
@@ -1601,7 +1601,7 @@ ${stepsContent}
                                 }));
                               }}
                               placeholder={curriculum.observationPlaceholder}
-                              className={`w-full rounded-lg px-3 py-2 text-xs sm:text-sm outline-none transition-colors resize-y min-h-[82px] leading-relaxed ${
+                              className={`w-full rounded-lg px-3 py-2 text-[15px] sm:text-base outline-none transition-colors resize-y min-h-[82px] leading-relaxed ${
                                 theme === "dark"
                                   ? "bg-[#111722] text-white border border-[#2D394C] focus:border-[#C9973A]"
                                   : "bg-[#FCFBF8] text-stone-900 border border-stone-300 focus:border-[#C9973A]"
@@ -1612,7 +1612,7 @@ ${stepsContent}
                           {/* Structured Field 2: Key Term & Definition */}
                           <div className="space-y-1.5">
                             <div className="flex items-center justify-between gap-2 flex-wrap">
-                              <label className={`text-xs font-semibold ${theme === "dark" ? "text-gray-100" : "text-stone-900"}`}>
+                              <label className={`text-sm sm:text-[15px] font-semibold ${theme === "dark" ? "text-gray-100" : "text-stone-900"}`}>
                                 2. {curriculum.keyTermLabel}
                               </label>
                               <div className="flex items-center gap-2">
@@ -1649,7 +1649,7 @@ ${stepsContent}
                                 </button>
                               </div>
                             </div>
-                            <p className={`text-xs leading-relaxed ${theme === "dark" ? "text-gray-300" : "text-stone-600"}`}>
+                            <p className={`text-sm sm:text-[15px] leading-relaxed ${theme === "dark" ? "text-gray-300" : "text-stone-600"}`}>
                               {curriculum.keyTermPrompt}
                             </p>
                             <div className="grid grid-cols-1 gap-2">
@@ -1663,7 +1663,7 @@ ${stepsContent}
                                   }))
                                 }
                                 placeholder="Key biblical or hermeneutical term..."
-                                className={`w-full rounded-lg px-3 py-1.5 text-xs font-mono font-semibold outline-none ${
+                                className={`w-full rounded-lg px-3 py-1.5 text-sm sm:text-[15px] font-mono font-semibold outline-none ${
                                   theme === "dark"
                                     ? "bg-[#111722] text-amber-300 border border-[#2D394C] focus:border-[#C9973A]"
                                     : "bg-amber-50/50 text-amber-900 border border-stone-300 focus:border-[#C9973A]"
@@ -1687,7 +1687,7 @@ ${stepsContent}
                                   }));
                                 }}
                                 placeholder={curriculum.keyTermPlaceholder}
-                                className={`w-full rounded-lg px-3 py-2 text-xs sm:text-sm outline-none transition-colors resize-y min-h-[60px] leading-relaxed ${
+                                className={`w-full rounded-lg px-3 py-2 text-[15px] sm:text-base outline-none transition-colors resize-y min-h-[60px] leading-relaxed ${
                                   theme === "dark"
                                     ? "bg-[#111722] text-white border border-[#2D394C] focus:border-[#C9973A]"
                                     : "bg-[#FCFBF8] text-stone-900 border border-stone-300 focus:border-[#C9973A]"
@@ -1750,7 +1750,7 @@ ${stepsContent}
                       }`}
                     >
                       {!savedSubmission ? (
-                        <div className="px-4 py-3 flex items-center gap-2.5 text-xs opacity-80">
+                        <div className="px-4 py-3 flex items-center gap-2.5 text-sm opacity-85">
                           <Lock className="w-4 h-4 text-[#C9973A] shrink-0" />
                           <span className={theme === "dark" ? "text-gray-300" : "text-stone-600"}>
                             <strong className="font-semibold">Scholar's Exegetical Reference Locked:</strong>{" "}
@@ -1807,7 +1807,7 @@ ${stepsContent}
                             return (
                               <div key={mIdx} className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
                                 <div
-                                  className={`max-w-[92%] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed ${
+                                  className={`max-w-[92%] rounded-xl px-3.5 py-2.5 text-[15px] sm:text-base leading-relaxed ${
                                     isUser
                                       ? "bg-[#C9973A] text-white rounded-br-none"
                                       : theme === "dark"
@@ -1847,7 +1847,7 @@ ${stepsContent}
                           })}
                         </div>
                       ) : (
-                        <p className={`text-xs mb-3 ${theme === "dark" ? "text-gray-400" : "text-stone-500"}`}>
+                        <p className={`text-sm mb-3 leading-relaxed ${theme === "dark" ? "text-gray-300" : "text-stone-600"}`}>
                           Submit your structured reflection above to receive personalized {tierMeta.label} coaching feedback, or ask a clarifying question below.
                         </p>
                       )}
@@ -1907,7 +1907,7 @@ ${stepsContent}
                             }
                           }}
                           placeholder={`Ask your exegetical coach a follow-up question on Step ${curriculum.stepNum}...`}
-                          className={`flex-1 rounded-lg px-3 py-2 text-xs sm:text-sm outline-none resize-none min-h-[54px] max-h-32 leading-relaxed ${
+                          className={`flex-1 rounded-lg px-3 py-2 text-[15px] sm:text-base outline-none resize-none min-h-[54px] max-h-32 leading-relaxed ${
                             theme === "dark"
                               ? "bg-[#1C2028] text-white border border-[#2C3545] focus:border-amber-500"
                               : "bg-white text-gray-800 border border-gray-300 focus:border-[#C9973A]"
@@ -1934,7 +1934,7 @@ ${stepsContent}
                     </div>
                   </div>
                 ) : (
-                  <div className="text-center py-12 text-gray-400 text-xs sm:text-sm">
+                  <div className="text-center py-12 text-gray-400 text-sm sm:text-base">
                     <Feather className="w-8 h-8 opacity-40 mx-auto mb-2 text-[#C9973A]" />
                     Select or enter a Scripture passage first to launch your interactive 7-step CSMS Exegetical Coach.
                   </div>
