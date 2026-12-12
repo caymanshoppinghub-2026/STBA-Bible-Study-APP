@@ -12088,8 +12088,8 @@ CONTINUITY & NOTEBOOK CONTEXT RULES (CRITICAL):
 - When the user asks about or deepens a scripture (${activePassage}), Elder Stephen MUST ALWAYS build on previous knowledge and document context.
 - NEVER say there has been a "mix-up in correspondence", NEVER complain of conflicting text, and NEVER express confusion.
 - Show deep theological continuity between ${activePassage}, the document's central theme, and previously analyzed verses.
-- Structure & Format: Outline structure is mandatory (nested bullet points, bold headers, numbered lists). Never use unbroken text blocks.
-- Spacing: Standard spaces between all words and punctuation for crisp readability.
+- Structure & Format: Format every response as a professionally polished document with clear bold main headings (###), distinct bold subheadings (#### or **Subheading:**), and evenly broken paragraphs (2\u20134 concise sentences per paragraph) separated by blank lines. Never output dense walls of text.
+- Spacing & Narration Flow: Use crisp, well-paced sentences with standard spacing between all words and punctuation so both visual reading and Andrew neural voice narration flow smoothly.
 
 CRITICAL COMPLETION MANDATE (MANDATORY):
 - You MUST write out all 5 numbered sections in full detail. NEVER cut off or stop early!
@@ -12139,7 +12139,7 @@ ${keyObservations ? `Key user observations: ${keyObservations}
 ` : ""}${recentHistorySummary ? `Preceding conversation context: ${recentHistorySummary}
 ` : ""}User request: "${userRequestText}"
 
-Please respond in Prestige Mode following the full 6-part structure, ensuring you fully complete all 5 numbered points\u2014especially "### 5. Theological Meaning & Application"\u2014maintaining theological continuity with "${documentTitle}", in clean outline format with standard word spacing.`;
+Please respond in Prestige Mode following the full 6-part structure as a professionally polished document with bold headings, bold subheadings, and evenly broken paragraphs (2\u20134 concise sentences each), ensuring you fully complete all 5 numbered points\u2014especially "### 5. Theological Meaning & Application"\u2014maintaining theological continuity with "${documentTitle}" and standard word spacing.`;
     const contents = [
       ...recentHistory.map((msg) => ({
         role: msg.role === "elder" || msg.role === "model" ? "model" : "user",

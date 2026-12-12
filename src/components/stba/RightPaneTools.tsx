@@ -2818,19 +2818,127 @@ ${formattedNotes}
                 </div>
               </div>
 
-              <p
-                className={`whitespace-pre-line select-text leading-relaxed ${
-                  m.sender !== "user"
-                    ? "elder-stephen-output font-['SF_Pro_Text',_-apple-system,_BlinkMacSystemFont,_'San_Francisco',_'Helvetica_Neue',_Helvetica,_sans-serif] tracking-[0.65px] antialiased"
-                    : ""
-                }`}
-                style={m.sender !== "user" ? { fontSize: "18px", lineHeight: 1.55 } : undefined}
-              >
-                <ScriptureLinkedText
-                  text={m.sender === "elder" ? ensureElderStephenOutlineCompletion(m.text, m.verseRef || activeRef, report?.topic) : m.text}
-                  onNavigateRef={(ref) => onReferenceChange(ref)}
-                />
-              </p>
+              {m.sender === "elder" ? (
+                <div
+                  className="elder-stephen-output select-text space-y-3 font-['SF_Pro_Text',_-apple-system,_BlinkMacSystemFont,_'San_Francisco',_'Helvetica_Neue',_Helvetica,_sans-serif] tracking-[0.45px] antialiased"
+                  style={{ fontSize: "17px", lineHeight: 1.65 }}
+                >
+                  {ensureElderStephenOutlineCompletion(m.text, m.verseRef || activeRef, report?.topic)
+                    .split(/\n{2,}/)
+                    .map((block) => block.trim())
+                    .filter(Boolean)
+                    .map((block, blockIdx) => {
+                      const lines = block.split("\n").map((l) => l.trim()).filter(Boolean);
+                      return (
+                        <div key={blockIdx} className="space-y-1.5">
+                          {lines.map((line, lineIdx) => {
+                            const h3Match = line.match(/^#{1,3}\s+(.+)$/);
+                            if (h3Match) {
+                              const headingText = h3Match[1].replace(/\*\*/g, "").trim();
+                              return (
+                                <h4
+                                  key={lineIdx}
+                                  className={`font-bold tracking-tight pt-2 first:pt-0 ${
+                                    theme === "dark" ? "text-[#F3CF65]" : "text-[#8A5A0A]"
+                                  }`}
+                                  style={{ fontSize: "19px", lineHeight: 1.35 }}
+                                >
+                                  <ScriptureLinkedText
+                                    text={headingText}
+                                    onNavigateRef={(ref) => onReferenceChange(ref)}
+                                  />
+                                </h4>
+                              );
+                            }
+
+                            const h4Match = line.match(/^#{4,6}\s+(.+)$/);
+                            const boldSubMatch = !h4Match && line.match(/^\*\*([^*]+)\*\*:?$/);
+                            if (h4Match || boldSubMatch) {
+                              const subText = (h4Match ? h4Match[1] : boldSubMatch![1]).replace(/\*\*/g, "").trim();
+                              return (
+                                <h5
+                                  key={lineIdx}
+                                  className={`font-bold pt-1 ${
+                                    theme === "dark" ? "text-stone-100" : "text-stone-900"
+                                  }`}
+                                  style={{ fontSize: "16.5px", lineHeight: 1.4 }}
+                                >
+                                  <ScriptureLinkedText
+                                    text={subText}
+                                    onNavigateRef={(ref) => onReferenceChange(ref)}
+                                  />
+                                </h5>
+                              );
+                            }
+
+                            const bulletMatch = line.match(/^(?:[-•*])\s+(.+)$/);
+                            if (bulletMatch) {
+                              const bulletBody = bulletMatch[1];
+                              const leadBold = bulletBody.match(/^\*\*([^*]+)\*\*:?\s*(.*)$/);
+                              return (
+                                <div key={lineIdx} className="flex items-start gap-2.5 pl-1">
+                                  <span className="mt-2 w-1.5 h-1.5 rounded-full bg-amber-500/80 shrink-0" />
+                                  <p className="flex-1 leading-[1.65]">
+                                    {leadBold ? (
+                                      <>
+                                        <strong className={`font-bold ${theme === "dark" ? "text-white" : "text-stone-950"}`}>
+                                          {leadBold[1]}
+                                          {leadBold[2] ? ": " : ""}
+                                        </strong>
+                                        {leadBold[2] && (
+                                          <ScriptureLinkedText
+                                            text={leadBold[2].replace(/\*\*/g, "")}
+                                            onNavigateRef={(ref) => onReferenceChange(ref)}
+                                          />
+                                        )}
+                                      </>
+                                    ) : (
+                                      <ScriptureLinkedText
+                                        text={bulletBody.replace(/\*\*/g, "")}
+                                        onNavigateRef={(ref) => onReferenceChange(ref)}
+                                      />
+                                    )}
+                                  </p>
+                                </div>
+                              );
+                            }
+
+                            const inlineLeadBold = line.match(/^\*\*([^*]+)\*\*:\s*(.+)$/);
+                            if (inlineLeadBold) {
+                              return (
+                                <p key={lineIdx} className="leading-[1.65]">
+                                  <strong className={`font-bold ${theme === "dark" ? "text-white" : "text-stone-950"}`}>
+                                    {inlineLeadBold[1]}:{" "}
+                                  </strong>
+                                  <ScriptureLinkedText
+                                    text={inlineLeadBold[2].replace(/\*\*/g, "")}
+                                    onNavigateRef={(ref) => onReferenceChange(ref)}
+                                  />
+                                </p>
+                              );
+                            }
+
+                            return (
+                              <p key={lineIdx} className="leading-[1.65]">
+                                <ScriptureLinkedText
+                                  text={line.replace(/\*\*/g, "")}
+                                  onNavigateRef={(ref) => onReferenceChange(ref)}
+                                />
+                              </p>
+                            );
+                          })}
+                        </div>
+                      );
+                    })}
+                </div>
+              ) : (
+                <p className="whitespace-pre-line select-text leading-relaxed">
+                  <ScriptureLinkedText
+                    text={m.text}
+                    onNavigateRef={(ref) => onReferenceChange(ref)}
+                  />
+                </p>
+              )}
             </div>
           </div>
         ))}
