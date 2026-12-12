@@ -2746,9 +2746,9 @@ ${formattedNotes}
       {/* Elder Stephen Gemini Live Interactive Session Studio Card removed from active view per user specification while preserving all background logic, voice settings, and live interactions */}
 
       {/* Scrollable continuous messages and notes stream */}
-      <div className="flex-1 overflow-y-auto scroll-smooth p-4 space-y-4" style={{ WebkitOverflowScrolling: "touch" }}>
+      <div className="flex-1 overflow-y-auto scroll-smooth px-4 pb-4 pt-0 space-y-4" style={{ WebkitOverflowScrolling: "touch" }}>
         {messages.map((m, idx) => (
-          <div key={m.id || idx} className={`flex ${m.sender === "user" ? "justify-end" : "justify-start"}`}>
+          <div key={m.id || idx} className={`flex ${idx === 0 ? "mt-3" : ""} ${m.sender === "user" ? "justify-end" : "justify-start"}`}>
             <div className={`${m.sender === "user" ? "max-w-[88%]" : "w-full"} rounded-xl px-4 py-3 leading-relaxed relative group ${
               m.sender === "user"
                 ? "bg-[#C9973A] text-white rounded-br-none text-sm"
