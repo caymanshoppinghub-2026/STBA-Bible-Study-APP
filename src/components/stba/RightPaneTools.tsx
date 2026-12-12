@@ -2477,11 +2477,12 @@ ${formattedNotes}
     });
   };
 
-  const handleOpenStrongsInWordStudy = (strongsCode: string) => {
-    const clean = strongsCode.trim().toUpperCase();
+  const handleOpenStrongsInWordStudy = (strongsOrWord: string) => {
+    const clean = strongsOrWord.trim();
     if (!clean) return;
+    const normalized = /^[gh]\d{1,5}$/i.test(clean) ? clean.toUpperCase() : clean;
     panelSyncBus.publish("WORD_SELECTED", {
-      word: clean,
+      word: normalized,
       reference: activeRef,
       verseNumber: activeVerseIndex,
     }, "ElderStephenCommentary");
@@ -2491,7 +2492,8 @@ ${formattedNotes}
   };
 
   const renderCommentarySegment = (segmentText: string) => {
-    const parts = segmentText.split(/(\b[GH]\d{1,4}\b)/g);
+    // Match Strong's codes (G1657, H1285, G26) AND Greek/Hebrew original-language words
+    const parts = segmentText.split(/(\b[GH]\d{1,5}\b|[\u0370-\u03FF\u1F00-\u1FFF]{2,}|[\u0590-\u05FF]{2,})/g);
     if (parts.length === 1) {
       return (
         <ScriptureLinkedText
@@ -2501,7 +2503,11 @@ ${formattedNotes}
       );
     }
     return parts.map((part, pIdx) => {
-      if (/^[GH]\d{1,4}$/.test(part)) {
+      if (
+        /^[GH]\d{1,5}$/.test(part) ||
+        /^[\u0370-\u03FF\u1F00-\u1FFF]{2,}$/.test(part) ||
+        /^[\u0590-\u05FF]{2,}$/.test(part)
+      ) {
         return (
           <StrongsHoverTrigger
             key={`strongs-${part}-${pIdx}`}
@@ -2978,7 +2984,7 @@ ${formattedNotes}
                                     {leadBold ? (
                                       <>
                                         <strong className={`font-bold ${theme === "dark" ? "text-white" : "text-stone-950"}`}>
-                                          {leadBold[1]}
+                                          {renderCommentarySegment(leadBold[1])}
                                           {leadBold[2] ? ": " : ""}
                                         </strong>
                                         {leadBold[2] && renderCommentarySegment(leadBold[2].replace(/\*\*/g, ""))}
@@ -2996,7 +3002,7 @@ ${formattedNotes}
                               return (
                                 <p key={lineIdx} className="leading-[1.65]">
                                   <strong className={`font-bold ${theme === "dark" ? "text-white" : "text-stone-950"}`}>
-                                    {inlineLeadBold[1]}:{" "}
+                                    {renderCommentarySegment(inlineLeadBold[1])}:{" "}
                                   </strong>
                                   {renderCommentarySegment(inlineLeadBold[2].replace(/\*\*/g, ""))}
                                 </p>
@@ -3012,6 +3018,51 @@ ${formattedNotes}
                         </div>
                       );
                     })}
+
+                  {/* Always offer a direct Launch Teach It Session button at the end of full commentaries when not already rendered inline */}
+                  {m.text.length > 220 &&
+                    !/Launch\s+Teach\s+It\s+Session/i.test(m.text) && (
+                      <div className="pt-3 mt-2 border-t border-current/10 flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const targetRef = (m.verseRef || activeRef || "").trim();
+                            try {
+                              if (targetRef) {
+                                localStorage.setItem("stba_last_studied_passage", targetRef);
+                              }
+                              localStorage.setItem(
+                                "stba_teach_it_handoff_context_v1",
+                                JSON.stringify({
+                                  passageRef: targetRef || activeRef,
+                                  passageText: report?.text || "",
+                                  topic: report?.topic || targetRef || activeRef,
+                                  commentaryContext: m.text.slice(0, 1400),
+                                  timestamp: Date.now(),
+                                })
+                              );
+                            } catch {}
+                            navigate(
+                              targetRef ? `/teach?ref=${encodeURIComponent(targetRef)}` : "/teach",
+                              {
+                                state: {
+                                  passageRef: targetRef || activeRef,
+                                  passageText: report?.text || "",
+                                  topic: report?.topic || targetRef || activeRef,
+                                  commentaryContext: m.text.slice(0, 1400),
+                                  fromCommentary: true,
+                                },
+                              }
+                            );
+                          }}
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#C9973A] to-[#DFC57B] hover:from-[#d8a542] hover:to-[#ecd48d] text-[#070B14] font-bold text-xs shadow-md hover:shadow-lg transition-all active:scale-[0.98] cursor-pointer"
+                        >
+                          <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                          <span>Launch Teach It Session{(m.verseRef || activeRef) ? ` on ${m.verseRef || activeRef}` : ""}</span>
+                          <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                        </button>
+                      </div>
+                    )}
                 </div>
               ) : (
                 <p className="whitespace-pre-line select-text leading-relaxed">

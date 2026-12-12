@@ -15813,17 +15813,28 @@ setImmediate(() => {
   }
 });
 app.get("/api/strongs/:code", (req, res) => {
-  const rawCode = String(req.params.code || "").trim().toUpperCase();
-  const match = rawCode.match(/^([GH])0*(\d{1,5})$/);
-  if (!match) {
-    return res.status(400).json({ ok: false, error: "Invalid Strong's code." });
-  }
+  const rawInput = String(req.params.code || "").trim();
   const store = loadStrongsStore();
   if (!store) {
     return res.status(503).json({ ok: false, error: "Strong's lexicon unavailable." });
   }
-  const lang = match[1];
-  const num = match[2];
+  let lang = null;
+  let num = null;
+  const codeMatch = rawInput.toUpperCase().match(/^([GH])0*(\d{1,5})$/);
+  if (codeMatch) {
+    lang = codeMatch[1];
+    num = codeMatch[2];
+  } else {
+    const folded = foldStrongsText(rawInput);
+    const hitKey = store.byLemma.get(folded)?.[0] || store.byTranslit.get(folded)?.[0] || null;
+    if (hitKey) {
+      lang = hitKey[0];
+      num = hitKey.slice(1);
+    }
+  }
+  if (!lang || !num) {
+    return res.status(404).json({ ok: false, error: `Strong's entry "${rawInput}" not found.` });
+  }
   const table = lang === "G" ? store.g : store.h;
   const row = table[num];
   if (!row) {

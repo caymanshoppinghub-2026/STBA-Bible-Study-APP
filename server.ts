@@ -11411,17 +11411,36 @@ setImmediate(() => { try { loadStrongsStore(); } catch {} });
 
 // Original Language Word Study API route returning Strong's indices and SDA exegesis insights
 app.get("/api/strongs/:code", (req, res) => {
-  const rawCode = String(req.params.code || "").trim().toUpperCase();
-  const match = rawCode.match(/^([GH])0*(\d{1,5})$/);
-  if (!match) {
-    return res.status(400).json({ ok: false, error: "Invalid Strong's code." });
-  }
+  const rawInput = String(req.params.code || "").trim();
   const store = loadStrongsStore();
   if (!store) {
     return res.status(503).json({ ok: false, error: "Strong's lexicon unavailable." });
   }
-  const lang = match[1] as "G" | "H";
-  const num = match[2];
+
+  let lang: "G" | "H" | null = null;
+  let num: string | null = null;
+
+  const codeMatch = rawInput.toUpperCase().match(/^([GH])0*(\d{1,5})$/);
+  if (codeMatch) {
+    lang = codeMatch[1] as "G" | "H";
+    num = codeMatch[2];
+  } else {
+    // Also resolve Greek/Hebrew Unicode lemmas or transliterations (e.g. ἐλευθερία, πίστις, eleutheria)
+    const folded = foldStrongsText(rawInput);
+    const hitKey =
+      store.byLemma.get(folded)?.[0] ||
+      store.byTranslit.get(folded)?.[0] ||
+      null;
+    if (hitKey) {
+      lang = hitKey[0] as "G" | "H";
+      num = hitKey.slice(1);
+    }
+  }
+
+  if (!lang || !num) {
+    return res.status(404).json({ ok: false, error: `Strong's entry "${rawInput}" not found.` });
+  }
+
   const table = lang === "G" ? store.g : store.h;
   const row = table[num];
   if (!row) {
