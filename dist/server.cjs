@@ -18171,7 +18171,52 @@ async function startServer() {
   app.all(["/api", "/api/*"], (req, res) => {
     res.status(404).json({ ok: false, error: `API endpoint not found: ${req.method} ${req.originalUrl}` });
   });
-  app.get(["/sw.js", "/dev-sw.js", "/workbox-:hash.js"], (_req, res) => {
+  const getLiveBuildVersion = () => {
+    try {
+      if (import_fs2.default.existsSync(distIndexPath)) {
+        const html = import_fs2.default.readFileSync(distIndexPath, "utf8");
+        const bundleMatch = html.match(/\/assets\/index-([A-Za-z0-9_-]+)\.js/);
+        if (bundleMatch?.[1]) return `stba-${bundleMatch[1]}`;
+        const stat = import_fs2.default.statSync(distIndexPath);
+        return `stba-${Math.floor(stat.mtimeMs)}`;
+      }
+    } catch {
+    }
+    return "stba-dev";
+  };
+  app.get("/sw.js", (_req, res) => {
+    const buildVersion = getLiveBuildVersion();
+    res.setHeader("Content-Type", "application/javascript; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
+    res.status(200).send(`/* STBA Update-Detector Service Worker (${buildVersion}) */
+const STBA_BUILD_VERSION = "${buildVersion}";
+
+self.addEventListener('install', function() {
+  // Stay in waiting state so the app can prompt the user with a dismissible Reload banner
+});
+
+self.addEventListener('message', function(event) {
+  if (event && event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
+self.addEventListener('activate', function(event) {
+  event.waitUntil(
+    caches.keys().then(function(cacheNames) {
+      return Promise.all(cacheNames.map(function(cacheName) {
+        return caches.delete(cacheName);
+      }));
+    }).then(function() {
+      return self.clients.claim();
+    })
+  );
+});
+`);
+  });
+  app.get(["/dev-sw.js", "/workbox-:hash.js"], (_req, res) => {
     res.setHeader("Content-Type", "application/javascript; charset=utf-8");
     res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
     res.status(200).send(`
@@ -18185,15 +18230,6 @@ self.addEventListener('activate', function(event) {
     }).then(function(cacheNames) {
       return Promise.all(cacheNames.map(function(cacheName) {
         return caches.delete(cacheName);
-      }));
-    }).then(function() {
-      return self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    }).then(function(clients) {
-      return Promise.all(clients.map(function(client) {
-        if (client && 'navigate' in client) {
-          return client.navigate(client.url).catch(function() {});
-        }
-        return Promise.resolve();
       }));
     }).then(function() {
       return self.registration.unregister();
@@ -18413,7 +18449,9 @@ self.addEventListener('activate', function(event) {
       } else if (/\.(json|webmanifest|map)$/i.test(filePath)) {
         res.setHeader("Content-Type", "application/json; charset=utf-8");
       } else if (/\.html?$/i.test(filePath)) {
-        res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+        res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+        res.setHeader("Pragma", "no-cache");
+        res.setHeader("Expires", "0");
         return;
       }
       if (/audio\/tour/i.test(filePath)) {
@@ -18505,7 +18543,9 @@ self.addEventListener('activate', function(event) {
     const html = getCompiledIndexHtml();
     if (html) {
       res.setHeader("Content-Type", "text/html; charset=utf-8");
-      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+      res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+      res.setHeader("Pragma", "no-cache");
+      res.setHeader("Expires", "0");
       res.status(200).send(html);
       return true;
     }

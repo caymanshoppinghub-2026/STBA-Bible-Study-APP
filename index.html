@@ -379,25 +379,16 @@
           } catch (e) {}
         }
 
-        // 6. Unregister any stale Service Workers and clear Workbox caches
-        var hadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
-        var swPromise = ('serviceWorker' in navigator)
-          ? navigator.serviceWorker.getRegistrations().then(function(regs) {
-              return Promise.all(regs.map(function(r) { return r.unregister().catch(function() {}); }));
-            }).catch(function() {})
-          : Promise.resolve();
-        var cachePromise = ('caches' in window)
-          ? caches.keys().then(function(keys) {
-              return Promise.all(keys.map(function(k) { return caches.delete(k).catch(function() {}); }));
-            }).catch(function() {})
-          : Promise.resolve();
-        if (hadController) {
-          Promise.all([swPromise, cachePromise]).then(function() {
-            if (!sessionStorage.getItem('stba_controller_purged_v4')) {
-              sessionStorage.setItem('stba_controller_purged_v4', '1');
-              window.location.reload();
-            }
-          });
+        // 6. Unregister only legacy Workbox/dev-sw Service Workers (keep our /sw.js update detector active)
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.getRegistrations().then(function(regs) {
+            regs.forEach(function(r) {
+              var scriptUrl = (r.active && r.active.scriptURL) || (r.installing && r.installing.scriptURL) || (r.waiting && r.waiting.scriptURL) || '';
+              if (/workbox|dev-sw/i.test(scriptUrl)) {
+                r.unregister().catch(function() {});
+              }
+            });
+          }).catch(function() {});
         }
       })();
     </script>

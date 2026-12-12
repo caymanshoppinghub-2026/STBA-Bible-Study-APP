@@ -37,6 +37,7 @@ import { RecallPopupModal } from "./components/recall/RecallPopupModal";
 import { UpgradePricingModal } from "./components/UpgradePricingModal";
 import { HelpCenterPage } from "./pages/HelpCenterPage";
 import { PWAInstallBanner } from "./components/PWAInstallBanner";
+import { AppUpdateBanner } from "./components/AppUpdateBanner";
 
 import { AppProvider, useApp } from "./context/AppContext";
 import { SabbathSchoolProvider } from "./context/SabbathSchoolContext";
@@ -517,6 +518,7 @@ export function App() {
                 <SabbathSchoolProvider>
                   <ElderStephenProvider>
                     <AnimatedRoutes />
+                    <AppUpdateBanner />
                     <PWAInstallBanner />
                   </ElderStephenProvider>
                 </SabbathSchoolProvider>

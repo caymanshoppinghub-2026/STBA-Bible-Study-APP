@@ -55,7 +55,14 @@ if (typeof window !== 'undefined') {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.getRegistrations().then((registrations) => {
       for (const registration of registrations) {
-        registration.unregister().catch(() => {});
+        const scriptUrl =
+          registration.active?.scriptURL ||
+          registration.installing?.scriptURL ||
+          registration.waiting?.scriptURL ||
+          '';
+        if (/workbox|dev-sw/i.test(scriptUrl)) {
+          registration.unregister().catch(() => {});
+        }
       }
     }).catch(() => {});
   }
