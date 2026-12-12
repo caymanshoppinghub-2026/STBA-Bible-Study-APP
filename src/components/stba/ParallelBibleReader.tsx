@@ -935,9 +935,9 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
       return (
         <span
           key={index}
-          className={`transition-all duration-100 rounded ${
+          className={`transition-colors duration-75 rounded-sm ${
             isCurrent
-              ? "bg-amber-300 text-gray-950 dark:bg-amber-500/40 dark:text-amber-100 px-1 font-bold shadow-xs scale-105 inline-block"
+              ? "bg-amber-300/90 text-gray-950 dark:bg-amber-400/90 dark:text-gray-950 px-[2px] -mx-[2px] py-[1px] -my-[1px] box-decoration-clone"
               : ""
           }`}
         >

@@ -676,35 +676,72 @@ export function playGeminiSpeech(
 
           const chunkText = chunks[i] || "";
           const chunkBaseOffset = chunkStartOffsets[i] || 0;
-          const durationSec = Math.max(0.15, buffer.duration / Math.max(0.5, playbackRate));
+          const rateFactor = Math.max(0.5, playbackRate);
+          const totalDurationSec = Math.max(0.15, buffer.duration / rateFactor);
           const startedAtCtxTime = activeCtx.currentTime;
           let rafId: number | null = null;
           let lastEmittedIdx = -1;
 
-          // Build word start positions inside this chunk so the highlight pill glides cleanly word-by-word
-          const wordStarts: number[] = [];
+          // Trim leading and trailing silence directly from decoded PCM so the highlight stays locked to speech
+          let speechStartSec = 0;
+          let speechEndSec = totalDurationSec;
+          try {
+            const pcm = buffer.getChannelData(0);
+            const hop = Math.max(1, Math.floor(buffer.sampleRate * 0.005)); // 5ms hops
+            const threshold = 0.012;
+            let firstIdx = 0;
+            while (firstIdx < pcm.length && Math.abs(pcm[firstIdx]) < threshold) {
+              firstIdx += hop;
+            }
+            let lastIdx = pcm.length - 1;
+            while (lastIdx > firstIdx && Math.abs(pcm[lastIdx]) < threshold) {
+              lastIdx -= hop;
+            }
+            if (lastIdx > firstIdx) {
+              speechStartSec = (firstIdx / buffer.sampleRate) / rateFactor;
+              speechEndSec = (lastIdx / buffer.sampleRate) / rateFactor;
+            }
+          } catch {}
+          const activeSpeechDuration = Math.max(0.15, speechEndSec - speechStartSec);
+
+          // Build weighted word timeline inside this chunk (accounting for word length + punctuation pauses)
+          const wordTimeline: Array<{ charIdx: number; endFraction: number }> = [];
           const wordRegex = /\S+/g;
           let wm: RegExpExecArray | null;
+          let totalWeight = 0;
+          const rawWords: Array<{ charIdx: number; weight: number }> = [];
           while ((wm = wordRegex.exec(chunkText)) !== null) {
-            wordStarts.push(wm.index);
+            const w = wm[0];
+            const cleanLen = w.replace(/[^a-zA-Z0-9]/g, "").length;
+            let weight = Math.max(2.2, cleanLen + 1.2);
+            if (/[.!?]["”']?$/.test(w)) weight += 5.5;
+            else if (/[,;:—–]["”']?$/.test(w)) weight += 2.8;
+            rawWords.push({ charIdx: wm.index, weight });
+            totalWeight += weight;
+          }
+          let accWeight = 0;
+          for (const rw of rawWords) {
+            accWeight += rw.weight;
+            wordTimeline.push({
+              charIdx: rw.charIdx,
+              endFraction: totalWeight > 0 ? accWeight / totalWeight : 1,
+            });
           }
 
           const tickProgress = () => {
             if (cancelled || !activeCtx || activeSource !== source) return;
-            if (!paused && options.onProgress && wordStarts.length > 0) {
-              const elapsed = Math.max(0, activeCtx.currentTime - startedAtCtxTime);
-              const ratio = Math.min(0.999, elapsed / durationSec);
-              const approxChar = Math.floor(ratio * chunkText.length);
-              // Snap to the start of the active word for a crisp gliding pill
-              let wIdx = 0;
-              for (let k = 0; k < wordStarts.length; k++) {
-                if (wordStarts[k] <= approxChar) {
-                  wIdx = k;
-                } else {
+            if (!paused && options.onProgress && wordTimeline.length > 0) {
+              // Slight 60ms visual lead so the highlight lands right as each word is spoken
+              const elapsed = Math.max(0, activeCtx.currentTime - startedAtCtxTime - speechStartSec + 0.06);
+              const ratio = Math.min(0.999, elapsed / activeSpeechDuration);
+              let activeChar = wordTimeline[wordTimeline.length - 1].charIdx;
+              for (let k = 0; k < wordTimeline.length; k++) {
+                if (ratio <= wordTimeline[k].endFraction) {
+                  activeChar = wordTimeline[k].charIdx;
                   break;
                 }
               }
-              const globalCharIdx = chunkBaseOffset + wordStarts[wIdx];
+              const globalCharIdx = chunkBaseOffset + activeChar;
               if (globalCharIdx !== lastEmittedIdx) {
                 lastEmittedIdx = globalCharIdx;
                 options.onProgress(globalCharIdx);
@@ -714,8 +751,8 @@ export function playGeminiSpeech(
           };
 
           if (options.onProgress && typeof requestAnimationFrame !== "undefined") {
-            if (wordStarts.length > 0) {
-              lastEmittedIdx = chunkBaseOffset + wordStarts[0];
+            if (wordTimeline.length > 0) {
+              lastEmittedIdx = chunkBaseOffset + wordTimeline[0].charIdx;
               options.onProgress(lastEmittedIdx);
             }
             rafId = requestAnimationFrame(tickProgress);

@@ -6329,9 +6329,9 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
       return (
         <span
           key={index}
-          className={`transition-all duration-100 rounded ${
+          className={`transition-colors duration-75 rounded-sm ${
             isCurrent
-              ? "bg-amber-300 text-gray-950 dark:bg-amber-400 dark:text-gray-950 px-1 py-0.5 font-bold shadow-xs scale-105 inline-block ring-1 ring-amber-500/50"
+              ? "bg-amber-300/90 text-gray-950 dark:bg-amber-400/90 dark:text-gray-950 px-[2px] -mx-[2px] py-[1px] -my-[1px] box-decoration-clone"
               : ""
           }`}
         >
