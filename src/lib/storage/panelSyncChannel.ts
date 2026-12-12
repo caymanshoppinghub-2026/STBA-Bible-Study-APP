@@ -103,6 +103,13 @@ class PanelSyncBus {
   }
 
   /**
+   * Alias for broadcast() used by workspace panels and study triggers
+   */
+  public publish<T>(type: PanelSyncEventType, payload: T, sourcePanel: string = "unknown") {
+    this.broadcast(type, payload, sourcePanel);
+  }
+
+  /**
    * Broadcasts an event to all panels in this window and across browser tabs
    */
   public broadcast<T>(type: PanelSyncEventType, payload: T, sourcePanel: string = "unknown") {

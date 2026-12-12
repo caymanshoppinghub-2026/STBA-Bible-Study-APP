@@ -236,7 +236,8 @@ export async function apiFetch(input: RequestInfo | URL, init: ApiFetchOptions =
 
   if (protectedTarget && attachAuthToken && !headers.has("Authorization")) {
     const token = await getBearerAccessToken();
-    if (token) {
+    // Prevent HTTP 431 (Request Header Fields Too Large) on Railway/Node when a Supabase JWT has oversized metadata
+    if (token && (supabaseTarget || token.length <= 4096)) {
       headers.set("Authorization", `Bearer ${token}`);
     }
   }
@@ -269,6 +270,22 @@ export async function apiFetch(input: RequestInfo | URL, init: ApiFetchOptions =
         }
       } else {
         return attachSafeJsonMethod(buildNetworkFallbackResponse(resolvedUrl, firstErr?.message));
+      }
+    }
+
+    // Automatic recovery from HTTP 431 (Request Header Fields Too Large) on edge proxies/Node:
+    // Retry once without oversized Authorization/Cookie headers on same-origin /api/* routes.
+    if (response.status === 431 && credentialed && !supabaseTarget) {
+      try {
+        const leanHeaders = new Headers(requestInit.headers);
+        leanHeaders.delete("Authorization");
+        response = await fetch(currentInput, {
+          ...requestInit,
+          headers: leanHeaders,
+          credentials: "omit",
+        });
+      } catch {
+        // Keep original 431 response if retry fails
       }
     }
 

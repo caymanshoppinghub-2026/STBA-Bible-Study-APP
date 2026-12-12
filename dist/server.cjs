@@ -1025,7 +1025,7 @@ async function apiFetch(input, init = {}) {
   );
   if (protectedTarget && attachAuthToken && !headers.has("Authorization")) {
     const token = await getBearerAccessToken();
-    if (token) {
+    if (token && (supabaseTarget || token.length <= 4096)) {
       headers.set("Authorization", `Bearer ${token}`);
     }
   }
@@ -1053,6 +1053,18 @@ async function apiFetch(input, init = {}) {
         }
       } else {
         return attachSafeJsonMethod(buildNetworkFallbackResponse(resolvedUrl, firstErr?.message));
+      }
+    }
+    if (response.status === 431 && credentialed && !supabaseTarget) {
+      try {
+        const leanHeaders = new Headers(requestInit.headers);
+        leanHeaders.delete("Authorization");
+        response = await fetch(currentInput, {
+          ...requestInit,
+          headers: leanHeaders,
+          credentials: "omit"
+        });
+      } catch {
       }
     }
     if (!protectedTarget) {
