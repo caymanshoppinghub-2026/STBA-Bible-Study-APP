@@ -21,9 +21,10 @@ interface ElderStephenChatProps {
   note: StudyNote | null
   triggerScripture?: string
   onClearTriggerScripture?: () => void
+  theme?: 'light' | 'dark'
 }
 
-export const ElderStephenChat: React.FC<ElderStephenChatProps> = ({ note, triggerScripture, onClearTriggerScripture }) => {
+export const ElderStephenChat: React.FC<ElderStephenChatProps> = ({ note, triggerScripture, onClearTriggerScripture, theme = 'dark' }) => {
   const {
     messages,
     sendMessage,
@@ -277,7 +278,7 @@ export const ElderStephenChat: React.FC<ElderStephenChatProps> = ({ note, trigge
                   <ElderDocumentRenderer
                     text={msg.text}
                     onNavigateRef={handleNavigateToScripture}
-                    theme="dark"
+                    theme={theme}
                     fontSize={15}
                   />
                 ) : (

@@ -3036,6 +3036,7 @@ export const NotebookPage: React.FC = () => {
                     note={activeNote} 
                     triggerScripture={clickedScripture}
                     onClearTriggerScripture={() => setClickedScripture('')}
+                    theme={theme}
                   />
                 ) : null}
               </div>
@@ -3246,6 +3247,7 @@ export const NotebookPage: React.FC = () => {
                 note={activeNote} 
                 triggerScripture={clickedScripture}
                 onClearTriggerScripture={() => setClickedScripture('')}
+                theme={theme}
               />
             </div>
           )}
