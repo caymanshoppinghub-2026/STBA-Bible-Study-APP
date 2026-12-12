@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Send,
   Mic,
@@ -17,6 +18,7 @@ import {
 } from "../../data/doctrineBlueprintGraph";
 import { useElderStephen } from "../../context/ElderStephenContext";
 import { extractScriptureReference } from "../../utils/elderSpacing";
+import { ElderDocumentRenderer } from "../stba/ElderDocumentRenderer";
 
 interface DoctrineElderStephenDrawerProps {
   isOpen: boolean;
@@ -57,6 +59,16 @@ export const DoctrineElderStephenDrawer: React.FC<DoctrineElderStephenDrawerProp
   } = useElderStephen();
 
   const [inputText, setInputText] = useState("");
+  const navigate = useNavigate();
+  const handleNavigateToScripture = (ref: string) => {
+    const cleanRef = (ref || "").trim();
+    if (!cleanRef) return;
+    try {
+      localStorage.setItem("stba_last_studied_passage", cleanRef);
+    } catch {}
+    onClose();
+    navigate(`/stba?ref=${encodeURIComponent(cleanRef)}`);
+  };
   const [selectedMode, setSelectedMode] = useState<"velocity" | "prestige">("velocity");
   const [usedQuestionTags, setUsedQuestionTags] = useState<Set<string>>(() => new Set());
   const [questionsCompact, setQuestionsCompact] = useState<boolean>(false);
@@ -488,13 +500,22 @@ export const DoctrineElderStephenDrawer: React.FC<DoctrineElderStephenDrawerProp
                   )}
 
                   <div
-                    className={`px-4 py-3 rounded-xl text-[14px] leading-[1.65] tracking-[0.01em] ${
+                    className={`rounded-xl ${
                       isElder
-                        ? "bg-[#0D2142] text-[#F5F7FC] border border-[#D4AF37]/35 rounded-tl-none shadow-md"
-                        : "bg-[#D4AF37]/20 text-[#FDF0BE] border border-[#E5C158]/50 rounded-tr-none"
+                        ? "px-4 py-3.5 bg-[#0D2142] text-[#F5F7FC] border border-[#D4AF37]/35 rounded-tl-none shadow-md"
+                        : "px-4 py-3 text-[14px] leading-[1.65] tracking-[0.01em] bg-[#D4AF37]/20 text-[#FDF0BE] border border-[#E5C158]/50 rounded-tr-none"
                     }`}
                   >
-                    <div className="whitespace-pre-wrap">{msg.text}</div>
+                    {isElder ? (
+                      <ElderDocumentRenderer
+                        text={msg.text}
+                        onNavigateRef={handleNavigateToScripture}
+                        theme="dark"
+                        fontSize={15}
+                      />
+                    ) : (
+                      <div className="whitespace-pre-wrap">{msg.text}</div>
+                    )}
 
                     {isElder && isVelocity && (
                       <div className="mt-2 pt-2 border-t border-[#D4AF37]/20">

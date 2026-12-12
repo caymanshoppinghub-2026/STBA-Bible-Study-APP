@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { StudyNote } from '../../types/notebook'
 import { Send, Trash2, Mic, MicOff, Volume2, VolumeX, Zap, Sparkles, Compass } from 'lucide-react'
 import { formatProperElderSpacing, extractScriptureReference } from '../../utils/elderSpacing'
 import { useElderStephen } from '../../context/ElderStephenContext'
+import { ElderDocumentRenderer } from '../stba/ElderDocumentRenderer'
 
 /**
  * Ensures standard single spacing between words and after punctuation.
@@ -39,6 +41,15 @@ export const ElderStephenChat: React.FC<ElderStephenChatProps> = ({ note, trigge
   } = useElderStephen()
 
   const [inputText, setInputText] = useState('')
+  const navigate = useNavigate()
+  const handleNavigateToScripture = (ref: string) => {
+    const cleanRef = (ref || '').trim()
+    if (!cleanRef) return
+    try {
+      localStorage.setItem('stba_last_studied_passage', cleanRef)
+    } catch {}
+    navigate(`/stba?ref=${encodeURIComponent(cleanRef)}`)
+  }
   // Default to velocity mode ("Quick Answer") so users get concise contextual answers first with option to Deepen
   const [selectedMode, setSelectedMode] = useState<'auto' | 'velocity' | 'prestige'>('velocity')
   const chatEndRef = useRef<HTMLDivElement>(null)
@@ -212,7 +223,7 @@ export const ElderStephenChat: React.FC<ElderStephenChatProps> = ({ note, trigge
             <div 
               key={msg.id} 
               id={`chat-msg-${msg.id}`}
-              className={`flex flex-col max-w-[85%] transition-all ${isVelocity ? 'duration-200' : 'duration-500'} ${isElder ? 'self-start mr-auto' : 'self-end ml-auto items-end'}`}
+              className={`flex flex-col ${isElder ? 'max-w-[96%] self-start mr-auto' : 'max-w-[85%] self-end ml-auto items-end'} transition-all ${isVelocity ? 'duration-200' : 'duration-500'}`}
             >
               {/* Message mode tag for Elder */}
               <div className="flex items-center gap-1.5 mb-1 px-1 text-[10px] font-mono">
@@ -256,15 +267,22 @@ export const ElderStephenChat: React.FC<ElderStephenChatProps> = ({ note, trigge
 
               {/* Message bubble */}
               <div 
-                className={`px-3.5 py-2.5 rounded-xl text-[13px] leading-relaxed relative group/msg ${
+                className={`rounded-xl relative group/msg ${
                   isElder 
-                    ? 'bg-[var(--nb-card-hover)] text-[var(--nb-text)] border border-[var(--nb-border)] rounded-tl-none elder-stephen-output font-[\'SF_Pro_Text\',_-apple-system,_BlinkMacSystemFont,_\'San_Francisco\',_\'Helvetica_Neue\',_Helvetica,_sans-serif] tracking-[0.65px] antialiased' 
-                    : 'bg-[var(--nb-gold-muted)] text-[var(--nb-gold)] border border-[var(--nb-border-gold)] rounded-tr-none'
+                    ? 'px-4 py-3.5 bg-[var(--nb-card-hover)] text-[var(--nb-text)] border border-[var(--nb-border)] rounded-tl-none shadow-sm' 
+                    : 'px-3.5 py-2.5 text-[13px] leading-relaxed bg-[var(--nb-gold-muted)] text-[var(--nb-gold)] border border-[var(--nb-border-gold)] rounded-tr-none'
                 }`}
               >
-                <div className={`whitespace-pre-wrap ${isElder ? "elder-stephen-output font-['SF_Pro_Text',_-apple-system,_BlinkMacSystemFont,_'San_Francisco',_'Helvetica_Neue',_Helvetica,_sans-serif] tracking-[0.65px] leading-relaxed" : ""}`}>
-                  {msg.text}
-                </div>
+                {isElder ? (
+                  <ElderDocumentRenderer
+                    text={msg.text}
+                    onNavigateRef={handleNavigateToScripture}
+                    theme="dark"
+                    fontSize={15}
+                  />
+                ) : (
+                  <div className="whitespace-pre-wrap">{msg.text}</div>
+                )}
 
                 {/* Deepen with Prestige button for Velocity responses */}
                 {isElder && isVelocity && !msg.id.startsWith('welcome') && (
