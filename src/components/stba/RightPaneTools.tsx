@@ -32,6 +32,7 @@ import {
   stopActiveGeminiSpeech,
   pauseActiveGeminiSpeech,
   resumeActiveGeminiSpeech,
+  unlockGeminiSpeechAudio,
 } from "../../utils/geminiSpeechPlayer";
 import { saveNoteToSupabase, deleteNoteFromSupabase, fetchCategoriesFromSupabase, checkCategoriesTable, fetchNotesFromSupabase, checkSupabaseConnection } from "../../lib/notebookSync";
 import { useNavigate } from "react-router-dom";
@@ -1403,13 +1404,25 @@ export const ElderStephenCommentary: React.FC<ToolProps> = ({
 
     // Pre-initialize output & input AudioContexts and start microphone capture immediately
     // within the user's synchronous click gesture so browser autoplay/mic permissions succeed.
-    if (!outputAudioCtxRef.current) {
+    unlockGeminiSpeechAudio();
+    if (!outputAudioCtxRef.current || outputAudioCtxRef.current.state === "closed") {
       const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-      outputAudioCtxRef.current = new AudioContextClass({ sampleRate: 24000 });
+      try {
+        outputAudioCtxRef.current = new AudioContextClass({ sampleRate: 24000 });
+      } catch {
+        outputAudioCtxRef.current = new AudioContextClass();
+      }
     }
     if (outputAudioCtxRef.current.state === "suspended") {
       outputAudioCtxRef.current.resume().catch(() => {});
     }
+    try {
+      const silentBuf = outputAudioCtxRef.current.createBuffer(1, 1, 22050);
+      const silentSrc = outputAudioCtxRef.current.createBufferSource();
+      silentSrc.buffer = silentBuf;
+      silentSrc.connect(outputAudioCtxRef.current.destination);
+      silentSrc.start(0);
+    } catch {}
     startMicCapture();
     
     const userName = userProfile?.name || "Disciple";
@@ -1818,6 +1831,7 @@ export const ElderStephenCommentary: React.FC<ToolProps> = ({
   };
 
   const handleToggleDynamicInteractiveMode = () => {
+    unlockGeminiSpeechAudio();
     if (!isDynamicLiveActive) {
       startDynamicLiveSession();
       return;

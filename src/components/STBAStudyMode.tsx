@@ -33,6 +33,7 @@ import { PRELOADED_SDABC_DATA } from "./stba/SDABibleCommentary";
 import { panelSyncBus } from "../lib/storage/panelSyncChannel";
 import { useSabbathSchoolStore } from "../store/useSabbathSchoolStore";
 import { logRecentStudySession, addStudySessionElapsedSeconds } from "../utils/recentStudiesTracker";
+import { unlockGeminiSpeechAudio } from "../utils/geminiSpeechPlayer";
 
 export function STBAStudyMode() {
   const { user, showConfetti } = useApp();
@@ -257,6 +258,7 @@ export function STBAStudyMode() {
   };
 
   const handleLaunchElderStephenInteractive = () => {
+    unlockGeminiSpeechAudio();
     setActiveRightTab("stephen");
     if (viewMode === "bible") {
       setViewMode("split");

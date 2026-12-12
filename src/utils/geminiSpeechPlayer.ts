@@ -28,6 +28,43 @@ let activePauseFn: (() => void) | null = null;
 let activeResumeFn: (() => void) | null = null;
 let activeIsPausedFn: (() => boolean) | null = null;
 
+// Shared singleton AudioContext so iOS Safari / iOS PWA standalone stays unlocked
+// across async WebSocket fallbacks and multi-turn Elder Stephen speech playback.
+let sharedAudioCtx: AudioContext | null = null;
+
+function getOrCreateSharedAudioContext(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  if (sharedAudioCtx && sharedAudioCtx.state !== "closed") {
+    return sharedAudioCtx;
+  }
+  const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+  if (!AudioContextClass) return null;
+  try {
+    sharedAudioCtx = new AudioContextClass({ sampleRate: 24000 });
+  } catch {
+    sharedAudioCtx = new AudioContextClass();
+  }
+  return sharedAudioCtx;
+}
+
+/**
+ * Call synchronously inside a user tap/click handler to unlock Web Audio on iOS Safari / PWA.
+ */
+export function unlockGeminiSpeechAudio(): void {
+  try {
+    const ctx = getOrCreateSharedAudioContext();
+    if (!ctx) return;
+    if (ctx.state === "suspended") {
+      ctx.resume().catch(() => {});
+    }
+    const silentBuffer = ctx.createBuffer(1, 1, 22050);
+    const source = ctx.createBufferSource();
+    source.buffer = silentBuffer;
+    source.connect(ctx.destination);
+    source.start(0);
+  } catch {}
+}
+
 /**
  * Stops any currently playing Gemini Speech or browser speechSynthesis narration.
  */
@@ -369,11 +406,7 @@ export function playGeminiSpeech(
       }
     } catch {}
     activeSource = null;
-    try {
-      if (activeCtx && activeCtx.state !== "closed") {
-        activeCtx.close().catch(() => {});
-      }
-    } catch {}
+    // Keep sharedAudioCtx alive and unlocked for subsequent turns on iOS; only clear local ref.
     activeCtx = null;
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       try {
@@ -491,13 +524,19 @@ export function playGeminiSpeech(
     return { stop, pause, resume, isPaused };
   }
 
+  // Synchronously unlock shared AudioContext if called within a user tap gesture
+  unlockGeminiSpeechAudio();
+
   // Primary path: Gemini Charon / Microsoft Edge Neural via /api/study/narrate with chunk prefetching
   (async () => {
     let hasStarted = false;
     try {
       const sampleRate = 24000;
-      const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-      activeCtx = new AudioContextClass({ sampleRate });
+      activeCtx = getOrCreateSharedAudioContext();
+      if (!activeCtx) {
+        playWithBrowserFallback(chunks, false);
+        return;
+      }
       if (activeCtx.state === "suspended") {
         await activeCtx.resume().catch(() => {});
       }
@@ -601,11 +640,6 @@ export function playGeminiSpeech(
 
       if (!cancelled) {
         if (activeStopFn === stop) activeStopFn = null;
-        try {
-          if (activeCtx && activeCtx.state !== "closed") {
-            activeCtx.close().catch(() => {});
-          }
-        } catch {}
         activeCtx = null;
         options.onEnd?.();
       }
