@@ -623,6 +623,7 @@ export const ElderStephenCommentary: React.FC<ToolProps> = ({
 }) => {
   const activeRef = (report?.reference || currentPassageRef || "Revelation 14:6-12").trim();
   const { isBottomBarVisible } = useApp();
+  const navigate = useNavigate();
   const elderContext = useElderStephen();
   const userKey = userProfile?.email || "guest";
   const sessionKey = `stba_stephen_session_${userKey}_${encodeURIComponent(activeRef.toLowerCase())}`;
@@ -2931,7 +2932,7 @@ ${formattedNotes}
                             if (launchTeachItMatch) {
                               const targetRef = (launchTeachItMatch[1] || m.verseRef || activeRef || "").replace(/[\]*_]+/g, "").trim();
                               return (
-                                <div key={lineIdx} className="pt-2">
+                                <div key={lineIdx} className="pt-2 flex justify-center">
                                   <button
                                     type="button"
                                     onClick={() => {
@@ -3022,7 +3023,7 @@ ${formattedNotes}
                   {/* Always offer a direct Launch Teach It Session button at the end of full commentaries when not already rendered inline */}
                   {m.text.length > 220 &&
                     !/Launch\s+Teach\s+It\s+Session/i.test(m.text) && (
-                      <div className="pt-3 mt-2 border-t border-current/10 flex flex-wrap items-center gap-2">
+                      <div className="pt-3 mt-2 border-t border-current/10 flex flex-wrap items-center justify-center gap-2">
                         <button
                           type="button"
                           onClick={() => {
