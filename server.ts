@@ -23,8 +23,10 @@ import { CURATED_TOPICAL_THEMES, getCuratedThemeVerses } from "./src/data/curate
 import { PRELOADED_SDABC_DATA } from "./src/data/sdabcPreloadedData.ts";
 import { 
   executeSabbathSchoolSync, 
+  extractVideoDailySegments,
   initSabbathSchoolCronScheduler, 
-  type SabbathSchoolSyncPayload 
+  type SabbathSchoolSyncPayload,
+  type VideoDailySegment
 } from "./src/server/sabbathSchoolSyncService.ts";
 import { ensureElderStephenOutlineCompletion, extractFirstName } from "./src/utils/elderSpacing.ts";
 import { removeScriptureAbbreviationPeriods } from "./src/utils/sabbathUtils.ts";
@@ -8875,6 +8877,8 @@ function buildCompactTimestampedTranscript(
 }
 
 // Endpoint to formulate STRICTLY TRANSCRIPT-LINKED AI lesson reflection questionnaires for the Sabbath School Video Player
+const videoDailyMetaCache = new Map<string, { dailySegments: VideoDailySegment[]; durationSeconds: number; fetchedAt: number }>();
+
 app.post("/api/sabbath/video-quiz", async (req, res) => {
   const {
     channel,
@@ -8896,8 +8900,8 @@ app.post("/api/sabbath/video-quiz", async (req, res) => {
   const topic = dayTopic || lessonName;
   const videoId = extractYouTubeVideoId(rawVideoId) || extractYouTubeVideoId(videoUrl);
   const batchIndex = Math.max(0, Math.floor(Number(rawBatchIndex) || 0));
-  const INTERVAL_SEC = 120; // Prompt a reflection question every 2 minutes (120 seconds)
-  const BATCH_SIZE = 6; // 6 two-minute checkpoints (12 minutes) per batch
+  const INTERVAL_SEC = 120; // Standardized 2-minute (120s) interval within each daily segment or continuous telecast
+  const BATCH_SIZE = 6; // 6 checkpoints per batch
 
   if (!videoId) {
     return res.json({
@@ -8910,7 +8914,46 @@ app.post("/api/sabbath/video-quiz", async (req, res) => {
 
   const sliceStart = typeof startSeconds === "number" && startSeconds > 0 ? Math.floor(startSeconds) : 0;
   const sliceEnd = typeof endSeconds === "number" && endSeconds > sliceStart ? Math.floor(endSeconds) : null;
-  const cacheKey = `2min_v2:${videoId}:${sliceStart}:${sliceEnd ?? "end"}:b${batchIndex}`;
+  const cacheKey = `2min_daily_v3:${videoId}:${sliceStart}:${sliceEnd ?? "end"}:b${batchIndex}`;
+
+  // Load synced weekly lesson + daily segment boundaries (permanent weekly scraping template)
+  let syncedWeek: SabbathSchoolSyncPayload | null = null;
+  try {
+    syncedWeek = await executeSabbathSchoolSync(false);
+  } catch {}
+
+  let dailySegments: VideoDailySegment[] = [];
+  let metaDurationSec = 0;
+
+  if (syncedWeek) {
+    if (syncedWeek.egwVideo?.videoId === videoId && Array.isArray(syncedWeek.egwVideo.dailySegments)) {
+      dailySegments = syncedWeek.egwVideo.dailySegments;
+      metaDurationSec = syncedWeek.egwVideo.durationSeconds || 0;
+    } else if (syncedWeek.videos) {
+      const matchedVid = Object.values(syncedWeek.videos).find((v) => v?.videoId === videoId);
+      if (matchedVid?.dailySegments && matchedVid.dailySegments.length >= 3) {
+        dailySegments = matchedVid.dailySegments;
+        metaDurationSec = matchedVid.durationSeconds || 0;
+      }
+    }
+  }
+
+  if (dailySegments.length < 3) {
+    const cachedMeta = videoDailyMetaCache.get(videoId);
+    if (!forceRefresh && cachedMeta && Date.now() - cachedMeta.fetchedAt < VIDEO_TRANSCRIPT_CACHE_TTL_MS) {
+      dailySegments = cachedMeta.dailySegments;
+      metaDurationSec = cachedMeta.durationSeconds;
+    } else {
+      const extracted = await extractVideoDailySegments(videoId, syncedWeek?.dailyLessons);
+      dailySegments = extracted.dailySegments;
+      metaDurationSec = extracted.durationSeconds;
+      videoDailyMetaCache.set(videoId, {
+        dailySegments,
+        durationSeconds: metaDurationSec,
+        fetchedAt: Date.now()
+      });
+    }
+  }
 
   const allSegments = await fetchYouTubeTranscriptSegments(videoId);
   const slicedSegments = allSegments.filter((seg) => {
@@ -8919,30 +8962,92 @@ app.post("/api/sabbath/video-quiz", async (req, res) => {
     return true;
   });
 
-  // Compute all 2-minute (120s) checkpoints across the video (or daily segment slice)
-  const effectiveMaxSec =
+  const transcriptMaxSec =
     slicedSegments.length >= 4
-      ? Math.max(
-          sliceEnd ?? 0,
-          slicedSegments[slicedSegments.length - 1].startSec + slicedSegments[slicedSegments.length - 1].durSec
-        )
-      : sliceEnd ?? sliceStart + 1800;
+      ? slicedSegments[slicedSegments.length - 1].startSec + slicedSegments[slicedSegments.length - 1].durSec
+      : 0;
+  const effectiveMaxSec =
+    sliceEnd ??
+    (Math.max(transcriptMaxSec, metaDurationSec) > sliceStart
+      ? Math.max(transcriptMaxSec, metaDurationSec)
+      : sliceStart + 1800);
 
-  const allTargetTimestamps: number[] = [];
-  for (let ts = sliceStart + INTERVAL_SEC; ts <= effectiveMaxSec - 10; ts += INTERVAL_SEC) {
-    allTargetTimestamps.push(ts);
-  }
-  // If a daily EGW clip is shorter than 2m10s, still place 1 checkpoint near the end of that daily clip
-  if (allTargetTimestamps.length === 0 && effectiveMaxSec - sliceStart >= 45) {
-    allTargetTimestamps.push(Math.min(effectiveMaxSec - 10, sliceStart + Math.min(INTERVAL_SEC, Math.max(45, effectiveMaxSec - sliceStart - 15))));
+  interface ScheduledCheckpoint {
+    ts: number;
+    winStart: number;
+    dayIndex?: number;
+    dayName?: string;
+    dayLessonTitle?: string;
   }
 
-  const batchTargets = allTargetTimestamps.slice(batchIndex * BATCH_SIZE, (batchIndex + 1) * BATCH_SIZE);
-  const hasMoreBatches = (batchIndex + 1) * BATCH_SIZE < allTargetTimestamps.length;
+  const allCheckpoints: ScheduledCheckpoint[] = [];
+
+  if (dailySegments.length >= 3) {
+    // DAILY-SEGMENT TEMPLATE: formulate 2-minute checkpoints strictly inside each day's study window
+    // so prompts never mix two days and continue seamlessly from Sabbath Afternoon through Friday!
+    for (const seg of dailySegments) {
+      if (seg.endSeconds <= sliceStart + 25) continue;
+      if (sliceEnd !== null && seg.startSeconds >= sliceEnd) break;
+
+      const segStart = Math.max(sliceStart, seg.startSeconds);
+      const segEnd = Math.min(effectiveMaxSec, seg.endSeconds);
+      const segLen = segEnd - segStart;
+      if (segLen < 35) continue;
+
+      const matchedLessonDay = syncedWeek?.dailyLessons?.[seg.dayIndex];
+      const dayTitle = matchedLessonDay?.title || seg.lessonDayTitle || seg.dayName;
+
+      let prevBoundary = segStart;
+      let countInDay = 0;
+      for (let ts = segStart + INTERVAL_SEC; ts <= segEnd - 18; ts += INTERVAL_SEC) {
+        allCheckpoints.push({
+          ts,
+          winStart: prevBoundary,
+          dayIndex: seg.dayIndex,
+          dayName: seg.dayName,
+          dayLessonTitle: dayTitle
+        });
+        prevBoundary = ts;
+        countInDay++;
+      }
+
+      // If a day segment was shorter than ~2m18s (so no +120s checkpoint fit), or if >= 105s of teaching
+      // remains before transitioning to the next day, place a day-closing checkpoint 12s before dayEnd
+      if (countInDay === 0 || segEnd - prevBoundary >= 105) {
+        const closingTs = Math.max(prevBoundary + 30, segEnd - 12);
+        if (closingTs <= segEnd - 4) {
+          allCheckpoints.push({
+            ts: closingTs,
+            winStart: prevBoundary,
+            dayIndex: seg.dayIndex,
+            dayName: seg.dayName,
+            dayLessonTitle: dayTitle
+          });
+        }
+      }
+    }
+  } else {
+    // CONTINUOUS TELECAST TEMPLATE (It Is Written, Hope Sabbath School, 3ABN Panel): strict every 2 minutes
+    let prevBoundary = sliceStart;
+    for (let ts = sliceStart + INTERVAL_SEC; ts <= effectiveMaxSec - 10; ts += INTERVAL_SEC) {
+      allCheckpoints.push({ ts, winStart: prevBoundary });
+      prevBoundary = ts;
+    }
+    if (allCheckpoints.length === 0 && effectiveMaxSec - sliceStart >= 45) {
+      allCheckpoints.push({
+        ts: Math.min(effectiveMaxSec - 10, sliceStart + Math.min(INTERVAL_SEC, Math.max(45, effectiveMaxSec - sliceStart - 15))),
+        winStart: sliceStart
+      });
+    }
+  }
+
+  const batchCheckpoints = allCheckpoints.slice(batchIndex * BATCH_SIZE, (batchIndex + 1) * BATCH_SIZE);
+  const batchTargets = batchCheckpoints.map((c) => c.ts);
+  const hasMoreBatches = (batchIndex + 1) * BATCH_SIZE < allCheckpoints.length;
   const nextBatchIndex = hasMoreBatches ? batchIndex + 1 : null;
   const globalIndexOffset = batchIndex * BATCH_SIZE;
 
-  if (batchTargets.length === 0) {
+  if (batchCheckpoints.length === 0) {
     return res.json({
       questions: [],
       source: "batch-empty",
@@ -8969,7 +9074,7 @@ app.post("/api/sabbath/video-quiz", async (req, res) => {
     }
   }
 
-  // Deterministic 2-minute fallback builder (uniquely grounded in each 2-minute transcript window when captions exist)
+  // Deterministic 2-minute fallback builder (uniquely grounded in each daily/2-minute transcript window)
   const buildDeterministicTwoMinuteFallback = () => {
     const distractorSets = [
       [
@@ -8995,9 +9100,15 @@ app.post("/api/sabbath/video-quiz", async (req, res) => {
     ];
     const correctLetters: Array<"A" | "B" | "C" | "D"> = ["B", "C", "A", "D"];
 
-    return batchTargets.map((ts, idx) => {
+    return batchCheckpoints.map((cp, idx) => {
+      const ts = cp.ts;
+      const winStart = cp.winStart;
       const globalIdx = globalIndexOffset + idx + 1;
-      const winStart = idx === 0 && batchIndex === 0 ? sliceStart : ts - INTERVAL_SEC;
+      const dayLabel = cp.dayName
+        ? cp.dayLessonTitle && cp.dayLessonTitle !== cp.dayName
+          ? `${cp.dayName}: ${cp.dayLessonTitle}`
+          : cp.dayName
+        : lessonName;
       const winSegs = slicedSegments.filter((s) => s.startSec >= winStart && s.startSec <= ts);
       const fullWindowText = winSegs.map((s) => s.text).join(" ").replace(/\s+/g, " ").trim();
       const excerptWords = winSegs.slice(-5).map((s) => s.text).join(" ").replace(/\s+/g, " ").trim().split(" ");
@@ -9009,7 +9120,6 @@ app.post("/api/sabbath/video-quiz", async (req, res) => {
       const memRefMatch = (memoryVerse || "").match(/\b([1-3]?\s*[A-Za-z]+\s+\d+:\d+(?:[–—\-]\d+)?)\b/);
       const scriptureRef = spokenRefMatch?.[1] || memRefMatch?.[1] || "2 Timothy 2:15";
 
-      // Extract a clean, meaningful spoken statement from the middle/end of this 2-minute window
       const sentences = fullWindowText
         .split(/(?<=[.!?])\s+/)
         .map((s) => s.trim())
@@ -9035,16 +9145,16 @@ app.post("/api/sabbath/video-quiz", async (req, res) => {
         timestampSeconds: ts,
         timestampLabel: formatSecToTimestamp(ts),
         segmentWindow: `${formatSecToTimestamp(winStart)}–${formatSecToTimestamp(ts)}`,
-        segmentTopic: `${lessonName} (${formatSecToTimestamp(winStart)}–${formatSecToTimestamp(ts)})`,
+        segmentTopic: `${dayLabel} (${formatSecToTimestamp(winStart)}–${formatSecToTimestamp(ts)})`,
         spokenExcerpt: excerpt || undefined,
-        contextSummary: `2-minute active recall checkpoint (${formatSecToTimestamp(winStart)}–${formatSecToTimestamp(ts)}) on ${lessonName}.`,
-        title: `2-Minute Reflection Checkpoint ${globalIdx}`,
+        contextSummary: `Active recall checkpoint for ${dayLabel} (${formatSecToTimestamp(winStart)}–${formatSecToTimestamp(ts)}).`,
+        title: `${cp.dayName ? `${cp.dayName} ` : ""}Reflection Checkpoint ${globalIdx}`,
         question: excerpt
-          ? `Based on what the speaker just taught between ${formatSecToTimestamp(winStart)} and ${formatSecToTimestamp(ts)} in "${lessonName}", which point was directly emphasized in this segment?`
-          : `In this 2-minute study segment on "${lessonName}" (${topic}), what core Seventh-day Adventist biblical principle anchors our understanding of Scripture and prophecy?`,
+          ? `Based on what was just taught in ${dayLabel} (${formatSecToTimestamp(winStart)}–${formatSecToTimestamp(ts)}), which point was directly emphasized in this segment?`
+          : `In this study segment of ${dayLabel}, what core Seventh-day Adventist biblical principle anchors our understanding of Scripture and prophecy?`,
         options,
         correctAnswer: correctLetter,
-        explanation: `In the ${formatSecToTimestamp(winStart)}–${formatSecToTimestamp(ts)} segment of ${lessonName}, the teaching underscores this biblical truth in harmony with ${scriptureRef}, guiding our daily walk with Christ.`,
+        explanation: `In ${dayLabel} (${formatSecToTimestamp(winStart)}–${formatSecToTimestamp(ts)}), the teaching underscores this biblical truth in harmony with ${scriptureRef}, guiding our daily walk with Christ.`,
         scriptureRef,
         channel: targetChannel,
         channelName: channelDisplay,
@@ -9054,7 +9164,7 @@ app.post("/api/sabbath/video-quiz", async (req, res) => {
   };
 
   if (slicedSegments.length < 4) {
-    console.warn(`[VideoQuiz] Transcript unavailable for videoId=${videoId} (segments=${slicedSegments.length}); serving lesson-grounded 2-minute checkpoints.`);
+    console.warn(`[VideoQuiz] Transcript unavailable for videoId=${videoId} (segments=${slicedSegments.length}); serving lesson-grounded checkpoints.`);
     const fallbackQuestions = buildDeterministicTwoMinuteFallback();
     return res.json({
       questions: fallbackQuestions,
@@ -9067,9 +9177,9 @@ app.post("/api/sabbath/video-quiz", async (req, res) => {
     });
   }
 
-  // Slice transcript strictly to this batch's time window [batchWinStart, batchWinEnd] for fast, focused generation
-  const batchWinStart = batchIndex === 0 ? sliceStart : Math.max(sliceStart, batchTargets[0] - INTERVAL_SEC);
-  const batchWinEnd = batchTargets[batchTargets.length - 1] + 5;
+  // Slice transcript strictly to this batch's time window [batchWinStart, batchWinEnd]
+  const batchWinStart = batchCheckpoints[0].winStart;
+  const batchWinEnd = batchCheckpoints[batchCheckpoints.length - 1].ts + 5;
   const batchSegments = slicedSegments.filter((s) => s.startSec >= batchWinStart && s.startSec <= batchWinEnd);
   const { formatted: transcriptText } = buildCompactTimestampedTranscript(
     batchSegments.length >= 2 ? batchSegments : slicedSegments,
@@ -9089,10 +9199,12 @@ app.post("/api/sabbath/video-quiz", async (req, res) => {
     });
   }
 
-  const targetScheduleLines = batchTargets
-    .map((ts, idx) => {
-      const wStart = idx === 0 ? batchWinStart : batchTargets[idx - 1];
-      return `- Checkpoint ${globalIndexOffset + idx + 1}: exact timestampSeconds = ${ts} (${formatSecToTimestamp(ts)}), covering ONLY spoken content from ${formatSecToTimestamp(wStart)} (${wStart}s) to ${formatSecToTimestamp(ts)} (${ts}s).`;
+  const targetScheduleLines = batchCheckpoints
+    .map((cp, idx) => {
+      const dayCtx = cp.dayName
+        ? ` [Day Segment: ${cp.dayName}${cp.dayLessonTitle ? ` — "${cp.dayLessonTitle}"` : ""}]`
+        : "";
+      return `- Checkpoint ${globalIndexOffset + idx + 1}: exact timestampSeconds = ${cp.ts} (${formatSecToTimestamp(cp.ts)})${dayCtx}, covering ONLY spoken content from ${formatSecToTimestamp(cp.winStart)} (${cp.winStart}s) to ${formatSecToTimestamp(cp.ts)} (${cp.ts}s).`;
     })
     .join("\n");
 
@@ -9107,13 +9219,13 @@ ACTUAL SPOKEN TRANSCRIPT OF THIS VIDEO WINDOW (with exact timestamps):
 ${transcriptText}
 """
 
-MANDATORY 2-MINUTE CHECKPOINT SCHEDULE (generate EXACTLY ${batchTargets.length} questions at these EXACT timestamps):
+MANDATORY DAILY-ALIGNED 2-MINUTE CHECKPOINT SCHEDULE (generate EXACTLY ${batchCheckpoints.length} questions at these EXACT timestamps):
 ${targetScheduleLines}
 
-IRONCLAD GROUNDING & CHRONOLOGICAL RULES:
-1. Generate EXACTLY ${batchTargets.length} questions, one for each scheduled 2-minute checkpoint listed above, keeping the EXACT timestampSeconds values (${batchTargets.join(", ")}).
-2. EVERY QUESTION, OPTION, AND EXPLANATION MUST BE 100% DERIVED FROM WHAT WAS ACTUALLY SPOKEN IN THAT 2-MINUTE WINDOW BEFORE THAT CHECKPOINT'S TIMESTAMP. Never ask about anything spoken AFTER that checkpoint's timestamp!
-3. Include "spokenExcerpt": a brief 8–16 word verbatim quote from that 2-minute transcript window proving the viewer just heard the answer.
+IRONCLAD GROUNDING & DAILY-BOUNDARY CHRONOLOGICAL RULES:
+1. Generate EXACTLY ${batchCheckpoints.length} questions, one for each scheduled checkpoint listed above, keeping the EXACT timestampSeconds values (${batchTargets.join(", ")}).
+2. STAY STRICTLY INSIDE EACH CHECKPOINT'S ASSIGNED DAY & TIME WINDOW: Every question, option, and explanation MUST be 100% derived ONLY from what was spoken between that checkpoint's start time and its timestampSeconds (within that day's study segment). Never mix two different days and never ask about anything spoken AFTER that checkpoint's timestamp!
+3. Include "spokenExcerpt": a brief 8–16 word verbatim quote from that exact window proving the viewer just heard the answer.
 4. Provide 4 multiple-choice options (A, B, C, D) with 1 correct answer and 3 plausible distractors.
 
 Respond with ONLY valid raw JSON matching this schema (no markdown backticks):
@@ -9124,12 +9236,12 @@ Respond with ONLY valid raw JSON matching this schema (no markdown backticks):
       "checkpointIndex": ${globalIndexOffset + 1},
       "timestampSeconds": ${batchTargets[0]},
       "timestampLabel": "${formatSecToTimestamp(batchTargets[0])}",
-      "segmentWindow": "${formatSecToTimestamp(batchWinStart)}–${formatSecToTimestamp(batchTargets[0])}",
-      "segmentTopic": "Concise topic discussed in this 2-minute segment",
+      "segmentWindow": "${formatSecToTimestamp(batchCheckpoints[0].winStart)}–${formatSecToTimestamp(batchTargets[0])}",
+      "segmentTopic": "Day & concise topic discussed in this segment",
       "spokenExcerpt": "Short verbatim phrase spoken before this timestamp",
-      "contextSummary": "1-sentence summary of what the speaker just taught.",
+      "contextSummary": "1-sentence summary of what the speaker just taught in this day's segment.",
       "title": "Checkpoint Title",
-      "question": "Specific question about what the speaker just taught in this 2-minute segment?",
+      "question": "Specific question about what the speaker just taught in this segment?",
       "options": [
         { "id": "A", "text": "Option A" },
         { "id": "B", "text": "Option B" },
@@ -9152,7 +9264,7 @@ Respond with ONLY valid raw JSON matching this schema (no markdown backticks):
         responseMimeType: "application/json",
         maxOutputTokens: 4096,
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        systemInstruction: "You are a strict transcript-grounded Seventh-day Adventist Sabbath School quiz engine. Formulate one question per scheduled 2-minute timestamp strictly from what the speaker said in that 2-minute window. Output ONLY valid raw JSON."
+        systemInstruction: "You are a strict transcript-grounded Seventh-day Adventist Sabbath School quiz engine. Formulate one question per scheduled checkpoint strictly within its assigned daily study window. Output ONLY valid raw JSON."
       },
       timeoutMs: 25000
     });
@@ -9169,17 +9281,20 @@ Respond with ONLY valid raw JSON matching this schema (no markdown backticks):
       );
       if (validItems.length > 0) {
         const fallbackPool = buildDeterministicTwoMinuteFallback();
-        const normalized = batchTargets.map((exactTs, idx) => {
+        const normalized = batchCheckpoints.map((cp, idx) => {
           const q = validItems[idx] || fallbackPool[idx];
           const globalIdx = globalIndexOffset + idx + 1;
-          const wStart = idx === 0 ? batchWinStart : batchTargets[idx - 1];
+          const dayPrefix = cp.dayName && q.segmentTopic && !String(q.segmentTopic).toLowerCase().includes(cp.dayName.toLowerCase())
+            ? `${cp.dayName} — ${q.segmentTopic}`
+            : q.segmentTopic;
           return {
             ...q,
             id: `${videoId}-cp-${globalIdx}`,
             checkpointIndex: globalIdx,
-            timestampSeconds: exactTs,
-            timestampLabel: formatSecToTimestamp(exactTs),
-            segmentWindow: `${formatSecToTimestamp(wStart)}–${formatSecToTimestamp(exactTs)}`,
+            timestampSeconds: cp.ts,
+            timestampLabel: formatSecToTimestamp(cp.ts),
+            segmentWindow: `${formatSecToTimestamp(cp.winStart)}–${formatSecToTimestamp(cp.ts)}`,
+            segmentTopic: dayPrefix,
             channel: targetChannel,
             channelName: channelDisplay,
             transcriptGrounded: true
@@ -9189,9 +9304,10 @@ Respond with ONLY valid raw JSON matching this schema (no markdown backticks):
         videoQuizCache.set(cacheKey, { questions: normalized, fetchedAt: Date.now() });
         return res.json({
           questions: normalized,
-          source: "transcript-ai-2min",
+          source: "transcript-ai-daily-2min",
           transcriptGrounded: true,
           transcriptSegmentCount: slicedSegments.length,
+          dailySegmentCount: dailySegments.length,
           totalDurationSec: effectiveMaxSec,
           hasMoreBatches,
           nextBatchIndex,

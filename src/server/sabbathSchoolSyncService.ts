@@ -45,6 +45,15 @@ export interface EgwDailyLink {
   url: string;
 }
 
+export interface VideoDailySegment {
+  dayIndex: number;
+  dayName: string;
+  timestampText: string;
+  startSeconds: number;
+  endSeconds: number;
+  lessonDayTitle?: string;
+}
+
 export interface WeeklyVideoItem {
   channelKey: "featured" | "itiswritten" | "hope" | "threeABN";
   channelName: string;
@@ -56,6 +65,8 @@ export interface WeeklyVideoItem {
   publishedText: string;
   isCurrentWeek: boolean;
   lessonNumberText: string;
+  durationSeconds?: number;
+  dailySegments?: VideoDailySegment[];
 }
 
 export interface DailyLessonSection {
@@ -112,6 +123,8 @@ export interface SabbathSchoolSyncPayload {
     title: string;
     fullUrl: string;
     statusNotice?: string;
+    durationSeconds?: number;
+    dailySegments?: VideoDailySegment[];
   };
   egwDailyBreakdown: Record<string, EgwDailyLink>;
   dailyLessons: DailyLessonSection[];
@@ -474,71 +487,167 @@ async function fetchYouTubeChannelVideos(handle: string): Promise<Array<{ videoI
 }
 
 /**
- * Extracts EGW Notes description timestamps from YouTube watch page.
+ * Standardized weekly template: extracts full YouTube description & duration via InnerTube player API
+ * (with watch-page fallback) and maps Sabbath Afternoon..Friday daily study segments [startSeconds, endSeconds].
+ * Works for EGW Notes, Pastor Clive Nash / Claudio Carneiro Featured Video, and any channel video with day chapters.
  */
-async function extractEgwTimestamps(videoId: string): Promise<Record<string, { timestamp: string; seconds: number }>> {
-  const url = `https://www.youtube.com/watch?v=${videoId}`;
-  const result: Record<string, { timestamp: string; seconds: number }> = {};
+export async function extractVideoDailySegments(
+  videoId: string,
+  lessonDays?: Array<{ dayIndex: number; dayName: string; title?: string }>
+): Promise<{
+  durationSeconds: number;
+  dayTimestamps: Record<string, { timestamp: string; seconds: number }>;
+  dailySegments: VideoDailySegment[];
+}> {
+  const dayTimestamps: Record<string, { timestamp: string; seconds: number }> = {};
+  let durationSeconds = 0;
+  let desc = "";
+
+  if (!videoId) {
+    return { durationSeconds: 0, dayTimestamps, dailySegments: [] };
+  }
+
+  // Primary: InnerTube player API returns untruncated shortDescription + exact lengthSeconds
   try {
-    const res = await fetch(url, {
-      headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" }
+    const playerResp = await fetch("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "User-Agent": "com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip"
+      },
+      body: JSON.stringify({
+        context: {
+          client: {
+            clientName: "ANDROID",
+            clientVersion: "20.10.38",
+            hl: "en",
+            gl: "US"
+          }
+        },
+        videoId
+      }),
+      signal: AbortSignal.timeout(10000)
     });
-    if (!res.ok) return result;
-    const html = await res.text();
-
-    const startIdx = html.indexOf("ytInitialData = {");
-    if (startIdx === -1) return result;
-    const jsonStart = startIdx + "ytInitialData = ".length;
-    const scriptEnd = html.indexOf(";</script>", jsonStart);
-    if (scriptEnd === -1) return result;
-    const data = JSON.parse(html.substring(jsonStart, scriptEnd));
-
-    function findDescriptionString(obj: any): string | null {
-      if (!obj || typeof obj !== "object") return null;
-      for (const [k, v] of Object.entries(obj)) {
-        if (typeof v === "string" && (v.includes("Sabbath Afternoon") || v.includes("Sunday") || v.includes("Monday"))) {
-          return v;
-        }
-        const found = findDescriptionString(v);
-        if (found) return found;
-      }
-      return null;
+    if (playerResp.ok) {
+      const pj: any = await playerResp.json();
+      desc = String(pj?.videoDetails?.shortDescription || "");
+      durationSeconds = parseInt(String(pj?.videoDetails?.lengthSeconds || "0"), 10) || 0;
     }
+  } catch (err) {
+    console.warn(`[Sabbath School Sync] InnerTube metadata fetch warning for ${videoId}:`, err);
+  }
 
-    const desc = findDescriptionString(data) || "";
-    if (!desc) return result;
+  // Fallback: YouTube watch page HTML if InnerTube description was empty
+  if (!desc) {
+    try {
+      const res = await fetch(`https://www.youtube.com/watch?v=${videoId}`, {
+        headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
+        signal: AbortSignal.timeout(10000)
+      });
+      if (res.ok) {
+        const html = await res.text();
+        const shortDescMatch = html.match(/"shortDescription":"((?:\\.|[^"\\])*)"/);
+        if (shortDescMatch?.[1]) {
+          try {
+            desc = JSON.parse(`"${shortDescMatch[1]}"`);
+          } catch {
+            desc = shortDescMatch[1].replace(/\\n/g, "\n");
+          }
+        }
+        const lenMatch = html.match(/"lengthSeconds":"(\d+)"/);
+        if (!durationSeconds && lenMatch?.[1]) {
+          durationSeconds = parseInt(lenMatch[1], 10) || 0;
+        }
+      }
+    } catch (err) {
+      console.warn(`[Sabbath School Sync] Watch page timestamp fallback error for ${videoId}:`, err);
+    }
+  }
 
-    const days = [
-      "Sabbath Afternoon",
-      "Sunday",
-      "Monday",
-      "Tuesday",
-      "Wednesday",
-      "Thursday",
-      "Friday"
-    ];
+  const days = [
+    "Sabbath Afternoon",
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday"
+  ];
 
+  if (desc) {
     for (const day of days) {
-      // Regex matches formats like:
-      // "00:00 | Sabbath Afternoon" or "Sabbath Afternoon – 0:00" or "Sabbath Afternoon - 00:00"
-      const r1 = new RegExp(`(\\d{1,2}:\\d{2}(?::\\d{2})?)\\s*(?:\\||–|-)\\s*${day}`, "i");
-      const r2 = new RegExp(`${day}\\s*(?:\\||–|-)\\s*(\\d{1,2}:\\d{2}(?::\\d{2})?)`, "i");
-
+      // Matches "00:00 | Sabbath Afternoon", "1:05:51 | Wednesday, December 16", "Sunday - 03:27", etc.
+      const r1 = new RegExp(`(\\d{1,2}:\\d{2}(?::\\d{2})?)\\s*(?:\\||–|-|:)?\\s*${day}\\b`, "i");
+      const r2 = new RegExp(`\\b${day}(?:\\s*,\\s*[A-Za-z]+\\s+\\d{1,2})?\\s*(?:\\||–|-)\\s*(\\d{1,2}:\\d{2}(?::\\d{2})?)`, "i");
       const m1 = desc.match(r1);
       const m2 = desc.match(r2);
       const ts = m1 ? m1[1] : (m2 ? m2[1] : null);
-
       if (ts) {
-        result[day] = {
+        dayTimestamps[day] = {
           timestamp: ts,
           seconds: parseTimestampToSeconds(ts)
         };
       }
     }
-  } catch (err) {
-    console.warn(`[Sabbath School Sync] Error extracting EGW timestamps for video ${videoId}:`, err);
   }
-  return result;
+
+  // Detect any post-Friday chapter marker (e.g. "1:22:12 | Inside Story") so Friday's study window ends cleanly before Inside Story
+  let postFridayBoundarySec = 0;
+  if (desc && dayTimestamps["Friday"]) {
+    const fridaySec = dayTimestamps["Friday"].seconds;
+    const allLineTimestamps = desc.matchAll(/(\d{1,2}:\d{2}(?::\d{2})?)\s*(?:\||–|-)\s*([^\n]+)/g);
+    for (const m of allLineTimestamps) {
+      const sec = parseTimestampToSeconds(m[1]);
+      const label = (m[2] || "").trim();
+      if (sec > fridaySec + 30 && /inside story|closing|credits|outro/i.test(label)) {
+        postFridayBoundarySec = sec;
+        break;
+      }
+    }
+  }
+
+  const orderedFound = days
+    .map((dayName, dayIndex) => {
+      const hit = dayTimestamps[dayName];
+      if (!hit) return null;
+      return {
+        dayIndex,
+        dayName,
+        timestampText: hit.timestamp,
+        startSeconds: hit.seconds,
+        lessonDayTitle: lessonDays?.[dayIndex]?.title || dayName
+      };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null)
+    .sort((a, b) => a.startSeconds - b.startSeconds);
+
+  const dailySegments: VideoDailySegment[] = [];
+  if (orderedFound.length >= 3) {
+    for (let i = 0; i < orderedFound.length; i++) {
+      const curr = orderedFound[i];
+      const next = orderedFound[i + 1];
+      let endSec = next
+        ? next.startSeconds
+        : postFridayBoundarySec > curr.startSeconds
+        ? postFridayBoundarySec
+        : durationSeconds > curr.startSeconds
+        ? durationSeconds
+        : curr.startSeconds + 240;
+      if (endSec <= curr.startSeconds) {
+        endSec = curr.startSeconds + 180;
+      }
+      dailySegments.push({
+        dayIndex: curr.dayIndex,
+        dayName: curr.dayName,
+        timestampText: curr.timestampText,
+        startSeconds: curr.startSeconds,
+        endSeconds: endSec,
+        lessonDayTitle: curr.lessonDayTitle
+      });
+    }
+  }
+
+  return { durationSeconds, dayTimestamps, dailySegments };
 }
 
 /**
@@ -1066,8 +1175,25 @@ export async function executeSabbathSchoolSync(forceRefresh = false): Promise<Sa
   if (!hopeItem.isCurrentWeek) pendingChannels.push("Hope Sabbath School");
   if (!threeABNItem.isCurrentWeek) pendingChannels.push("3ABN Sabbath School Panel");
 
-  // 3. Extract EGW Notes Timestamps for current week's video
-  const extractedTimestamps = await extractEgwTimestamps(egwVideoId);
+  // 3. Extract Daily Segment Boundaries & Durations across EGW Notes and all 4 weekly videos (permanent weekly template)
+  const [egwMeta, featuredMeta, iiwMeta, hopeMeta, threeAbnMeta] = await Promise.all([
+    extractVideoDailySegments(egwVideoId, days),
+    extractVideoDailySegments(featuredVideoItem.videoId, days),
+    extractVideoDailySegments(itiswrittenItem.videoId, days),
+    extractVideoDailySegments(hopeItem.videoId, days),
+    extractVideoDailySegments(threeABNItem.videoId, days)
+  ]);
+
+  if (featuredMeta.durationSeconds) featuredVideoItem.durationSeconds = featuredMeta.durationSeconds;
+  if (featuredMeta.dailySegments.length >= 3) featuredVideoItem.dailySegments = featuredMeta.dailySegments;
+  if (iiwMeta.durationSeconds) itiswrittenItem.durationSeconds = iiwMeta.durationSeconds;
+  if (iiwMeta.dailySegments.length >= 3) itiswrittenItem.dailySegments = iiwMeta.dailySegments;
+  if (hopeMeta.durationSeconds) hopeItem.durationSeconds = hopeMeta.durationSeconds;
+  if (hopeMeta.dailySegments.length >= 3) hopeItem.dailySegments = hopeMeta.dailySegments;
+  if (threeAbnMeta.durationSeconds) threeABNItem.durationSeconds = threeAbnMeta.durationSeconds;
+  if (threeAbnMeta.dailySegments.length >= 3) threeABNItem.dailySegments = threeAbnMeta.dailySegments;
+
+  const extractedTimestamps = egwMeta.dayTimestamps;
   const egwDailyBreakdown: Record<string, EgwDailyLink> = {};
   const egwNotesLines: string[] = [];
 
@@ -1133,7 +1259,9 @@ export async function executeSabbathSchoolSync(forceRefresh = false): Promise<Sa
       videoId: egwVideoId,
       title: egwVideoTitle,
       fullUrl: `https://www.youtube.com/watch?v=${egwVideoId}`,
-      statusNotice: Object.keys(extractedTimestamps).length === 0 ? "EGW Notes timestamps extracted using chapter baseline markers." : undefined
+      statusNotice: Object.keys(extractedTimestamps).length === 0 ? "EGW Notes timestamps extracted using chapter baseline markers." : undefined,
+      durationSeconds: egwMeta.durationSeconds || undefined,
+      dailySegments: egwMeta.dailySegments.length >= 3 ? egwMeta.dailySegments : undefined
     },
     egwDailyBreakdown,
     dailyLessons: days,

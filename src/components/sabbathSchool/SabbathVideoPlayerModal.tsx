@@ -119,6 +119,14 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
   const bottomSectionRef = useRef<HTMLDivElement>(null);
   const isBreakpointPauseRef = useRef<boolean>(false);
   const activeQuizLoadSeqRef = useRef<number>(0);
+  const resumeGraceUntilRef = useRef<number>(0);
+  const lastYoutubeTimeRef = useRef<number>(-1);
+  const triggeredBreakpointsRef = useRef<Set<number>>(new Set());
+  const questionsRef = useRef<VideoQuizQuestion[]>([]);
+
+  useEffect(() => {
+    questionsRef.current = questions;
+  }, [questions]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -142,19 +150,25 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
     }
   }, []);
 
-  // Resume YouTube iframe playback using postMessage
+  // Resume YouTube iframe playback using postMessage (multi-pulse + 3s grace window so stale paused packets never kill quiz polling)
   const resumeVideo = useCallback(() => {
-    try {
-      if (iframeRef.current && iframeRef.current.contentWindow) {
-        iframeRef.current.contentWindow.postMessage(
-          JSON.stringify({ event: "command", func: "playVideo", args: [] }),
-          "*"
-        );
+    resumeGraceUntilRef.current = Date.now() + 3000;
+    const sendPlay = () => {
+      try {
+        if (iframeRef.current && iframeRef.current.contentWindow) {
+          iframeRef.current.contentWindow.postMessage(
+            JSON.stringify({ event: "command", func: "playVideo", args: [] }),
+            "*"
+          );
+        }
+      } catch (err) {
+        console.warn("Could not resume YouTube iframe:", err);
       }
-      setIsPlaying(true);
-    } catch (err) {
-      console.warn("Could not resume YouTube iframe:", err);
-    }
+    };
+    sendPlay();
+    setTimeout(sendPlay, 250);
+    setTimeout(sendPlay, 700);
+    setIsPlaying(true);
   }, []);
 
   // Seek YouTube video (and mark earlier checkpoints as passed so manual forward scrubbing doesn't trigger past questions)
@@ -167,19 +181,21 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
         );
       }
       setPlaybackSeconds(seconds);
+      lastYoutubeTimeRef.current = seconds;
       setTriggeredBreakpoints((prev) => {
         const next = new Set(prev);
-        questions.forEach((q, idx) => {
+        questionsRef.current.forEach((q, idx) => {
           if (q.timestampSeconds < seconds - 3) {
             next.add(idx);
           }
         });
+        triggeredBreakpointsRef.current = next;
         return next;
       });
     } catch (err) {
       console.warn("Could not seek YouTube iframe:", err);
     }
-  }, [questions]);
+  }, []);
 
   const ensureYoutubeJsApiEmbedUrl = useCallback((rawUrl: string): string => {
     if (!rawUrl) return rawUrl;
@@ -271,19 +287,12 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
     const feed = videoFeeds[channelKey] || videoFeeds.featured;
     const videoUrl = feed?.directUrl || feed?.embedUrl;
 
-    // For Ellen White Notes daily segments, slice transcript to the exact selected day's time window
+    // For Ellen White Notes, start from the selected day's timestamp AND load all remaining daily segments
+    // through Friday so continuous playback keeps prompting within every subsequent day's lesson!
     let startSeconds: number | undefined;
-    let endSeconds: number | undefined;
+    const endSeconds: number | undefined = undefined;
     if (channelKey === "egwNotes" && typeof egwDay === "number") {
-      const dayStart = egwSec;
-      const nextDayKey = daysKeys[egwDay + 1];
-      const nextSynced = nextDayKey && egwDailyBreakdown ? egwDailyBreakdown[nextDayKey] : null;
-      const nextFallback = EGW_NOTES_LESSON_8.days[egwDay + 1]?.timestampSeconds;
-      const nextStart = nextSynced?.seconds ?? nextFallback;
-      startSeconds = dayStart;
-      if (typeof nextStart === "number" && nextStart > dayStart) {
-        endSeconds = nextStart;
-      }
+      startSeconds = egwSec;
     }
 
     // Clear stale questions immediately so off-topic questions from another video NEVER pop up
@@ -315,10 +324,10 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
         }
         setTranscriptStatus("synced");
 
-        // Silently prefetch remaining 2-minute batches (14:00..24:00, 26:00..36:00, etc.) in the background
+        // Silently prefetch remaining daily/2-minute batches across the full telecast (up to 144 minutes)
         let hasMore = Boolean(firstBatch.hasMoreBatches);
         let nextIdx = firstBatch.nextBatchIndex ?? null;
-        while (hasMore && typeof nextIdx === "number" && nextIdx < 8 && seq === activeQuizLoadSeqRef.current) {
+        while (hasMore && typeof nextIdx === "number" && nextIdx < 14 && seq === activeQuizLoadSeqRef.current) {
           const batchRes = await fetchVideoQuizQuestions({
             ...baseParams,
             batchIndex: nextIdx,
@@ -358,9 +367,13 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
   }, [isOpen, initialChannel, selectedDayIndex]);
 
   useEffect(() => {
-    setPlaybackSeconds(selectedChannel === "egwNotes" ? egwSec : 0);
+    const startAt = selectedChannel === "egwNotes" ? egwSec : 0;
+    setPlaybackSeconds(startAt);
+    lastYoutubeTimeRef.current = startAt;
     setCompletedCheckpoints(new Set());
-    setTriggeredBreakpoints(new Set());
+    const emptySet = new Set<number>();
+    triggeredBreakpointsRef.current = emptySet;
+    setTriggeredBreakpoints(emptySet);
     setShowReflectionOverlay(false);
     setSelectedAnswer(null);
     setIsAnswerCorrect(false);
@@ -369,6 +382,42 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
     setActiveQuestionIndex(0);
     loadChannelQuestions(selectedChannel, selectedChannel === "egwNotes" ? selectedEgwDayIdx : undefined);
   }, [selectedChannel, selectedDayIndex, selectedEgwDayIdx, egwSec, loadChannelQuestions]);
+
+  // Unified checkpoint trigger helper used by both YouTube postMessage time stream and 1s fallback interval
+  const triggerCheckpointAtSecond = useCallback(
+    (currentSec: number) => {
+      if (showReflectionOverlay || isBreakpointPauseRef.current) return false;
+      const list = questionsRef.current;
+      if (!list || list.length === 0) return false;
+      const matchIdx = list.findIndex(
+        (q, idx) =>
+          !triggeredBreakpointsRef.current.has(idx) &&
+          currentSec >= q.timestampSeconds &&
+          currentSec <= q.timestampSeconds + 25
+      );
+      if (matchIdx === -1) return false;
+
+      isBreakpointPauseRef.current = true;
+      const nextTriggered = new Set(triggeredBreakpointsRef.current);
+      nextTriggered.add(matchIdx);
+      triggeredBreakpointsRef.current = nextTriggered;
+      setTriggeredBreakpoints(nextTriggered);
+
+      pauseVideo();
+      setIsPlaying(false);
+      setActiveQuestionIndex(matchIdx);
+      setSelectedAnswer(null);
+      setIsAnswerCorrect(false);
+      setWrongAnswers(new Set());
+      setHasSubmitted(false);
+      setShowReflectionOverlay(true);
+      setTimeout(() => {
+        isBreakpointPauseRef.current = false;
+      }, 900);
+      return true;
+    },
+    [showReflectionOverlay, pauseVideo]
+  );
 
   // Register postMessage listening with iframe whenever video embed is active (multi-pulse so YouTube widget never misses handshake)
   const notifyIframeListening = useCallback(() => {
@@ -434,33 +483,21 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
 
         // Synchronize exact playback time from player
         if (currentTime !== undefined && !isNaN(currentTime)) {
+          const prevYtTime = lastYoutubeTimeRef.current;
+          lastYoutubeTimeRef.current = currentTime;
+          const timeIsAdvancing = prevYtTime >= 0 && currentTime > prevYtTime + 0.12 && currentTime - prevYtTime < 6;
           const currentSec = Math.floor(currentTime);
           setPlaybackSeconds(currentSec);
 
-          // Check if currentSec matches an untriggered 2-minute breakpoint while playing
-          const effectivelyPlaying = isPlaying || playerState === 1;
-          if (effectivelyPlaying && !showReflectionOverlay && !isBreakpointPauseRef.current) {
-            const matchIdx = questions.findIndex(
-              (q, idx) =>
-                !triggeredBreakpoints.has(idx) &&
-                currentSec >= q.timestampSeconds &&
-                currentSec <= q.timestampSeconds + 25
-            );
-            if (matchIdx !== -1) {
-              isBreakpointPauseRef.current = true;
-              pauseVideo();
-              setIsPlaying(false);
-              setActiveQuestionIndex(matchIdx);
-              setSelectedAnswer(null);
-              setIsAnswerCorrect(false);
-              setWrongAnswers(new Set());
-              setHasSubmitted(false);
-              setShowReflectionOverlay(true);
-              setTriggeredBreakpoints((prevSet) => new Set(prevSet).add(matchIdx));
-              setTimeout(() => {
-                isBreakpointPauseRef.current = false;
-              }, 800);
-            }
+          // If YouTube's currentTime is actively advancing while overlay is closed, ensure isPlaying stays true
+          if (timeIsAdvancing && !showReflectionOverlay && !isBreakpointPauseRef.current && !isPlaying) {
+            setIsPlaying(true);
+          }
+
+          // Trigger any due 2-minute / daily-segment checkpoint whenever playing or advancing
+          const effectivelyPlaying = isPlaying || playerState === 1 || timeIsAdvancing;
+          if (effectivelyPlaying) {
+            triggerCheckpointAtSecond(currentSec);
           }
         }
 
@@ -471,8 +508,8 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
             // Video is playing: resume quiz timing logic
             setIsPlaying(true);
           } else if (playerState === 2 || playerState === 0) {
-            // Video playback paused by user: quiz timing logic pauses automatically and stays synchronized!
-            if (!isBreakpointPauseRef.current) {
+            // Ignore stale paused packets arriving right after user clicks Continue to resume video
+            if (!isBreakpointPauseRef.current && Date.now() >= resumeGraceUntilRef.current) {
               setIsPlaying(false);
             }
           }
@@ -484,12 +521,12 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
 
     window.addEventListener("message", handleMessage);
     return () => window.removeEventListener("message", handleMessage);
-  }, [isPlaying, showReflectionOverlay, questions, triggeredBreakpoints, pauseVideo]);
+  }, [isPlaying, showReflectionOverlay, triggerCheckpointAtSecond]);
 
   // Intelligent Question Timing: Monitor playback time and trigger pause reflection at logical segment breakpoints.
   // Timing logic runs ONLY when isPlaying is true, pausing automatically whenever the user pauses video playback!
   useEffect(() => {
-    if (!isPlaying) return;
+    if (!isPlaying || showReflectionOverlay) return;
 
     // Periodically query exact video time from YouTube iframe to prevent drift
     const queryTime = () => {
@@ -510,37 +547,13 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
 
       setPlaybackSeconds((prev) => {
         const nextTime = prev + 1;
-
-        // Check if nextTime aligns with any question's 2-minute logical breakpoint
-        const matchIdx = questions.findIndex(
-          (q, idx) =>
-            !triggeredBreakpoints.has(idx) &&
-            nextTime >= q.timestampSeconds &&
-            nextTime <= q.timestampSeconds + 25
-        );
-
-        if (matchIdx !== -1) {
-          isBreakpointPauseRef.current = true;
-          pauseVideo();
-          setIsPlaying(false);
-          setActiveQuestionIndex(matchIdx);
-          setSelectedAnswer(null);
-          setIsAnswerCorrect(false);
-          setWrongAnswers(new Set());
-          setHasSubmitted(false);
-          setShowReflectionOverlay(true);
-          setTriggeredBreakpoints((prevSet) => new Set(prevSet).add(matchIdx));
-          setTimeout(() => {
-            isBreakpointPauseRef.current = false;
-          }, 800);
-        }
-
+        triggerCheckpointAtSecond(nextTime);
         return nextTime;
       });
     }, 1000);
 
     return () => window.clearInterval(interval);
-  }, [isPlaying, questions, triggeredBreakpoints, pauseVideo]);
+  }, [isPlaying, showReflectionOverlay, triggerCheckpointAtSecond]);
 
   // Jump directly to an intelligent reflection breakpoint
   const handleJumpToBreakpoint = (checkpointIndex: number) => {

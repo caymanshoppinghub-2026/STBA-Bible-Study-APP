@@ -4890,60 +4890,134 @@ async function fetchYouTubeChannelVideos(handle) {
     return [];
   }
 }
-async function extractEgwTimestamps(videoId) {
-  const url = `https://www.youtube.com/watch?v=${videoId}`;
-  const result = {};
+async function extractVideoDailySegments(videoId, lessonDays) {
+  const dayTimestamps = {};
+  let durationSeconds = 0;
+  let desc = "";
+  if (!videoId) {
+    return { durationSeconds: 0, dayTimestamps, dailySegments: [] };
+  }
   try {
-    let findDescriptionString = function(obj) {
-      if (!obj || typeof obj !== "object") return null;
-      for (const [k, v] of Object.entries(obj)) {
-        if (typeof v === "string" && (v.includes("Sabbath Afternoon") || v.includes("Sunday") || v.includes("Monday"))) {
-          return v;
-        }
-        const found = findDescriptionString(v);
-        if (found) return found;
-      }
-      return null;
-    };
-    const res = await fetch(url, {
-      headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" }
+    const playerResp = await fetch("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "User-Agent": "com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip"
+      },
+      body: JSON.stringify({
+        context: {
+          client: {
+            clientName: "ANDROID",
+            clientVersion: "20.10.38",
+            hl: "en",
+            gl: "US"
+          }
+        },
+        videoId
+      }),
+      signal: AbortSignal.timeout(1e4)
     });
-    if (!res.ok) return result;
-    const html = await res.text();
-    const startIdx = html.indexOf("ytInitialData = {");
-    if (startIdx === -1) return result;
-    const jsonStart = startIdx + "ytInitialData = ".length;
-    const scriptEnd = html.indexOf(";</script>", jsonStart);
-    if (scriptEnd === -1) return result;
-    const data = JSON.parse(html.substring(jsonStart, scriptEnd));
-    const desc = findDescriptionString(data) || "";
-    if (!desc) return result;
-    const days = [
-      "Sabbath Afternoon",
-      "Sunday",
-      "Monday",
-      "Tuesday",
-      "Wednesday",
-      "Thursday",
-      "Friday"
-    ];
+    if (playerResp.ok) {
+      const pj = await playerResp.json();
+      desc = String(pj?.videoDetails?.shortDescription || "");
+      durationSeconds = parseInt(String(pj?.videoDetails?.lengthSeconds || "0"), 10) || 0;
+    }
+  } catch (err) {
+    console.warn(`[Sabbath School Sync] InnerTube metadata fetch warning for ${videoId}:`, err);
+  }
+  if (!desc) {
+    try {
+      const res = await fetch(`https://www.youtube.com/watch?v=${videoId}`, {
+        headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
+        signal: AbortSignal.timeout(1e4)
+      });
+      if (res.ok) {
+        const html = await res.text();
+        const shortDescMatch = html.match(/"shortDescription":"((?:\\.|[^"\\])*)"/);
+        if (shortDescMatch?.[1]) {
+          try {
+            desc = JSON.parse(`"${shortDescMatch[1]}"`);
+          } catch {
+            desc = shortDescMatch[1].replace(/\\n/g, "\n");
+          }
+        }
+        const lenMatch = html.match(/"lengthSeconds":"(\d+)"/);
+        if (!durationSeconds && lenMatch?.[1]) {
+          durationSeconds = parseInt(lenMatch[1], 10) || 0;
+        }
+      }
+    } catch (err) {
+      console.warn(`[Sabbath School Sync] Watch page timestamp fallback error for ${videoId}:`, err);
+    }
+  }
+  const days = [
+    "Sabbath Afternoon",
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday"
+  ];
+  if (desc) {
     for (const day of days) {
-      const r1 = new RegExp(`(\\d{1,2}:\\d{2}(?::\\d{2})?)\\s*(?:\\||\u2013|-)\\s*${day}`, "i");
-      const r2 = new RegExp(`${day}\\s*(?:\\||\u2013|-)\\s*(\\d{1,2}:\\d{2}(?::\\d{2})?)`, "i");
+      const r1 = new RegExp(`(\\d{1,2}:\\d{2}(?::\\d{2})?)\\s*(?:\\||\u2013|-|:)?\\s*${day}\\b`, "i");
+      const r2 = new RegExp(`\\b${day}(?:\\s*,\\s*[A-Za-z]+\\s+\\d{1,2})?\\s*(?:\\||\u2013|-)\\s*(\\d{1,2}:\\d{2}(?::\\d{2})?)`, "i");
       const m1 = desc.match(r1);
       const m2 = desc.match(r2);
       const ts = m1 ? m1[1] : m2 ? m2[1] : null;
       if (ts) {
-        result[day] = {
+        dayTimestamps[day] = {
           timestamp: ts,
           seconds: parseTimestampToSeconds(ts)
         };
       }
     }
-  } catch (err) {
-    console.warn(`[Sabbath School Sync] Error extracting EGW timestamps for video ${videoId}:`, err);
   }
-  return result;
+  let postFridayBoundarySec = 0;
+  if (desc && dayTimestamps["Friday"]) {
+    const fridaySec = dayTimestamps["Friday"].seconds;
+    const allLineTimestamps = desc.matchAll(/(\d{1,2}:\d{2}(?::\d{2})?)\s*(?:\||–|-)\s*([^\n]+)/g);
+    for (const m of allLineTimestamps) {
+      const sec = parseTimestampToSeconds(m[1]);
+      const label = (m[2] || "").trim();
+      if (sec > fridaySec + 30 && /inside story|closing|credits|outro/i.test(label)) {
+        postFridayBoundarySec = sec;
+        break;
+      }
+    }
+  }
+  const orderedFound = days.map((dayName, dayIndex) => {
+    const hit = dayTimestamps[dayName];
+    if (!hit) return null;
+    return {
+      dayIndex,
+      dayName,
+      timestampText: hit.timestamp,
+      startSeconds: hit.seconds,
+      lessonDayTitle: lessonDays?.[dayIndex]?.title || dayName
+    };
+  }).filter((x) => x !== null).sort((a, b) => a.startSeconds - b.startSeconds);
+  const dailySegments = [];
+  if (orderedFound.length >= 3) {
+    for (let i = 0; i < orderedFound.length; i++) {
+      const curr = orderedFound[i];
+      const next = orderedFound[i + 1];
+      let endSec = next ? next.startSeconds : postFridayBoundarySec > curr.startSeconds ? postFridayBoundarySec : durationSeconds > curr.startSeconds ? durationSeconds : curr.startSeconds + 240;
+      if (endSec <= curr.startSeconds) {
+        endSec = curr.startSeconds + 180;
+      }
+      dailySegments.push({
+        dayIndex: curr.dayIndex,
+        dayName: curr.dayName,
+        timestampText: curr.timestampText,
+        startSeconds: curr.startSeconds,
+        endSeconds: endSec,
+        lessonDayTitle: curr.lessonDayTitle
+      });
+    }
+  }
+  return { durationSeconds, dayTimestamps, dailySegments };
 }
 async function scrapeOfficialLesson(targetDateStr) {
   try {
@@ -5206,7 +5280,22 @@ async function executeSabbathSchoolSync(forceRefresh = false) {
   if (!itiswrittenItem.isCurrentWeek) pendingChannels.push("It Is Written");
   if (!hopeItem.isCurrentWeek) pendingChannels.push("Hope Sabbath School");
   if (!threeABNItem.isCurrentWeek) pendingChannels.push("3ABN Sabbath School Panel");
-  const extractedTimestamps = await extractEgwTimestamps(egwVideoId);
+  const [egwMeta, featuredMeta, iiwMeta, hopeMeta, threeAbnMeta] = await Promise.all([
+    extractVideoDailySegments(egwVideoId, days),
+    extractVideoDailySegments(featuredVideoItem.videoId, days),
+    extractVideoDailySegments(itiswrittenItem.videoId, days),
+    extractVideoDailySegments(hopeItem.videoId, days),
+    extractVideoDailySegments(threeABNItem.videoId, days)
+  ]);
+  if (featuredMeta.durationSeconds) featuredVideoItem.durationSeconds = featuredMeta.durationSeconds;
+  if (featuredMeta.dailySegments.length >= 3) featuredVideoItem.dailySegments = featuredMeta.dailySegments;
+  if (iiwMeta.durationSeconds) itiswrittenItem.durationSeconds = iiwMeta.durationSeconds;
+  if (iiwMeta.dailySegments.length >= 3) itiswrittenItem.dailySegments = iiwMeta.dailySegments;
+  if (hopeMeta.durationSeconds) hopeItem.durationSeconds = hopeMeta.durationSeconds;
+  if (hopeMeta.dailySegments.length >= 3) hopeItem.dailySegments = hopeMeta.dailySegments;
+  if (threeAbnMeta.durationSeconds) threeABNItem.durationSeconds = threeAbnMeta.durationSeconds;
+  if (threeAbnMeta.dailySegments.length >= 3) threeABNItem.dailySegments = threeAbnMeta.dailySegments;
+  const extractedTimestamps = egwMeta.dayTimestamps;
   const egwDailyBreakdown = {};
   const egwNotesLines = [];
   const dayKeys = [
@@ -5264,7 +5353,9 @@ async function executeSabbathSchoolSync(forceRefresh = false) {
       videoId: egwVideoId,
       title: egwVideoTitle,
       fullUrl: `https://www.youtube.com/watch?v=${egwVideoId}`,
-      statusNotice: Object.keys(extractedTimestamps).length === 0 ? "EGW Notes timestamps extracted using chapter baseline markers." : void 0
+      statusNotice: Object.keys(extractedTimestamps).length === 0 ? "EGW Notes timestamps extracted using chapter baseline markers." : void 0,
+      durationSeconds: egwMeta.durationSeconds || void 0,
+      dailySegments: egwMeta.dailySegments.length >= 3 ? egwMeta.dailySegments : void 0
     },
     egwDailyBreakdown,
     dailyLessons: days,
@@ -13453,6 +13544,7 @@ function buildCompactTimestampedTranscript(segments, maxChars = 16e3) {
   const maxSec = last.startSec + last.durSec;
   return { formatted, minSec, maxSec };
 }
+var videoDailyMetaCache = /* @__PURE__ */ new Map();
 app.post("/api/sabbath/video-quiz", async (req, res) => {
   const {
     channel,
@@ -13486,29 +13578,106 @@ app.post("/api/sabbath/video-quiz", async (req, res) => {
   }
   const sliceStart = typeof startSeconds === "number" && startSeconds > 0 ? Math.floor(startSeconds) : 0;
   const sliceEnd = typeof endSeconds === "number" && endSeconds > sliceStart ? Math.floor(endSeconds) : null;
-  const cacheKey = `2min_v2:${videoId}:${sliceStart}:${sliceEnd ?? "end"}:b${batchIndex}`;
+  const cacheKey = `2min_daily_v3:${videoId}:${sliceStart}:${sliceEnd ?? "end"}:b${batchIndex}`;
+  let syncedWeek = null;
+  try {
+    syncedWeek = await executeSabbathSchoolSync(false);
+  } catch {
+  }
+  let dailySegments = [];
+  let metaDurationSec = 0;
+  if (syncedWeek) {
+    if (syncedWeek.egwVideo?.videoId === videoId && Array.isArray(syncedWeek.egwVideo.dailySegments)) {
+      dailySegments = syncedWeek.egwVideo.dailySegments;
+      metaDurationSec = syncedWeek.egwVideo.durationSeconds || 0;
+    } else if (syncedWeek.videos) {
+      const matchedVid = Object.values(syncedWeek.videos).find((v) => v?.videoId === videoId);
+      if (matchedVid?.dailySegments && matchedVid.dailySegments.length >= 3) {
+        dailySegments = matchedVid.dailySegments;
+        metaDurationSec = matchedVid.durationSeconds || 0;
+      }
+    }
+  }
+  if (dailySegments.length < 3) {
+    const cachedMeta = videoDailyMetaCache.get(videoId);
+    if (!forceRefresh && cachedMeta && Date.now() - cachedMeta.fetchedAt < VIDEO_TRANSCRIPT_CACHE_TTL_MS) {
+      dailySegments = cachedMeta.dailySegments;
+      metaDurationSec = cachedMeta.durationSeconds;
+    } else {
+      const extracted = await extractVideoDailySegments(videoId, syncedWeek?.dailyLessons);
+      dailySegments = extracted.dailySegments;
+      metaDurationSec = extracted.durationSeconds;
+      videoDailyMetaCache.set(videoId, {
+        dailySegments,
+        durationSeconds: metaDurationSec,
+        fetchedAt: Date.now()
+      });
+    }
+  }
   const allSegments = await fetchYouTubeTranscriptSegments(videoId);
   const slicedSegments = allSegments.filter((seg) => {
     if (seg.startSec < sliceStart) return false;
     if (sliceEnd !== null && seg.startSec >= sliceEnd) return false;
     return true;
   });
-  const effectiveMaxSec = slicedSegments.length >= 4 ? Math.max(
-    sliceEnd ?? 0,
-    slicedSegments[slicedSegments.length - 1].startSec + slicedSegments[slicedSegments.length - 1].durSec
-  ) : sliceEnd ?? sliceStart + 1800;
-  const allTargetTimestamps = [];
-  for (let ts = sliceStart + INTERVAL_SEC; ts <= effectiveMaxSec - 10; ts += INTERVAL_SEC) {
-    allTargetTimestamps.push(ts);
+  const transcriptMaxSec = slicedSegments.length >= 4 ? slicedSegments[slicedSegments.length - 1].startSec + slicedSegments[slicedSegments.length - 1].durSec : 0;
+  const effectiveMaxSec = sliceEnd ?? (Math.max(transcriptMaxSec, metaDurationSec) > sliceStart ? Math.max(transcriptMaxSec, metaDurationSec) : sliceStart + 1800);
+  const allCheckpoints = [];
+  if (dailySegments.length >= 3) {
+    for (const seg of dailySegments) {
+      if (seg.endSeconds <= sliceStart + 25) continue;
+      if (sliceEnd !== null && seg.startSeconds >= sliceEnd) break;
+      const segStart = Math.max(sliceStart, seg.startSeconds);
+      const segEnd = Math.min(effectiveMaxSec, seg.endSeconds);
+      const segLen = segEnd - segStart;
+      if (segLen < 35) continue;
+      const matchedLessonDay = syncedWeek?.dailyLessons?.[seg.dayIndex];
+      const dayTitle = matchedLessonDay?.title || seg.lessonDayTitle || seg.dayName;
+      let prevBoundary = segStart;
+      let countInDay = 0;
+      for (let ts = segStart + INTERVAL_SEC; ts <= segEnd - 18; ts += INTERVAL_SEC) {
+        allCheckpoints.push({
+          ts,
+          winStart: prevBoundary,
+          dayIndex: seg.dayIndex,
+          dayName: seg.dayName,
+          dayLessonTitle: dayTitle
+        });
+        prevBoundary = ts;
+        countInDay++;
+      }
+      if (countInDay === 0 || segEnd - prevBoundary >= 105) {
+        const closingTs = Math.max(prevBoundary + 30, segEnd - 12);
+        if (closingTs <= segEnd - 4) {
+          allCheckpoints.push({
+            ts: closingTs,
+            winStart: prevBoundary,
+            dayIndex: seg.dayIndex,
+            dayName: seg.dayName,
+            dayLessonTitle: dayTitle
+          });
+        }
+      }
+    }
+  } else {
+    let prevBoundary = sliceStart;
+    for (let ts = sliceStart + INTERVAL_SEC; ts <= effectiveMaxSec - 10; ts += INTERVAL_SEC) {
+      allCheckpoints.push({ ts, winStart: prevBoundary });
+      prevBoundary = ts;
+    }
+    if (allCheckpoints.length === 0 && effectiveMaxSec - sliceStart >= 45) {
+      allCheckpoints.push({
+        ts: Math.min(effectiveMaxSec - 10, sliceStart + Math.min(INTERVAL_SEC, Math.max(45, effectiveMaxSec - sliceStart - 15))),
+        winStart: sliceStart
+      });
+    }
   }
-  if (allTargetTimestamps.length === 0 && effectiveMaxSec - sliceStart >= 45) {
-    allTargetTimestamps.push(Math.min(effectiveMaxSec - 10, sliceStart + Math.min(INTERVAL_SEC, Math.max(45, effectiveMaxSec - sliceStart - 15))));
-  }
-  const batchTargets = allTargetTimestamps.slice(batchIndex * BATCH_SIZE, (batchIndex + 1) * BATCH_SIZE);
-  const hasMoreBatches = (batchIndex + 1) * BATCH_SIZE < allTargetTimestamps.length;
+  const batchCheckpoints = allCheckpoints.slice(batchIndex * BATCH_SIZE, (batchIndex + 1) * BATCH_SIZE);
+  const batchTargets = batchCheckpoints.map((c) => c.ts);
+  const hasMoreBatches = (batchIndex + 1) * BATCH_SIZE < allCheckpoints.length;
   const nextBatchIndex = hasMoreBatches ? batchIndex + 1 : null;
   const globalIndexOffset = batchIndex * BATCH_SIZE;
-  if (batchTargets.length === 0) {
+  if (batchCheckpoints.length === 0) {
     return res.json({
       questions: [],
       source: "batch-empty",
@@ -13557,9 +13726,11 @@ app.post("/api/sabbath/video-quiz", async (req, res) => {
       ]
     ];
     const correctLetters = ["B", "C", "A", "D"];
-    return batchTargets.map((ts, idx) => {
+    return batchCheckpoints.map((cp, idx) => {
+      const ts = cp.ts;
+      const winStart = cp.winStart;
       const globalIdx = globalIndexOffset + idx + 1;
-      const winStart = idx === 0 && batchIndex === 0 ? sliceStart : ts - INTERVAL_SEC;
+      const dayLabel = cp.dayName ? cp.dayLessonTitle && cp.dayLessonTitle !== cp.dayName ? `${cp.dayName}: ${cp.dayLessonTitle}` : cp.dayName : lessonName;
       const winSegs = slicedSegments.filter((s) => s.startSec >= winStart && s.startSec <= ts);
       const fullWindowText = winSegs.map((s) => s.text).join(" ").replace(/\s+/g, " ").trim();
       const excerptWords = winSegs.slice(-5).map((s) => s.text).join(" ").replace(/\s+/g, " ").trim().split(" ");
@@ -13585,14 +13756,14 @@ app.post("/api/sabbath/video-quiz", async (req, res) => {
         timestampSeconds: ts,
         timestampLabel: formatSecToTimestamp(ts),
         segmentWindow: `${formatSecToTimestamp(winStart)}\u2013${formatSecToTimestamp(ts)}`,
-        segmentTopic: `${lessonName} (${formatSecToTimestamp(winStart)}\u2013${formatSecToTimestamp(ts)})`,
+        segmentTopic: `${dayLabel} (${formatSecToTimestamp(winStart)}\u2013${formatSecToTimestamp(ts)})`,
         spokenExcerpt: excerpt || void 0,
-        contextSummary: `2-minute active recall checkpoint (${formatSecToTimestamp(winStart)}\u2013${formatSecToTimestamp(ts)}) on ${lessonName}.`,
-        title: `2-Minute Reflection Checkpoint ${globalIdx}`,
-        question: excerpt ? `Based on what the speaker just taught between ${formatSecToTimestamp(winStart)} and ${formatSecToTimestamp(ts)} in "${lessonName}", which point was directly emphasized in this segment?` : `In this 2-minute study segment on "${lessonName}" (${topic}), what core Seventh-day Adventist biblical principle anchors our understanding of Scripture and prophecy?`,
+        contextSummary: `Active recall checkpoint for ${dayLabel} (${formatSecToTimestamp(winStart)}\u2013${formatSecToTimestamp(ts)}).`,
+        title: `${cp.dayName ? `${cp.dayName} ` : ""}Reflection Checkpoint ${globalIdx}`,
+        question: excerpt ? `Based on what was just taught in ${dayLabel} (${formatSecToTimestamp(winStart)}\u2013${formatSecToTimestamp(ts)}), which point was directly emphasized in this segment?` : `In this study segment of ${dayLabel}, what core Seventh-day Adventist biblical principle anchors our understanding of Scripture and prophecy?`,
         options,
         correctAnswer: correctLetter,
-        explanation: `In the ${formatSecToTimestamp(winStart)}\u2013${formatSecToTimestamp(ts)} segment of ${lessonName}, the teaching underscores this biblical truth in harmony with ${scriptureRef}, guiding our daily walk with Christ.`,
+        explanation: `In ${dayLabel} (${formatSecToTimestamp(winStart)}\u2013${formatSecToTimestamp(ts)}), the teaching underscores this biblical truth in harmony with ${scriptureRef}, guiding our daily walk with Christ.`,
         scriptureRef,
         channel: targetChannel,
         channelName: channelDisplay,
@@ -13601,7 +13772,7 @@ app.post("/api/sabbath/video-quiz", async (req, res) => {
     });
   };
   if (slicedSegments.length < 4) {
-    console.warn(`[VideoQuiz] Transcript unavailable for videoId=${videoId} (segments=${slicedSegments.length}); serving lesson-grounded 2-minute checkpoints.`);
+    console.warn(`[VideoQuiz] Transcript unavailable for videoId=${videoId} (segments=${slicedSegments.length}); serving lesson-grounded checkpoints.`);
     const fallbackQuestions = buildDeterministicTwoMinuteFallback();
     return res.json({
       questions: fallbackQuestions,
@@ -13613,8 +13784,8 @@ app.post("/api/sabbath/video-quiz", async (req, res) => {
       videoId
     });
   }
-  const batchWinStart = batchIndex === 0 ? sliceStart : Math.max(sliceStart, batchTargets[0] - INTERVAL_SEC);
-  const batchWinEnd = batchTargets[batchTargets.length - 1] + 5;
+  const batchWinStart = batchCheckpoints[0].winStart;
+  const batchWinEnd = batchCheckpoints[batchCheckpoints.length - 1].ts + 5;
   const batchSegments = slicedSegments.filter((s) => s.startSec >= batchWinStart && s.startSec <= batchWinEnd);
   const { formatted: transcriptText } = buildCompactTimestampedTranscript(
     batchSegments.length >= 2 ? batchSegments : slicedSegments,
@@ -13632,9 +13803,9 @@ app.post("/api/sabbath/video-quiz", async (req, res) => {
       videoId
     });
   }
-  const targetScheduleLines = batchTargets.map((ts, idx) => {
-    const wStart = idx === 0 ? batchWinStart : batchTargets[idx - 1];
-    return `- Checkpoint ${globalIndexOffset + idx + 1}: exact timestampSeconds = ${ts} (${formatSecToTimestamp(ts)}), covering ONLY spoken content from ${formatSecToTimestamp(wStart)} (${wStart}s) to ${formatSecToTimestamp(ts)} (${ts}s).`;
+  const targetScheduleLines = batchCheckpoints.map((cp, idx) => {
+    const dayCtx = cp.dayName ? ` [Day Segment: ${cp.dayName}${cp.dayLessonTitle ? ` \u2014 "${cp.dayLessonTitle}"` : ""}]` : "";
+    return `- Checkpoint ${globalIndexOffset + idx + 1}: exact timestampSeconds = ${cp.ts} (${formatSecToTimestamp(cp.ts)})${dayCtx}, covering ONLY spoken content from ${formatSecToTimestamp(cp.winStart)} (${cp.winStart}s) to ${formatSecToTimestamp(cp.ts)} (${cp.ts}s).`;
   }).join("\n");
   try {
     const prompt = `You are the Seventh-day Adventist Scripture active recall engine for the Sabbath School Video Player.
@@ -13647,13 +13818,13 @@ ACTUAL SPOKEN TRANSCRIPT OF THIS VIDEO WINDOW (with exact timestamps):
 ${transcriptText}
 """
 
-MANDATORY 2-MINUTE CHECKPOINT SCHEDULE (generate EXACTLY ${batchTargets.length} questions at these EXACT timestamps):
+MANDATORY DAILY-ALIGNED 2-MINUTE CHECKPOINT SCHEDULE (generate EXACTLY ${batchCheckpoints.length} questions at these EXACT timestamps):
 ${targetScheduleLines}
 
-IRONCLAD GROUNDING & CHRONOLOGICAL RULES:
-1. Generate EXACTLY ${batchTargets.length} questions, one for each scheduled 2-minute checkpoint listed above, keeping the EXACT timestampSeconds values (${batchTargets.join(", ")}).
-2. EVERY QUESTION, OPTION, AND EXPLANATION MUST BE 100% DERIVED FROM WHAT WAS ACTUALLY SPOKEN IN THAT 2-MINUTE WINDOW BEFORE THAT CHECKPOINT'S TIMESTAMP. Never ask about anything spoken AFTER that checkpoint's timestamp!
-3. Include "spokenExcerpt": a brief 8\u201316 word verbatim quote from that 2-minute transcript window proving the viewer just heard the answer.
+IRONCLAD GROUNDING & DAILY-BOUNDARY CHRONOLOGICAL RULES:
+1. Generate EXACTLY ${batchCheckpoints.length} questions, one for each scheduled checkpoint listed above, keeping the EXACT timestampSeconds values (${batchTargets.join(", ")}).
+2. STAY STRICTLY INSIDE EACH CHECKPOINT'S ASSIGNED DAY & TIME WINDOW: Every question, option, and explanation MUST be 100% derived ONLY from what was spoken between that checkpoint's start time and its timestampSeconds (within that day's study segment). Never mix two different days and never ask about anything spoken AFTER that checkpoint's timestamp!
+3. Include "spokenExcerpt": a brief 8\u201316 word verbatim quote from that exact window proving the viewer just heard the answer.
 4. Provide 4 multiple-choice options (A, B, C, D) with 1 correct answer and 3 plausible distractors.
 
 Respond with ONLY valid raw JSON matching this schema (no markdown backticks):
@@ -13664,12 +13835,12 @@ Respond with ONLY valid raw JSON matching this schema (no markdown backticks):
       "checkpointIndex": ${globalIndexOffset + 1},
       "timestampSeconds": ${batchTargets[0]},
       "timestampLabel": "${formatSecToTimestamp(batchTargets[0])}",
-      "segmentWindow": "${formatSecToTimestamp(batchWinStart)}\u2013${formatSecToTimestamp(batchTargets[0])}",
-      "segmentTopic": "Concise topic discussed in this 2-minute segment",
+      "segmentWindow": "${formatSecToTimestamp(batchCheckpoints[0].winStart)}\u2013${formatSecToTimestamp(batchTargets[0])}",
+      "segmentTopic": "Day & concise topic discussed in this segment",
       "spokenExcerpt": "Short verbatim phrase spoken before this timestamp",
-      "contextSummary": "1-sentence summary of what the speaker just taught.",
+      "contextSummary": "1-sentence summary of what the speaker just taught in this day's segment.",
       "title": "Checkpoint Title",
-      "question": "Specific question about what the speaker just taught in this 2-minute segment?",
+      "question": "Specific question about what the speaker just taught in this segment?",
       "options": [
         { "id": "A", "text": "Option A" },
         { "id": "B", "text": "Option B" },
@@ -13691,7 +13862,7 @@ Respond with ONLY valid raw JSON matching this schema (no markdown backticks):
         responseMimeType: "application/json",
         maxOutputTokens: 4096,
         thinkingConfig: { thinkingLevel: import_genai.ThinkingLevel.LOW },
-        systemInstruction: "You are a strict transcript-grounded Seventh-day Adventist Sabbath School quiz engine. Formulate one question per scheduled 2-minute timestamp strictly from what the speaker said in that 2-minute window. Output ONLY valid raw JSON."
+        systemInstruction: "You are a strict transcript-grounded Seventh-day Adventist Sabbath School quiz engine. Formulate one question per scheduled checkpoint strictly within its assigned daily study window. Output ONLY valid raw JSON."
       },
       timeoutMs: 25e3
     });
@@ -13706,17 +13877,18 @@ Respond with ONLY valid raw JSON matching this schema (no markdown backticks):
       );
       if (validItems.length > 0) {
         const fallbackPool = buildDeterministicTwoMinuteFallback();
-        const normalized = batchTargets.map((exactTs, idx) => {
+        const normalized = batchCheckpoints.map((cp, idx) => {
           const q = validItems[idx] || fallbackPool[idx];
           const globalIdx = globalIndexOffset + idx + 1;
-          const wStart = idx === 0 ? batchWinStart : batchTargets[idx - 1];
+          const dayPrefix = cp.dayName && q.segmentTopic && !String(q.segmentTopic).toLowerCase().includes(cp.dayName.toLowerCase()) ? `${cp.dayName} \u2014 ${q.segmentTopic}` : q.segmentTopic;
           return {
             ...q,
             id: `${videoId}-cp-${globalIdx}`,
             checkpointIndex: globalIdx,
-            timestampSeconds: exactTs,
-            timestampLabel: formatSecToTimestamp(exactTs),
-            segmentWindow: `${formatSecToTimestamp(wStart)}\u2013${formatSecToTimestamp(exactTs)}`,
+            timestampSeconds: cp.ts,
+            timestampLabel: formatSecToTimestamp(cp.ts),
+            segmentWindow: `${formatSecToTimestamp(cp.winStart)}\u2013${formatSecToTimestamp(cp.ts)}`,
+            segmentTopic: dayPrefix,
             channel: targetChannel,
             channelName: channelDisplay,
             transcriptGrounded: true
@@ -13725,9 +13897,10 @@ Respond with ONLY valid raw JSON matching this schema (no markdown backticks):
         videoQuizCache.set(cacheKey, { questions: normalized, fetchedAt: Date.now() });
         return res.json({
           questions: normalized,
-          source: "transcript-ai-2min",
+          source: "transcript-ai-daily-2min",
           transcriptGrounded: true,
           transcriptSegmentCount: slicedSegments.length,
+          dailySegmentCount: dailySegments.length,
           totalDurationSec: effectiveMaxSec,
           hasMoreBatches,
           nextBatchIndex,
