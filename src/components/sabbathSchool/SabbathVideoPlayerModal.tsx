@@ -112,11 +112,13 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
   const [hasSubmitted, setHasSubmitted] = useState<boolean>(false);
   const [completedCheckpoints, setCompletedCheckpoints] = useState<Set<number>>(new Set());
   const [isRegenerating, setIsRegenerating] = useState<boolean>(false);
+  const [detectedVideoDuration, setDetectedVideoDuration] = useState<number>(0);
 
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const modalContainerRef = useRef<HTMLDivElement>(null);
   const bottomSectionRef = useRef<HTMLDivElement>(null);
   const isBreakpointPauseRef = useRef<boolean>(false);
+  const activeQuizLoadSeqRef = useRef<number>(0);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -155,7 +157,7 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
     }
   }, []);
 
-  // Seek YouTube video
+  // Seek YouTube video (and mark earlier checkpoints as passed so manual forward scrubbing doesn't trigger past questions)
   const seekVideo = useCallback((seconds: number) => {
     try {
       if (iframeRef.current && iframeRef.current.contentWindow) {
@@ -165,8 +167,34 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
         );
       }
       setPlaybackSeconds(seconds);
+      setTriggeredBreakpoints((prev) => {
+        const next = new Set(prev);
+        questions.forEach((q, idx) => {
+          if (q.timestampSeconds < seconds - 3) {
+            next.add(idx);
+          }
+        });
+        return next;
+      });
     } catch (err) {
       console.warn("Could not seek YouTube iframe:", err);
+    }
+  }, [questions]);
+
+  const ensureYoutubeJsApiEmbedUrl = useCallback((rawUrl: string): string => {
+    if (!rawUrl) return rawUrl;
+    try {
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
+      const u = new URL(rawUrl);
+      u.searchParams.set("enablejsapi", "1");
+      if (origin && origin.startsWith("http")) {
+        u.searchParams.set("origin", origin);
+      }
+      return u.toString();
+    } catch {
+      return rawUrl.includes("enablejsapi=1")
+        ? rawUrl
+        : `${rawUrl}${rawUrl.includes("?") ? "&" : "?"}enablejsapi=1`;
     }
   }, []);
 
@@ -190,7 +218,7 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
   }> = {
     egwNotes: {
       name: `EGW Notes – ${currentDayKey} (${syncedEgwDay?.timestampText || "00:00"})`,
-      embedUrl: `https://www.youtube-nocookie.com/embed/${egwVideoId}?autoplay=1&controls=1&enablejsapi=1&start=${egwSec}`,
+      embedUrl: ensureYoutubeJsApiEmbedUrl(`https://www.youtube-nocookie.com/embed/${egwVideoId}?autoplay=1&controls=1&enablejsapi=1&start=${egwSec}`),
       directUrl: egwUrl,
       teacher: "Ellen G. White Daily Commentary",
       lessonNumber: dynamicLessonNumber,
@@ -198,7 +226,7 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
     },
     featured: {
       name: weeklyVideos?.featured?.title || `Featured Video – ${activeLessonTitle}`,
-      embedUrl: weeklyVideos?.featured?.embedUrl || "https://www.youtube-nocookie.com/embed/LQVA_ZWKZW0?autoplay=1&controls=1&enablejsapi=1",
+      embedUrl: ensureYoutubeJsApiEmbedUrl(weeklyVideos?.featured?.embedUrl || "https://www.youtube-nocookie.com/embed/LQVA_ZWKZW0?autoplay=1&controls=1&enablejsapi=1"),
       directUrl: weeklyVideos?.featured?.url || "https://www.youtube.com/watch?v=LQVA_ZWKZW0",
       teacher: "Pastor Clive Nash / Claudio Carneiro",
       lessonNumber: weeklyVideos?.featured?.lessonNumberText || dynamicLessonNumber,
@@ -207,7 +235,7 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
     },
     itiswritten: {
       name: weeklyVideos?.itiswritten?.title || `It Is Written – ${activeLessonTitle}`,
-      embedUrl: weeklyVideos?.itiswritten?.embedUrl || "https://www.youtube-nocookie.com/embed/oRPEa8MIgk0?autoplay=1&controls=1&enablejsapi=1",
+      embedUrl: ensureYoutubeJsApiEmbedUrl(weeklyVideos?.itiswritten?.embedUrl || "https://www.youtube-nocookie.com/embed/oRPEa8MIgk0?autoplay=1&controls=1&enablejsapi=1"),
       directUrl: weeklyVideos?.itiswritten?.url || "https://www.youtube.com/watch?v=oRPEa8MIgk0",
       teacher: "Pastor John Bradshaw",
       lessonNumber: weeklyVideos?.itiswritten?.lessonNumberText || dynamicLessonNumber,
@@ -216,7 +244,7 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
     },
     hope: {
       name: weeklyVideos?.hope?.title || `Hope Sabbath School – ${activeLessonTitle}`,
-      embedUrl: weeklyVideos?.hope?.embedUrl || "https://www.youtube-nocookie.com/embed/QNk_o4EwMS8?autoplay=1&controls=1&enablejsapi=1",
+      embedUrl: ensureYoutubeJsApiEmbedUrl(weeklyVideos?.hope?.embedUrl || "https://www.youtube-nocookie.com/embed/QNk_o4EwMS8?autoplay=1&controls=1&enablejsapi=1"),
       directUrl: weeklyVideos?.hope?.url || "https://www.youtube.com/watch?v=QNk_o4EwMS8",
       teacher: "Pastor Derek Morris",
       lessonNumber: weeklyVideos?.hope?.lessonNumberText || dynamicLessonNumber,
@@ -225,7 +253,7 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
     },
     threeABN: {
       name: weeklyVideos?.threeABN?.title || `3ABN Sabbath School Panel – ${activeLessonTitle}`,
-      embedUrl: weeklyVideos?.threeABN?.embedUrl || "https://www.youtube-nocookie.com/embed/u8sA8dAhJN4?autoplay=1&controls=1&enablejsapi=1",
+      embedUrl: ensureYoutubeJsApiEmbedUrl(weeklyVideos?.threeABN?.embedUrl || "https://www.youtube-nocookie.com/embed/u8sA8dAhJN4?autoplay=1&controls=1&enablejsapi=1"),
       directUrl: weeklyVideos?.threeABN?.url || "https://www.youtube.com/watch?v=u8sA8dAhJN4",
       teacher: "3ABN Pastoral Panel",
       lessonNumber: weeklyVideos?.threeABN?.lessonNumberText || dynamicLessonNumber,
@@ -236,8 +264,9 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
 
   const currentFeed = videoFeeds[selectedChannel] || videoFeeds.featured;
 
-  // Load strictly transcript-linked questions for the active video & timestamp window
+  // Load strictly transcript-linked 2-minute questions for the active video & prefetch remaining 12-minute batches
   const loadChannelQuestions = useCallback(async (channelKey: string, egwDay?: number, forceRefresh = false) => {
+    const seq = ++activeQuizLoadSeqRef.current;
     const normKey = channelKey === "featured" ? "percy" : (channelKey === "ssPM" ? "threeABN" : channelKey);
     const feed = videoFeeds[channelKey] || videoFeeds.featured;
     const videoUrl = feed?.directUrl || feed?.embedUrl;
@@ -259,10 +288,11 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
 
     // Clear stale questions immediately so off-topic questions from another video NEVER pop up
     setQuestions([]);
+    setDetectedVideoDuration(0);
     setTranscriptStatus("loading");
 
     try {
-      const result = await fetchVideoQuizQuestions({
+      const baseParams = {
         channel: normKey,
         videoUrl,
         startSeconds,
@@ -273,15 +303,44 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
         dayTopic: activeDay?.title || activeDay?.label,
         memoryVerse,
         egwDayIndex: egwDay
-      });
-      if (result.transcriptGrounded && result.questions.length > 0) {
-        setQuestions(result.questions);
+      };
+
+      const firstBatch = await fetchVideoQuizQuestions({ ...baseParams, batchIndex: 0 });
+      if (seq !== activeQuizLoadSeqRef.current) return;
+
+      if (firstBatch.transcriptGrounded && firstBatch.questions.length > 0) {
+        setQuestions(firstBatch.questions);
+        if (firstBatch.totalDurationSec) {
+          setDetectedVideoDuration(firstBatch.totalDurationSec);
+        }
         setTranscriptStatus("synced");
+
+        // Silently prefetch remaining 2-minute batches (14:00..24:00, 26:00..36:00, etc.) in the background
+        let hasMore = Boolean(firstBatch.hasMoreBatches);
+        let nextIdx = firstBatch.nextBatchIndex ?? null;
+        while (hasMore && typeof nextIdx === "number" && nextIdx < 8 && seq === activeQuizLoadSeqRef.current) {
+          const batchRes = await fetchVideoQuizQuestions({
+            ...baseParams,
+            batchIndex: nextIdx,
+            forceRefresh
+          });
+          if (seq !== activeQuizLoadSeqRef.current) return;
+          if (batchRes.questions.length > 0) {
+            setQuestions((prev) => {
+              const existingIds = new Set(prev.map((q) => q.id));
+              const appended = batchRes.questions.filter((q) => !existingIds.has(q.id));
+              return [...prev, ...appended];
+            });
+          }
+          hasMore = Boolean(batchRes.hasMoreBatches);
+          nextIdx = batchRes.nextBatchIndex ?? null;
+        }
       } else {
         setQuestions([]);
         setTranscriptStatus("unavailable");
       }
     } catch (e) {
+      if (seq !== activeQuizLoadSeqRef.current) return;
       console.warn("Transcript-linked Sabbath School quiz unavailable:", e);
       setQuestions([]);
       setTranscriptStatus("unavailable");
@@ -299,7 +358,7 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
   }, [isOpen, initialChannel, selectedDayIndex]);
 
   useEffect(() => {
-    setPlaybackSeconds(0);
+    setPlaybackSeconds(selectedChannel === "egwNotes" ? egwSec : 0);
     setCompletedCheckpoints(new Set());
     setTriggeredBreakpoints(new Set());
     setShowReflectionOverlay(false);
@@ -309,18 +368,25 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
     setHasSubmitted(false);
     setActiveQuestionIndex(0);
     loadChannelQuestions(selectedChannel, selectedChannel === "egwNotes" ? selectedEgwDayIdx : undefined);
-  }, [selectedChannel, selectedDayIndex, selectedEgwDayIdx, loadChannelQuestions]);
+  }, [selectedChannel, selectedDayIndex, selectedEgwDayIdx, egwSec, loadChannelQuestions]);
 
-  // Register postMessage listening with iframe whenever video embed is active
+  // Register postMessage listening with iframe whenever video embed is active (multi-pulse so YouTube widget never misses handshake)
   const notifyIframeListening = useCallback(() => {
-    try {
-      if (iframeRef.current && iframeRef.current.contentWindow) {
-        iframeRef.current.contentWindow.postMessage(
-          JSON.stringify({ event: "listening", id: 1 }),
+    const sendHandshake = () => {
+      try {
+        const win = iframeRef.current?.contentWindow;
+        if (!win) return;
+        win.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*");
+        win.postMessage(
+          JSON.stringify({ event: "command", func: "addEventListener", args: ["onStateChange"], id: 1, channel: "widget" }),
           "*"
         );
-      }
-    } catch {}
+      } catch {}
+    };
+    sendHandshake();
+    setTimeout(sendHandshake, 350);
+    setTimeout(sendHandshake, 900);
+    setTimeout(sendHandshake, 1800);
   }, []);
 
   useEffect(() => {
@@ -356,6 +422,9 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
           if (typeof data.info.currentTime === "number") {
             currentTime = data.info.currentTime;
           }
+          if (typeof data.info.duration === "number" && data.info.duration > 0) {
+            setDetectedVideoDuration(Math.floor(data.info.duration));
+          }
         }
 
         // 3. Direct response from getCurrentTime
@@ -368,13 +437,14 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
           const currentSec = Math.floor(currentTime);
           setPlaybackSeconds(currentSec);
 
-          // Check if currentSec matches an untriggered breakpoint while playing
-          if (isPlaying && !showReflectionOverlay && !isBreakpointPauseRef.current) {
+          // Check if currentSec matches an untriggered 2-minute breakpoint while playing
+          const effectivelyPlaying = isPlaying || playerState === 1;
+          if (effectivelyPlaying && !showReflectionOverlay && !isBreakpointPauseRef.current) {
             const matchIdx = questions.findIndex(
               (q, idx) =>
                 !triggeredBreakpoints.has(idx) &&
                 currentSec >= q.timestampSeconds &&
-                currentSec <= q.timestampSeconds + 2
+                currentSec <= q.timestampSeconds + 25
             );
             if (matchIdx !== -1) {
               isBreakpointPauseRef.current = true;
@@ -441,12 +511,12 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
       setPlaybackSeconds((prev) => {
         const nextTime = prev + 1;
 
-        // Check if nextTime aligns with any question's logical breakpoint
+        // Check if nextTime aligns with any question's 2-minute logical breakpoint
         const matchIdx = questions.findIndex(
           (q, idx) =>
             !triggeredBreakpoints.has(idx) &&
             nextTime >= q.timestampSeconds &&
-            nextTime <= q.timestampSeconds + 2
+            nextTime <= q.timestampSeconds + 25
         );
 
         if (matchIdx !== -1) {
@@ -669,12 +739,15 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
   }, [currentQuestion]);
 
   const videoTotalDuration = useMemo(() => {
+    if (detectedVideoDuration > 0) {
+      return detectedVideoDuration;
+    }
     if (questions && questions.length > 0) {
       const lastQ = questions[questions.length - 1];
-      return Math.max(lastQ.timestampSeconds + 180, 1800);
+      return Math.max(lastQ.timestampSeconds + 120, 1800);
     }
     return 2706;
-  }, [questions]);
+  }, [detectedVideoDuration, questions]);
 
   if (!isOpen) return null;
 
@@ -763,12 +836,12 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
               type="button"
               onClick={() => {
                 setSelectedChannel(ch.id);
-                if (ch.id === "featured") {
+                if (ch.id === "egwNotes") {
+                  setActiveMediaSource("egwNotes");
+                }
+                if (isPlayingEmbed || ch.id === "featured") {
                   setIsPlayingEmbed(true);
                   setIsPlaying(true);
-                  resumeVideo();
-                } else if (ch.id === "egwNotes") {
-                  setActiveMediaSource("egwNotes");
                 }
               }}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-sans font-bold transition whitespace-nowrap cursor-pointer flex items-center gap-1.5 border ${

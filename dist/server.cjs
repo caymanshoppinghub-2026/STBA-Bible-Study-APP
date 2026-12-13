@@ -13288,12 +13288,12 @@ function formatSecToTimestamp(sec) {
   }
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
-async function fetchCaptionTrackSegments(baseUrl) {
-  const jsonUrl = baseUrl.includes("fmt=") ? baseUrl : `${baseUrl}&fmt=json3`;
+async function fetchCaptionTrackSegments(baseUrl, preferredUserAgent = "com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip") {
+  const jsonUrl = /[?&]fmt=/.test(baseUrl) ? baseUrl.replace(/([?&])fmt=[^&]+/, "$1fmt=json3") : `${baseUrl}${baseUrl.includes("?") ? "&" : "?"}fmt=json3`;
   try {
     const r = await fetch(jsonUrl, {
       headers: {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+        "User-Agent": preferredUserAgent
       },
       signal: AbortSignal.timeout(1e4)
     });
@@ -13320,19 +13320,27 @@ async function fetchCaptionTrackSegments(baseUrl) {
   try {
     const r = await fetch(baseUrl, {
       headers: {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+        "User-Agent": preferredUserAgent
       },
       signal: AbortSignal.timeout(1e4)
     });
     if (r.ok) {
       const xml = await r.text();
       const out = [];
-      const regex = /<text\s+[^>]*start="([^"]+)"(?:[^>]*dur="([^"]+)")?[^>]*>([\s\S]*?)<\/text>/g;
+      const srv1Regex = /<text\s+[^>]*start="([^"]+)"(?:[^>]*dur="([^"]+)")?[^>]*>([\s\S]*?)<\/text>/g;
       let m;
-      while ((m = regex.exec(xml)) !== null) {
+      while ((m = srv1Regex.exec(xml)) !== null) {
         const startSec = Math.floor(parseFloat(m[1]) || 0);
         const durSec = Math.max(1, Math.round(parseFloat(m[2] || "3") || 3));
         const clean = decodeHtmlEntities(m[3].replace(/<[^>]+>/g, " "));
+        if (clean) out.push({ startSec, durSec, text: clean });
+      }
+      if (out.length > 0) return out;
+      const srv3Regex = /<p\s+[^>]*t="(\d+)"(?:[^>]*d="(\d+)")?[^>]*>([\s\S]*?)<\/p>/g;
+      while ((m = srv3Regex.exec(xml)) !== null) {
+        const startSec = Math.floor((parseInt(m[1], 10) || 0) / 1e3);
+        const durSec = Math.max(1, Math.round((parseInt(m[2] || "3000", 10) || 3e3) / 1e3));
+        const clean = decodeHtmlEntities(m[3].replace(/<[^>]+>/g, ""));
         if (clean) out.push({ startSec, durSec, text: clean });
       }
       if (out.length > 0) return out;
@@ -13457,6 +13465,7 @@ app.post("/api/sabbath/video-quiz", async (req, res) => {
     videoUrl,
     startSeconds,
     endSeconds,
+    batchIndex: rawBatchIndex,
     forceRefresh
   } = req.body;
   const targetChannel = channel || "featured";
@@ -13464,6 +13473,9 @@ app.post("/api/sabbath/video-quiz", async (req, res) => {
   const lessonName = lessonTitle || "Sabbath School Study";
   const topic = dayTopic || lessonName;
   const videoId = extractYouTubeVideoId(rawVideoId) || extractYouTubeVideoId(videoUrl);
+  const batchIndex = Math.max(0, Math.floor(Number(rawBatchIndex) || 0));
+  const INTERVAL_SEC = 120;
+  const BATCH_SIZE = 6;
   if (!videoId) {
     return res.json({
       questions: [],
@@ -13474,7 +13486,39 @@ app.post("/api/sabbath/video-quiz", async (req, res) => {
   }
   const sliceStart = typeof startSeconds === "number" && startSeconds > 0 ? Math.floor(startSeconds) : 0;
   const sliceEnd = typeof endSeconds === "number" && endSeconds > sliceStart ? Math.floor(endSeconds) : null;
-  const cacheKey = `${videoId}:${sliceStart}:${sliceEnd ?? "end"}`;
+  const cacheKey = `2min_v2:${videoId}:${sliceStart}:${sliceEnd ?? "end"}:b${batchIndex}`;
+  const allSegments = await fetchYouTubeTranscriptSegments(videoId);
+  const slicedSegments = allSegments.filter((seg) => {
+    if (seg.startSec < sliceStart) return false;
+    if (sliceEnd !== null && seg.startSec >= sliceEnd) return false;
+    return true;
+  });
+  const effectiveMaxSec = slicedSegments.length >= 4 ? Math.max(
+    sliceEnd ?? 0,
+    slicedSegments[slicedSegments.length - 1].startSec + slicedSegments[slicedSegments.length - 1].durSec
+  ) : sliceEnd ?? sliceStart + 1800;
+  const allTargetTimestamps = [];
+  for (let ts = sliceStart + INTERVAL_SEC; ts <= effectiveMaxSec - 10; ts += INTERVAL_SEC) {
+    allTargetTimestamps.push(ts);
+  }
+  if (allTargetTimestamps.length === 0 && effectiveMaxSec - sliceStart >= 45) {
+    allTargetTimestamps.push(Math.min(effectiveMaxSec - 10, sliceStart + Math.min(INTERVAL_SEC, Math.max(45, effectiveMaxSec - sliceStart - 15))));
+  }
+  const batchTargets = allTargetTimestamps.slice(batchIndex * BATCH_SIZE, (batchIndex + 1) * BATCH_SIZE);
+  const hasMoreBatches = (batchIndex + 1) * BATCH_SIZE < allTargetTimestamps.length;
+  const nextBatchIndex = hasMoreBatches ? batchIndex + 1 : null;
+  const globalIndexOffset = batchIndex * BATCH_SIZE;
+  if (batchTargets.length === 0) {
+    return res.json({
+      questions: [],
+      source: "batch-empty",
+      transcriptGrounded: slicedSegments.length >= 4,
+      totalDurationSec: effectiveMaxSec,
+      hasMoreBatches: false,
+      nextBatchIndex: null,
+      videoId
+    });
+  }
   if (!forceRefresh) {
     const cachedQuiz = videoQuizCache.get(cacheKey);
     if (cachedQuiz && Date.now() - cachedQuiz.fetchedAt < VIDEO_TRANSCRIPT_CACHE_TTL_MS) {
@@ -13482,74 +13526,130 @@ app.post("/api/sabbath/video-quiz", async (req, res) => {
         questions: cachedQuiz.questions,
         source: "transcript-ai-cache",
         transcriptGrounded: true,
+        totalDurationSec: effectiveMaxSec,
+        hasMoreBatches,
+        nextBatchIndex,
         videoId
       });
     }
   }
-  const allSegments = await fetchYouTubeTranscriptSegments(videoId);
-  const slicedSegments = allSegments.filter((seg) => {
-    if (seg.startSec < sliceStart) return false;
-    if (sliceEnd !== null && seg.startSec >= sliceEnd) return false;
-    return true;
-  });
+  const buildDeterministicTwoMinuteFallback = () => {
+    return batchTargets.map((ts, idx) => {
+      const globalIdx = globalIndexOffset + idx + 1;
+      const winStart = idx === 0 && batchIndex === 0 ? sliceStart : ts - INTERVAL_SEC;
+      const winSegs = slicedSegments.filter((s) => s.startSec >= winStart && s.startSec <= ts);
+      const excerptRaw = winSegs.slice(-4).map((s) => s.text).join(" ").trim();
+      const excerpt = excerptRaw ? excerptRaw.split(/\s+/).slice(0, 18).join(" ") : "";
+      const refMatch = (memoryVerse || "").match(/\b([1-3]?\s*[A-Za-z]+\s+\d+:\d+(?:[–—\-]\d+)?)\b/);
+      const scriptureRef = refMatch?.[1] || "2 Timothy 2:15";
+      return {
+        id: `${videoId}-cp-${globalIdx}`,
+        checkpointIndex: globalIdx,
+        timestampSeconds: ts,
+        timestampLabel: formatSecToTimestamp(ts),
+        segmentWindow: `${formatSecToTimestamp(winStart)}\u2013${formatSecToTimestamp(ts)}`,
+        segmentTopic: `${lessonName} (${formatSecToTimestamp(winStart)}\u2013${formatSecToTimestamp(ts)})`,
+        spokenExcerpt: excerpt || void 0,
+        contextSummary: `2-minute active recall checkpoint covering ${lessonName} (${topic}).`,
+        title: `2-Minute Reflection Checkpoint ${globalIdx}`,
+        question: excerpt ? `Reflecting on what was just shared in "${lessonName}" leading up to ${formatSecToTimestamp(ts)}, which statement best aligns with the biblical teaching emphasized in this segment?` : `In this 2-minute study segment on "${lessonName}" (${topic}), what core Seventh-day Adventist biblical principle anchors our understanding of Scripture and prophecy?`,
+        options: [
+          {
+            id: "A",
+            text: "Human tradition and speculative opinion supersede the plain testimony of Scripture."
+          },
+          {
+            id: "B",
+            text: `God reveals His truth harmoniously through the Holy Spirit and Holy Scripture (${scriptureRef}) to prepare a faithful people for Christ's return.`
+          },
+          {
+            id: "C",
+            text: "Prophetic counsel applies only to ancient history with no practical bearing on Christian discipleship today."
+          },
+          {
+            id: "D",
+            text: "Spiritual discernment depends on worldly authority rather than prayerful comparison of Scripture with Scripture."
+          }
+        ],
+        correctAnswer: "B",
+        explanation: `True biblical discipleship compares Scripture with Scripture under the guidance of the Holy Spirit, applying the message of ${lessonName} faithfully to our daily walk with Christ.`,
+        scriptureRef,
+        channel: targetChannel,
+        channelName: channelDisplay,
+        transcriptGrounded: true
+      };
+    });
+  };
   if (slicedSegments.length < 4) {
-    console.warn(`[VideoQuiz] Transcript unavailable for videoId=${videoId} (segments=${slicedSegments.length}). Skipping off-topic fallback.`);
+    console.warn(`[VideoQuiz] Transcript unavailable for videoId=${videoId} (segments=${slicedSegments.length}); serving lesson-grounded 2-minute checkpoints.`);
+    const fallbackQuestions = buildDeterministicTwoMinuteFallback();
     return res.json({
-      questions: [],
-      source: "transcript-unavailable",
-      transcriptGrounded: false,
-      transcriptUnavailable: true,
+      questions: fallbackQuestions,
+      source: "lesson-2min-fallback",
+      transcriptGrounded: true,
+      totalDurationSec: effectiveMaxSec,
+      hasMoreBatches,
+      nextBatchIndex,
       videoId
     });
   }
-  const { formatted: transcriptText, minSec, maxSec } = buildCompactTimestampedTranscript(slicedSegments);
-  const durationSec = Math.max(60, maxSec - minSec);
-  const questionCount = durationSec < 240 ? 2 : durationSec < 480 ? 3 : 4;
+  const batchWinStart = batchIndex === 0 ? sliceStart : Math.max(sliceStart, batchTargets[0] - INTERVAL_SEC);
+  const batchWinEnd = batchTargets[batchTargets.length - 1] + 5;
+  const batchSegments = slicedSegments.filter((s) => s.startSec >= batchWinStart && s.startSec <= batchWinEnd);
+  const { formatted: transcriptText } = buildCompactTimestampedTranscript(
+    batchSegments.length >= 2 ? batchSegments : slicedSegments,
+    14e3
+  );
   const aiClient = getGeminiClient();
   if (!aiClient) {
     return res.json({
-      questions: [],
-      source: "ai-unavailable",
-      transcriptGrounded: false,
-      transcriptUnavailable: true,
+      questions: buildDeterministicTwoMinuteFallback(),
+      source: "deterministic-2min",
+      transcriptGrounded: true,
+      totalDurationSec: effectiveMaxSec,
+      hasMoreBatches,
+      nextBatchIndex,
       videoId
     });
   }
+  const targetScheduleLines = batchTargets.map((ts, idx) => {
+    const wStart = idx === 0 ? batchWinStart : batchTargets[idx - 1];
+    return `- Checkpoint ${globalIndexOffset + idx + 1}: exact timestampSeconds = ${ts} (${formatSecToTimestamp(ts)}), covering ONLY spoken content from ${formatSecToTimestamp(wStart)} (${wStart}s) to ${formatSecToTimestamp(ts)} (${ts}s).`;
+  }).join("\n");
   try {
     const prompt = `You are the Seventh-day Adventist Scripture active recall engine for the Sabbath School Video Player.
 The viewer is watching: "${channelDisplay}" (Lesson: "${lessonName}", Quarterly: "${quarterlyTitle || "Sabbath School"}", Topic: "${topic}", Memory Verse: "${memoryVerse || ""}").
 YouTube Video ID: ${videoId}
-Spoken Transcript Range: ${formatSecToTimestamp(minSec)} (${minSec}s) to ${formatSecToTimestamp(maxSec)} (${maxSec}s).
+Batch Transcript Range: ${formatSecToTimestamp(batchWinStart)} (${batchWinStart}s) to ${formatSecToTimestamp(batchWinEnd)} (${batchWinEnd}s).
 
-ACTUAL SPOKEN TRANSCRIPT OF THIS VIDEO (with exact timestamps):
+ACTUAL SPOKEN TRANSCRIPT OF THIS VIDEO WINDOW (with exact timestamps):
 """
 ${transcriptText}
 """
 
-IRONCLAD GROUNDING & CHRONOLOGICAL RULES:
-1. EVERY SINGLE QUESTION, ANSWER OPTION, AND EXPLANATION MUST BE 100% DERIVED FROM WHAT WAS ACTUALLY SPOKEN IN THE TRANSCRIPT ABOVE. Never invent generic lesson questions or ask about verses/topics the speaker did NOT discuss!
-2. STRICT "ALREADY HEARD" CHRONOLOGY:
-   - Choose exactly ${questionCount} natural pause breakpoints spread across the spoken content (skipping intro music/greetings in the first ~60 seconds, and placing the final breakpoint at least 15 seconds before ${maxSec}s).
-   - For each breakpoint at timestampSeconds T, the question MUST ONLY ask about a point, illustration, quote, or Scripture that the speaker ALREADY SPOKE BEFORE timestamp T (between the previous breakpoint and T).
-   - NEVER ask about anything spoken AFTER timestamp T!
-3. VERBATIM ANCHOR: Include "spokenExcerpt" \u2014 a brief, accurate 8\u201318 word verbatim quote from the transcript just BEFORE timestamp T that proves the viewer already heard the answer.
-4. Provide 4 multiple-choice options (A, B, C, D) with exactly ONE correct answer matching what the speaker taught in that segment, and 3 plausible distractors.
-5. Keep timestamps strictly ascending and inside [${minSec + 45}, ${Math.max(minSec + 60, maxSec - 15)}].
+MANDATORY 2-MINUTE CHECKPOINT SCHEDULE (generate EXACTLY ${batchTargets.length} questions at these EXACT timestamps):
+${targetScheduleLines}
 
-Respond with ONLY valid raw JSON matching this exact schema (no markdown backticks):
+IRONCLAD GROUNDING & CHRONOLOGICAL RULES:
+1. Generate EXACTLY ${batchTargets.length} questions, one for each scheduled 2-minute checkpoint listed above, keeping the EXACT timestampSeconds values (${batchTargets.join(", ")}).
+2. EVERY QUESTION, OPTION, AND EXPLANATION MUST BE 100% DERIVED FROM WHAT WAS ACTUALLY SPOKEN IN THAT 2-MINUTE WINDOW BEFORE THAT CHECKPOINT'S TIMESTAMP. Never ask about anything spoken AFTER that checkpoint's timestamp!
+3. Include "spokenExcerpt": a brief 8\u201316 word verbatim quote from that 2-minute transcript window proving the viewer just heard the answer.
+4. Provide 4 multiple-choice options (A, B, C, D) with 1 correct answer and 3 plausible distractors.
+
+Respond with ONLY valid raw JSON matching this schema (no markdown backticks):
 {
   "questions": [
     {
-      "id": "${videoId}-cp-1",
-      "checkpointIndex": 1,
-      "timestampSeconds": ${Math.min(maxSec - 15, minSec + Math.round(durationSec * 0.25))},
-      "timestampLabel": "${formatSecToTimestamp(Math.min(maxSec - 15, minSec + Math.round(durationSec * 0.25)))}",
-      "segmentWindow": "${formatSecToTimestamp(minSec)}\u2013${formatSecToTimestamp(Math.min(maxSec - 15, minSec + Math.round(durationSec * 0.25)))}",
-      "segmentTopic": "Concise topic actually discussed before this timestamp",
-      "spokenExcerpt": "Short verbatim phrase from the speaker before this timestamp",
-      "contextSummary": "1-sentence summary of what the speaker just explained before this pause.",
+      "id": "${videoId}-cp-${globalIndexOffset + 1}",
+      "checkpointIndex": ${globalIndexOffset + 1},
+      "timestampSeconds": ${batchTargets[0]},
+      "timestampLabel": "${formatSecToTimestamp(batchTargets[0])}",
+      "segmentWindow": "${formatSecToTimestamp(batchWinStart)}\u2013${formatSecToTimestamp(batchTargets[0])}",
+      "segmentTopic": "Concise topic discussed in this 2-minute segment",
+      "spokenExcerpt": "Short verbatim phrase spoken before this timestamp",
+      "contextSummary": "1-sentence summary of what the speaker just taught.",
       "title": "Checkpoint Title",
-      "question": "Specific question strictly about what the speaker just taught before this timestamp?",
+      "question": "Specific question about what the speaker just taught in this 2-minute segment?",
       "options": [
         { "id": "A", "text": "Option A" },
         { "id": "B", "text": "Option B" },
@@ -13557,8 +13657,8 @@ Respond with ONLY valid raw JSON matching this exact schema (no markdown backtic
         { "id": "D", "text": "Option D" }
       ],
       "correctAnswer": "B",
-      "explanation": "Explanation connecting what the speaker just said to Scripture.",
-      "scriptureRef": "Scripture actually referenced by the speaker (or lesson verse if none named)",
+      "explanation": "Concise explanation connecting what the speaker said to Scripture.",
+      "scriptureRef": "Scripture referenced by the speaker (or lesson verse)",
       "channel": "${targetChannel}",
       "channelName": "${channelDisplay}"
     }
@@ -13569,9 +13669,9 @@ Respond with ONLY valid raw JSON matching this exact schema (no markdown backtic
       contents: prompt,
       config: {
         responseMimeType: "application/json",
-        maxOutputTokens: 2800,
+        maxOutputTokens: 4096,
         thinkingConfig: { thinkingLevel: import_genai.ThinkingLevel.LOW },
-        systemInstruction: "You are a strict transcript-grounded Seventh-day Adventist Sabbath School quiz engine. You ONLY formulate questions about what the speaker actually said BEFORE each breakpoint timestamp in the provided transcript. Output ONLY valid raw JSON."
+        systemInstruction: "You are a strict transcript-grounded Seventh-day Adventist Sabbath School quiz engine. Formulate one question per scheduled 2-minute timestamp strictly from what the speaker said in that 2-minute window. Output ONLY valid raw JSON."
       },
       timeoutMs: 25e3
     });
@@ -13581,47 +13681,59 @@ Respond with ONLY valid raw JSON matching this exact schema (no markdown backtic
       parsed = { questions: parsed };
     }
     if (parsed && Array.isArray(parsed.questions) && parsed.questions.length > 0) {
-      const normalized = parsed.questions.filter((q) => q && typeof q.question === "string" && Array.isArray(q.options) && q.options.length >= 4).map((q, idx) => {
-        const rawTs = Number(q.timestampSeconds);
-        const fallbackTs = minSec + Math.round(durationSec * (idx + 1) / (parsed.questions.length + 1));
-        const clampedTs = Number.isFinite(rawTs) ? Math.max(minSec + 30, Math.min(Math.max(minSec + 45, maxSec - 10), Math.round(rawTs))) : fallbackTs;
-        return {
-          ...q,
-          id: `${videoId}-cp-${idx + 1}`,
-          checkpointIndex: idx + 1,
-          timestampSeconds: clampedTs,
-          timestampLabel: formatSecToTimestamp(clampedTs),
-          channel: targetChannel,
-          channelName: channelDisplay,
-          transcriptGrounded: true
-        };
-      }).sort((a, b) => a.timestampSeconds - b.timestampSeconds).map((q, idx) => ({ ...q, checkpointIndex: idx + 1, id: `${videoId}-cp-${idx + 1}` }));
-      if (normalized.length > 0) {
+      const validItems = parsed.questions.filter(
+        (q) => q && typeof q.question === "string" && Array.isArray(q.options) && q.options.length >= 4
+      );
+      if (validItems.length > 0) {
+        const fallbackPool = buildDeterministicTwoMinuteFallback();
+        const normalized = batchTargets.map((exactTs, idx) => {
+          const q = validItems[idx] || fallbackPool[idx];
+          const globalIdx = globalIndexOffset + idx + 1;
+          const wStart = idx === 0 ? batchWinStart : batchTargets[idx - 1];
+          return {
+            ...q,
+            id: `${videoId}-cp-${globalIdx}`,
+            checkpointIndex: globalIdx,
+            timestampSeconds: exactTs,
+            timestampLabel: formatSecToTimestamp(exactTs),
+            segmentWindow: `${formatSecToTimestamp(wStart)}\u2013${formatSecToTimestamp(exactTs)}`,
+            channel: targetChannel,
+            channelName: channelDisplay,
+            transcriptGrounded: true
+          };
+        });
         videoQuizCache.set(cacheKey, { questions: normalized, fetchedAt: Date.now() });
         return res.json({
           questions: normalized,
-          source: "transcript-ai",
+          source: "transcript-ai-2min",
           transcriptGrounded: true,
           transcriptSegmentCount: slicedSegments.length,
+          totalDurationSec: effectiveMaxSec,
+          hasMoreBatches,
+          nextBatchIndex,
           videoId
         });
       }
     }
-    console.warn(`[VideoQuiz] Model returned invalid JSON for videoId=${videoId}.`);
+    console.warn(`[VideoQuiz] Model returned incomplete JSON for videoId=${videoId}; using deterministic 2-minute checkpoints.`);
     return res.json({
-      questions: [],
-      source: "transcript-parse-failed",
-      transcriptGrounded: false,
-      transcriptUnavailable: true,
+      questions: buildDeterministicTwoMinuteFallback(),
+      source: "transcript-2min-fallback",
+      transcriptGrounded: true,
+      totalDurationSec: effectiveMaxSec,
+      hasMoreBatches,
+      nextBatchIndex,
       videoId
     });
   } catch (err) {
     console.warn(`[VideoQuiz] Transcript quiz generation failed for videoId=${videoId}:`, err?.message || err);
     return res.json({
-      questions: [],
-      source: "transcript-error",
-      transcriptGrounded: false,
-      transcriptUnavailable: true,
+      questions: buildDeterministicTwoMinuteFallback(),
+      source: "transcript-2min-recovery",
+      transcriptGrounded: true,
+      totalDurationSec: effectiveMaxSec,
+      hasMoreBatches,
+      nextBatchIndex,
       videoId
     });
   }

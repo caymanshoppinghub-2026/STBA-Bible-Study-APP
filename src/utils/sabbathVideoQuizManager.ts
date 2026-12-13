@@ -993,6 +993,7 @@ export async function fetchVideoQuizQuestions(params: {
   videoUrl?: string;
   startSeconds?: number;
   endSeconds?: number;
+  batchIndex?: number;
   forceRefresh?: boolean;
   lessonTitle?: string;
   quarterlyTitle?: string;
@@ -1004,6 +1005,9 @@ export async function fetchVideoQuizQuestions(params: {
   questions: VideoQuizQuestion[];
   transcriptGrounded: boolean;
   transcriptUnavailable?: boolean;
+  totalDurationSec?: number;
+  hasMoreBatches?: boolean;
+  nextBatchIndex?: number | null;
   videoId?: string;
 }> {
   const channelKey = params.channel === "ssPM" ? "threeABN" : params.channel;
@@ -1019,6 +1023,7 @@ export async function fetchVideoQuizQuestions(params: {
         videoUrl: params.videoUrl,
         startSeconds: params.startSeconds,
         endSeconds: params.endSeconds,
+        batchIndex: params.batchIndex ?? 0,
         forceRefresh: params.forceRefresh,
         lessonTitle: params.lessonTitle,
         quarterlyTitle: params.quarterlyTitle,
@@ -1035,6 +1040,9 @@ export async function fetchVideoQuizQuestions(params: {
         return {
           questions: data.questions,
           transcriptGrounded: true,
+          totalDurationSec: typeof data.totalDurationSec === "number" ? data.totalDurationSec : undefined,
+          hasMoreBatches: Boolean(data.hasMoreBatches),
+          nextBatchIndex: typeof data.nextBatchIndex === "number" ? data.nextBatchIndex : null,
           videoId: data.videoId
         };
       }
