@@ -116,10 +116,13 @@ function resolveCurrentContext(pathname: string): {
   };
 }
 
+const VAULT_SESSION_NOTES_KEY = "stba_vault_session_notes_v1";
+
 export const FloatingQuickNote: React.FC = () => {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { showConfetti } = useApp();
+  const { showConfetti, user } = useApp();
+  const activeOwnerKey = (user?.email || (user as any)?.id || "active-session").toLowerCase();
 
   const isStudy = isStudyModeRoute(pathname);
   const [isRecallHubHidden, setIsRecallHubHidden] = useState<boolean>(() => {
@@ -158,11 +161,62 @@ export const FloatingQuickNote: React.FC = () => {
   const [scriptureTags, setScriptureTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState("");
 
-  // Feedback & Status
+  // Feedback & Status — Vault Session Notes persist in the pop-out across navigation/refreshes until sign-out
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
-  const [recentSessionNotes, setRecentSessionNotes] = useState<StudyNote[]>([]);
+  const [recentSessionNotes, setRecentSessionNotes] = useState<StudyNote[]>(() => {
+    try {
+      const raw = localStorage.getItem(VAULT_SESSION_NOTES_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed?.notes)) {
+          return parsed.notes;
+        }
+      }
+    } catch {}
+    return [];
+  });
   const [selectedQuoteText, setSelectedQuoteText] = useState("");
+  const hadLoggedInUserRef = useRef<boolean>(Boolean(user));
+
+  // Clear pop-out Vault Session Notes ONLY when user logs out (permanent Study Notes remain safely in Notebook)
+  useEffect(() => {
+    const clearSessionPopupNotes = () => {
+      setRecentSessionNotes([]);
+      try {
+        localStorage.removeItem(VAULT_SESSION_NOTES_KEY);
+      } catch {}
+    };
+
+    window.addEventListener("stba-vault-session-cleared", clearSessionPopupNotes);
+    return () => window.removeEventListener("stba-vault-session-cleared", clearSessionPopupNotes);
+  }, []);
+
+  useEffect(() => {
+    if (user) {
+      hadLoggedInUserRef.current = true;
+      try {
+        const raw = localStorage.getItem(VAULT_SESSION_NOTES_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (
+            parsed?.ownerKey &&
+            parsed.ownerKey !== "active-session" &&
+            parsed.ownerKey !== activeOwnerKey
+          ) {
+            setRecentSessionNotes([]);
+            localStorage.removeItem(VAULT_SESSION_NOTES_KEY);
+          }
+        }
+      } catch {}
+    } else if (hadLoggedInUserRef.current) {
+      hadLoggedInUserRef.current = false;
+      setRecentSessionNotes([]);
+      try {
+        localStorage.removeItem(VAULT_SESSION_NOTES_KEY);
+      } catch {}
+    }
+  }, [user, activeOwnerKey]);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const context = resolveCurrentContext(pathname);
@@ -345,7 +399,16 @@ export const FloatingQuickNote: React.FC = () => {
         })
       );
 
-      setRecentSessionNotes((prev) => [newNote, ...prev]);
+      setRecentSessionNotes((prev) => {
+        const nextList = [newNote, ...prev];
+        try {
+          localStorage.setItem(
+            VAULT_SESSION_NOTES_KEY,
+            JSON.stringify({ ownerKey: activeOwnerKey, notes: nextList })
+          );
+        } catch {}
+        return nextList;
+      });
       setSaveSuccess(true);
       showConfetti("notebook");
 
@@ -545,7 +608,10 @@ export const FloatingQuickNote: React.FC = () => {
               onClick={(e) => e.stopPropagation()}
             >
               {/* PANEL HEADER */}
-              <div className="p-5 bg-[#0F172A] border-b border-[#C9973A]/30 flex items-center justify-between gap-3 shrink-0">
+              <div
+                style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 1.15rem)" }}
+                className="px-5 pb-4 bg-[#0F172A] border-b border-[#C9973A]/30 flex items-center justify-between gap-3 shrink-0"
+              >
                 <div className="flex items-center gap-3 min-w-0 text-left">
                   <div className="p-2.5 rounded-xl bg-[#C9973A]/15 text-[#F3CF65] border border-[#C9973A]/40 shrink-0">
                     <PenLine className="w-4 h-4" />
@@ -566,45 +632,45 @@ export const FloatingQuickNote: React.FC = () => {
                     </p>
                   </div>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={closeVaultWithSound}
-                  className="p-2 rounded-xl text-stone-400 hover:text-white hover:bg-white/10 border border-stone-800 transition-colors cursor-pointer"
-                  title="Close Discipleship Vault (Esc)"
-                  aria-label="Close Discipleship Vault"
-                >
-                  <X className="w-4 h-4" />
-                </button>
               </div>
 
-              {/* TAB SELECTOR: WRITE VS RECENT */}
-              <div className="flex border-b border-stone-800 bg-[#0D1526] px-5 pt-2.5 shrink-0">
+              {/* TAB SELECTOR: WRITE VS RECENT + CLOSE (X) POSITIONED LOWER FOR EASY MOBILE REACH */}
+              <div className="flex items-center border-b border-stone-800 bg-[#0D1526] px-4 sm:px-5 pt-2 shrink-0 gap-1">
                 <button
                   type="button"
                   onClick={() => setActiveTab("write")}
                   style={{ fontFamily: "'Lato', sans-serif" }}
-                  className={`pb-2.5 px-3.5 text-xs font-bold not-italic border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 ${
+                  className={`pb-2.5 px-2.5 sm:px-3.5 text-xs font-bold not-italic border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                     activeTab === "write"
                       ? "border-[#C9973A] text-[#F3CF65]"
                       : "border-transparent text-stone-400 hover:text-stone-200"
                   }`}
                 >
-                  <FileText className="w-3.5 h-3.5" />
+                  <FileText className="w-3.5 h-3.5 shrink-0" />
                   <span>Record Study Note</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveTab("recent")}
                   style={{ fontFamily: "'Lato', sans-serif" }}
-                  className={`pb-2.5 px-3.5 text-xs font-bold not-italic border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 ${
+                  className={`pb-2.5 px-2.5 sm:px-3.5 text-xs font-bold not-italic border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                     activeTab === "recent"
                       ? "border-[#C9973A] text-[#F3CF65]"
                       : "border-transparent text-stone-400 hover:text-stone-200"
                   }`}
                 >
-                  <Clock className="w-3.5 h-3.5" />
+                  <Clock className="w-3.5 h-3.5 shrink-0" />
                   <span>Vault Session Notes ({recentSessionNotes.length})</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={closeVaultWithSound}
+                  className="ml-auto mb-1.5 p-2 rounded-xl text-stone-300 hover:text-white hover:bg-white/10 border border-stone-700/80 transition-colors cursor-pointer shrink-0"
+                  title="Close Discipleship Vault (Esc)"
+                  aria-label="Close Discipleship Vault"
+                >
+                  <X className="w-4 h-4" />
                 </button>
               </div>
 

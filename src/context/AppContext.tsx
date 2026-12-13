@@ -519,6 +519,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.removeItem("stba_user_profile");
     localStorage.removeItem("stba_completed_verses");
     localStorage.removeItem("stba_tier_entitlement_v1");
+    localStorage.removeItem("stba_vault_session_notes_v1");
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("stba-vault-session-cleared"));
+    }
     try {
       supabase.auth.signOut().catch(() => {});
     } catch (e) {}
