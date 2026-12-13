@@ -13578,7 +13578,62 @@ app.post("/api/sabbath/video-quiz", async (req, res) => {
   }
   const sliceStart = typeof startSeconds === "number" && startSeconds > 0 ? Math.floor(startSeconds) : 0;
   const sliceEnd = typeof endSeconds === "number" && endSeconds > sliceStart ? Math.floor(endSeconds) : null;
-  const cacheKey = `2min_daily_v3:${videoId}:${sliceStart}:${sliceEnd ?? "end"}:b${batchIndex}`;
+  const cacheKey = `2min_daily_v4:${videoId}:${sliceStart}:${sliceEnd ?? "end"}:b${batchIndex}`;
+  const rebalanceQuizAnswerChoices = (rawQuestions, seedStr) => {
+    let seed = 2166136261;
+    for (let i = 0; i < seedStr.length; i++) {
+      seed ^= seedStr.charCodeAt(i);
+      seed = Math.imul(seed, 16777619) >>> 0;
+    }
+    const nextRand = () => {
+      seed ^= seed << 13;
+      seed >>>= 0;
+      seed ^= seed >> 17;
+      seed ^= seed << 5;
+      seed >>>= 0;
+      return seed / 4294967296;
+    };
+    const letters = ["A", "B", "C", "D"];
+    const targetLetters = [];
+    let prevLast = null;
+    while (targetLetters.length < rawQuestions.length + 4) {
+      const block = [...letters];
+      for (let i = block.length - 1; i > 0; i--) {
+        const j = Math.floor(nextRand() * (i + 1));
+        [block[i], block[j]] = [block[j], block[i]];
+      }
+      if (prevLast && block[0] === prevLast) {
+        [block[0], block[1]] = [block[1], block[0]];
+      }
+      prevLast = block[block.length - 1];
+      targetLetters.push(...block);
+    }
+    return rawQuestions.map((q, idx) => {
+      const opts = Array.isArray(q.options) ? q.options : [];
+      if (opts.length < 4) return q;
+      const cleanCorrectId = String(q.correctAnswer || "A").trim().toUpperCase();
+      const correctOpt = opts.find((o) => String(o?.id || "").trim().toUpperCase() === cleanCorrectId) || opts[0];
+      const distractors = opts.filter((o) => o !== correctOpt).slice(0, 3);
+      while (distractors.length < 3) {
+        distractors.push({ id: "X", text: "None of the above statements reflect this teaching." });
+      }
+      for (let i = distractors.length - 1; i > 0; i--) {
+        const j = Math.floor(nextRand() * (i + 1));
+        [distractors[i], distractors[j]] = [distractors[j], distractors[i]];
+      }
+      const desiredLetter = targetLetters[idx];
+      let dIdx = 0;
+      const remappedOptions = letters.map((letter) => ({
+        id: letter,
+        text: letter === desiredLetter ? correctOpt.text : distractors[dIdx++].text
+      }));
+      return {
+        ...q,
+        options: remappedOptions,
+        correctAnswer: desiredLetter
+      };
+    });
+  };
   let syncedWeek = null;
   try {
     syncedWeek = await executeSabbathSchoolSync(false);
@@ -13726,50 +13781,53 @@ app.post("/api/sabbath/video-quiz", async (req, res) => {
       ]
     ];
     const correctLetters = ["B", "C", "A", "D"];
-    return batchCheckpoints.map((cp, idx) => {
-      const ts = cp.ts;
-      const winStart = cp.winStart;
-      const globalIdx = globalIndexOffset + idx + 1;
-      const dayLabel = cp.dayName ? cp.dayLessonTitle && cp.dayLessonTitle !== cp.dayName ? `${cp.dayName}: ${cp.dayLessonTitle}` : cp.dayName : lessonName;
-      const winSegs = slicedSegments.filter((s) => s.startSec >= winStart && s.startSec <= ts);
-      const fullWindowText = winSegs.map((s) => s.text).join(" ").replace(/\s+/g, " ").trim();
-      const excerptWords = winSegs.slice(-5).map((s) => s.text).join(" ").replace(/\s+/g, " ").trim().split(" ");
-      const excerpt = excerptWords.filter(Boolean).slice(0, 18).join(" ");
-      const spokenRefMatch = fullWindowText.match(
-        /\b((?:[1-3]\s*)?(?:Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Joshua|Judges|Ruth|Samuel|Kings|Chronicles|Ezra|Nehemiah|Esther|Job|Psalms?|Proverbs|Ecclesiastes|Isaiah|Jeremiah|Lamentations|Ezekiel|Daniel|Hosea|Joel|Amos|Obadiah|Jonah|Micah|Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi|Matthew|Mark|Luke|John|Acts|Romans|Corinthians|Galatians|Ephesians|Philippians|Colossians|Thessalonians|Timothy|Titus|Philemon|Hebrews|James|Peter|Jude|Revelation)\s+\d+(?::\d+(?:[–—\-]\d+)?)?)\b/i
-      );
-      const memRefMatch = (memoryVerse || "").match(/\b([1-3]?\s*[A-Za-z]+\s+\d+:\d+(?:[–—\-]\d+)?)\b/);
-      const scriptureRef = spokenRefMatch?.[1] || memRefMatch?.[1] || "2 Timothy 2:15";
-      const sentences = fullWindowText.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter((s) => s.length >= 45 && s.length <= 185);
-      const keyStatement = sentences[Math.floor(sentences.length * 0.65)] || (excerpt.length >= 35 ? `As emphasized in this segment: "${excerpt}${/[.!?]$/.test(excerpt) ? "" : "."}"` : `God reveals His truth harmoniously through the Holy Spirit and Holy Scripture (${scriptureRef}) to prepare a faithful people for Christ's return.`);
-      const correctLetter = correctLetters[idx % correctLetters.length];
-      const distractors = distractorSets[idx % distractorSets.length];
-      const optionLetters = ["A", "B", "C", "D"];
-      let dPtr = 0;
-      const options = optionLetters.map((letter) => ({
-        id: letter,
-        text: letter === correctLetter ? keyStatement : distractors[dPtr++]
-      }));
-      return {
-        id: `${videoId}-cp-${globalIdx}`,
-        checkpointIndex: globalIdx,
-        timestampSeconds: ts,
-        timestampLabel: formatSecToTimestamp(ts),
-        segmentWindow: `${formatSecToTimestamp(winStart)}\u2013${formatSecToTimestamp(ts)}`,
-        segmentTopic: `${dayLabel} (${formatSecToTimestamp(winStart)}\u2013${formatSecToTimestamp(ts)})`,
-        spokenExcerpt: excerpt || void 0,
-        contextSummary: `Active recall checkpoint for ${dayLabel} (${formatSecToTimestamp(winStart)}\u2013${formatSecToTimestamp(ts)}).`,
-        title: `${cp.dayName ? `${cp.dayName} ` : ""}Reflection Checkpoint ${globalIdx}`,
-        question: excerpt ? `Based on what was just taught in ${dayLabel} (${formatSecToTimestamp(winStart)}\u2013${formatSecToTimestamp(ts)}), which point was directly emphasized in this segment?` : `In this study segment of ${dayLabel}, what core Seventh-day Adventist biblical principle anchors our understanding of Scripture and prophecy?`,
-        options,
-        correctAnswer: correctLetter,
-        explanation: `In ${dayLabel} (${formatSecToTimestamp(winStart)}\u2013${formatSecToTimestamp(ts)}), the teaching underscores this biblical truth in harmony with ${scriptureRef}, guiding our daily walk with Christ.`,
-        scriptureRef,
-        channel: targetChannel,
-        channelName: channelDisplay,
-        transcriptGrounded: true
-      };
-    });
+    return rebalanceQuizAnswerChoices(
+      batchCheckpoints.map((cp, idx) => {
+        const ts = cp.ts;
+        const winStart = cp.winStart;
+        const globalIdx = globalIndexOffset + idx + 1;
+        const dayLabel = cp.dayName ? cp.dayLessonTitle && cp.dayLessonTitle !== cp.dayName ? `${cp.dayName}: ${cp.dayLessonTitle}` : cp.dayName : lessonName;
+        const winSegs = slicedSegments.filter((s) => s.startSec >= winStart && s.startSec <= ts);
+        const fullWindowText = winSegs.map((s) => s.text).join(" ").replace(/\s+/g, " ").trim();
+        const excerptWords = winSegs.slice(-5).map((s) => s.text).join(" ").replace(/\s+/g, " ").trim().split(" ");
+        const excerpt = excerptWords.filter(Boolean).slice(0, 18).join(" ");
+        const spokenRefMatch = fullWindowText.match(
+          /\b((?:[1-3]\s*)?(?:Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Joshua|Judges|Ruth|Samuel|Kings|Chronicles|Ezra|Nehemiah|Esther|Job|Psalms?|Proverbs|Ecclesiastes|Isaiah|Jeremiah|Lamentations|Ezekiel|Daniel|Hosea|Joel|Amos|Obadiah|Jonah|Micah|Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi|Matthew|Mark|Luke|John|Acts|Romans|Corinthians|Galatians|Ephesians|Philippians|Colossians|Thessalonians|Timothy|Titus|Philemon|Hebrews|James|Peter|Jude|Revelation)\s+\d+(?::\d+(?:[–—\-]\d+)?)?)\b/i
+        );
+        const memRefMatch = (memoryVerse || "").match(/\b([1-3]?\s*[A-Za-z]+\s+\d+:\d+(?:[–—\-]\d+)?)\b/);
+        const scriptureRef = spokenRefMatch?.[1] || memRefMatch?.[1] || "2 Timothy 2:15";
+        const sentences = fullWindowText.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter((s) => s.length >= 45 && s.length <= 185);
+        const keyStatement = sentences[Math.floor(sentences.length * 0.65)] || (excerpt.length >= 35 ? `As emphasized in this segment: "${excerpt}${/[.!?]$/.test(excerpt) ? "" : "."}"` : `God reveals His truth harmoniously through the Holy Spirit and Holy Scripture (${scriptureRef}) to prepare a faithful people for Christ's return.`);
+        const correctLetter = correctLetters[idx % correctLetters.length];
+        const distractors = distractorSets[idx % distractorSets.length];
+        const optionLetters = ["A", "B", "C", "D"];
+        let dPtr = 0;
+        const options = optionLetters.map((letter) => ({
+          id: letter,
+          text: letter === correctLetter ? keyStatement : distractors[dPtr++]
+        }));
+        return {
+          id: `${videoId}-cp-${globalIdx}`,
+          checkpointIndex: globalIdx,
+          timestampSeconds: ts,
+          timestampLabel: formatSecToTimestamp(ts),
+          segmentWindow: `${formatSecToTimestamp(winStart)}\u2013${formatSecToTimestamp(ts)}`,
+          segmentTopic: `${dayLabel} (${formatSecToTimestamp(winStart)}\u2013${formatSecToTimestamp(ts)})`,
+          spokenExcerpt: excerpt || void 0,
+          contextSummary: `Active recall checkpoint for ${dayLabel} (${formatSecToTimestamp(winStart)}\u2013${formatSecToTimestamp(ts)}).`,
+          title: `${cp.dayName ? `${cp.dayName} ` : ""}Reflection Checkpoint ${globalIdx}`,
+          question: excerpt ? `Based on what was just taught in ${dayLabel} (${formatSecToTimestamp(winStart)}\u2013${formatSecToTimestamp(ts)}), which point was directly emphasized in this segment?` : `In this study segment of ${dayLabel}, what core Seventh-day Adventist biblical principle anchors our understanding of Scripture and prophecy?`,
+          options,
+          correctAnswer: correctLetter,
+          explanation: `In ${dayLabel} (${formatSecToTimestamp(winStart)}\u2013${formatSecToTimestamp(ts)}), the teaching underscores this biblical truth in harmony with ${scriptureRef}, guiding our daily walk with Christ.`,
+          scriptureRef,
+          channel: targetChannel,
+          channelName: channelDisplay,
+          transcriptGrounded: true
+        };
+      }),
+      `${videoId}:fb:${sliceStart}:b${batchIndex}`
+    );
   };
   if (slicedSegments.length < 4) {
     console.warn(`[VideoQuiz] Transcript unavailable for videoId=${videoId} (segments=${slicedSegments.length}); serving lesson-grounded checkpoints.`);
@@ -13877,23 +13935,26 @@ Respond with ONLY valid raw JSON matching this schema (no markdown backticks):
       );
       if (validItems.length > 0) {
         const fallbackPool = buildDeterministicTwoMinuteFallback();
-        const normalized = batchCheckpoints.map((cp, idx) => {
-          const q = validItems[idx] || fallbackPool[idx];
-          const globalIdx = globalIndexOffset + idx + 1;
-          const dayPrefix = cp.dayName && q.segmentTopic && !String(q.segmentTopic).toLowerCase().includes(cp.dayName.toLowerCase()) ? `${cp.dayName} \u2014 ${q.segmentTopic}` : q.segmentTopic;
-          return {
-            ...q,
-            id: `${videoId}-cp-${globalIdx}`,
-            checkpointIndex: globalIdx,
-            timestampSeconds: cp.ts,
-            timestampLabel: formatSecToTimestamp(cp.ts),
-            segmentWindow: `${formatSecToTimestamp(cp.winStart)}\u2013${formatSecToTimestamp(cp.ts)}`,
-            segmentTopic: dayPrefix,
-            channel: targetChannel,
-            channelName: channelDisplay,
-            transcriptGrounded: true
-          };
-        });
+        const normalized = rebalanceQuizAnswerChoices(
+          batchCheckpoints.map((cp, idx) => {
+            const q = validItems[idx] || fallbackPool[idx];
+            const globalIdx = globalIndexOffset + idx + 1;
+            const dayPrefix = cp.dayName && q.segmentTopic && !String(q.segmentTopic).toLowerCase().includes(cp.dayName.toLowerCase()) ? `${cp.dayName} \u2014 ${q.segmentTopic}` : q.segmentTopic;
+            return {
+              ...q,
+              id: `${videoId}-cp-${globalIdx}`,
+              checkpointIndex: globalIdx,
+              timestampSeconds: cp.ts,
+              timestampLabel: formatSecToTimestamp(cp.ts),
+              segmentWindow: `${formatSecToTimestamp(cp.winStart)}\u2013${formatSecToTimestamp(cp.ts)}`,
+              segmentTopic: dayPrefix,
+              channel: targetChannel,
+              channelName: channelDisplay,
+              transcriptGrounded: true
+            };
+          }),
+          `${videoId}:ai:${sliceStart}:b${batchIndex}`
+        );
         videoQuizCache.set(cacheKey, { questions: normalized, fetchedAt: Date.now() });
         return res.json({
           questions: normalized,

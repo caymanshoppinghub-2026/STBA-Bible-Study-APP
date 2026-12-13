@@ -8914,7 +8914,75 @@ app.post("/api/sabbath/video-quiz", async (req, res) => {
 
   const sliceStart = typeof startSeconds === "number" && startSeconds > 0 ? Math.floor(startSeconds) : 0;
   const sliceEnd = typeof endSeconds === "number" && endSeconds > sliceStart ? Math.floor(endSeconds) : null;
-  const cacheKey = `2min_daily_v3:${videoId}:${sliceStart}:${sliceEnd ?? "end"}:b${batchIndex}`;
+  const cacheKey = `2min_daily_v4:${videoId}:${sliceStart}:${sliceEnd ?? "end"}:b${batchIndex}`;
+
+  // Stratified seeded Fisher-Yates shuffler so every 4 consecutive questions hit A, B, C, and D in an
+  // unpredictable order with zero back-to-back streaks, preventing LLM A/B position bias
+  const rebalanceQuizAnswerChoices = <T extends { options: Array<{ id: string; text: string }>; correctAnswer: string }>(
+    rawQuestions: T[],
+    seedStr: string
+  ): T[] => {
+    let seed = 2166136261;
+    for (let i = 0; i < seedStr.length; i++) {
+      seed ^= seedStr.charCodeAt(i);
+      seed = Math.imul(seed, 16777619) >>> 0;
+    }
+    const nextRand = () => {
+      seed ^= seed << 13;
+      seed >>>= 0;
+      seed ^= seed >> 17;
+      seed ^= seed << 5;
+      seed >>>= 0;
+      return seed / 4294967296;
+    };
+
+    const letters: Array<"A" | "B" | "C" | "D"> = ["A", "B", "C", "D"];
+    const targetLetters: Array<"A" | "B" | "C" | "D"> = [];
+    let prevLast: "A" | "B" | "C" | "D" | null = null;
+
+    while (targetLetters.length < rawQuestions.length + 4) {
+      const block: Array<"A" | "B" | "C" | "D"> = [...letters];
+      for (let i = block.length - 1; i > 0; i--) {
+        const j = Math.floor(nextRand() * (i + 1));
+        [block[i], block[j]] = [block[j], block[i]];
+      }
+      if (prevLast && block[0] === prevLast) {
+        [block[0], block[1]] = [block[1], block[0]];
+      }
+      prevLast = block[block.length - 1];
+      targetLetters.push(...block);
+    }
+
+    return rawQuestions.map((q, idx) => {
+      const opts = Array.isArray(q.options) ? q.options : [];
+      if (opts.length < 4) return q;
+      const cleanCorrectId = String(q.correctAnswer || "A").trim().toUpperCase();
+      const correctOpt =
+        opts.find((o) => String(o?.id || "").trim().toUpperCase() === cleanCorrectId) || opts[0];
+      const distractors = opts.filter((o) => o !== correctOpt).slice(0, 3);
+      while (distractors.length < 3) {
+        distractors.push({ id: "X", text: "None of the above statements reflect this teaching." });
+      }
+      // Shuffle distractor order as well
+      for (let i = distractors.length - 1; i > 0; i--) {
+        const j = Math.floor(nextRand() * (i + 1));
+        [distractors[i], distractors[j]] = [distractors[j], distractors[i]];
+      }
+
+      const desiredLetter = targetLetters[idx];
+      let dIdx = 0;
+      const remappedOptions = letters.map((letter) => ({
+        id: letter,
+        text: letter === desiredLetter ? correctOpt.text : distractors[dIdx++].text
+      }));
+
+      return {
+        ...q,
+        options: remappedOptions,
+        correctAnswer: desiredLetter
+      };
+    });
+  };
 
   // Load synced weekly lesson + daily segment boundaries (permanent weekly scraping template)
   let syncedWeek: SabbathSchoolSyncPayload | null = null;
@@ -9100,7 +9168,8 @@ app.post("/api/sabbath/video-quiz", async (req, res) => {
     ];
     const correctLetters: Array<"A" | "B" | "C" | "D"> = ["B", "C", "A", "D"];
 
-    return batchCheckpoints.map((cp, idx) => {
+    return rebalanceQuizAnswerChoices(
+      batchCheckpoints.map((cp, idx) => {
       const ts = cp.ts;
       const winStart = cp.winStart;
       const globalIdx = globalIndexOffset + idx + 1;
@@ -9160,7 +9229,9 @@ app.post("/api/sabbath/video-quiz", async (req, res) => {
         channelName: channelDisplay,
         transcriptGrounded: true
       };
-    });
+    }),
+    `${videoId}:fb:${sliceStart}:b${batchIndex}`
+    );
   };
 
   if (slicedSegments.length < 4) {
@@ -9281,25 +9352,28 @@ Respond with ONLY valid raw JSON matching this schema (no markdown backticks):
       );
       if (validItems.length > 0) {
         const fallbackPool = buildDeterministicTwoMinuteFallback();
-        const normalized = batchCheckpoints.map((cp, idx) => {
-          const q = validItems[idx] || fallbackPool[idx];
-          const globalIdx = globalIndexOffset + idx + 1;
-          const dayPrefix = cp.dayName && q.segmentTopic && !String(q.segmentTopic).toLowerCase().includes(cp.dayName.toLowerCase())
-            ? `${cp.dayName} — ${q.segmentTopic}`
-            : q.segmentTopic;
-          return {
-            ...q,
-            id: `${videoId}-cp-${globalIdx}`,
-            checkpointIndex: globalIdx,
-            timestampSeconds: cp.ts,
-            timestampLabel: formatSecToTimestamp(cp.ts),
-            segmentWindow: `${formatSecToTimestamp(cp.winStart)}–${formatSecToTimestamp(cp.ts)}`,
-            segmentTopic: dayPrefix,
-            channel: targetChannel,
-            channelName: channelDisplay,
-            transcriptGrounded: true
-          };
-        });
+        const normalized = rebalanceQuizAnswerChoices(
+          batchCheckpoints.map((cp, idx) => {
+            const q = validItems[idx] || fallbackPool[idx];
+            const globalIdx = globalIndexOffset + idx + 1;
+            const dayPrefix = cp.dayName && q.segmentTopic && !String(q.segmentTopic).toLowerCase().includes(cp.dayName.toLowerCase())
+              ? `${cp.dayName} — ${q.segmentTopic}`
+              : q.segmentTopic;
+            return {
+              ...q,
+              id: `${videoId}-cp-${globalIdx}`,
+              checkpointIndex: globalIdx,
+              timestampSeconds: cp.ts,
+              timestampLabel: formatSecToTimestamp(cp.ts),
+              segmentWindow: `${formatSecToTimestamp(cp.winStart)}–${formatSecToTimestamp(cp.ts)}`,
+              segmentTopic: dayPrefix,
+              channel: targetChannel,
+              channelName: channelDisplay,
+              transcriptGrounded: true
+            };
+          }),
+          `${videoId}:ai:${sliceStart}:b${batchIndex}`
+        );
 
         videoQuizCache.set(cacheKey, { questions: normalized, fetchedAt: Date.now() });
         return res.json({
