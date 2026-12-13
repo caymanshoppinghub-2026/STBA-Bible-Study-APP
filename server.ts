@@ -8969,16 +8969,66 @@ app.post("/api/sabbath/video-quiz", async (req, res) => {
     }
   }
 
-  // Deterministic 2-minute fallback builder (used if YouTube captions are disabled on a brand-new upload or Gemini hits a 429)
+  // Deterministic 2-minute fallback builder (uniquely grounded in each 2-minute transcript window when captions exist)
   const buildDeterministicTwoMinuteFallback = () => {
+    const distractorSets = [
+      [
+        "Human tradition and speculative opinion supersede the plain testimony of Scripture.",
+        "Prophetic counsel applies only to ancient history with no practical bearing on Christian discipleship today.",
+        "Spiritual discernment depends on worldly authority rather than prayerful comparison of Scripture with Scripture."
+      ],
+      [
+        "Biblical prophecy was intended merely to satisfy curiosity rather than transform character in Christ.",
+        "Personal feelings and cultural trends should serve as the final test of doctrinal truth.",
+        "The gifts of the Holy Spirit ceased permanently before the end-time remnant movement."
+      ],
+      [
+        "Scripture should be interpreted in isolated fragments without comparing spiritual things with spiritual.",
+        "Faithful obedience to God's commandments is unnecessary for those awaiting Christ's return.",
+        "God leaves His end-time church without prophetic guidance during earth's final crisis."
+      ],
+      [
+        "Worldly wisdom and institutional prestige are the true measures of gospel faithfulness.",
+        "Prophetic warnings are meant to produce fear rather than Christ-centered preparation and hope.",
+        "Individual believers do not need to test every teaching by Isaiah 8:20 and the Word of God."
+      ]
+    ];
+    const correctLetters: Array<"A" | "B" | "C" | "D"> = ["B", "C", "A", "D"];
+
     return batchTargets.map((ts, idx) => {
       const globalIdx = globalIndexOffset + idx + 1;
       const winStart = idx === 0 && batchIndex === 0 ? sliceStart : ts - INTERVAL_SEC;
       const winSegs = slicedSegments.filter((s) => s.startSec >= winStart && s.startSec <= ts);
-      const excerptRaw = winSegs.slice(-4).map((s) => s.text).join(" ").trim();
-      const excerpt = excerptRaw ? excerptRaw.split(/\s+/).slice(0, 18).join(" ") : "";
-      const refMatch = (memoryVerse || "").match(/\b([1-3]?\s*[A-Za-z]+\s+\d+:\d+(?:[–—\-]\d+)?)\b/);
-      const scriptureRef = refMatch?.[1] || "2 Timothy 2:15";
+      const fullWindowText = winSegs.map((s) => s.text).join(" ").replace(/\s+/g, " ").trim();
+      const excerptWords = winSegs.slice(-5).map((s) => s.text).join(" ").replace(/\s+/g, " ").trim().split(" ");
+      const excerpt = excerptWords.filter(Boolean).slice(0, 18).join(" ");
+
+      const spokenRefMatch = fullWindowText.match(
+        /\b((?:[1-3]\s*)?(?:Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Joshua|Judges|Ruth|Samuel|Kings|Chronicles|Ezra|Nehemiah|Esther|Job|Psalms?|Proverbs|Ecclesiastes|Isaiah|Jeremiah|Lamentations|Ezekiel|Daniel|Hosea|Joel|Amos|Obadiah|Jonah|Micah|Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi|Matthew|Mark|Luke|John|Acts|Romans|Corinthians|Galatians|Ephesians|Philippians|Colossians|Thessalonians|Timothy|Titus|Philemon|Hebrews|James|Peter|Jude|Revelation)\s+\d+(?::\d+(?:[–—\-]\d+)?)?)\b/i
+      );
+      const memRefMatch = (memoryVerse || "").match(/\b([1-3]?\s*[A-Za-z]+\s+\d+:\d+(?:[–—\-]\d+)?)\b/);
+      const scriptureRef = spokenRefMatch?.[1] || memRefMatch?.[1] || "2 Timothy 2:15";
+
+      // Extract a clean, meaningful spoken statement from the middle/end of this 2-minute window
+      const sentences = fullWindowText
+        .split(/(?<=[.!?])\s+/)
+        .map((s) => s.trim())
+        .filter((s) => s.length >= 45 && s.length <= 185);
+      const keyStatement =
+        sentences[Math.floor(sentences.length * 0.65)] ||
+        (excerpt.length >= 35
+          ? `As emphasized in this segment: "${excerpt}${/[.!?]$/.test(excerpt) ? "" : "."}"`
+          : `God reveals His truth harmoniously through the Holy Spirit and Holy Scripture (${scriptureRef}) to prepare a faithful people for Christ's return.`);
+
+      const correctLetter = correctLetters[idx % correctLetters.length];
+      const distractors = distractorSets[idx % distractorSets.length];
+      const optionLetters: Array<"A" | "B" | "C" | "D"> = ["A", "B", "C", "D"];
+      let dPtr = 0;
+      const options = optionLetters.map((letter) => ({
+        id: letter,
+        text: letter === correctLetter ? keyStatement : distractors[dPtr++]
+      }));
+
       return {
         id: `${videoId}-cp-${globalIdx}`,
         checkpointIndex: globalIdx,
@@ -8987,31 +9037,14 @@ app.post("/api/sabbath/video-quiz", async (req, res) => {
         segmentWindow: `${formatSecToTimestamp(winStart)}–${formatSecToTimestamp(ts)}`,
         segmentTopic: `${lessonName} (${formatSecToTimestamp(winStart)}–${formatSecToTimestamp(ts)})`,
         spokenExcerpt: excerpt || undefined,
-        contextSummary: `2-minute active recall checkpoint covering ${lessonName} (${topic}).`,
+        contextSummary: `2-minute active recall checkpoint (${formatSecToTimestamp(winStart)}–${formatSecToTimestamp(ts)}) on ${lessonName}.`,
         title: `2-Minute Reflection Checkpoint ${globalIdx}`,
         question: excerpt
-          ? `Reflecting on what was just shared in "${lessonName}" leading up to ${formatSecToTimestamp(ts)}, which statement best aligns with the biblical teaching emphasized in this segment?`
+          ? `Based on what the speaker just taught between ${formatSecToTimestamp(winStart)} and ${formatSecToTimestamp(ts)} in "${lessonName}", which point was directly emphasized in this segment?`
           : `In this 2-minute study segment on "${lessonName}" (${topic}), what core Seventh-day Adventist biblical principle anchors our understanding of Scripture and prophecy?`,
-        options: [
-          {
-            id: "A" as const,
-            text: "Human tradition and speculative opinion supersede the plain testimony of Scripture."
-          },
-          {
-            id: "B" as const,
-            text: `God reveals His truth harmoniously through the Holy Spirit and Holy Scripture (${scriptureRef}) to prepare a faithful people for Christ's return.`
-          },
-          {
-            id: "C" as const,
-            text: "Prophetic counsel applies only to ancient history with no practical bearing on Christian discipleship today."
-          },
-          {
-            id: "D" as const,
-            text: "Spiritual discernment depends on worldly authority rather than prayerful comparison of Scripture with Scripture."
-          }
-        ],
-        correctAnswer: "B" as const,
-        explanation: `True biblical discipleship compares Scripture with Scripture under the guidance of the Holy Spirit, applying the message of ${lessonName} faithfully to our daily walk with Christ.`,
+        options,
+        correctAnswer: correctLetter,
+        explanation: `In the ${formatSecToTimestamp(winStart)}–${formatSecToTimestamp(ts)} segment of ${lessonName}, the teaching underscores this biblical truth in harmony with ${scriptureRef}, guiding our daily walk with Christ.`,
         scriptureRef,
         channel: targetChannel,
         channelName: channelDisplay,
