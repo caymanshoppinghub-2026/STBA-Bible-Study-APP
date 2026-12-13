@@ -194,13 +194,53 @@ export const TeachItStudio: React.FC<TeachItStudioProps> = ({
     savedSessionSnapshot?.activeExegesisDemo || ""
   );
   const [customFoundationalScriptures, setCustomFoundationalScriptures] = useState<
-    Array<{ reference: string; role: string; stageInsight: string }>
+    Array<{ reference: string; verseQuote?: string; role: string; stageInsight: string }>
   >(savedSessionSnapshot?.customFoundationalScriptures || []);
   const rightSlateScrollRef = useRef<HTMLDivElement>(null);
   const [isOutlineCollapsed, setIsOutlineCollapsed] = useState<boolean>(false);
   const [activeEgwCommentary, setActiveEgwCommentary] = useState<string>(
     savedSessionSnapshot?.activeEgwCommentary || ""
   );
+  const [activeStageStudyNotes, setActiveStageStudyNotes] = useState<string[]>(
+    Array.isArray(savedSessionSnapshot?.activeStageStudyNotes) ? savedSessionSnapshot.activeStageStudyNotes : []
+  );
+  const [activeStageEgwOverride, setActiveStageEgwOverride] = useState<{
+    quote: string;
+    source: string;
+    relatedScripture: string;
+  } | null>(savedSessionSnapshot?.activeStageEgwOverride || null);
+  const [isPreparingStageSlate, setIsPreparingStageSlate] = useState<boolean>(false);
+  const [archivedStageModules, setArchivedStageModules] = useState<
+    Record<
+      string,
+      {
+        stageId: string;
+        stageNumber: number;
+        stageTitle: string;
+        stageSubtitle: string;
+        masteryScore: number;
+        evaluationFeedback: string;
+        topicTitle: string;
+        primaryReference: string;
+        primaryText: string;
+        topicOverview: string;
+        topicImportance: string;
+        stageStudyNotes: string[];
+        exegesisDemo: string;
+        foundationalScriptures: Array<{
+          reference: string;
+          verseQuote?: string;
+          role: string;
+          theologicalInsight: string;
+        }>;
+        egwQuote: string;
+        egwSource: string;
+        egwCommentary: string;
+        archivedAt: string;
+      }
+    >
+  >(savedSessionSnapshot?.archivedStageModules || {});
+  const [expandedPedagogyAccordions, setExpandedPedagogyAccordions] = useState<Record<string, boolean>>({});
 
   // Teach-It Elder Stephen elements
   const [teachingDraftOutline, setTeachingDraftOutline] = useState(() => {
@@ -341,6 +381,10 @@ export const TeachItStudio: React.FC<TeachItStudioProps> = ({
         activeTopicOverview,
         activeTopicImportance,
         activeExegesisDemo,
+        activeEgwCommentary,
+        activeStageStudyNotes,
+        activeStageEgwOverride,
+        archivedStageModules,
         customFoundationalScriptures,
         scoreStats,
         secondsRemaining,
@@ -358,6 +402,10 @@ export const TeachItStudio: React.FC<TeachItStudioProps> = ({
     activeTopicOverview,
     activeTopicImportance,
     activeExegesisDemo,
+    activeEgwCommentary,
+    activeStageStudyNotes,
+    activeStageEgwOverride,
+    archivedStageModules,
     customFoundationalScriptures,
     scoreStats,
     secondsRemaining,
@@ -1742,6 +1790,12 @@ Let us explore: How would you explain this truth gently and respectfully to a se
     setActiveTopicOverview("");
     setActiveTopicImportance("");
     setActiveExegesisDemo("");
+    setActiveEgwCommentary("");
+    setActiveStageStudyNotes([]);
+    setActiveStageEgwOverride(null);
+    setArchivedStageModules({});
+    setExpandedPedagogyAccordions({});
+    setIsPreparingStageSlate(false);
     setCustomFoundationalScriptures([]);
     setPhase("stage1");
     evaluatedStagesLiveRef.current.clear();
@@ -1833,6 +1887,12 @@ Let us explore: How would you explain this truth gently and respectfully to a se
     setActiveTopicOverview(savedSessionSnapshot.activeTopicOverview || "");
     setActiveTopicImportance(savedSessionSnapshot.activeTopicImportance || "");
     setActiveExegesisDemo(savedSessionSnapshot.activeExegesisDemo || "");
+    setActiveEgwCommentary(savedSessionSnapshot.activeEgwCommentary || "");
+    setActiveStageStudyNotes(
+      Array.isArray(savedSessionSnapshot.activeStageStudyNotes) ? savedSessionSnapshot.activeStageStudyNotes : []
+    );
+    setActiveStageEgwOverride(savedSessionSnapshot.activeStageEgwOverride || null);
+    setArchivedStageModules(savedSessionSnapshot.archivedStageModules || {});
     setCustomFoundationalScriptures(savedSessionSnapshot.customFoundationalScriptures || []);
     if (savedSessionSnapshot.scoreStats) {
       setScoreStats(savedSessionSnapshot.scoreStats);
@@ -2456,15 +2516,19 @@ Take all the time you need—our dialogue has no time limits. **In your own word
       ]
     };
 
-    if (customFoundationalScriptures.length >= 3) {
+    if (customFoundationalScriptures.length >= 2) {
       return customFoundationalScriptures.slice(0, 5).map((s) => ({
         reference: formatStandardReference(s.reference) || s.reference,
+        verseQuote: s.verseQuote,
         role: s.role,
         theologicalInsight: s.stageInsight
       }));
     }
 
-    return stageSpecificInsights[phase] || stageSpecificInsights.stage1;
+    return (stageSpecificInsights[phase] || stageSpecificInsights.stage1).map((s) => ({
+      ...s,
+      verseQuote: undefined as string | undefined
+    }));
   }, [scripture.reference, phase, customFoundationalScriptures]);
 
   // Curated Spirit of Prophecy insights for the 'Ellen White' and 'All Slate' tabs
@@ -2509,13 +2573,234 @@ Take all the time you need—our dialogue has no time limits. **In your own word
     [scoreStats.ellenWhiteQuote]
   );
 
-  // Build structured export sections for PDF and DOCX downloads
+  // Live board snapshot & reactive stage-archiving / dynamic stage-slate refresher (zero touch on Elder Stephen!)
+  const stageSlateReqSeqRef = useRef<number>(0);
+  const prevBoardStageRef = useRef<PhaseType>(phase);
+  const lastQuestionSyncedKeyRef = useRef<string>("");
+  const latestBoardSnapshotRef = useRef({
+    activeTopicTitle,
+    scripture,
+    activeTopicOverview,
+    activeTopicImportance,
+    activeStageStudyNotes,
+    activeExegesisDemo,
+    slateScripturesList,
+    activeStageEgwOverride,
+    slateEllenWhiteList,
+    activeEgwCommentary,
+    scoreStats,
+    chatMessages
+  });
+
+  useEffect(() => {
+    latestBoardSnapshotRef.current = {
+      activeTopicTitle,
+      scripture,
+      activeTopicOverview,
+      activeTopicImportance,
+      activeStageStudyNotes,
+      activeExegesisDemo,
+      slateScripturesList,
+      activeStageEgwOverride,
+      slateEllenWhiteList,
+      activeEgwCommentary,
+      scoreStats,
+      chatMessages
+    };
+  }, [
+    activeTopicTitle,
+    scripture,
+    activeTopicOverview,
+    activeTopicImportance,
+    activeStageStudyNotes,
+    activeExegesisDemo,
+    slateScripturesList,
+    activeStageEgwOverride,
+    slateEllenWhiteList,
+    activeEgwCommentary,
+    scoreStats,
+    chatMessages
+  ]);
+
+  const fetchDynamicStageSlate = React.useCallback(
+    async (targetStage: string, elderContextOverride?: string) => {
+      const snap = latestBoardSnapshotRef.current;
+      const seq = ++stageSlateReqSeqRef.current;
+      setIsPreparingStageSlate(true);
+
+      const recentAiMsg =
+        elderContextOverride ||
+        [...snap.chatMessages]
+          .reverse()
+          .find((m) => m.sender !== "user" && m.text && m.text.trim().length > 15)?.text ||
+        "";
+      const recentConv = snap.chatMessages
+        .slice(-4)
+        .map((m) => `${m.sender === "user" ? "Student" : "Elder Stephen"}: ${m.text}`)
+        .join("\n");
+
+      try {
+        const res = await apiFetch("/api/teach/stage-slate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            stage: targetStage,
+            topicTitle: snap.activeTopicTitle || snap.scripture.reference,
+            primaryReference: snap.scripture.reference,
+            primaryText: snap.scripture.text,
+            elderContextText: recentAiMsg,
+            recentConversation: recentConv
+          })
+        });
+        if (seq !== stageSlateReqSeqRef.current) return;
+        if (res.ok) {
+          const data = await safeParseResponseJson<any>(res);
+          if (seq !== stageSlateReqSeqRef.current) return;
+          if (data && data.ok) {
+            if (data.topicTitle && !snap.activeTopicTitle) {
+              setActiveTopicTitle(data.topicTitle);
+            }
+            if (data.topicOverview) setActiveTopicOverview(data.topicOverview);
+            if (data.topicImportance) setActiveTopicImportance(data.topicImportance);
+            if (Array.isArray(data.stageStudyNotes)) {
+              setActiveStageStudyNotes(data.stageStudyNotes);
+            }
+            if (data.exegesisDemo) setActiveExegesisDemo(data.exegesisDemo);
+            if (Array.isArray(data.foundationalScriptures) && data.foundationalScriptures.length > 0) {
+              setCustomFoundationalScriptures(data.foundationalScriptures);
+            }
+            if (data.egwQuote) {
+              setActiveStageEgwOverride({
+                quote: data.egwQuote,
+                source: data.egwSource || "Ellen G. White Writings",
+                relatedScripture:
+                  data.foundationalScriptures?.[0]?.reference || snap.scripture.reference || "2 Timothy 2:15"
+              });
+            }
+            if (data.egwCommentary) {
+              setActiveEgwCommentary(data.egwCommentary);
+            }
+            setIsRightSlatePopulated(true);
+          }
+        }
+      } catch (err) {
+        console.warn("[TeachItStudio] Dynamic stage slate refresh warning:", err);
+      } finally {
+        if (seq === stageSlateReqSeqRef.current) {
+          setIsPreparingStageSlate(false);
+        }
+      }
+    },
+    []
+  );
+
+  // Archive completed stage into Pedagogy Notes accordion & clear/refresh active board whenever stage advances
+  useEffect(() => {
+    const prev = prevBoardStageRef.current;
+    if (prev === phase) return;
+    prevBoardStageRef.current = phase;
+
+    const isStageId = (p: string) => /^stage[1-5]$/.test(p);
+    const snap = latestBoardSnapshotRef.current;
+
+    if (isStageId(prev) && isRightSlatePopulated && (isStageId(phase) || phase === "feedback")) {
+      const prevNum = parseInt(prev.replace("stage", ""), 10) || 1;
+      const nextNum = isStageId(phase) ? parseInt(phase.replace("stage", ""), 10) || 1 : 6;
+
+      // Only archive when advancing forward after an evaluation/transition
+      if (nextNum > prevNum) {
+        const stMeta = stagesList.find((s) => s.id === prev) || stagesList[0];
+        const prevIdx = Math.max(0, prevNum - 1);
+        const fallbackEgw =
+          snap.slateEllenWhiteList[Math.min(prevIdx + 1, snap.slateEllenWhiteList.length - 1)] ||
+          snap.slateEllenWhiteList[0];
+        const activeEgw = snap.activeStageEgwOverride || {
+          quote: fallbackEgw.quote,
+          source: fallbackEgw.source,
+          relatedScripture: fallbackEgw.relatedScripture
+        };
+
+        const archivedEntry = {
+          stageId: prev,
+          stageNumber: stMeta.number,
+          stageTitle: stMeta.title,
+          stageSubtitle: stMeta.subtitle,
+          masteryScore: snap.scoreStats.stageScores[prev] || 88,
+          evaluationFeedback:
+            snap.scoreStats.stageFeedback[prev] &&
+            !String(snap.scoreStats.stageFeedback[prev]).startsWith("Awaiting")
+              ? snap.scoreStats.stageFeedback[prev]
+              : `Completed Stage ${stMeta.number} (${stMeta.title}) evaluation with Elder Stephen.`,
+          topicTitle: snap.activeTopicTitle || snap.scripture.reference,
+          primaryReference: snap.scripture.reference,
+          primaryText: snap.scripture.text || "",
+          topicOverview: snap.activeTopicOverview,
+          topicImportance: snap.activeTopicImportance,
+          stageStudyNotes: snap.activeStageStudyNotes,
+          exegesisDemo: snap.activeExegesisDemo,
+          foundationalScriptures: snap.slateScripturesList.slice(0, 5),
+          egwQuote: activeEgw.quote,
+          egwSource: activeEgw.source,
+          egwCommentary: snap.activeEgwCommentary,
+          archivedAt: new Date().toISOString()
+        };
+
+        setArchivedStageModules((curr) => ({
+          ...curr,
+          [prev]: archivedEntry
+        }));
+
+        // Clear the finished stage off the active right-hand board and prepare the newly entered stage
+        if (isStageId(phase)) {
+          setActiveStageStudyNotes([]);
+          setCustomFoundationalScriptures([]);
+          setActiveStageEgwOverride(null);
+          setActiveSlateTab("all");
+          rightSlateScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+          fetchDynamicStageSlate(phase);
+        }
+      }
+    }
+  }, [phase, isRightSlatePopulated, fetchDynamicStageSlate]);
+
+  // Once Elder Stephen finishes asking his active stage question, align the right board directly to his question context
+  useEffect(() => {
+    if (!/^stage[1-5]$/.test(phase) || !isRightSlatePopulated) return;
+    if (liveWebSocketActive && liveState === "playing") return;
+
+    const latestAi = [...chatMessages]
+      .reverse()
+      .find((m) => m.sender !== "user" && m.text && m.text.trim().length > 25);
+    if (!latestAi || !latestAi.text.includes("?")) return;
+
+    const syncKey = `${phase}:${latestAi.id}:${latestAi.text.length}`;
+    if (lastQuestionSyncedKeyRef.current === syncKey) return;
+    lastQuestionSyncedKeyRef.current = syncKey;
+
+    fetchDynamicStageSlate(phase, latestAi.text);
+  }, [phase, isRightSlatePopulated, chatMessages, liveWebSocketActive, liveState, fetchDynamicStageSlate]);
+
+  // Build structured export sections for PDF and DOCX downloads (includes archived Pedagogy stage modules)
   const buildExportSections = () => {
-    const stageNotes = stagesList.map((st) => ({
-      title: `Stage ${st.number}: ${st.title} (${st.subtitle})`,
-      score: scoreStats.stageScores[st.id] || 0,
-      feedback: scoreStats.stageFeedback[st.id] || "In progress — self-paced study."
-    }));
+    const stageNotes = stagesList.map((st) => {
+      const archived = archivedStageModules[st.id];
+      const baseFeedback = scoreStats.stageFeedback[st.id] || "In progress — self-paced study.";
+      const archivedSummary = archived
+        ? [
+            archived.topicOverview ? `Stage Overview: ${archived.topicOverview}` : "",
+            archived.stageStudyNotes?.length ? `Study Points: ${archived.stageStudyNotes.join(" • ")}` : "",
+            archived.exegesisDemo ? `Synthesis: ${archived.exegesisDemo}` : "",
+            `Evaluation: ${archived.evaluationFeedback || baseFeedback}`
+          ]
+            .filter(Boolean)
+            .join("\n")
+        : baseFeedback;
+      return {
+        title: `Stage ${st.number}: ${st.title} (${st.subtitle})`,
+        score: scoreStats.stageScores[st.id] || archived?.masteryScore || 0,
+        feedback: archivedSummary
+      };
+    });
 
     return {
       title: `Teach It Studio — Pedagogy & Exegesis Notes (${scripture.reference})`,
@@ -3434,6 +3719,7 @@ Take all the time you need—our dialogue has no time limits. **In your own word
                         ] as const
                       ).map((tab) => {
                         const isActive = activeSlateTab === tab.id;
+                        const archivedCount = Object.keys(archivedStageModules).length;
                         return (
                           <button
                             key={tab.id}
@@ -3448,6 +3734,17 @@ Take all the time you need—our dialogue has no time limits. **In your own word
                           >
                             {tab.icon}
                             <span>{tab.label}</span>
+                            {tab.id === "pedagogy" && archivedCount > 0 && (
+                              <span
+                                className={`ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-mono font-black ${
+                                  isActive
+                                    ? "bg-stone-950/85 text-[#F3CF65]"
+                                    : "bg-[#C9973A]/25 text-[#F3CF65] border border-[#C9973A]/40"
+                                }`}
+                              >
+                                {archivedCount}
+                              </span>
+                            )}
                           </button>
                         );
                       })}
@@ -3539,8 +3836,39 @@ Take all the time you need—our dialogue has no time limits. **In your own word
                       />
                     ) : (
                       <>
+                        {/* Archived Completed Stages Quick Notice Bar */}
+                        {activeSlateTab === "all" && Object.keys(archivedStageModules).length > 0 && (
+                          <div className="px-4 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div className="flex items-center gap-2 text-emerald-200 font-medium">
+                              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                              <span>
+                                {Object.keys(archivedStageModules).length === 1
+                                  ? "1 completed stage archived to Pedagogy Notes"
+                                  : `${Object.keys(archivedStageModules).length} completed stages archived to Pedagogy Notes`}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setActiveSlateTab("pedagogy")}
+                              className="text-[#F3CF65] hover:underline font-bold cursor-pointer flex items-center gap-1"
+                            >
+                              <span>Review Stage Archive</span>
+                              <ChevronRight className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )}
+
+                        {isPreparingStageSlate && activeSlateTab === "all" && (
+                          <div className="px-4 py-2.5 rounded-xl bg-[#C9973A]/15 border border-[#C9973A]/40 flex items-center gap-2.5 text-xs text-[#F3CF65] font-semibold">
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#C9973A] shrink-0" />
+                            <span>
+                              Preparing Stage {activeStage.number} ({activeStage.title}) study notes &amp; scriptures for Elder Stephen&apos;s question...
+                            </span>
+                          </div>
+                        )}
+
                         {/* ============================================================ */}
-                        {/* SEGMENT 1: TOPIC & VERSE OVERVIEW + IMPORTANCE + EXEGESIS    */}
+                        {/* SEGMENT 1: ACTIVE STAGE OVERVIEW & ANSWER PREPARATION NOTES  */}
                         {/* ============================================================ */}
                         {activeSlateTab === "all" && (
                       <div
@@ -3551,7 +3879,7 @@ Take all the time you need—our dialogue has no time limits. **In your own word
                         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
                           <div className="min-w-0 flex-1">
                             <span className="text-[10px] font-mono uppercase tracking-widest text-[#C9973A] font-bold block">
-                              Staged Instructional Slate • Stage {activeStage.number} of 5 ({activeStage.title})
+                              Active Study Board • Stage {activeStage.number} of 5 ({activeStage.title})
                             </span>
                             <h3 className="font-serif text-base sm:text-lg font-bold text-white mt-0.5 truncate">
                               {activeTopicTitle}
@@ -3582,7 +3910,7 @@ Take all the time you need—our dialogue has no time limits. **In your own word
                         </div>
 
                         {/* Topic & Primary Verse Overview */}
-                        <div className="p-4 rounded-xl bg-[#101520] border border-white/10 space-y-2.5">
+                        <div className="p-4 rounded-xl bg-[#101520] border border-white/10 space-y-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
                               <span className="text-[10px] font-mono uppercase tracking-wider text-[#C9973A] font-bold">
@@ -3598,8 +3926,6 @@ Take all the time you need—our dialogue has no time limits. **In your own word
                                 <span>{scripture.reference}</span>
                               </button>
                             </div>
-
-
                           </div>
 
                           {scripture.text && (
@@ -3608,9 +3934,11 @@ Take all the time you need—our dialogue has no time limits. **In your own word
                             </p>
                           )}
 
-                          <div className="pt-1 space-y-2.5 text-[15px] sm:text-base text-stone-300 leading-relaxed">
+                          <div className="pt-1 space-y-3 text-[15px] sm:text-base text-stone-300 leading-relaxed">
                             <div>
-                              <span className="font-bold text-[#F3CF65] mr-1.5">Topic Overview:</span>
+                              <span className="font-bold text-[#F3CF65] mr-1.5">
+                                Stage {activeStage.number} Overview ({activeStage.title}):
+                              </span>
                               {renderTextWithScriptureTriggers(activeTopicOverview, "topic-ov")}
                             </div>
                             {activeTopicImportance && (
@@ -3619,12 +3947,33 @@ Take all the time you need—our dialogue has no time limits. **In your own word
                                 {renderTextWithScriptureTriggers(activeTopicImportance, "topic-imp")}
                               </div>
                             )}
-                            <div className="p-3 rounded-lg bg-[#161F30] border border-[#C9973A]/25 text-stone-200">
-                              <span className="font-bold text-[#C9973A] block text-[11px] font-mono uppercase tracking-wider mb-1">
-                                Elder Stephen's Exegesis Demonstration ({scripture.reference}):
-                              </span>
-                              {renderTextWithScriptureTriggers(activeExegesisDemo, "exegesis-demo")}
-                            </div>
+
+                            {activeStageStudyNotes.length > 0 && (
+                              <div className="p-3.5 rounded-xl bg-[#141D2E] border border-[#C9973A]/35 space-y-2">
+                                <span className="font-bold text-[#F3CF65] block text-[11px] font-mono uppercase tracking-wider">
+                                  Key Study Insights to Help Formulate Your Answer:
+                                </span>
+                                <ul className="space-y-2 text-[15px] text-stone-200">
+                                  {activeStageStudyNotes.map((note, nIdx) => (
+                                    <li key={`st-note-${nIdx}`} className="flex items-start gap-2.5">
+                                      <span className="mt-2 w-1.5 h-1.5 rounded-full bg-[#C9973A] shrink-0" />
+                                      <span className="flex-1 leading-relaxed">
+                                        {renderTextWithScriptureTriggers(note, `st-note-txt-${nIdx}`)}
+                                      </span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+
+                            {activeExegesisDemo && (
+                              <div className="p-3 rounded-lg bg-[#161F30] border border-[#C9973A]/25 text-stone-200">
+                                <span className="font-bold text-[#C9973A] block text-[11px] font-mono uppercase tracking-wider mb-1">
+                                  Stage {activeStage.number} Biblical Synthesis ({scripture.reference}):
+                                </span>
+                                {renderTextWithScriptureTriggers(activeExegesisDemo, "exegesis-demo")}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -3639,11 +3988,11 @@ Take all the time you need—our dialogue has no time limits. **In your own word
                           <h4 className="text-sm font-serif font-bold text-amber-300 flex items-center gap-2">
                             <BookOpen className="w-4 h-4 text-[#C9973A]" />
                             <span>
-                              Foundational Scriptures ({slateScripturesList.slice(0, 5).length} Passages • Stage {activeStage.number}: {activeStage.title})
+                              Stage {activeStage.number} Supporting Scriptures ({slateScripturesList.slice(0, 5).length} Passages • {activeStage.title})
                             </span>
                           </h4>
                           <span className="text-[11px] font-mono text-stone-400">
-                            Click any reference to explore or study deeper
+                            Click any reference to read full verse text
                           </span>
                         </div>
 
@@ -3652,7 +4001,7 @@ Take all the time you need—our dialogue has no time limits. **In your own word
                             <div
                               key={`slate-scripture-${item.reference}-${idx}`}
                               onClick={() => handleOpenVerseModal(item.reference)}
-                              className="p-3.5 rounded-xl bg-[#182030] hover:bg-[#1E293D] border border-white/10 hover:border-[#C9973A]/60 transition-all cursor-pointer space-y-1.5"
+                              className="p-3.5 rounded-xl bg-[#182030] hover:bg-[#1E293D] border border-white/10 hover:border-[#C9973A]/60 transition-all cursor-pointer space-y-2"
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div className="flex items-center gap-2">
@@ -3671,13 +4020,17 @@ Take all the time you need—our dialogue has no time limits. **In your own word
                                     {item.role}
                                   </span>
                                 </div>
-
-
                               </div>
+
+                              {item.verseQuote && (
+                                <p className="text-sm font-serif italic text-amber-100/90 border-l-2 border-[#C9973A]/60 pl-2.5">
+                                  &ldquo;{item.verseQuote}&rdquo;
+                                </p>
+                              )}
 
                               <p className="text-[15px] sm:text-base text-stone-200 leading-relaxed">
                                 <span className="font-bold text-[#F3CF65] mr-1.5">
-                                  Stage {activeStage.number} ({activeStage.title}):
+                                  Study Insight:
                                 </span>
                                 {renderTextWithScriptureTriggers(item.theologicalInsight, `sc-ins-${idx}`)}
                               </p>
@@ -3688,7 +4041,7 @@ Take all the time you need—our dialogue has no time limits. **In your own word
                     )}
 
                     {/* ============================================================ */}
-                    {/* SEGMENT 3: ELLEN WHITE TAB (STAGED SEGMENT IN 'ALL SLATE')   */}
+                    {/* SEGMENT 3: ELLEN WHITE TAB (ACTIVE STAGE IN 'ALL SLATE')     */}
                     {/* ============================================================ */}
                     {(activeSlateTab === "all" || activeSlateTab === "egw") && (
                       <div className="space-y-3" id="teach-slate-egw-section">
@@ -3708,7 +4061,18 @@ Take all the time you need—our dialogue has no time limits. **In your own word
 
                         <div className="space-y-3">
                           {(activeSlateTab === "all"
-                            ? [slateEllenWhiteList[Math.min(activeStageIndex + 1, slateEllenWhiteList.length - 1)] || slateEllenWhiteList[0]]
+                            ? [
+                                activeStageEgwOverride
+                                  ? {
+                                      id: `egw-dynamic-${phase}`,
+                                      stageLabel: `Stage ${activeStage.number} • ${activeStage.title}`,
+                                      source: activeStageEgwOverride.source,
+                                      quote: activeStageEgwOverride.quote,
+                                      relatedScripture: activeStageEgwOverride.relatedScripture
+                                    }
+                                  : slateEllenWhiteList[Math.min(activeStageIndex + 1, slateEllenWhiteList.length - 1)] ||
+                                    slateEllenWhiteList[0]
+                              ]
                             : slateEllenWhiteList
                           ).map((egw, eIdx) => (
                             <div
@@ -3734,12 +4098,11 @@ Take all the time you need—our dialogue has no time limits. **In your own word
                                 &ldquo;{renderTextWithScriptureTriggers(egw.quote, `egw-q-${eIdx}`)}&rdquo;
                               </blockquote>
 
-                              {/* 1. Elder Stephen's topic-specific commentary on the quote */}
                               <p className="text-[15px] sm:text-base text-[#E8E4DA] leading-relaxed bg-[#101520] border border-[#C9973A]/20 rounded-lg p-3">
-                                <span className="font-bold text-[#F3CF65] mr-1.5">Elder Stephen:</span>
+                                <span className="font-bold text-[#F3CF65] mr-1.5">Study Connection:</span>
                                 {renderTextWithScriptureTriggers(
                                   activeEgwCommentary ||
-                                    `When it comes to ${activeTopicTitle || scripture.reference}, no one else can open the Word for you. Searching these texts for yourself lets the Holy Spirit build a conviction that is truly your own, so you can stand firm and teach others with confidence.`,
+                                    `When it comes to ${activeTopicTitle || scripture.reference}, searching these texts for yourself lets the Holy Spirit build a conviction that is truly your own, so you can stand firm and teach others with confidence.`,
                                   `egw-cm-${eIdx}`
                                 )}
                               </p>
@@ -3766,50 +4129,232 @@ Take all the time you need—our dialogue has no time limits. **In your own word
                     )}
 
                     {/* ============================================================ */}
-                    {/* SEGMENT 4: PEDAGOGY NOTES TAB (STAGED SEGMENT IN 'ALL SLATE')*/}
+                    {/* SEGMENT 4: PEDAGOGY NOTES TAB — STAGE ACCORDION ARCHIVE      */}
                     {/* ============================================================ */}
-                    {(activeSlateTab === "all" || activeSlateTab === "pedagogy") && (
+                    {activeSlateTab === "pedagogy" && (
                       <div className="space-y-4" id="teach-slate-pedagogy-section">
                         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
                           <h4 className="text-sm font-serif font-bold text-amber-300 flex items-center gap-2">
                             <GraduationCap className="w-4 h-4 text-[#C9973A]" />
-                            <span>
-                              {activeSlateTab === "all"
-                                ? `Stage ${activeStage.number} Pedagogy & Homiletic Builder`
-                                : "Pedagogy Notes & Homiletic Lesson Builder"}
-                            </span>
+                            <span>Pedagogy Notes • Completed Stage Archive &amp; Lesson Builder</span>
                           </h4>
-
+                          <span className="text-[11px] font-mono text-stone-400">
+                            {Object.keys(archivedStageModules).length} of 5 Stages Archived
+                          </span>
                         </div>
 
-                        {/* Staged Pedagogical Evaluation Card(s) */}
-                        <div className={activeSlateTab === "all" ? "grid grid-cols-1 gap-3" : "grid grid-cols-1 sm:grid-cols-2 gap-3"}>
-                          {(activeSlateTab === "all" ? [activeStage] : stagesList).map((st) => {
-                            const sc = scoreStats.stageScores[st.id] || 0;
+                        {/* Collapsible Accordion for Completed Stages + Status Rows for Current/Upcoming Stages */}
+                        <div className="space-y-2.5">
+                          {stagesList.map((st) => {
+                            const archived = archivedStageModules[st.id];
+                            const sc = scoreStats.stageScores[st.id] || archived?.masteryScore || 0;
                             const isCurrentStage = phase === st.id;
-                            const feedback = scoreStats.stageFeedback[st.id];
+                            const isExpanded = Boolean(expandedPedagogyAccordions[st.id]);
+
+                            if (archived) {
+                              return (
+                                <div
+                                  key={`pedagogy-accordion-${st.id}`}
+                                  className="rounded-2xl border border-emerald-500/35 bg-[#131C2B] overflow-hidden shadow-md transition-all"
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setExpandedPedagogyAccordions((prev) => ({
+                                        ...prev,
+                                        [st.id]: !prev[st.id]
+                                      }))
+                                    }
+                                    className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-white/5 transition-colors cursor-pointer"
+                                  >
+                                    <div className="flex items-center gap-3 min-w-0">
+                                      <div className="w-7 h-7 rounded-full bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center shrink-0">
+                                        <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                                      </div>
+                                      <div className="min-w-0">
+                                        <span className="text-sm font-bold text-white block truncate">
+                                          Stage {st.number}: {st.title}
+                                        </span>
+                                        <span className="text-xs text-stone-400 block truncate">
+                                          {st.subtitle} • {archived.foundationalScriptures.length} Scriptures Archived
+                                        </span>
+                                      </div>
+                                    </div>
+
+                                    <div className="flex items-center gap-2.5 shrink-0">
+                                      <span className="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300">
+                                        {sc > 0 ? `${sc}% Mastery` : "Completed"}
+                                      </span>
+                                      <ChevronDown
+                                        className={`w-4 h-4 text-[#F3CF65] transition-transform duration-200 ${
+                                          isExpanded ? "rotate-180" : ""
+                                        }`}
+                                      />
+                                    </div>
+                                  </button>
+
+                                  <AnimatePresence initial={false}>
+                                    {isExpanded && (
+                                      <motion.div
+                                        initial={{ height: 0, opacity: 0 }}
+                                        animate={{ height: "auto", opacity: 1 }}
+                                        exit={{ height: 0, opacity: 0 }}
+                                        transition={{ duration: 0.2 }}
+                                        className="overflow-hidden"
+                                      >
+                                        <div className="px-4 pb-4 pt-2 border-t border-white/10 space-y-3.5 text-sm text-stone-200">
+                                          {/* Archived Stage Overview */}
+                                          {archived.topicOverview && (
+                                            <div className="p-3 rounded-xl bg-[#0F1624] border border-white/10 space-y-2">
+                                              <div>
+                                                <span className="font-bold text-[#F3CF65] mr-1.5">Stage Overview:</span>
+                                                {renderTextWithScriptureTriggers(
+                                                  archived.topicOverview,
+                                                  `arch-ov-${st.id}`
+                                                )}
+                                              </div>
+                                              {archived.topicImportance && (
+                                                <div>
+                                                  <span className="font-bold text-[#F3CF65] mr-1.5">
+                                                    Why It Matters:
+                                                  </span>
+                                                  {renderTextWithScriptureTriggers(
+                                                    archived.topicImportance,
+                                                    `arch-imp-${st.id}`
+                                                  )}
+                                                </div>
+                                              )}
+                                              {archived.stageStudyNotes?.length > 0 && (
+                                                <ul className="space-y-1.5 pt-1">
+                                                  {archived.stageStudyNotes.map((sn, snIdx) => (
+                                                    <li
+                                                      key={`arch-sn-${st.id}-${snIdx}`}
+                                                      className="flex items-start gap-2 text-stone-300"
+                                                    >
+                                                      <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[#C9973A] shrink-0" />
+                                                      <span>
+                                                        {renderTextWithScriptureTriggers(
+                                                          sn,
+                                                          `arch-snt-${st.id}-${snIdx}`
+                                                        )}
+                                                      </span>
+                                                    </li>
+                                                  ))}
+                                                </ul>
+                                              )}
+                                              {archived.exegesisDemo && (
+                                                <div className="pt-1 text-stone-300 border-t border-white/10">
+                                                  <span className="font-bold text-[#C9973A] mr-1.5">
+                                                    Stage Synthesis:
+                                                  </span>
+                                                  {renderTextWithScriptureTriggers(
+                                                    archived.exegesisDemo,
+                                                    `arch-ex-${st.id}`
+                                                  )}
+                                                </div>
+                                              )}
+                                            </div>
+                                          )}
+
+                                          {/* Archived Stage Scriptures */}
+                                          {archived.foundationalScriptures.length > 0 && (
+                                            <div className="space-y-2">
+                                              <span className="text-[11px] font-mono uppercase tracking-wider text-[#C9973A] font-bold block">
+                                                Stage {st.number} Supporting Scriptures
+                                              </span>
+                                              <div className="grid grid-cols-1 gap-2">
+                                                {archived.foundationalScriptures.map((scItem, scIdx) => (
+                                                  <div
+                                                    key={`arch-sc-${st.id}-${scIdx}`}
+                                                    onClick={() => handleOpenVerseModal(scItem.reference)}
+                                                    className="p-2.5 rounded-xl bg-[#182030] hover:bg-[#1E293D] border border-white/10 cursor-pointer space-y-1"
+                                                  >
+                                                    <div className="flex items-center gap-2 flex-wrap">
+                                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FEF9C3] text-[#78350F] border border-[#FACC15] font-mono font-bold text-[11px]">
+                                                        <BookOpen className="w-2.5 h-2.5 text-[#92400E]" />
+                                                        {scItem.reference}
+                                                      </span>
+                                                      <span className="text-[11px] font-mono text-[#C9973A]">
+                                                        {scItem.role}
+                                                      </span>
+                                                    </div>
+                                                    {scItem.verseQuote && (
+                                                      <p className="text-xs font-serif italic text-amber-100/85 pl-2 border-l border-[#C9973A]/50">
+                                                        &ldquo;{scItem.verseQuote}&rdquo;
+                                                      </p>
+                                                    )}
+                                                    <p className="text-xs sm:text-sm text-stone-300 leading-relaxed">
+                                                      {renderTextWithScriptureTriggers(
+                                                        scItem.theologicalInsight,
+                                                        `arch-sci-${st.id}-${scIdx}`
+                                                      )}
+                                                    </p>
+                                                  </div>
+                                                ))}
+                                              </div>
+                                            </div>
+                                          )}
+
+                                          {/* Archived Spirit of Prophecy Insight */}
+                                          {archived.egwQuote && (
+                                            <div className="p-3 rounded-xl bg-[#182030] border border-[#C9973A]/25 space-y-1.5">
+                                              <span className="text-[10px] font-mono uppercase tracking-wider text-[#C9973A] font-bold block">
+                                                Spirit of Prophecy • {archived.egwSource}
+                                              </span>
+                                              <blockquote className="pl-3 border-l-2 border-[#C9973A] font-serif italic text-stone-200">
+                                                &ldquo;{archived.egwQuote}&rdquo;
+                                              </blockquote>
+                                            </div>
+                                          )}
+
+                                          {/* Elder Stephen Evaluation Summary */}
+                                          <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
+                                            <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-300 font-bold block mb-1">
+                                              Elder Stephen Stage {st.number} Evaluation
+                                            </span>
+                                            <p className="text-xs sm:text-sm text-stone-200 leading-relaxed">
+                                              {renderTextWithScriptureTriggers(
+                                                archived.evaluationFeedback,
+                                                `arch-eval-${st.id}`
+                                              )}
+                                            </p>
+                                          </div>
+                                        </div>
+                                      </motion.div>
+                                    )}
+                                  </AnimatePresence>
+                                </div>
+                              );
+                            }
+
                             return (
                               <div
                                 key={`pedagogy-stage-${st.id}`}
-                                className={`p-3.5 rounded-xl border transition-all ${
+                                className={`px-4 py-3 rounded-xl border transition-all flex items-center justify-between gap-3 ${
                                   isCurrentStage
                                     ? "bg-[#C9973A]/15 border-[#C9973A] text-white"
-                                    : sc > 0
-                                    ? "bg-emerald-500/10 border-emerald-500/30 text-stone-200"
-                                    : "bg-[#182030] border-white/10 text-stone-300"
+                                    : "bg-[#182030]/60 border-white/10 text-stone-400"
                                 }`}
                               >
-                                <div className="flex items-center justify-between gap-2 mb-1.5">
-                                  <span className="text-xs font-bold">
+                                <div className="min-w-0">
+                                  <span className="text-xs sm:text-sm font-bold block truncate">
                                     Stage {st.number}: {st.title} — {st.subtitle}
                                   </span>
-                                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-black/30 text-[#F3CF65]">
-                                    Mastery: {sc > 0 ? `${sc}%` : "In Progress"}
+                                  <span className="text-xs text-stone-400 block truncate">
+                                    {isCurrentStage
+                                      ? "Currently active on your All Slate study board — archives here upon completion."
+                                      : "Upcoming stage"}
                                   </span>
                                 </div>
-                                <p className="text-[15px] sm:text-base text-stone-300 leading-relaxed">
-                                  {renderTextWithScriptureTriggers(feedback, `ped-fb-${st.id}`)}
-                                </p>
+                                <span
+                                  className={`text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full shrink-0 ${
+                                    isCurrentStage
+                                      ? "bg-[#C9973A] text-stone-950"
+                                      : "bg-black/30 text-stone-400"
+                                  }`}
+                                >
+                                  {isCurrentStage ? "Active Now" : "Pending"}
+                                </span>
                               </div>
                             );
                           })}

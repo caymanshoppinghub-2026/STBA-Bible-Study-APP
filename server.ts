@@ -2175,6 +2175,299 @@ function safeParseAnyJSON(input: string): any {
   return null;
 }
 
+// Dynamic Stage-by-Stage Study Board Generator for Teach It Studio (prepares right-hand reference notes without altering Elder Stephen)
+app.post("/api/teach/stage-slate", async (req, res) => {
+  const {
+    stage = "stage1",
+    topicTitle = "",
+    primaryReference = "2 Timothy 2:15",
+    primaryText = "",
+    elderContextText = "",
+    recentConversation = ""
+  } = req.body || {};
+
+  const cleanRef = removeScriptureAbbreviationPeriods(String(primaryReference || "2 Timothy 2:15").trim());
+  const cleanTopic = String(topicTitle || cleanRef).trim();
+  const stageMeta: Record<string, { num: number; title: string; focus: string; defaultEgwSource: string; defaultEgwQuote: string }> = {
+    stage1: {
+      num: 1,
+      title: "Exegesis & Original Context",
+      focus: "Historical setting, original author and audience, literary context, and Hebrew/Greek lexical meaning (exegesis vs. eisegesis).",
+      defaultEgwSource: "Education, p. 189",
+      defaultEgwQuote: "We should not take the testimony of any man as to what the Scriptures teach, but should study the words of God for ourselves."
+    },
+    stage2: {
+      num: 2,
+      title: "The Cosmic Lens & Great Controversy",
+      focus: "How this truth vindicates God's character of love and exposes Satan's counterfeits within the Great Controversy theme.",
+      defaultEgwSource: "The Great Controversy, p. 595",
+      defaultEgwQuote: "None but those who have fortified the mind with the truths of the Bible will stand through the last great conflict."
+    },
+    stage3: {
+      num: 3,
+      title: "Doctrinal Connections & 28 Fundamental Beliefs",
+      focus: "Connecting this passage harmoniously across Old and New Testaments to Christ's Sanctuary ministry and core Seventh-day Adventist beliefs.",
+      defaultEgwSource: "Fundamentals of Christian Education, p. 187",
+      defaultEgwQuote: "The Bible is its own expositor. One passage will prove to be a key that will unlock other passages, and in this way light will be shed upon the hidden meaning of the word."
+    },
+    stage4: {
+      num: 4,
+      title: "Practical Life-Reforming Application",
+      focus: "Translating doctrinal truth into daily Spirit-empowered character transformation, relationships, worship, and practical obedience.",
+      defaultEgwSource: "Steps to Christ, p. 70",
+      defaultEgwQuote: "When Christ took human nature upon Him, He bound humanity to Himself by a tie of love that can never be broken by any power save the choice of man himself."
+    },
+    stage5: {
+      num: 5,
+      title: "Graceful Evangelistic Invitation & Appeal",
+      focus: "Structuring a clear, winsome, Christ-centered teaching illustration and heart appeal that invites listeners to respond to Jesus.",
+      defaultEgwSource: "Christ's Object Lessons, p. 335",
+      defaultEgwQuote: "The heart that is filled with the grace of God will communicate truth with tenderness and winsome love."
+    }
+  };
+
+  const meta = stageMeta[stage] || stageMeta.stage1;
+
+  const buildFallbackStageSlate = () => {
+    const fallbackScriptsByStage: Record<string, Array<{ reference: string; role: string; stageInsight: string }>> = {
+      stage1: [
+        {
+          reference: cleanRef,
+          role: "Primary Study Text • Stage 1",
+          stageInsight: `Examine who wrote ${cleanRef}, to whom it was originally addressed, and how its key words define "${cleanTopic}" in context.`
+        },
+        {
+          reference: "Isaiah 28:9-10",
+          role: "Scripture Interprets Scripture",
+          stageInsight: "Shows that objective biblical meaning is drawn 'precept upon precept, line upon line' rather than reading personal assumptions into the text."
+        },
+        {
+          reference: "Luke 24:27",
+          role: "Canonical Harmony",
+          stageInsight: "Demonstrates how Jesus expounded Moses and the Prophets together so the historical context points clearly to Christ."
+        },
+        {
+          reference: "Nehemiah 8:8",
+          role: "Clear Exposition",
+          stageInsight: "Models reading the Word distinctly and giving the true sense so hearers grasp the author's intended meaning."
+        }
+      ],
+      stage2: [
+        {
+          reference: cleanRef,
+          role: "Focal Passage • Cosmic Lens",
+          stageInsight: `Reveals how "${cleanTopic}" reflects God's self-giving government in direct contrast to the enemy's accusations.`
+        },
+        {
+          reference: "1 John 4:8",
+          role: "Vindication of God's Character",
+          stageInsight: "Establishes that 'God is love'—the central issue at stake throughout the Great Controversy between Christ and Satan."
+        },
+        {
+          reference: "Genesis 3:1-5",
+          role: "Origin of the Counterfeit",
+          stageInsight: "Exposes how the adversary began the cosmic conflict by casting doubt on God's word and misrepresenting His loving law."
+        },
+        {
+          reference: "Revelation 12:11",
+          role: "Overcoming Through Christ",
+          stageInsight: "Shows believers triumphing over deception through the blood of the Lamb and faithful fidelity to God's revealed Word."
+        }
+      ],
+      stage3: [
+        {
+          reference: cleanRef,
+          role: "Doctrinal Anchor • Stage 3",
+          stageInsight: `Connects "${cleanTopic}" directly to the unified system of Seventh-day Adventist biblical doctrine centered in Christ.`
+        },
+        {
+          reference: "2 Timothy 3:16-17",
+          role: "Belief #1 • Holy Scriptures",
+          stageInsight: "Affirms that all Scripture is inspired by God and profitable for sound doctrine, correction, and training in righteousness."
+        },
+        {
+          reference: "Hebrews 8:1-2",
+          role: "Christ's Sanctuary Ministry",
+          stageInsight: "Anchors every doctrinal truth in Jesus our High Priest ministering grace and covenant faithfulness in the heavenly sanctuary."
+        },
+        {
+          reference: "Revelation 14:12",
+          role: "Remnant Harmony of Law & Grace",
+          stageInsight: "Unites keeping the commandments of God with the saving faith of Jesus in balanced Adventist theology."
+        }
+      ],
+      stage4: [
+        {
+          reference: cleanRef,
+          role: "Living the Truth • Stage 4",
+          stageInsight: `Moves "${cleanTopic}" from head knowledge into daily heart transformation and Spirit-led conduct.`
+        },
+        {
+          reference: "Galatians 5:22-23",
+          role: "Fruit of the Spirit",
+          stageInsight: "Shows how the indwelling Holy Spirit reproduces Christ's own character in our everyday words, choices, and relationships."
+        },
+        {
+          reference: "James 1:22-25",
+          role: "Active Obedience",
+          stageInsight: "Calls us to be practical doers of the Word who look intently into the perfect law of liberty and live it out."
+        },
+        {
+          reference: "Psalm 119:11",
+          role: "Daily Heart Guard",
+          stageInsight: "Illustrates how treasuring God's promises within the heart empowers victory in daily trials and temptations."
+        }
+      ],
+      stage5: [
+        {
+          reference: cleanRef,
+          role: "Core Appeal Text • Stage 5",
+          stageInsight: `Provides the clear, gracious promise around "${cleanTopic}" to invite a listener into deeper commitment to Christ.`
+        },
+        {
+          reference: "1 Peter 3:15",
+          role: "Winsome Witness",
+          stageInsight: "Guides us to share the reason for our hope with gentleness, clarity, and deep respect for the listener."
+        },
+        {
+          reference: "2 Timothy 2:2",
+          role: "Discipleship Multiplication",
+          stageInsight: "Reminds us to communicate truth simply and memorably so our listeners can in turn share it with others."
+        },
+        {
+          reference: "Revelation 22:17",
+          role: "Gracious Gospel Invitation",
+          stageInsight: "Models the Spirit and the bride extending a warm, unforced invitation—'Whosoever will, let him take the water of life freely.'"
+        }
+      ]
+    };
+
+    return {
+      ok: true,
+      stage,
+      topicTitle: cleanTopic,
+      topicOverview: `In Stage ${meta.num} (${meta.title}), we examine "${cleanTopic}" (${cleanRef}) through the lens of: ${meta.focus}`,
+      topicImportance: `Mastering this stage equips you to explain clearly why ${cleanRef} matters and respond thoughtfully to Elder Stephen's evaluation question.`,
+      stageStudyNotes: [
+        `Anchor your answer in ${cleanRef} and identify how this passage directly illuminates "${cleanTopic}" within Stage ${meta.num} (${meta.title}).`,
+        `Compare the supporting scriptures below to trace how Scripture interprets Scripture without isolated proof-texting.`,
+        `Summarize the core truth in your own clear, pastoral words so a student or listener could immediately grasp and apply it.`
+      ],
+      exegesisDemo: `Stage ${meta.num} Synthesis (${cleanRef}): Focus on ${meta.focus.toLowerCase()} Connect at least one supporting passage below to show biblical harmony.`,
+      foundationalScriptures: fallbackScriptsByStage[stage] || fallbackScriptsByStage.stage1,
+      egwQuote: meta.defaultEgwQuote,
+      egwSource: meta.defaultEgwSource,
+      egwCommentary: `Notice how this Spirit of Prophecy insight reinforces our Stage ${meta.num} focus on "${cleanTopic}", guiding you toward a Christ-centered answer.`
+    };
+  };
+
+  const aiClient = getGeminiClient();
+  if (!aiClient) {
+    return res.json(buildFallbackStageSlate());
+  }
+
+  try {
+    const prompt = `You are preparing the Right-Hand Instructional Reference Board in "Teach It Studio" for a Seventh-day Adventist student being coached by Elder Stephen.
+Active Topic: "${cleanTopic}"
+Primary Scripture: ${cleanRef}${primaryText ? ` ("${primaryText}")` : ""}
+Active Module: Stage ${meta.num} of 5 — ${meta.title}
+Stage Pedagogical Focus: ${meta.focus}
+${elderContextText ? `\nElder Stephen's Current Prompt / Question to the Student:\n"""\n${String(elderContextText).slice(0, 1400)}\n"""\n` : ""}${recentConversation ? `\nRecent Study Context:\n"""\n${String(recentConversation).slice(0, 1200)}\n"""\n` : ""}
+YOUR GOAL:
+Supply clear, dynamically tailored reference study notes on the right-hand board for **Stage ${meta.num} (${meta.title})** so the student can read through the overview, study the 4 supporting scriptures and the explanatory notes underneath them, and have all the biblical understanding needed to formulate a strong answer in their own words to Elder Stephen's current question.
+- Do NOT write a verbatim script telling the student "Say this exact sentence." Instead, provide rich, crystal-clear study material, biblical connections, and insights that directly illuminate what Elder Stephen is asking about!
+- Every scripture and note MUST be specifically tailored to "${cleanTopic}" (${cleanRef}) AND Stage ${meta.num} (${meta.title}).
+- Use clean scripture references without periods after book abbreviations (e.g. "1 Cor 13:4-7" or "1 Corinthians 13:4-7").
+
+Respond with ONLY valid raw JSON matching this exact schema:
+{
+  "topicTitle": "Concise topic title for ${cleanTopic}",
+  "topicOverview": "2–3 clear sentences introducing ${cleanTopic} specifically from the angle of Stage ${meta.num} (${meta.title}) and Elder Stephen's current question.",
+  "topicImportance": "1–2 sentences explaining why this Stage ${meta.num} perspective is vital for teaching ${cleanTopic} faithfully.",
+  "stageStudyNotes": [
+    "Key study insight 1 directly unpacking a core biblical concept needed for Elder Stephen's question.",
+    "Key study insight 2 highlighting a crucial textual, doctrinal, or practical connection on ${cleanTopic}.",
+    "Key study insight 3 helping the student synthesize the truth clearly for teaching."
+  ],
+  "exegesisDemo": "2–3 sentences providing a concrete Stage ${meta.num} worked insight on ${cleanRef} (e.g. lexical/context in Stage 1, Great Controversy contrast in Stage 2, SDA doctrinal/Sanctuary link in Stage 3, daily life application in Stage 4, or homiletic illustration/appeal in Stage 5).",
+  "foundationalScriptures": [
+    {
+      "reference": "${cleanRef}",
+      "verseQuote": "Brief verbatim KJV/NKJV key phrase from this verse",
+      "role": "Primary Text • Stage ${meta.num}",
+      "stageInsight": "1–2 rich informational sentences underneath this scripture explaining how it solidifies ${cleanTopic} for Stage ${meta.num}."
+    },
+    {
+      "reference": "Supporting Scripture 2",
+      "verseQuote": "Brief verbatim KJV/NKJV key phrase",
+      "role": "Concise role label",
+      "stageInsight": "1–2 rich informational sentences underneath this scripture helping the student answer the question."
+    },
+    {
+      "reference": "Supporting Scripture 3",
+      "verseQuote": "Brief verbatim KJV/NKJV key phrase",
+      "role": "Concise role label",
+      "stageInsight": "1–2 rich informational sentences underneath this scripture."
+    },
+    {
+      "reference": "Supporting Scripture 4",
+      "verseQuote": "Brief verbatim KJV/NKJV key phrase",
+      "role": "Concise role label",
+      "stageInsight": "1–2 rich informational sentences underneath this scripture."
+    }
+  ],
+  "egwQuote": "Authentic, accurate Ellen G. White quote directly relevant to ${cleanTopic} and Stage ${meta.num}.",
+  "egwSource": "Exact Ellen G. White book title and page (or book title if exact page uncertain)",
+  "egwCommentary": "1–2 sentences explaining how this Spirit of Prophecy quote enriches the student's understanding for Stage ${meta.num}."
+}`;
+
+    const response = await generateContentWithFallback(aiClient, {
+      model: "gemini-3.8-flash",
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+        maxOutputTokens: 2400,
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        systemInstruction: "You are a Seventh-day Adventist biblical pedagogy specialist preparing concise, stage-specific study reference boards for Teach It Studio. Output ONLY valid raw JSON."
+      },
+      timeoutMs: 20000
+    });
+
+    const parsed = safeParseAnyJSON(response.text || "");
+    if (parsed && (parsed.topicOverview || Array.isArray(parsed.foundationalScriptures))) {
+      const fb = buildFallbackStageSlate();
+      return res.json({
+        ok: true,
+        stage,
+        topicTitle: parsed.topicTitle || cleanTopic,
+        topicOverview: parsed.topicOverview || fb.topicOverview,
+        topicImportance: parsed.topicImportance || fb.topicImportance,
+        stageStudyNotes:
+          Array.isArray(parsed.stageStudyNotes) && parsed.stageStudyNotes.length > 0
+            ? parsed.stageStudyNotes.slice(0, 4)
+            : fb.stageStudyNotes,
+        exegesisDemo: parsed.exegesisDemo || fb.exegesisDemo,
+        foundationalScriptures:
+          Array.isArray(parsed.foundationalScriptures) && parsed.foundationalScriptures.length >= 2
+            ? parsed.foundationalScriptures.slice(0, 5).map((s: any) => ({
+                reference: removeScriptureAbbreviationPeriods(String(s?.reference || cleanRef).trim()),
+                verseQuote: String(s?.verseQuote || "").trim(),
+                role: String(s?.role || `Stage ${meta.num} Witness`).trim(),
+                stageInsight: String(s?.stageInsight || s?.theologicalInsight || "").trim()
+              }))
+            : fb.foundationalScriptures,
+        egwQuote: parsed.egwQuote || fb.egwQuote,
+        egwSource: parsed.egwSource || fb.egwSource,
+        egwCommentary: parsed.egwCommentary || fb.egwCommentary
+      });
+    }
+    return res.json(buildFallbackStageSlate());
+  } catch (err: any) {
+    console.warn("[Teach Stage Slate] Falling back to local stage reference builder:", err?.message || err);
+    return res.json(buildFallbackStageSlate());
+  }
+});
+
 // REST route for deep active learning AI-assisted dialogue
 app.post("/api/teach/chat", async (req, res) => {
   const {
