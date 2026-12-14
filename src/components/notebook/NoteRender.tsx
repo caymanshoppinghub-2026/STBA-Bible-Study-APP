@@ -84,9 +84,10 @@ export const NoteRender: React.FC<NoteRenderProps> = ({ note, mode, onUpdate, on
   const [notebookVoice, setNotebookVoice] = useState<string>(() => {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('stba_read_aloud_voice');
-      if (saved === 'Kore' || saved === 'Fenrir') return saved;
+      if (saved === 'Emma' || saved === 'Andrew') return saved;
+      if (saved === 'Fenrir') return 'Andrew';
     }
-    return 'Kore';
+    return 'Emma';
   })
   const recognitionRef = useRef<any>(null)
 
@@ -543,6 +544,7 @@ export const NoteRender: React.FC<NoteRenderProps> = ({ note, mode, onUpdate, on
     playGeminiSpeech(textToSpeak, {
       voice: notebookVoice,
       verbatimReadAloud: true,
+      strictMicrosoftNatural: true,
       onStart: () => setIsSpeaking(true),
       onEnd: () => setIsSpeaking(false),
       onError: () => setIsSpeaking(false),
@@ -1449,7 +1451,7 @@ export const NoteRender: React.FC<NoteRenderProps> = ({ note, mode, onUpdate, on
             </div>
 
             <div className="flex items-center gap-2">
-              {/* Notebook Read-Aloud Voice Chooser (Jenny or Christopher) */}
+              {/* Notebook Read-Aloud Voice Chooser (Azure Emma Dragon HD / Andrew Dragon HD) */}
               <select
                 value={notebookVoice}
                 onChange={(e) => {
@@ -1464,8 +1466,8 @@ export const NoteRender: React.FC<NoteRenderProps> = ({ note, mode, onUpdate, on
                 aria-label="Select Notebook read-aloud voice"
                 className="px-2 py-1 rounded-md text-[11px] font-semibold bg-white/5 border border-[var(--nb-border)] text-[var(--nb-text-muted)] hover:border-[var(--nb-border-gold)] outline-none cursor-pointer"
               >
-                <option value="Kore" className="bg-[#141923] text-white">Jenny (Female, US)</option>
-                <option value="Fenrir" className="bg-[#141923] text-white">Christopher (Male, US)</option>
+                <option value="Emma" className="bg-[#141923] text-white">Emma Dragon HD (Female, US)</option>
+                <option value="Andrew" className="bg-[#141923] text-white">Andrew Dragon HD (Male, US)</option>
               </select>
 
               {/* Listen Aloud Button (Unified Gemini 3.8 Natural Voice) */}

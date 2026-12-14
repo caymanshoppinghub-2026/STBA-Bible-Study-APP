@@ -8751,10 +8751,68 @@ function saveServerTtsCache(key, base64Audio) {
   }, 5e3);
 }
 var edgeNeuralCircuitOpenUntil = 0;
+var AZURE_MONTHLY_CHAR_LIMIT = Number(process.env.AZURE_SPEECH_MONTHLY_CHAR_LIMIT || 495e3);
+var AZURE_USAGE_FILE = import_path2.default.join(process.cwd(), ".stba_azure_tts_usage.json");
+var azureUsageState = {
+  month: "",
+  chars: 0,
+  exhausted: false
+};
+function getCurrentYearMonth() {
+  const now = /* @__PURE__ */ new Date();
+  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+function loadAzureMonthlyUsage() {
+  const currentMonth = getCurrentYearMonth();
+  if (azureUsageState.month === currentMonth) {
+    return azureUsageState;
+  }
+  try {
+    if (import_fs2.default.existsSync(AZURE_USAGE_FILE)) {
+      const parsed = JSON.parse(import_fs2.default.readFileSync(AZURE_USAGE_FILE, "utf8"));
+      if (parsed && parsed.month === currentMonth) {
+        azureUsageState = {
+          month: currentMonth,
+          chars: Number(parsed.chars) || 0,
+          exhausted: Boolean(parsed.exhausted)
+        };
+        return azureUsageState;
+      }
+    }
+  } catch {
+  }
+  azureUsageState = { month: currentMonth, chars: 0, exhausted: false };
+  return azureUsageState;
+}
+function recordAzureMonthlyUsage(charsAdded, forceExhausted = false) {
+  const state = loadAzureMonthlyUsage();
+  state.chars += Math.max(0, charsAdded);
+  if (forceExhausted || state.chars >= AZURE_MONTHLY_CHAR_LIMIT) {
+    state.exhausted = true;
+  }
+  try {
+    import_fs2.default.writeFileSync(AZURE_USAGE_FILE, JSON.stringify(state, null, 2), "utf8");
+  } catch {
+  }
+}
+function isAzureMonthlyQuotaAvailable(incomingChars) {
+  const state = loadAzureMonthlyUsage();
+  if (state.exhausted || state.chars + incomingChars > AZURE_MONTHLY_CHAR_LIMIT) {
+    return false;
+  }
+  return true;
+}
 async function synthesizeAzureSpeechAudio(ssmlSafeText, targetVoice) {
   const azureKey = (process.env.AZURE_SPEECH_KEY || "").trim();
   const azureRegion = (process.env.AZURE_SPEECH_REGION || "eastus").trim();
   if (!azureKey || !azureRegion || !ssmlSafeText) return null;
+  if (!isAzureMonthlyQuotaAvailable(ssmlSafeText.length)) {
+    const state = loadAzureMonthlyUsage();
+    console.warn(
+      `[Azure Speech TTS] Monthly character cap reached (${state.chars}/${AZURE_MONTHLY_CHAR_LIMIT} for ${state.month}) \u2014 falling back to free Microsoft Edge Neural (${targetVoice}).`
+    );
+    return null;
+  }
   const xmlText = ssmlSafeText.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
   const ssml = `<speak version='1.0' xml:lang='en-US'><voice xml:lang='en-US' name='${targetVoice}'>${xmlText}</voice></speak>`;
   const endpoint = `https://${encodeURIComponent(azureRegion)}.tts.speech.microsoft.com/cognitiveservices/v1`;
@@ -8778,12 +8836,17 @@ async function synthesizeAzureSpeechAudio(ssmlSafeText, targetVoice) {
       console.warn(
         `[Azure Speech TTS] HTTP ${resp.status} for ${targetVoice} (${Date.now() - startedAt}ms): ${errSnippet.slice(0, 180)}`
       );
+      if (resp.status === 403 || resp.status === 429) {
+        recordAzureMonthlyUsage(0, true);
+      }
       return null;
     }
     const arrayBuf = await resp.arrayBuffer();
     if (arrayBuf.byteLength === 0) return null;
+    recordAzureMonthlyUsage(ssmlSafeText.length);
+    const updated = loadAzureMonthlyUsage();
     console.log(
-      `[Azure Speech TTS] Synthesized ${ssmlSafeText.length} chars with ${targetVoice} (${arrayBuf.byteLength} bytes, ${Date.now() - startedAt}ms)`
+      `[Azure Speech TTS] Synthesized ${ssmlSafeText.length} chars with ${targetVoice} (${arrayBuf.byteLength} bytes, ${Date.now() - startedAt}ms | month total: ${updated.chars}/${AZURE_MONTHLY_CHAR_LIMIT})`
     );
     return Buffer.from(arrayBuf).toString("base64");
   } catch (err) {
@@ -8797,6 +8860,7 @@ async function synthesizeMicrosoftNeuralAudio(text, voiceKey, options) {
   const neuralVoiceMap = {
     Charon: "en-US-AndrewNeural",
     Andrew: "en-US-AndrewNeural",
+    AndrewHD: "en-US-AndrewNeural",
     AndrewMultilingual: "en-US-AndrewMultilingualNeural",
     Brian: "en-US-BrianMultilingualNeural",
     Steffan: "en-US-SteffanNeural",
@@ -8805,8 +8869,9 @@ async function synthesizeMicrosoftNeuralAudio(text, voiceKey, options) {
     Fenrir: "en-US-ChristopherNeural",
     Christopher: "en-US-ChristopherNeural",
     Emma: "en-US-EmmaMultilingualNeural",
-    Kore: "en-US-JennyNeural",
-    Jenny: "en-US-JennyNeural",
+    EmmaHD: "en-US-EmmaMultilingualNeural",
+    Kore: "en-US-EmmaMultilingualNeural",
+    Jenny: "en-US-EmmaMultilingualNeural",
     Aoede: "en-US-AriaNeural",
     Aria: "en-US-AriaNeural",
     Ava: "en-US-AvaMultilingualNeural"
@@ -8815,11 +8880,13 @@ async function synthesizeMicrosoftNeuralAudio(text, voiceKey, options) {
   const ssmlSafeText = text.replace(/[\u0000-\u001F\u007F-\u009F]/g, " ").replace(/&/g, " and ").replace(/[<>]/g, " ").replace(/[“”«»"]/g, "").replace(/[‘’]/g, "'").replace(/[•▪▸►]/g, ", ").replace(/\s+/g, " ").trim();
   if (!ssmlSafeText) return null;
   if ((process.env.AZURE_SPEECH_KEY || "").trim()) {
-    const azureVoice = edgeVoice === "en-US-AndrewNeural" ? "en-US-AndrewMultilingualNeural" : edgeVoice;
-    const azureAudio = await synthesizeAzureSpeechAudio(ssmlSafeText, azureVoice);
-    if (azureAudio) {
-      edgeNeuralCircuitOpenUntil = 0;
-      return azureAudio;
+    const azureVoiceCandidates = edgeVoice === "en-US-AndrewNeural" || edgeVoice === "en-US-AndrewMultilingualNeural" ? ["en-US-Andrew:DragonHDLatestNeural", "en-US-AndrewMultilingualNeural"] : edgeVoice === "en-US-EmmaMultilingualNeural" || edgeVoice === "en-US-JennyNeural" ? ["en-US-Emma:DragonHDLatestNeural", "en-US-EmmaMultilingualNeural"] : [edgeVoice];
+    for (const candidate of azureVoiceCandidates) {
+      const azureAudio = await synthesizeAzureSpeechAudio(ssmlSafeText, candidate);
+      if (azureAudio) {
+        edgeNeuralCircuitOpenUntil = 0;
+        return azureAudio;
+      }
     }
   }
   if (!options?.bypassCircuit && Date.now() < edgeNeuralCircuitOpenUntil) {
@@ -8893,15 +8960,15 @@ async function synthesizeMicrosoftNeuralAudio(text, voiceKey, options) {
       } catch (retryErr) {
         console.warn("[STBA Edge Neural TTS] Multilingual Andrew retry failed:", retryErr?.message || retryErr);
       }
-    } else if (options?.bypassCircuit && edgeVoice === "en-US-JennyNeural") {
+    } else if (options?.bypassCircuit && (edgeVoice === "en-US-JennyNeural" || edgeVoice === "en-US-EmmaMultilingualNeural")) {
       try {
-        const retryAudio = await synthesizeOnce("en-US-JennyMultilingualNeural");
+        const retryAudio = await synthesizeOnce("en-US-JennyNeural");
         if (retryAudio) {
           edgeNeuralCircuitOpenUntil = 0;
           return retryAudio;
         }
       } catch (retryErr) {
-        console.warn("[STBA Edge Neural TTS] Multilingual Jenny retry failed:", retryErr?.message || retryErr);
+        console.warn("[STBA Edge Neural TTS] Free Edge Emma/Jenny retry failed:", retryErr?.message || retryErr);
       }
     }
     if (!options?.bypassCircuit) {
@@ -8916,8 +8983,8 @@ app.post("/api/study/narrate", async (req, res) => {
   if (!verbatimText) {
     return res.status(400).json({ error: "Text is required for narration." });
   }
-  const selectedVoice = strictMicrosoftNatural ? "Andrew" : voice || "Charon";
-  const cacheKey = `${verbatimReadAloud || strictMicrosoftNatural ? "edge2_" : ""}${verbatimText.toLowerCase()}_${selectedVoice}`;
+  const selectedVoice = voice || "Andrew";
+  const cacheKey = `${verbatimReadAloud || strictMicrosoftNatural ? "azurehd1_" : ""}${verbatimText.toLowerCase()}_${selectedVoice}`;
   if (serverTtsCache.has(cacheKey)) {
     const cachedVal = serverTtsCache.get(cacheKey);
     const isMp3 = cachedVal.startsWith("mp3:");
@@ -8931,8 +8998,8 @@ app.post("/api/study/narrate", async (req, res) => {
       });
     }
   }
-  if (strictMicrosoftNatural || verbatimReadAloud || selectedVoice === "Andrew") {
-    const edgeTargetVoice = strictMicrosoftNatural ? "Andrew" : selectedVoice;
+  if (strictMicrosoftNatural || verbatimReadAloud || selectedVoice === "Andrew" || selectedVoice === "Emma") {
+    const edgeTargetVoice = selectedVoice;
     const mp3Base64 = await synthesizeMicrosoftNeuralAudio(verbatimText, edgeTargetVoice, {
       bypassCircuit: Boolean(strictMicrosoftNatural || verbatimReadAloud)
     });

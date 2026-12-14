@@ -977,13 +977,14 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
       commentaryData.verses.map(v => `Verse ${v.verseNumber}. ${v.commentaryText}`).join(" ") +
       (commentaryData.egwComments?.[0] ? ` Ellen G. White comments: ${commentaryData.egwComments[0].quote}` : "");
 
-    // Permanently use Microsoft Aria US (en-US-AriaNeural) matching the Sabbath School lesson narrator
-    const commentaryVoice = "Aria";
+    // Use Azure Andrew Dragon HD for commentary narration
+    const commentaryVoice = "Andrew";
 
     setIsPlayingAudio(true);
     playGeminiSpeech(textToRead, {
       voice: commentaryVoice,
       verbatimReadAloud: true,
+      strictMicrosoftNatural: true,
       onStart: () => setIsPlayingAudio(true),
       onEnd: () => setIsPlayingAudio(false),
       onError: () => setIsPlayingAudio(false),

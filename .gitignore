@@ -8,3 +8,4 @@ coverage/
 .antigravity/
 .aistudio/
 .vscode/
+.stba_azure_tts_usage.json

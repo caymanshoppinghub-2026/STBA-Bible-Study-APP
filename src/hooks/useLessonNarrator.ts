@@ -204,12 +204,13 @@ function playNextSpeechClause() {
 
   stopActiveGeminiSpeech();
 
-  // Permanently lock Read Lesson narration to Microsoft Jenny US (en-US-JennyNeural via "Kore") — matching Notebook Read Aloud
-  const lessonVoice = "Kore";
+  // Permanently lock Read Lesson narration to Azure Emma Dragon HD (en-US-Emma:DragonHDLatestNeural)
+  const lessonVoice = "Emma";
 
   playGeminiSpeech(clauseText, {
     voice: lessonVoice,
     verbatimReadAloud: true,
+    strictMicrosoftNatural: true,
     rate: globalState.speed,
     onStart: () => {
       if (!globalIsPaused) {

@@ -321,7 +321,7 @@ async function fetchGeminiChunkBase64(
             signal: controller.signal,
             body: JSON.stringify({
               text: chunkText,
-              voice: strictFlag ? "Andrew" : overrideVoice || voice,
+              voice: overrideVoice || voice || "Andrew",
               verbatimReadAloud: useVerbatimEdge || strictFlag,
               strictMicrosoftNatural: strictFlag,
               model: "gemini-3.8-live",
@@ -368,7 +368,7 @@ async function fetchGeminiChunkBase64(
         await new Promise((r) => setTimeout(r, retryDelays[attempt]));
         const retryResult = await requestNarrate(
           Boolean(verbatimReadAloud) || strictMicrosoftNatural,
-          strictMicrosoftNatural ? "Andrew" : voice
+          voice || "Andrew"
         );
         if (retryResult) {
           return retryResult;
@@ -398,7 +398,7 @@ export function prefetchGeminiSpeech(
   if (typeof window === "undefined") return;
   const chunks = splitTextIntoSpeechChunks(rawText);
   if (chunks.length === 0) return;
-  const voice = options.strictMicrosoftNatural ? "Andrew" : options.voice || "Andrew";
+  const voice = options.voice || "Andrew";
   fetchGeminiChunkBase64(
     chunks[0],
     voice,
@@ -709,7 +709,7 @@ export function playGeminiSpeech(
 
   const strictMicrosoftNatural = Boolean(options.strictMicrosoftNatural);
   const resolvedVoice = strictMicrosoftNatural
-    ? "Andrew"
+    ? options.voice || "Andrew"
     : options.voice ||
       (typeof window !== "undefined" ? localStorage.getItem("stba_ai_voice") : null) ||
       "Charon";
@@ -1191,7 +1191,7 @@ export function playGeminiSpeechQueue(
   activeIsPausedFn = isPaused;
 
   const strictMicrosoftNatural = Boolean(options.strictMicrosoftNatural);
-  const finalVoice = strictMicrosoftNatural ? "Andrew" : options.voice || "Andrew";
+  const finalVoice = options.voice || "Andrew";
   const playbackRate = options.rate || 1.0;
   const lookahead = Math.max(1, Math.min(3, options.lookahead ?? 2));
   const useVerbatimEdgeNeural = strictMicrosoftNatural || Boolean(options.verbatimReadAloud) || finalVoice === "Andrew";

@@ -1093,11 +1093,11 @@ export const ElderStephenCommentary: React.FC<ToolProps> = ({
       }
     };
 
-    // Route Interactive Elder Stephen fallback through real neural TTS:
-    // Google Gemini TTS (Charon) primary -> Microsoft Edge Neural (Andrew) fallback -> never robotic Mac voice
+    // Route Interactive Elder Stephen fallback through Azure Andrew Dragon HD (never robotic browser voice)
     playGeminiSpeech(cleanText, {
-      voice: "Charon",
-      verbatimReadAloud: false,
+      voice: "Andrew",
+      verbatimReadAloud: true,
+      strictMicrosoftNatural: true,
       rate: 0.96,
       onStart: () => {
         setIsSpeaking(true);

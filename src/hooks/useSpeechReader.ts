@@ -9,9 +9,9 @@ export type CuratedVoiceId =
 
 export const CURATED_VOICE_GEMINI_MAP: Record<CuratedVoiceId, string> = {
   "male-stevens": "Andrew",
-  "male-christopher": "Fenrir",
-  "female-jenny": "Kore",
-  "female-aria": "Aoede",
+  "male-christopher": "Andrew",
+  "female-jenny": "Emma",
+  "female-aria": "Emma",
 };
 
 export interface SpeechVoiceOption {
@@ -39,11 +39,11 @@ export const CURATED_VOICES_CONFIG: {
 }[] = [
   {
     id: "male-stevens",
-    name: "Andrew — Elder Stephen (Male, US)",
-    label: "Andrew — Elder Stephen (Male, US)",
+    name: "Andrew Dragon HD — Elder Stephen (Male, US)",
+    label: "Andrew Dragon HD — Elder Stephen (Male, US)",
     gender: "male",
     accent: "American",
-    description: "Pastoral Baritone (Andrew)",
+    description: "Pastoral Baritone (Andrew Dragon HD)",
     defaultPitch: 0.95,
     defaultRate: 0.96,
     keywords: ["andrew", "guy", "david", "alex", "male"]
@@ -61,14 +61,14 @@ export const CURATED_VOICES_CONFIG: {
   },
   {
     id: "female-jenny",
-    name: "Jenny (Female, US)",
-    label: "Jenny (Female, US)",
+    name: "Emma Dragon HD (Female, US)",
+    label: "Emma Dragon HD (Female, US)",
     gender: "female",
     accent: "American",
-    description: "Warm & Articulate",
+    description: "Warm & Articulate (Emma Dragon HD)",
     defaultPitch: 1.0,
     defaultRate: 0.94,
-    keywords: ["jenny", "samantha", "google us english", "allison", "female"]
+    keywords: ["emma", "jenny", "samantha", "google us english", "allison", "female"]
   },
   {
     id: "female-aria",
@@ -361,6 +361,7 @@ export function useSpeechReader() {
     playGeminiSpeech(chunkText, {
       voice: geminiVoice,
       verbatimReadAloud: true,
+      strictMicrosoftNatural: true,
       rate: playbackRate,
       onStart: () => {
         if (!isPausedRef.current) {

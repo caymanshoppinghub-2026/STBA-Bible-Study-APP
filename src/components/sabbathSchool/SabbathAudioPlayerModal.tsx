@@ -187,14 +187,15 @@ export const SabbathAudioPlayerModal: React.FC<SabbathAudioPlayerModalProps> = (
     }
     setIsPlaying(true);
     playGeminiSpeech(cleanSpeech, {
-      voice: "Kore", // Microsoft Jenny (Female, US — en-US-JennyNeural)
+      voice: "Emma", // Azure Emma Dragon HD (en-US-Emma:DragonHDLatestNeural)
       verbatimReadAloud: true,
+      strictMicrosoftNatural: true,
       rate: playbackSpeed || 1,
       onStart: () => setIsPlaying(true),
       onEnd: () => setIsPlaying(false),
       onError: () => setIsPlaying(false)
     });
-    showToast("Playing lesson via Jenny (Female, US).");
+    showToast("Playing lesson via Emma Dragon HD (Female, US).");
   };
 
   const handleTimeUpdate = () => {
