@@ -16,12 +16,29 @@ interface StrongsPreviewData {
 
 const strongsClientCache = new Map<string, StrongsPreviewData>();
 
+const LEXICON_ABBR_REGEX =
+  /\b(i\.e|e\.g|esp|fig|lit|prop|spec|gen|impl|comp|cf|etc|pl|sing|caus|pass|trans|intrans|metaph|prob|abbr|orig|usu|Heb|Gr|Chald|N\.T|O\.T|vs|v)\./gi;
+
 function toBriefOneSentence(raw: string): string {
   const clean = String(raw || "").replace(/\s+/g, " ").trim();
   if (!clean) return "";
-  const firstClause = clean.split(/(?<=[.!?])\s+|;\s+/)[0] || clean;
-  const trimmed = firstClause.length > 120 ? `${firstClause.slice(0, 117).trimEnd()}…` : firstClause;
-  return /[.!?…]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+
+  // Protect Strong's abbreviations (i.e., e.g., fig., esp., lit., etc.) so sentence splitting doesn't cut off mid-definition
+  const protectedText = clean.replace(LEXICON_ABBR_REGEX, (m) => m.replace(/\./g, "\u0000"));
+  const firstClause = (protectedText.split(/(?<=[.!?])\s+|;\s+/)[0] || protectedText)
+    .replace(/\u0000/g, ".")
+    .trim();
+
+  let concise = firstClause;
+  if (concise.length > 135) {
+    const cut = concise.slice(0, 132);
+    const lastSpace = cut.lastIndexOf(" ");
+    concise = `${(lastSpace > 60 ? cut.slice(0, lastSpace) : cut).replace(/[,;:\s]+$/, "")}…`;
+  }
+
+  // Capitalize first letter cleanly if lowercase
+  concise = concise.replace(/^[a-z]/, (ch) => ch.toUpperCase());
+  return /[.!?…]$/.test(concise) ? concise : `${concise}.`;
 }
 
 interface StrongsHoverTriggerProps {
@@ -274,7 +291,7 @@ export const StrongsHoverTrigger: React.FC<StrongsHoverTriggerProps> = ({
                   )}
                 </div>
 
-                <p className="text-xs text-stone-200 leading-relaxed line-clamp-2">
+                <p className="text-xs text-stone-200 leading-relaxed line-clamp-3">
                   {toBriefOneSentence(data.definition)}
                 </p>
               </div>
