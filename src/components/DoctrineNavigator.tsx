@@ -59,7 +59,7 @@ export const DoctrineNavigator: React.FC = () => {
       localStorage.setItem("stba_pending_search_ref", reference);
       localStorage.setItem("stba_pending_search_topic", topic);
     } catch {}
-    navigate("/study");
+    navigate(reference ? `/stba?ref=${encodeURIComponent(reference)}` : "/stba");
   };
 
   return (
