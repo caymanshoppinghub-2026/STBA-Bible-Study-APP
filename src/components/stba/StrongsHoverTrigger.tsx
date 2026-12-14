@@ -273,23 +273,16 @@ export const StrongsHoverTrigger: React.FC<StrongsHoverTriggerProps> = ({
               </div>
             ) : data ? (
               <div className="space-y-2">
-                <div className="flex items-baseline gap-2 flex-wrap">
-                  {data.lemma && (
-                    <span className="text-xl font-serif font-bold text-[#F3CF65]">
-                      {data.lemma}
+                {(data.transliteration || data.pronunciation) && (
+                  <div className="flex items-baseline gap-2 flex-wrap">
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-stone-400 font-semibold">
+                      Transliteration:
                     </span>
-                  )}
-                  {data.transliteration && (
-                    <span className="text-sm italic text-teal-200 font-medium">
-                      {data.transliteration}
+                    <span className="text-base font-serif font-bold italic text-[#F3CF65]">
+                      {data.transliteration || data.pronunciation}
                     </span>
-                  )}
-                  {data.pronunciation && data.pronunciation !== data.transliteration && (
-                    <span className="text-xs font-mono text-stone-400">
-                      ({data.pronunciation})
-                    </span>
-                  )}
-                </div>
+                  </div>
+                )}
 
                 <p className="text-xs text-stone-200 leading-relaxed line-clamp-3">
                   {toBriefOneSentence(data.definition)}

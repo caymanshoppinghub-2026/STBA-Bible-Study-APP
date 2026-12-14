@@ -35,6 +35,8 @@ import {
   resumeActiveGeminiSpeech,
   unlockGeminiSpeechAudio,
   prefetchGeminiSpeech,
+  playInstantNamePronunciation,
+  prefetchNamePronunciation,
 } from "../../utils/geminiSpeechPlayer";
 import { saveNoteToSupabase, deleteNoteFromSupabase, fetchCategoriesFromSupabase, checkCategoriesTable, fetchNotesFromSupabase, checkSupabaseConnection } from "../../lib/notebookSync";
 import { useNavigate } from "react-router-dom";
@@ -6275,10 +6277,9 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
 
   const playFallbackNameSpeech = (nameText: string) => {
     if (typeof window === "undefined") return;
-    playGeminiSpeech(nameText, {
+    playInstantNamePronunciation(nameText, {
       voice: "Andrew",
-      verbatimReadAloud: true,
-      rate: 0.85,
+      rate: 0.9,
       onStart: () => setPlayingName(nameText),
       onEnd: () => setPlayingName(null),
       onError: () => setPlayingName(null),
@@ -6755,6 +6756,8 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
                       </span>
                     </div>
                     <button
+                      onMouseEnter={() => prefetchNamePronunciation(item.name, "Andrew")}
+                      onPointerDown={() => prefetchNamePronunciation(item.name, "Andrew")}
                       onClick={() => handlePlayName(item)}
                       disabled={loadingName !== null}
                       className="p-2.5 rounded-full bg-[#C9973A]/15 hover:bg-[#C9973A] text-[#C9973A] hover:text-white transition-all cursor-pointer disabled:opacity-50 shrink-0"

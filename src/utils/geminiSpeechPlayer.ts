@@ -416,6 +416,238 @@ export function prefetchGeminiSpeech(
   ).catch(() => {});
 }
 
+// Instant Decoded AudioBuffer cache for short Biblical name pronunciations (0ms replay)
+const decodedNameBufferCache = new Map<string, AudioBuffer>();
+const namePrefetchInFlight = new Map<string, Promise<AudioBuffer | null>>();
+
+async function decodeFetchedChunkToBuffer(fetched: FetchedAudioChunk): Promise<AudioBuffer | null> {
+  const ctx = getOrCreateSharedAudioContext();
+  if (!ctx) return null;
+  try {
+    if (fetched.format === "mp3") {
+      const bin = atob(fetched.audio);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return await ctx.decodeAudioData(bytes.buffer.slice(0));
+    }
+    return decodeAndCleanGeminiPcm(fetched.audio, ctx);
+  } catch {
+    return null;
+  }
+}
+
+async function fetchAndDecodeNameBuffer(nameText: string, voice = "Andrew"): Promise<AudioBuffer | null> {
+  const clean = nameText.trim();
+  if (!clean) return null;
+  const key = `${clean.toLowerCase()}_${voice}`;
+  if (decodedNameBufferCache.has(key)) {
+    return decodedNameBufferCache.get(key)!;
+  }
+  if (namePrefetchInFlight.has(key)) {
+    return namePrefetchInFlight.get(key)!;
+  }
+
+  const p = (async (): Promise<AudioBuffer | null> => {
+    try {
+      // Check raw TTS cache first
+      const w = typeof window !== "undefined" ? (window as any) : null;
+      const cacheKey = `v4_edge_${clean}_${voice}`;
+      let fetched: FetchedAudioChunk | null = w?.__STBA_TTS_CACHE__?.[cacheKey] || null;
+
+      if (!fetched) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 4500);
+        try {
+          const res = await apiFetch("/api/study/narrate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: controller.signal,
+            body: JSON.stringify({
+              text: clean,
+              voice,
+              verbatimReadAloud: true,
+              strictMicrosoftNatural: false,
+              model: "gemini-3.8-live",
+            }),
+          });
+          if (res.ok && !isAuthRedirectResponse(res)) {
+            const data = await safeParseResponseJson<any>(res);
+            if (data?.success && data?.audio) {
+              fetched = { audio: data.audio, format: data.format === "mp3" ? "mp3" : "pcm" };
+              if (w) {
+                w.__STBA_TTS_CACHE__ = w.__STBA_TTS_CACHE__ || {};
+                w.__STBA_TTS_CACHE__[cacheKey] = fetched;
+              }
+            }
+          }
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      if (!fetched) return null;
+      const buf = await decodeFetchedChunkToBuffer(fetched);
+      if (buf) {
+        if (decodedNameBufferCache.size > 160) {
+          const oldest = decodedNameBufferCache.keys().next().value;
+          if (oldest) decodedNameBufferCache.delete(oldest);
+        }
+        decodedNameBufferCache.set(key, buf);
+      }
+      return buf;
+    } catch {
+      return null;
+    } finally {
+      namePrefetchInFlight.delete(key);
+    }
+  })();
+
+  namePrefetchInFlight.set(key, p);
+  return p;
+}
+
+/**
+ * Silently pre-fetches & pre-decodes Andrew's neural audio for a Biblical name
+ * on hover/pointer-down or search match so clicking it plays in < 5ms.
+ */
+export function prefetchNamePronunciation(nameText: string, voice = "Andrew"): void {
+  if (typeof window === "undefined" || !nameText?.trim()) return;
+  fetchAndDecodeNameBuffer(nameText, voice).catch(() => {});
+}
+
+/**
+ * Ultra-low-latency Biblical name pronunciation:
+ * 1. If already pre-decoded (hover/chapter prefetch or prior click), plays Andrew's neural voice in < 5ms.
+ * 2. Otherwise races Andrew's neural audio against a 1250ms ceiling—if Edge TTS stalls,
+ *    speaks immediately via local natural speechSynthesis while still caching Andrew's audio for next time.
+ */
+export function playInstantNamePronunciation(
+  nameText: string,
+  options: {
+    voice?: string;
+    rate?: number;
+    onStart?: () => void;
+    onEnd?: () => void;
+    onError?: (err?: any) => void;
+  } = {}
+): void {
+  const clean = (nameText || "").trim();
+  if (!clean) {
+    options.onEnd?.();
+    return;
+  }
+
+  unlockGeminiSpeechAudio();
+  stopActiveGeminiSpeech();
+
+  const voice = options.voice || "Andrew";
+  const rate = options.rate ?? 0.92;
+  const key = `${clean.toLowerCase()}_${voice}`;
+  let cancelled = false;
+  let activeSource: AudioBufferSourceNode | null = null;
+
+  activeStopFn = () => {
+    cancelled = true;
+    if (activeSource) {
+      try {
+        activeSource.onended = null;
+        activeSource.stop();
+        activeSource.disconnect();
+      } catch {}
+      activeSource = null;
+    }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {}
+    }
+  };
+
+  const playBufferNow = (buf: AudioBuffer) => {
+    if (cancelled) return;
+    const ctx = getOrCreateSharedAudioContext();
+    if (!ctx) {
+      speakLocallyNow();
+      return;
+    }
+    if (ctx.state === "suspended") {
+      ctx.resume().catch(() => {});
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = buf;
+    source.playbackRate.value = Math.min(1.25, Math.max(0.75, rate));
+    source.connect(ctx.destination);
+    activeSource = source;
+    source.onended = () => {
+      activeSource = null;
+      if (!cancelled) options.onEnd?.();
+    };
+    options.onStart?.();
+    source.start(0);
+  };
+
+  const speakLocallyNow = () => {
+    if (cancelled) return;
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(clean);
+        const preferred = getMicrosoftAndrewUSVoice() || getMicrosoftJennyUSVoice();
+        if (preferred) utter.voice = preferred;
+        utter.lang = "en-US";
+        utter.rate = rate;
+        utter.onstart = () => {
+          if (!cancelled) options.onStart?.();
+        };
+        utter.onend = () => {
+          if (!cancelled) options.onEnd?.();
+        };
+        utter.onerror = (e) => {
+          if (!cancelled) options.onError?.(e);
+        };
+        window.speechSynthesis.speak(utter);
+        return;
+      } catch {}
+    }
+    options.onEnd?.();
+  };
+
+  // Path 1: Instant 0ms playback from pre-decoded AudioBuffer cache
+  const cachedBuf = decodedNameBufferCache.get(key);
+  if (cachedBuf) {
+    playBufferNow(cachedBuf);
+    return;
+  }
+
+  // Path 2: Race Andrew's neural voice against a crisp 1250ms ceiling
+  const fetchPromise = fetchAndDecodeNameBuffer(clean, voice);
+  let settled = false;
+
+  const fastTimer = setTimeout(() => {
+    if (settled || cancelled) return;
+    settled = true;
+    speakLocallyNow();
+  }, 1250);
+
+  fetchPromise
+    .then((buf) => {
+      if (settled || cancelled) return;
+      settled = true;
+      clearTimeout(fastTimer);
+      if (buf) {
+        playBufferNow(buf);
+      } else {
+        speakLocallyNow();
+      }
+    })
+    .catch(() => {
+      if (settled || cancelled) return;
+      settled = true;
+      clearTimeout(fastTimer);
+      speakLocallyNow();
+    });
+}
+
 /**
  * Plays text aloud using Gemini 3.8 Charon voice (/api/study/narrate) by default,
  * with seamless multi-chunk prefetching for long notes and commentaries.

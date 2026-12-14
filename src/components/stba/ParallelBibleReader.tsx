@@ -14,7 +14,14 @@ import { stbaStorage } from "../../lib/storage/indexedDbClient";
 import { TieredHighlightDropdown, getHighlightInlineStyle } from "./HighlightDropdownMenu";
 import { apiFetch, safeParseResponseJson } from "../../lib/apiFetch";
 import { decodeAndCleanGeminiPcm, sanitizeVerbatimSpeechText } from "../../utils/cleanGeminiAudio";
-import { playGeminiSpeech, stopActiveGeminiSpeech, unlockGeminiSpeechAudio, prefetchGeminiSpeech } from "../../utils/geminiSpeechPlayer";
+import {
+  playGeminiSpeech,
+  stopActiveGeminiSpeech,
+  unlockGeminiSpeechAudio,
+  prefetchGeminiSpeech,
+  playInstantNamePronunciation,
+  prefetchNamePronunciation
+} from "../../utils/geminiSpeechPlayer";
 import { addScriptureToRecallQueue } from "../../utils/recallScheduler";
 
 interface ParallelBibleReaderProps {
@@ -965,6 +972,8 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
           return (
             <button
               key={idx}
+              onMouseEnter={() => prefetchNamePronunciation(matchedName.name, "Andrew")}
+              onPointerDown={() => prefetchNamePronunciation(matchedName.name, "Andrew")}
               onClick={(e) => {
                 e.stopPropagation();
                 setPronouncingName(matchedName);
@@ -997,18 +1006,13 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
       try { nameAudioRef.current.stop(); } catch (e) {}
       nameAudioRef.current = null;
     }
-    stopActiveGeminiSpeech();
-    if (typeof window !== "undefined" && window.speechSynthesis) {
-      window.speechSynthesis.cancel();
-    }
 
     setPronouncingLoading(false);
     setPronouncingPlaying(true);
 
-    playGeminiSpeech(nameObj.name, {
+    playInstantNamePronunciation(nameObj.name, {
       voice: "Andrew",
-      verbatimReadAloud: true,
-      rate: 0.9,
+      rate: 0.92,
       onStart: () => setPronouncingPlaying(true),
       onEnd: () => setPronouncingPlaying(false),
       onError: () => setPronouncingPlaying(false),
@@ -1017,10 +1021,9 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
 
   const playLocalBrowserPronunciation = (nameText: string) => {
     if (typeof window === "undefined") return;
-    playGeminiSpeech(nameText, {
+    playInstantNamePronunciation(nameText, {
       voice: "Andrew",
-      verbatimReadAloud: true,
-      rate: 0.85,
+      rate: 0.9,
       onStart: () => setPronouncingPlaying(true),
       onEnd: () => setPronouncingPlaying(false),
       onError: () => setPronouncingPlaying(false),
