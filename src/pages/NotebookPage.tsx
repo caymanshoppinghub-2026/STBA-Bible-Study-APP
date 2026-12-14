@@ -91,55 +91,53 @@ create policy "Allow all public access to categories"
 
 // Helper for dynamic 2-letter labels on categories without ellipsis
 const getCategoryAbbreviation = (catKey: string, currentCode: string) => {
-  switch (catKey) {
-    case 'all': return 'AL'
-    case 'theology': return 'TY'
-    case 'history': return 'HY'
-    case 'personal-growth': return 'PH'
-    case 'biblical-studies': return 'BS'
-    case 'custom': return 'CM'
-    default: {
-      if (currentCode.length >= 2) {
-        return currentCode.substring(0, 2).toUpperCase()
-      }
-      if (currentCode.length === 1) {
-        return (currentCode + 'C').toUpperCase().substring(0, 2)
-      }
-      return 'CC'
-    }
+  const trimmed = (currentCode || '').trim().toUpperCase()
+  const legacyDefaults: Record<string, { legacy: string; fallback: string }> = {
+    all: { legacy: '∗', fallback: 'AL' },
+    theology: { legacy: 'T', fallback: 'TY' },
+    history: { legacy: 'H', fallback: 'HY' },
+    'personal-growth': { legacy: 'P', fallback: 'PH' },
+    'biblical-studies': { legacy: 'B', fallback: 'BS' },
+    custom: { legacy: 'C', fallback: 'CM' },
   }
+  const def = legacyDefaults[catKey]
+  if (def) {
+    if (!trimmed || trimmed === def.legacy) return def.fallback
+    return trimmed.substring(0, 2)
+  }
+  if (trimmed.length >= 2) return trimmed.substring(0, 2)
+  if (trimmed.length === 1) return trimmed
+  return 'CC'
 }
 
 // Helper for dynamic translucent card colors for vertical tabs
 const getCategoryTabBg = (catKey: string, catColor: string, hoverState: boolean = false) => {
   const opacity = hoverState ? 0.30 : 0.15
-  const defaults: Record<string, string> = {
-    all: `rgba(154,148,144,${opacity})`,
-    theology: `rgba(197,160,89,${opacity})`,
-    history: `rgba(123,158,190,${opacity})`,
-    'personal-growth': `rgba(168,197,160,${opacity})`,
-    'biblical-studies': `rgba(78,205,196,${opacity})`,
-    custom: `rgba(192,132,252,${opacity})`
+  const fallbackHex: Record<string, string> = {
+    all: '#9A9490',
+    theology: '#C5A059',
+    history: '#7B9EBE',
+    'personal-growth': '#A8C5A0',
+    'biblical-studies': '#4ECDC4',
+    custom: '#C084FC'
   }
-  
-  if (defaults[catKey]) return defaults[catKey]
-  
-  // Convert hex catColor to rgba
-  let hex = catColor || '#C5A059'
+
+  let hex = (catColor && catColor.trim()) || fallbackHex[catKey] || '#C5A059'
   if (hex.startsWith('#')) {
     hex = hex.slice(1)
   }
   if (hex.length === 3) {
     hex = hex.split('').map(char => char + char).join('')
   }
-  const r = parseInt(hex.substring(0, 2), 16) || 197
-  const g = parseInt(hex.substring(2, 4), 16) || 160
-  const b = parseInt(hex.substring(4, 6), 16) || 89
-  return `rgba(${r},${g},${b},${opacity})`
+  const r = parseInt(hex.substring(0, 2), 16)
+  const g = parseInt(hex.substring(2, 4), 16)
+  const b = parseInt(hex.substring(4, 6), 16)
+  return `rgba(${Number.isNaN(r) ? 197 : r},${Number.isNaN(g) ? 160 : g},${Number.isNaN(b) ? 89 : b},${opacity})`
 }
 
 // Helper for dynamic card colors
 const getCategoryColor = (catKey: string, cat: { color: string }) => {
+  if (cat?.color && cat.color.trim()) return cat.color
   const defaults: Record<string, string> = {
     all: '#9A9490',
     theology: '#C5A059',
@@ -148,7 +146,7 @@ const getCategoryColor = (catKey: string, cat: { color: string }) => {
     'biblical-studies': '#4ECDC4',
     custom: '#C084FC'
   }
-  return defaults[catKey] || cat.color || '#C5A059'
+  return defaults[catKey] || '#C5A059'
 }
 
 interface NoteCardProps {
@@ -2273,40 +2271,69 @@ export const NotebookPage: React.FC = () => {
     }
   }
 
-  // Custom Category Creation Submitter
+  // Open full Category Modal in Edit Mode (title, 2-letter code, and card color)
+  const openEditCategoryModal = (catKey: string) => {
+    const existing = categories[catKey]
+    if (!existing) return
+    setEditingCatKey(catKey)
+    setNewCatLabel(existing.label || '')
+    setNewCatCode(getCategoryAbbreviation(catKey, existing.code))
+    setNewCatColor(getCategoryColor(catKey, existing))
+    setShowAddCategoryModal(true)
+  }
+
+  // Open full Category Modal in Create Mode
+  const openCreateCategoryModal = () => {
+    setEditingCatKey(null)
+    setNewCatLabel('')
+    setNewCatCode('')
+    setNewCatColor('#C5A059')
+    setShowAddCategoryModal(true)
+  }
+
+  // Custom Category Creation & Full Edit Submitter
   const handleAddCategory = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!newCatLabel.trim()) return
+    const trimmedLabel = newCatLabel.trim()
+    if (!trimmedLabel) return
 
-    const key = newCatLabel.toLowerCase().replace(/\s+/g, '-')
-    const code = newCatCode.trim().substring(0, 2).toUpperCase() || newCatLabel.substring(0, 1).toUpperCase()
-    
+    const targetKey = editingCatKey || trimmedLabel.toLowerCase().replace(/\s+/g, '-')
+    const existingCat = categories[targetKey]
+    const fallbackCode = existingCat
+      ? getCategoryAbbreviation(targetKey, existingCat.code)
+      : trimmedLabel.substring(0, 2).toUpperCase()
+    const code = newCatCode.trim().substring(0, 2).toUpperCase() || fallbackCode
+    const color = (newCatColor || '').trim() || '#C5A059'
+
     const updatedCategories = {
       ...categories,
-      [key]: {
-        label: newCatLabel,
+      [targetKey]: {
+        label: trimmedLabel,
         code,
-        color: newCatColor
+        color
       }
     }
 
     setCategories(updatedCategories)
     saveCategories(updatedCategories)
-    setActiveCategory(key as any)
+    if (!editingCatKey) {
+      setActiveCategory(targetKey as any)
+    }
 
     if (supabaseSyncStatus === 'connected') {
       try {
         if (await checkCategoriesTable()) {
-          const idx = Object.keys(updatedCategories).indexOf(key)
-          await saveCategoryToSupabase(key, updatedCategories[key], idx >= 0 ? idx : 0)
+          const idx = Object.keys(updatedCategories).indexOf(targetKey)
+          await saveCategoryToSupabase(targetKey, updatedCategories[targetKey], idx >= 0 ? idx : 0)
         }
       } catch (err) {
-        console.error('Error saving new category to Supabase:', err)
+        console.error('Error saving category to Supabase:', err)
       }
     }
-    
+
     // Reset inputs & close modal
+    setEditingCatKey(null)
     setNewCatLabel('')
     setNewCatCode('')
     setNewCatColor('#C5A059')
@@ -2461,47 +2488,27 @@ export const NotebookPage: React.FC = () => {
 
                     {/* Full label (only in expanded state) */}
                     {!isRailCollapsed && (
-                      editingCatKey === catKey ? (
-                        <input
-                          type="text"
-                          value={editCatNameTemp}
-                          onChange={(e) => setEditCatNameTemp(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              handleFinishEditCategory(catKey)
-                            } else if (e.key === 'Escape') {
-                              setEditingCatKey(null)
-                            }
-                          }}
-                          onBlur={() => handleFinishEditCategory(catKey)}
-                          onClick={(e) => e.stopPropagation()}
-                          className="font-sans text-[11px] font-semibold px-1 py-0.5 bg-stone-900 border border-[var(--nb-border-gold)] rounded text-[var(--nb-text)] w-[85px] focus:outline-none"
-                          autoFocus
-                        />
-                      ) : (
-                        <span 
-                          className={`font-sans font-medium text-left truncate transition-all duration-[180ms] ease text-xs tracking-wide max-w-[85px] ${
-                            isActive ? 'text-[var(--nb-gold)]' : (isHovered ? 'text-[var(--nb-text)]' : 'text-[var(--nb-text-muted)]')
-                          }`}
-                          id={`rail-cat-label-${catKey}`}
-                        >
-                          {cat.label}
-                        </span>
-                      )
+                      <span 
+                        className={`font-sans font-medium text-left truncate transition-all duration-[180ms] ease text-xs tracking-wide max-w-[85px] ${
+                          isActive ? 'text-[var(--nb-gold)]' : (isHovered ? 'text-[var(--nb-text)]' : 'text-[var(--nb-text-muted)]')
+                        }`}
+                        id={`rail-cat-label-${catKey}`}
+                      >
+                        {cat.label}
+                      </span>
                     )}
 
                     {/* Hover controls: edit word + trash can */}
-                    {!isRailCollapsed && catKey !== 'all' && editingCatKey !== catKey && (
+                    {!isRailCollapsed && catKey !== 'all' && (
                       <div className="ml-auto flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-150 shrink-0 pr-1">
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation()
-                            setEditingCatKey(catKey)
-                            setEditCatNameTemp(cat.label)
+                            openEditCategoryModal(catKey)
                           }}
                           className="px-1 py-0.5 rounded text-[9px] font-mono font-medium hover:text-[var(--nb-gold)] hover:bg-stone-850/50 transition-all duration-150 cursor-pointer text-[var(--nb-text-dim)]"
-                          title="Edit category"
+                          title="Edit category title, letters, and color"
                         >
                           edit
                         </button>
@@ -2528,7 +2535,7 @@ export const NotebookPage: React.FC = () => {
           <div className="flex flex-col gap-3.5 w-full shrink-0">
             <div className={`w-full flex ${isRailCollapsed ? 'justify-center' : 'justify-start px-7'} transition-all duration-[180ms] ease`}>
               <button 
-                onClick={() => setShowAddCategoryModal(true)}
+                onClick={openCreateCategoryModal}
                 className={`rounded-full bg-stone-900 border flex items-center justify-center text-[var(--nb-text-dim)] hover:text-[var(--nb-gold)] hover:bg-[var(--nb-gold-muted)] hover:border-[var(--nb-gold)] transition-all duration-[180ms] ease cursor-pointer shadow border-[var(--nb-border)] ${
                   isRailCollapsed ? 'w-10 h-10' : 'w-8 h-8'
                 } shrink-0`}
@@ -3313,25 +3320,56 @@ export const NotebookPage: React.FC = () => {
       </div>
 
 
-      {/* ADD CUSTOM CATEGORY MODAL DIALOG popup */}
+      {/* ADD / EDIT CATEGORY MODAL DIALOG popup */}
       {showAddCategoryModal && (
         <div 
           className="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50 select-none animate-fade-in"
           id="custom-category-modal"
+          onClick={() => {
+            setShowAddCategoryModal(false)
+            setEditingCatKey(null)
+          }}
         >
           <form 
             onSubmit={handleAddCategory}
-            className="w-full max-w-[340px] bg-[var(--nb-card)] rounded-xl border border-[var(--nb-border)] p-5 space-y-4 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[360px] bg-[var(--nb-card)] rounded-xl border border-[var(--nb-border)] p-5 space-y-4 shadow-xl"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-sans font-medium text-[var(--nb-text)]">New Scripture Subject</span>
+              <span className="text-xs font-sans font-semibold text-[var(--nb-text)]">
+                {editingCatKey ? 'Edit Scripture Subject' : 'New Scripture Subject'}
+              </span>
               <button 
                 type="button" 
-                onClick={() => setShowAddCategoryModal(false)}
+                onClick={() => {
+                  setShowAddCategoryModal(false)
+                  setEditingCatKey(null)
+                }}
                 className="text-stone-500 hover:text-stone-300 p-0.5 rounded cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
+            </div>
+
+            {/* Live Card Preview */}
+            <div className="flex items-center gap-2.5 p-2.5 rounded-lg border border-[var(--nb-border)] bg-[var(--nb-bg)]">
+              <div
+                className="flex items-center gap-2.5 px-3 py-2 rounded-l-[12px] rounded-r-[4px] border border-r-0 min-w-[140px]"
+                style={{
+                  backgroundColor: getCategoryTabBg(editingCatKey || 'custom', newCatColor, true),
+                  borderColor: `${newCatColor}66`
+                }}
+              >
+                <span className="font-sans text-[13px] font-bold text-[var(--nb-text)] shrink-0">
+                  {(newCatCode.trim() || newCatLabel.trim().slice(0, 2) || 'CC').substring(0, 2).toUpperCase()}
+                </span>
+                <span className="font-sans text-xs font-medium text-[var(--nb-text)] truncate">
+                  {newCatLabel.trim() || 'Category Preview'}
+                </span>
+              </div>
+              <span className="text-[10px] font-mono text-[var(--nb-text-dim)] ml-auto uppercase">
+                Card Preview
+              </span>
             </div>
 
             <div className="space-y-3 font-sans text-xs">
@@ -3342,50 +3380,72 @@ export const NotebookPage: React.FC = () => {
                   required
                   id="new-cat-title-input"
                   placeholder="e.g. Prophecy Keys"
-                  className="bg-stone-900 border border-[var(--nb-border)] rounded p-2 text-[var(--nb-text)] font-sans font-normal text-xs focus:outline-none focus:border-[var(--nb-gold)]"
+                  className="bg-[var(--nb-bg)] border border-[var(--nb-border)] rounded p-2 text-[var(--nb-text)] font-sans font-normal text-xs focus:outline-none focus:border-[var(--nb-gold)]"
                   value={newCatLabel}
                   onChange={(e) => setNewCatLabel(e.target.value)}
+                  autoFocus
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] text-[var(--nb-text-dim)] uppercase font-sans font-medium tracking-wider">Abbr Code</label>
+                  <label className="text-[10px] text-[var(--nb-text-dim)] uppercase font-sans font-medium tracking-wider">Card Letters (Abbr)</label>
                   <input
                     type="text"
                     maxLength={2}
                     placeholder="e.g. PK"
-                    className="bg-stone-900 border border-[var(--nb-border)] rounded p-2 text-center text-[var(--nb-text)] font-sans font-normal text-xs focus:outline-none focus:border-[var(--nb-gold)]"
+                    className="bg-[var(--nb-bg)] border border-[var(--nb-border)] rounded p-2 text-center uppercase text-[var(--nb-text)] font-sans font-bold text-xs focus:outline-none focus:border-[var(--nb-gold)]"
                     value={newCatCode}
-                    onChange={(e) => setNewCatCode(e.target.value)}
+                    onChange={(e) => setNewCatCode(e.target.value.toUpperCase().slice(0, 2))}
                   />
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] text-[var(--nb-text-dim)] uppercase font-sans font-medium tracking-wider">Badge Color</label>
+                  <label className="text-[10px] text-[var(--nb-text-dim)] uppercase font-sans font-medium tracking-wider">Card Color</label>
                   <input
                     type="color"
-                    className="w-full bg-stone-900 border border-[var(--nb-border)] rounded h-9 p-0.5 cursor-pointer"
+                    className="w-full bg-[var(--nb-bg)] border border-[var(--nb-border)] rounded h-9 p-0.5 cursor-pointer"
                     value={newCatColor}
                     onChange={(e) => setNewCatColor(e.target.value)}
                   />
                 </div>
+              </div>
+
+              {/* Quick Palette Swatches */}
+              <div className="flex items-center justify-between gap-1.5 pt-0.5">
+                {['#C5A059', '#4ECDC4', '#7B9EBE', '#A8C5A0', '#C084FC', '#F472B6', '#FB923C', '#EF4444'].map((swatch) => (
+                  <button
+                    key={swatch}
+                    type="button"
+                    onClick={() => setNewCatColor(swatch)}
+                    className={`w-6 h-6 rounded-full border-2 transition-transform cursor-pointer ${
+                      newCatColor.toLowerCase() === swatch.toLowerCase()
+                        ? 'border-white scale-110 shadow'
+                        : 'border-transparent hover:scale-105'
+                    }`}
+                    style={{ backgroundColor: swatch }}
+                    title={`Select color ${swatch}`}
+                  />
+                ))}
               </div>
             </div>
 
             <div className="flex gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setShowAddCategoryModal(false)}
-                className="flex-1 py-2 bg-stone-900 hover:bg-stone-850 text-stone-400 font-sans font-normal text-xs rounded border border-[var(--nb-border)] cursor-pointer"
+                onClick={() => {
+                  setShowAddCategoryModal(false)
+                  setEditingCatKey(null)
+                }}
+                className="flex-1 py-2 bg-[var(--nb-bg)] hover:opacity-90 text-[var(--nb-text-muted)] font-sans font-normal text-xs rounded border border-[var(--nb-border)] cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="flex-1 py-2 bg-[var(--nb-gold-muted)] border border-[var(--nb-border-gold)] text-[var(--nb-gold)] hover:bg-[var(--nb-gold)] hover:text-stone-950 font-sans font-medium text-xs rounded transition-all cursor-pointer"
+                className="flex-1 py-2 bg-[var(--nb-gold-muted)] border border-[var(--nb-border-gold)] text-[var(--nb-gold)] hover:bg-[var(--nb-gold)] hover:text-stone-950 font-sans font-semibold text-xs rounded transition-all cursor-pointer"
               >
-                Create
+                {editingCatKey ? 'Save Changes' : 'Create'}
               </button>
             </div>
           </form>
