@@ -51,6 +51,11 @@ import {
 import { jsPDF } from "jspdf";
 import { Scripture } from "../types";
 import { useApp } from "../context/AppContext";
+import {
+  FREE_TRIAL_SESSION_LIMIT,
+  getFreeTrialSessionsUsed,
+  incrementFreeTrialSessionsUsed
+} from "../lib/freeTierLimits";
 import { callElderStephen } from "../lib/callElderStephen";
 import { ElderStephenMemoryEngine } from "../lib/elderStephenEngine";
 import { getElderStephenVoice } from "./stba/RightPaneTools";
@@ -115,7 +120,15 @@ export const TeachItStudio: React.FC<TeachItStudioProps> = ({
   onClose,
   sabbathMode = false
 }) => {
-  const { user, showConfetti } = useApp();
+  const { user, showConfetti, hasTierAccess, openUpgradeModal } = useApp();
+  const hasScholarAccess = hasTierAccess("Scholar");
+  const trialUserKey = user?.email || (user as any)?.id || "guest";
+  const [teachItFreeSessionsUsed, setTeachItFreeSessionsUsed] = useState<number>(() =>
+    getFreeTrialSessionsUsed("teach_it", trialUserKey)
+  );
+  useEffect(() => {
+    setTeachItFreeSessionsUsed(getFreeTrialSessionsUsed("teach_it", trialUserKey));
+  }, [trialUserKey]);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -1777,6 +1790,17 @@ Let us explore: How would you explain this truth gently and respectfully to a se
 
   // Starting the dialogue session - welcomes signed-in user by name & keeps right panel blank until initial breakdown
   const handleBeginSession = () => {
+    if (!hasScholarAccess) {
+      const usedNow = getFreeTrialSessionsUsed("teach_it", trialUserKey);
+      setTeachItFreeSessionsUsed(usedNow);
+      if (usedNow >= FREE_TRIAL_SESSION_LIMIT) {
+        openUpgradeModal("Scholar", "Unlimited Teach It Studio Sessions");
+        return;
+      }
+      const nextUsed = incrementFreeTrialSessionsUsed("teach_it", trialUserKey);
+      setTeachItFreeSessionsUsed(nextUsed);
+    }
+
     try {
       localStorage.removeItem(TEACH_IT_SESSION_STORAGE_KEY);
     } catch {}
@@ -3279,6 +3303,30 @@ Take all the time you need—our dialogue has no time limits. **In your own word
                         Evangelistic presentation guidelines triggered. The AI evaluates your winsomeness, clarity, and theological simplicity for seekers!
                       </p>
                     </div>
+                  </div>
+                )}
+
+                {/* FREE TIER 3-SESSION ALLOWANCE NOTICE */}
+                {!hasScholarAccess && (
+                  <div
+                    className={`rounded-xl px-4 py-3 border text-xs flex items-center justify-between gap-3 ${
+                      teachItFreeSessionsUsed >= FREE_TRIAL_SESSION_LIMIT
+                        ? "bg-[#C9973A]/15 border-[#C9973A]/55 text-[#F3CF65]"
+                        : "bg-white/5 border-white/15 text-stone-300"
+                    }`}
+                  >
+                    <span className="font-sans leading-snug">
+                      {teachItFreeSessionsUsed >= FREE_TRIAL_SESSION_LIMIT
+                        ? `You've used all ${FREE_TRIAL_SESSION_LIMIT} free Teach It Studio sessions. Upgrade to Scholar for unlimited coaching.`
+                        : `Free Tier: ${Math.max(0, FREE_TRIAL_SESSION_LIMIT - teachItFreeSessionsUsed)} of ${FREE_TRIAL_SESSION_LIMIT} Teach It sessions remaining.`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => openUpgradeModal("Scholar", "Unlimited Teach It Studio Sessions")}
+                      className="px-3 py-1.5 rounded-lg bg-[#C9973A] hover:bg-[#d8a542] text-[#070B14] font-bold text-[11px] uppercase tracking-wider shrink-0 cursor-pointer transition-colors"
+                    >
+                      Upgrade
+                    </button>
                   </div>
                 )}
 

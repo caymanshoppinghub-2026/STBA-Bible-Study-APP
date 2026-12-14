@@ -28,6 +28,11 @@ import {
 } from "lucide-react";
 import { Scripture } from "../../types";
 import { useApp } from "../../context/AppContext";
+import {
+  FREE_TRIAL_SESSION_LIMIT,
+  getFreeTrialSessionsUsed,
+  incrementFreeTrialSessionsUsed
+} from "../../lib/freeTierLimits";
 import { apiFetch, safeParseResponseJson } from "../../lib/apiFetch";
 import {
   playTransitionChime,
@@ -356,6 +361,14 @@ export const GeminiRecallModule: React.FC<GeminiRecallModuleProps> = ({
   onPracticeInGym
 }) => {
   const { user, showConfetti, hasTierAccess, openUpgradeModal, userTier } = useApp();
+  const hasScholarAccess = hasTierAccess("Scholar");
+  const trialUserKey = user?.email || (user as any)?.id || "guest";
+  const [geminiRecallSessionsUsed, setGeminiRecallSessionsUsed] = useState<number>(() =>
+    getFreeTrialSessionsUsed("gemini_recall", trialUserKey)
+  );
+  useEffect(() => {
+    setGeminiRecallSessionsUsed(getFreeTrialSessionsUsed("gemini_recall", trialUserKey));
+  }, [trialUserKey]);
   const firstName = (user?.name || "Friend").trim().split(/\s+/)[0] || "Friend";
   const scholarUnlocked = hasTierAccess("Scholar");
 
@@ -1113,6 +1126,20 @@ export const GeminiRecallModule: React.FC<GeminiRecallModuleProps> = ({
   }, [isLiveSessionActive, isLivePaused, userTier, openUpgradeModal]);
 
   const handleStartLiveSession = async () => {
+    if (!hasScholarAccess) {
+      const usedNow = getFreeTrialSessionsUsed("gemini_recall", trialUserKey);
+      setGeminiRecallSessionsUsed(usedNow);
+      if (usedNow >= FREE_TRIAL_SESSION_LIMIT) {
+        setLiveError(
+          `You've completed your ${FREE_TRIAL_SESSION_LIMIT} free Gemini Recall AI sessions. Upgrade to the Scholar tier for unlimited AI memorization coaching.`
+        );
+        openUpgradeModal("Scholar", "Unlimited Gemini Recall AI Sessions");
+        return;
+      }
+      const nextUsed = incrementFreeTrialSessionsUsed("gemini_recall", trialUserKey);
+      setGeminiRecallSessionsUsed(nextUsed);
+    }
+
     const gate = checkVoiceAccessOrPromptUpgrade(openUpgradeModal, userTier);
     if (!gate.allowed) {
       setLiveError(
@@ -1695,15 +1722,37 @@ MANDATORY 4-STEP MEMORIZATION FLOW (FOLLOW STRICTLY FOR EACH VERSE):
             )}
 
             {!isLiveSessionActive ? (
-              <button
-                id="btn-start-live-recall-session"
-                type="button"
-                onClick={handleStartLiveSession}
-                className="min-h-[40px] px-4 py-2 bg-[#DFC57B] hover:bg-[#F3CF65] text-[#06162c] text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer flex items-center gap-2 shadow-[0_0_16px_rgba(223,197,123,0.35)]"
-              >
-                <Play className="w-3.5 h-3.5 fill-current" />
-                <span>Start Live Voice Session</span>
-              </button>
+              <div className="flex items-center gap-2 flex-wrap">
+                {!hasScholarAccess && (
+                  <button
+                    type="button"
+                    onClick={() => openUpgradeModal("Scholar", "Unlimited Gemini Recall AI Sessions")}
+                    className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-mono font-bold transition-colors cursor-pointer ${
+                      geminiRecallSessionsUsed >= FREE_TRIAL_SESSION_LIMIT
+                        ? "bg-[#C9973A]/20 border-[#C9973A]/60 text-[#F3CF65]"
+                        : "bg-white/5 border-white/15 text-stone-300 hover:border-[#C9973A]/50"
+                    }`}
+                    title="Upgrade to Scholar for unlimited Gemini Recall AI sessions"
+                  >
+                    {geminiRecallSessionsUsed >= FREE_TRIAL_SESSION_LIMIT
+                      ? "3/3 Free Used • Upgrade"
+                      : `${Math.max(0, FREE_TRIAL_SESSION_LIMIT - geminiRecallSessionsUsed)}/${FREE_TRIAL_SESSION_LIMIT} Free Left`}
+                  </button>
+                )}
+                <button
+                  id="btn-start-live-recall-session"
+                  type="button"
+                  onClick={handleStartLiveSession}
+                  className="min-h-[40px] px-4 py-2 bg-[#DFC57B] hover:bg-[#F3CF65] text-[#06162c] text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer flex items-center gap-2 shadow-[0_0_16px_rgba(223,197,123,0.35)]"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                  <span>
+                    {!hasScholarAccess && geminiRecallSessionsUsed >= FREE_TRIAL_SESSION_LIMIT
+                      ? "Upgrade to Scholar"
+                      : "Start Live Voice Session"}
+                  </span>
+                </button>
+              </div>
             ) : (
               <div className="flex items-center gap-1.5 flex-wrap">
                 <button

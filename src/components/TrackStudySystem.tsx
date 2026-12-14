@@ -36,6 +36,63 @@ import { ensureSupabaseAuth } from "../lib/notebookSync";
 import { upsertActiveRecallMastery } from "../lib/trackSync";
 import { ElderStevenBubble } from "./mentor/ElderStevenBubble";
 import { logRecentStudySession, addStudySessionElapsedSeconds } from "../utils/recentStudiesTracker";
+import {
+  isStudyTrackLockedForTier,
+  isFundamentalBeliefLockedForTier,
+  FREE_FUNDAMENTAL_BELIEF_LIMIT
+} from "../lib/freeTierLimits";
+
+const TierLockedStudyGate: React.FC<{
+  title: string;
+  subtitle: string;
+  backLabel: string;
+  onBack: () => void;
+  onUpgrade: () => void;
+}> = ({ title, subtitle, backLabel, onBack, onUpgrade }) => (
+  <div className="w-full max-w-2xl mx-auto py-8 text-left space-y-6 animate-fade-in">
+    <button
+      type="button"
+      onClick={onBack}
+      className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider text-[#C9973A] hover:text-white transition-colors cursor-pointer group"
+    >
+      <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-all" />
+      <span>{backLabel}</span>
+    </button>
+
+    <div className="rounded-2xl bg-[#111A2E] border border-[#C9973A]/45 p-7 sm:p-8 shadow-2xl space-y-5 relative overflow-hidden">
+      <div className="absolute -top-16 -right-16 w-44 h-44 bg-[#C9973A]/15 rounded-full blur-2xl pointer-events-none" />
+      <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#C9973A]/15 border border-[#C9973A]/40 text-[#F3CF65] text-xs font-mono font-bold uppercase tracking-wider">
+        <Lock className="w-3.5 h-3.5" />
+        <span>Scholar Tier Required</span>
+      </div>
+      <div className="space-y-2">
+        <h2 className="font-serif text-2xl sm:text-3xl font-black text-white leading-tight">
+          {title}
+        </h2>
+        <p className="text-sm sm:text-base text-stone-300 leading-relaxed font-sans">
+          {subtitle}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-3 pt-2">
+        <button
+          type="button"
+          onClick={onUpgrade}
+          className="px-5 py-3 rounded-xl bg-gradient-to-r from-[#C9973A] to-[#DFC57B] hover:from-[#d8a542] hover:to-[#ecd48d] text-[#070B14] font-sans font-extrabold text-xs uppercase tracking-wider shadow-lg transition-all cursor-pointer flex items-center gap-2"
+        >
+          <Sparkles className="w-4 h-4" />
+          <span>Upgrade to Scholar</span>
+        </button>
+        <button
+          type="button"
+          onClick={onBack}
+          className="px-4 py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-stone-200 font-sans font-semibold text-xs uppercase tracking-wider transition-all cursor-pointer"
+        >
+          {backLabel}
+        </button>
+      </div>
+    </div>
+  </div>
+);
 
 export const getTrackTitle = (trackId: string): string => {
   const titles: Record<string, string> = {
@@ -1370,7 +1427,8 @@ const TRACK_PREVIEW_DOCS_LOCAL: Record<string, {
 export const TracksPageRedesigned: React.FC = () => {
   const navigate = useNavigate();
   const { sabbathMode } = useSabbathMode();
-  const { setSelectedTrackId, showConfetti } = useApp();
+  const { setSelectedTrackId, showConfetti, hasTierAccess, openUpgradeModal } = useApp();
+  const hasScholarAccess = hasTierAccess("Scholar");
 
   // Automatically log Study Tracks catalog engagement and capture elapsed duration
   useEffect(() => {
@@ -1463,7 +1521,11 @@ export const TracksPageRedesigned: React.FC = () => {
     return localStorage.getItem("stba_highlight_fundamental_track") === "true";
   });
 
-  const handleCardClick = (trackId: string) => {
+  const handleCardClick = (trackId: string, trackTitleLabel?: string) => {
+    if (isStudyTrackLockedForTier(trackId, hasScholarAccess)) {
+      openUpgradeModal("Scholar", trackTitleLabel || getTrackTitle(trackId));
+      return;
+    }
     if (highlightFundamentalTrack) {
       localStorage.removeItem("stba_highlight_fundamental_track");
       setHighlightFundamentalTrack(false);
@@ -1493,15 +1555,18 @@ export const TracksPageRedesigned: React.FC = () => {
           const completed = trackProgress[track.id] || 0;
           const percent = Math.round((completed / track.count) * 100);
           const isTargetHighlight = highlightFundamentalTrack && track.id === "fundamental-beliefs";
+          const isLockedTrack = isStudyTrackLockedForTier(track.id, hasScholarAccess);
 
           return (
             <div
               key={track.id}
-              onClick={() => handleCardClick(track.id)}
+              onClick={() => handleCardClick(track.id, track.title)}
               className={`rounded-2xl p-6 transition-all duration-300 flex flex-col justify-between h-[280px] cursor-pointer group relative overflow-hidden ${
                 isTargetHighlight
                   ? "bg-white border-2 border-emerald-500 shadow-[0_0_24px_rgba(16,185,129,0.38)] ring-2 ring-emerald-400/40"
-                  : "bg-white border border-[#E8DDC6]/80 hover:border-[#C9973A] hover:shadow-md shadow-3xs"
+                  : isLockedTrack
+                    ? "bg-white/95 border border-[#C9973A]/45 hover:border-[#C9973A] hover:shadow-md shadow-3xs"
+                    : "bg-white border border-[#E8DDC6]/80 hover:border-[#C9973A] hover:shadow-md shadow-3xs"
               }`}
               id={`track-card-${track.id}`}
             >
@@ -1509,7 +1574,9 @@ export const TracksPageRedesigned: React.FC = () => {
               <div className={`absolute top-0 left-0 right-0 h-[3px] transition-colors ${
                 isTargetHighlight
                   ? "bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-500"
-                  : "bg-[#1C2333]/10 group-hover:bg-[#C9973A]"
+                  : isLockedTrack
+                    ? "bg-gradient-to-r from-[#C9973A]/70 via-[#DFC57B] to-[#C9973A]/70"
+                    : "bg-[#1C2333]/10 group-hover:bg-[#C9973A]"
               }`} />
 
               <div className="space-y-4">
@@ -1522,13 +1589,20 @@ export const TracksPageRedesigned: React.FC = () => {
                   }`}>
                     {track.emoji}
                   </div>
-                  <span className={`text-[10px] font-mono uppercase font-bold tracking-wide px-2.5 py-0.5 rounded-full border transition-all ${
-                    isTargetHighlight
-                      ? "bg-emerald-50 text-emerald-700 border-emerald-300 animate-pulse font-extrabold"
-                      : "bg-stone-100 text-stone-600 border-stone-200/50"
-                  }`}>
-                    {isTargetHighlight ? "✦ Start Here" : track.category}
-                  </span>
+                  {isLockedTrack ? (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase font-extrabold tracking-wide px-2.5 py-1 rounded-full bg-[#1C2333] text-[#F3CF65] border border-[#C9973A]/60 shadow-2xs">
+                      <Lock className="w-3 h-3" />
+                      <span>Scholar Tier</span>
+                    </span>
+                  ) : (
+                    <span className={`text-[10px] font-mono uppercase font-bold tracking-wide px-2.5 py-0.5 rounded-full border transition-all ${
+                      isTargetHighlight
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-300 animate-pulse font-extrabold"
+                        : "bg-stone-100 text-stone-600 border-stone-200/50"
+                    }`}>
+                      {isTargetHighlight ? "✦ Start Here" : track.category}
+                    </span>
+                  )}
                 </div>
 
                 {/* Title & Description */}
@@ -1571,7 +1645,8 @@ export const TracksPageRedesigned: React.FC = () => {
 export const TrackIntroPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { setSelectedTrackId } = useApp();
+  const { setSelectedTrackId, hasTierAccess, openUpgradeModal } = useApp();
+  const hasScholarAccess = hasTierAccess("Scholar");
 
   // Find track definition
   const dbTrack = DEFAULT_DOCTRINE_TRACKS[id || ""] || DEFAULT_DOCTRINE_TRACKS["fundamental-beliefs"];
@@ -1605,6 +1680,18 @@ export const TrackIntroPage: React.FC = () => {
       addStudySessionElapsedSeconds(entry.id, elapsedSec, "study-tracks");
     };
   }, [id, setSelectedTrackId, trackTitle]);
+
+  if (isStudyTrackLockedForTier(id || "", hasScholarAccess)) {
+    return (
+      <TierLockedStudyGate
+        title={`Unlock ${trackTitle}`}
+        subtitle={`The ${trackTitle} curriculum is part of the Scholar tier. Upgrade to unlock full access to Three Angels' Messages, Sanctuary Doctrine, Prophecy Foundations, and all 28 Fundamental Beliefs.`}
+        backLabel="Back to Study Tracks"
+        onBack={() => navigate("/tracks")}
+        onUpgrade={() => openUpgradeModal("Scholar", trackTitle)}
+      />
+    );
+  }
 
   return (
     <div className="w-full text-left space-y-6 animate-fade-in" id="track-intro-container">
@@ -1708,6 +1795,8 @@ export const TrackIntroPage: React.FC = () => {
 export const LessonSelectorPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { hasTierAccess, openUpgradeModal } = useApp();
+  const hasScholarAccess = hasTierAccess("Scholar");
 
   const isFB = id === "fundamental-beliefs";
   const dbTrack = DEFAULT_DOCTRINE_TRACKS[id || ""] || DEFAULT_DOCTRINE_TRACKS["fundamental-beliefs"];
@@ -1734,6 +1823,18 @@ export const LessonSelectorPage: React.FC = () => {
 
   const lessons = getLessons();
   const trackTitle = getTrackTitle(id || "");
+
+  if (isStudyTrackLockedForTier(id || "", hasScholarAccess)) {
+    return (
+      <TierLockedStudyGate
+        title={`Unlock ${trackTitle}`}
+        subtitle={`The ${trackTitle} study track is available on the Scholar tier. Upgrade to unlock every lesson and active recall chain.`}
+        backLabel="Back to Study Tracks"
+        onBack={() => navigate("/tracks")}
+        onUpgrade={() => openUpgradeModal("Scholar", trackTitle)}
+      />
+    );
+  }
 
   return (
     <div className="w-full text-left space-y-6 animate-fade-in" id="lesson-selector-container">
@@ -1762,32 +1863,63 @@ export const LessonSelectorPage: React.FC = () => {
 
       {/* LESSONS LIST GRID */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2" id="lessons-selector-grid">
-        {lessons.map((lesson) => (
-          <div
-            key={lesson.id}
-            onClick={() => navigate(`/tracks/${id}/lessons/${lesson.number}`)}
-            className="p-5 bg-white border border-[#E8DDC6]/80 hover:border-[#C9973A] rounded-xl hover:shadow-2xs transition-all duration-200 cursor-pointer flex gap-4 items-start group text-left"
-            id={`lesson-selector-item-${lesson.number}`}
-          >
-            {/* Belief / Lesson Number indicator */}
-            <div className={`w-10 h-10 rounded-lg bg-[#FDFAF5] border border-[#E8DDC6] flex items-center justify-center font-serif font-black ${lesson.number > 9 ? 'text-base tracking-tight' : 'text-lg'} text-[#1C2333] shrink-0 group-hover:bg-[#1C2333] group-hover:text-[#C9973A] group-hover:border-[#1C2333] transition-colors leading-none text-center select-none`}>
-              #{lesson.number}
-            </div>
+        {lessons.map((lesson) => {
+          const isLessonLocked = isFundamentalBeliefLockedForTier(id || "", lesson.number, hasScholarAccess);
+          return (
+            <div
+              key={lesson.id}
+              onClick={() => {
+                if (isLessonLocked) {
+                  openUpgradeModal("Scholar", `Fundamental Belief #${lesson.number}: ${lesson.title}`);
+                  return;
+                }
+                navigate(`/tracks/${id}/lessons/${lesson.number}`);
+              }}
+              className={`p-5 rounded-xl transition-all duration-200 cursor-pointer flex gap-4 items-start group text-left ${
+                isLessonLocked
+                  ? "bg-white/90 border border-[#C9973A]/35 hover:border-[#C9973A]"
+                  : "bg-white border border-[#E8DDC6]/80 hover:border-[#C9973A] hover:shadow-2xs"
+              }`}
+              id={`lesson-selector-item-${lesson.number}`}
+            >
+              {/* Belief / Lesson Number indicator */}
+              <div className={`w-10 h-10 rounded-lg border flex items-center justify-center font-serif font-black ${lesson.number > 9 ? 'text-base tracking-tight' : 'text-lg'} shrink-0 transition-colors leading-none text-center select-none ${
+                isLessonLocked
+                  ? "bg-[#1C2333]/5 border-[#C9973A]/40 text-stone-500 group-hover:bg-[#1C2333] group-hover:text-[#F3CF65]"
+                  : "bg-[#FDFAF5] border-[#E8DDC6] text-[#1C2333] group-hover:bg-[#1C2333] group-hover:text-[#C9973A] group-hover:border-[#1C2333]"
+              }`}>
+                {isLessonLocked ? <Lock className="w-4 h-4" /> : `#${lesson.number}`}
+              </div>
 
-            {/* Title and summary details */}
-            <div className="space-y-1 min-w-0 flex-1">
-              <h3 className="font-serif font-black text-sm md:text-base text-[#1C2333] group-hover:text-[#C9973A] transition-colors leading-snug truncate">
-                {lesson.title}
-              </h3>
-              <p className="text-xs text-stone-500 leading-relaxed line-clamp-2 font-sans">
-                {lesson.summary}
-              </p>
-            </div>
+              {/* Title and summary details */}
+              <div className="space-y-1 min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className={`font-serif font-black text-sm md:text-base transition-colors leading-snug truncate ${
+                    isLessonLocked
+                      ? "text-[#1C2333]/80 group-hover:text-[#C9973A]"
+                      : "text-[#1C2333] group-hover:text-[#C9973A]"
+                  }`}>
+                    {isLessonLocked ? `#${lesson.number} — ${lesson.title}` : lesson.title}
+                  </h3>
+                  {isLessonLocked && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#1C2333] text-[#F3CF65] border border-[#C9973A]/50 text-[10px] font-mono font-bold uppercase shrink-0">
+                      <Lock className="w-2.5 h-2.5" />
+                      <span>Scholar</span>
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-stone-500 leading-relaxed line-clamp-2 font-sans">
+                  {lesson.summary}
+                </p>
+              </div>
 
-            {/* Chevron indicators */}
-            <ChevronRight className="w-4 h-4 text-stone-300 group-hover:text-[#C9973A] group-hover:translate-x-0.5 transition-all shrink-0 mt-1" />
-          </div>
-        ))}
+              {/* Chevron indicator */}
+              {!isLessonLocked && (
+                <ChevronRight className="w-4 h-4 text-stone-300 group-hover:text-[#C9973A] group-hover:translate-x-0.5 transition-all shrink-0 mt-1" />
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -3124,7 +3256,8 @@ const shuffleQuestions = (questionsList = HOLY_SCRIPTURES_PRETEST_QUESTIONS) => 
 export const LessonDetailPage: React.FC = () => {
   const { id, lessonId } = useParams<{ id: string; lessonId: string }>();
   const navigate = useNavigate();
-  const { user } = useApp();
+  const { user, hasTierAccess, openUpgradeModal } = useApp();
+  const hasScholarAccess = hasTierAccess("Scholar");
   const userName = extractFirstName(user?.name, "Jeremy");
 
   const isFB = id === "fundamental-beliefs";
@@ -3710,6 +3843,35 @@ export const LessonDetailPage: React.FC = () => {
     localStorage.setItem("stba_pending_search_ref", reference);
     navigate(`/stba?ref=${encodeURIComponent(reference)}`);
   };
+
+  const isCurrentTrackLocked = isStudyTrackLockedForTier(id || "", hasScholarAccess);
+  const isCurrentBeliefLocked = isFundamentalBeliefLockedForTier(id || "", numId, hasScholarAccess);
+  if (isCurrentTrackLocked || isCurrentBeliefLocked) {
+    return (
+      <TierLockedStudyGate
+        title={
+          isCurrentBeliefLocked
+            ? `Unlock Fundamental Belief #${lesson.number}: ${lesson.title}`
+            : `Unlock ${trackTitle}`
+        }
+        subtitle={
+          isCurrentBeliefLocked
+            ? `Free accounts include the first ${FREE_FUNDAMENTAL_BELIEF_LIMIT} Fundamental Beliefs (The Holy Scriptures, The Trinity, and The Father). Upgrade to the Scholar tier to unlock Belief #4 (The Son) through #28.`
+            : `The ${trackTitle} study track requires the Scholar tier. Upgrade to unlock full access.`
+        }
+        backLabel={isCurrentBeliefLocked ? "Back to Fundamental Beliefs" : "Back to Study Tracks"}
+        onBack={() => navigate(isCurrentBeliefLocked ? `/tracks/${id}/lessons` : "/tracks")}
+        onUpgrade={() =>
+          openUpgradeModal(
+            "Scholar",
+            isCurrentBeliefLocked
+              ? `Fundamental Belief #${lesson.number}: ${lesson.title}`
+              : trackTitle
+          )
+        }
+      />
+    );
+  }
 
   return (
     <div className="w-full text-left space-y-6 animate-fade-in" id="lesson-detail-viewport">
