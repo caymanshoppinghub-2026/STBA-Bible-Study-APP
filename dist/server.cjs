@@ -8751,25 +8751,80 @@ function saveServerTtsCache(key, base64Audio) {
   }, 5e3);
 }
 var edgeNeuralCircuitOpenUntil = 0;
-async function synthesizeMicrosoftNeuralAudio(text, voiceKey, options) {
-  if (!options?.bypassCircuit && Date.now() < edgeNeuralCircuitOpenUntil) {
+async function synthesizeAzureSpeechAudio(ssmlSafeText, targetVoice) {
+  const azureKey = (process.env.AZURE_SPEECH_KEY || "").trim();
+  const azureRegion = (process.env.AZURE_SPEECH_REGION || "eastus").trim();
+  if (!azureKey || !azureRegion || !ssmlSafeText) return null;
+  const xmlText = ssmlSafeText.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+  const ssml = `<speak version='1.0' xml:lang='en-US'><voice xml:lang='en-US' name='${targetVoice}'>${xmlText}</voice></speak>`;
+  const endpoint = `https://${encodeURIComponent(azureRegion)}.tts.speech.microsoft.com/cognitiveservices/v1`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12e3);
+  const startedAt = Date.now();
+  try {
+    const resp = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Ocp-Apim-Subscription-Key": azureKey,
+        "Content-Type": "application/ssml+xml",
+        "X-Microsoft-OutputFormat": "audio-24khz-96kbitrate-mono-mp3",
+        "User-Agent": "StudyToBeApproved-STBA"
+      },
+      body: ssml,
+      signal: controller.signal
+    });
+    if (!resp.ok) {
+      const errSnippet = await resp.text().catch(() => "");
+      console.warn(
+        `[Azure Speech TTS] HTTP ${resp.status} for ${targetVoice} (${Date.now() - startedAt}ms): ${errSnippet.slice(0, 180)}`
+      );
+      return null;
+    }
+    const arrayBuf = await resp.arrayBuffer();
+    if (arrayBuf.byteLength === 0) return null;
+    console.log(
+      `[Azure Speech TTS] Synthesized ${ssmlSafeText.length} chars with ${targetVoice} (${arrayBuf.byteLength} bytes, ${Date.now() - startedAt}ms)`
+    );
+    return Buffer.from(arrayBuf).toString("base64");
+  } catch (err) {
+    console.warn(`[Azure Speech TTS] Request failed for ${targetVoice}:`, err?.message || err);
     return null;
+  } finally {
+    clearTimeout(timer);
   }
+}
+async function synthesizeMicrosoftNeuralAudio(text, voiceKey, options) {
   const neuralVoiceMap = {
     Charon: "en-US-AndrewNeural",
     Andrew: "en-US-AndrewNeural",
     AndrewMultilingual: "en-US-AndrewMultilingualNeural",
+    Brian: "en-US-BrianMultilingualNeural",
+    Steffan: "en-US-SteffanNeural",
+    Guy: "en-US-GuyNeural",
+    Davis: "en-US-DavisNeural",
     Fenrir: "en-US-ChristopherNeural",
     Christopher: "en-US-ChristopherNeural",
+    Emma: "en-US-EmmaMultilingualNeural",
     Kore: "en-US-JennyNeural",
     Jenny: "en-US-JennyNeural",
     Aoede: "en-US-AriaNeural",
     Aria: "en-US-AriaNeural",
-    Ava: "en-US-AriaNeural"
+    Ava: "en-US-AvaMultilingualNeural"
   };
   const edgeVoice = neuralVoiceMap[voiceKey] || "en-US-AndrewNeural";
   const ssmlSafeText = text.replace(/[\u0000-\u001F\u007F-\u009F]/g, " ").replace(/&/g, " and ").replace(/[<>]/g, " ").replace(/[“”«»"]/g, "").replace(/[‘’]/g, "'").replace(/[•▪▸►]/g, ", ").replace(/\s+/g, " ").trim();
   if (!ssmlSafeText) return null;
+  if ((process.env.AZURE_SPEECH_KEY || "").trim()) {
+    const azureVoice = edgeVoice === "en-US-AndrewNeural" ? "en-US-AndrewMultilingualNeural" : edgeVoice;
+    const azureAudio = await synthesizeAzureSpeechAudio(ssmlSafeText, azureVoice);
+    if (azureAudio) {
+      edgeNeuralCircuitOpenUntil = 0;
+      return azureAudio;
+    }
+  }
+  if (!options?.bypassCircuit && Date.now() < edgeNeuralCircuitOpenUntil) {
+    return null;
+  }
   const synthesizeOnce = async (targetVoice) => {
     const tts = new import_msedge_tts.MsEdgeTTS({ connectionTimeoutMs: 8e3, synthesisTimeoutMs: 12e3 });
     await tts.setMetadata(targetVoice, import_msedge_tts.OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
@@ -8890,11 +8945,11 @@ app.post("/api/study/narrate", async (req, res) => {
         engine: "edge-neural"
       });
     }
-    if (strictMicrosoftNatural && !getGeminiClient()) {
+    if (strictMicrosoftNatural) {
       return res.status(503).json({
         success: false,
         strictMicrosoftNatural: true,
-        error: "Microsoft Natural Voice is temporarily unreachable and GEMINI_API_KEY is not configured."
+        error: "Microsoft/Azure Natural Voice is temporarily unreachable."
       });
     }
   }

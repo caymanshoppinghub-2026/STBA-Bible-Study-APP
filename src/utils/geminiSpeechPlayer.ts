@@ -375,14 +375,6 @@ async function fetchGeminiChunkBase64(
         }
       }
 
-      // Final neural rescue: if strict Edge TTS timed out on this single chunk, allow server neural fallback (Gemini Charon)
-      // rather than aborting playback dead mid-chapter
-      if (strictMicrosoftNatural) {
-        const rescueResult = await requestNarrate(false, "Charon", false);
-        if (rescueResult) {
-          return rescueResult;
-        }
-      }
       return null;
     };
 
