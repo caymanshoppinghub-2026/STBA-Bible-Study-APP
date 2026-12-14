@@ -1385,7 +1385,9 @@ export const NotebookPage: React.FC = () => {
             if (hasCategoriesTable) {
               const cloudCategories = await fetchCategoriesFromSupabase()
               if (cloudCategories) {
-                setCategories(cloudCategories)
+                const mergedCategories = { ...loadCategories(), ...cloudCategories }
+                setCategories(mergedCategories)
+                saveCategories(mergedCategories)
               } else {
                 const localCategories = loadCategories()
                 await syncAllLocalCategoriesToSupabase(localCategories)
@@ -1571,7 +1573,9 @@ export const NotebookPage: React.FC = () => {
           try {
             const dbCategories = await fetchCategoriesFromSupabase()
             if (dbCategories) {
-              setCategories(dbCategories)
+              const mergedCategories = { ...loadCategories(), ...dbCategories }
+              setCategories(mergedCategories)
+              saveCategories(mergedCategories)
             }
           } catch (e) {
             console.error('Error in realtime category sync:', e)
@@ -1599,6 +1603,20 @@ export const NotebookPage: React.FC = () => {
       supabase.removeChannel(channel)
     }
   }, [supabaseSyncStatus])
+
+  // Live sync notes created or updated via FloatingQuickNote / Discipleship Vault
+  useEffect(() => {
+    const handleQuickNoteSync = () => {
+      const refreshed = loadNotes()
+      setNotes(refreshed)
+    }
+    window.addEventListener('stba-note-created', handleQuickNoteSync)
+    window.addEventListener('stba-note-updated', handleQuickNoteSync)
+    return () => {
+      window.removeEventListener('stba-note-created', handleQuickNoteSync)
+      window.removeEventListener('stba-note-updated', handleQuickNoteSync)
+    }
+  }, [])
 
   // Back / Forward Navigation logic
   useEffect(() => {

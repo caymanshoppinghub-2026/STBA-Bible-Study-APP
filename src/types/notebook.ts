@@ -1,4 +1,4 @@
-export type NoteCategory = 'all' | 'theology' | 'history' | 'personal-growth' | 'biblical-studies' | 'custom'
+export type NoteCategory = 'all' | 'theology' | 'history' | 'personal-growth' | 'biblical-studies' | 'custom' | (string & {})
 export type EditorMode = 'draft' | 'read'
 export type DrawerMode = 'mastery' | 'elder' | 'closed'
 

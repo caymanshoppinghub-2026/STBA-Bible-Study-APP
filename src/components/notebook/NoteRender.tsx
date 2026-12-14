@@ -22,6 +22,7 @@ import { TieredHighlightDropdown, ToolHighlightableWrapper } from '../stba/Highl
 import { stitchDictatedFragments, recombineFragmentedTranscript } from '../../utils/dictationBuffer'
 import { playGeminiSpeech, stopActiveGeminiSpeech } from '../../utils/geminiSpeechPlayer'
 import { LogosScriptureHoverCard, LogosScriptureHoverTrigger } from '../stba/ScriptureLinkedText'
+import { formatClipboardForStudyNote } from '../../utils/smartClipboardFormat'
 
 // Custom Indent and Outdent icons
 const IndentIcon: React.FC<React.SVGProps<SVGSVGElement>> = (props) => (
@@ -300,6 +301,37 @@ export const NoteRender: React.FC<NoteRenderProps> = ({ note, mode, onUpdate, on
     }
 
     captureEditorSelection();
+  };
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    const formatted = formatClipboardForStudyNote(e.clipboardData);
+    if (!formatted) return;
+
+    e.preventDefault();
+    const start = textarea.selectionStart ?? 0;
+    const end = textarea.selectionEnd ?? start;
+    const current = textarea.value;
+    const scrollTop = textarea.scrollTop;
+    const scrollLeft = textarea.scrollLeft;
+
+    const before = current.slice(0, start);
+    const after = current.slice(end);
+    const nextValue = `${before}${formatted}${after}`;
+
+    pushToUndo(current);
+    contentRef.current = nextValue;
+    textarea.value = nextValue;
+    onUpdate(nextValue);
+
+    const nextCursor = start + formatted.length;
+    requestAnimationFrame(() => {
+      textarea.focus();
+      textarea.setSelectionRange(nextCursor, nextCursor);
+      textarea.scrollTop = scrollTop;
+      textarea.scrollLeft = scrollLeft;
+    });
   };
 
   const handleTextareaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -1378,6 +1410,7 @@ export const NoteRender: React.FC<NoteRenderProps> = ({ note, mode, onUpdate, on
               }}
               defaultValue={note?.content || ''}
               onKeyDown={handleKeyDown}
+              onPaste={handlePaste}
               onChange={handleTextareaChange}
             />
           </div>

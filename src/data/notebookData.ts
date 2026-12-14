@@ -67,6 +67,9 @@ export function loadCategories(): Record<string, { label: string; code: string; 
 
 export function saveCategories(categories: Record<string, { label: string; code: string; color: string }>): void {
   localStorage.setItem(CAT_LS_KEY, JSON.stringify(categories))
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('stba-categories-updated', { detail: categories }))
+  }
 }
 
 export const SEED_NOTES: StudyNote[] = [

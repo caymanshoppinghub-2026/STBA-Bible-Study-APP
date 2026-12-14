@@ -17,13 +17,18 @@ import {
   ExternalLink,
   FileText,
   Clock,
-  Tag
+  Tag,
+  ChevronLeft,
+  ChevronRight,
+  Eye
 } from "lucide-react";
-import { loadNotes, saveNotes } from "../../data/notebookData";
-import { saveNoteToSupabase } from "../../lib/notebookSync";
+import { loadNotes, saveNotes, loadCategories, saveCategories } from "../../data/notebookData";
+import { saveNoteToSupabase, fetchCategoriesFromSupabase, getDeterministicUUID } from "../../lib/notebookSync";
 import { StudyNote, NoteCategory } from "../../types/notebook";
 import { useApp } from "../../context/AppContext";
 import { playVaultSlideSound } from "../../utils/audioFeedback";
+import { formatClipboardForStudyNote } from "../../utils/smartClipboardFormat";
+import { ElderDocumentRenderer } from "../stba/ElderDocumentRenderer";
 
 /**
  * Restricted strictly to the specified study sections:
@@ -118,6 +123,29 @@ function resolveCurrentContext(pathname: string): {
 
 const VAULT_SESSION_NOTES_KEY = "stba_vault_session_notes_v1";
 
+/**
+ * Strips the auto-prepended `# Title` and `*Context: ...*` header when reopening
+ * a vaulted session note for editing so re-saving never duplicates the header.
+ */
+function extractEditableBodyFromVaultNote(note: StudyNote): string {
+  let body = (note.content || "").replace(/\r\n?/g, "\n").trim();
+  // Remove leading `# Title` line if it matches or starts with `# `
+  body = body.replace(/^#\s+[^\n]+\n+/, "");
+  // Remove auto-generated `*Context: ...*` metadata line
+  body = body.replace(/^\*Context:[^\n]*\*\n+/, "");
+  return body.trim();
+}
+
+function cleanSnippetPreview(note: StudyNote): string {
+  const body = extractEditableBodyFromVaultNote(note) || note.summary || "";
+  return body
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\*([^*]+)\*/g, "$1")
+    .replace(/^>\s?/gm, "")
+    .trim();
+}
+
 export const FloatingQuickNote: React.FC = () => {
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -160,6 +188,96 @@ export const FloatingQuickNote: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<Exclude<NoteCategory, "all">>("theology");
   const [scriptureTags, setScriptureTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState("");
+  const [isPreviewMode, setIsPreviewMode] = useState(false);
+  const [editingVaultNoteId, setEditingVaultNoteId] = useState<string | null>(null);
+  const [lastSaveWasUpdate, setLastSaveWasUpdate] = useState(false);
+
+  // Dynamic Categories synced live with the main Study Notebook
+  const [availableCategories, setAvailableCategories] = useState<
+    Record<string, { label: string; code: string; color: string }>
+  >(() => loadCategories());
+  const categoryScrollRef = useRef<HTMLDivElement>(null);
+  const [canScrollCatsLeft, setCanScrollCatsLeft] = useState(false);
+  const [canScrollCatsRight, setCanScrollCatsRight] = useState(false);
+
+  const updateCategoryScrollState = () => {
+    const el = categoryScrollRef.current;
+    if (!el) return;
+    setCanScrollCatsLeft(el.scrollLeft > 4);
+    setCanScrollCatsRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  };
+
+  useEffect(() => {
+    const syncLocalCategories = (evt?: Event) => {
+      const custom = evt as CustomEvent<Record<string, { label: string; code: string; color: string }>> | undefined;
+      if (custom?.detail && typeof custom.detail === "object") {
+        setAvailableCategories({ ...loadCategories(), ...custom.detail });
+      } else {
+        setAvailableCategories(loadCategories());
+      }
+    };
+    const handleStorageChange = (e: StorageEvent) => {
+      if (!e.key || e.key === "stba_notebook_categories") {
+        setAvailableCategories(loadCategories());
+      }
+    };
+
+    window.addEventListener("stba-categories-updated", syncLocalCategories);
+    window.addEventListener("storage", handleStorageChange);
+    return () => {
+      window.removeEventListener("stba-categories-updated", syncLocalCategories);
+      window.removeEventListener("storage", handleStorageChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setAvailableCategories(loadCategories());
+    fetchCategoriesFromSupabase()
+      .then((cloudCats) => {
+        if (cancelled || !cloudCats) return;
+        const merged = { ...loadCategories(), ...cloudCats };
+        setAvailableCategories(merged);
+        try {
+          localStorage.setItem("stba_notebook_categories", JSON.stringify(merged));
+        } catch {}
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
+
+  const orderedCategoryButtons = React.useMemo(() => {
+    const coreOrder = ["theology", "biblical-studies", "personal-growth", "history"];
+    const allKeys = Object.keys(availableCategories).filter((k) => k !== "all");
+    const orderedKeys = [
+      ...coreOrder.filter((k) => allKeys.includes(k)),
+      ...allKeys.filter((k) => !coreOrder.includes(k))
+    ];
+
+    return orderedKeys.map((id) => {
+      const meta = availableCategories[id] || { label: id, code: id.slice(0, 2).toUpperCase(), color: "#C9973A" };
+      let displayLabel = meta.label;
+      if (id === "theology" && meta.label === "Theology") {
+        displayLabel = "Theology & Doctrine";
+      } else if (id === "history" && meta.label === "History") {
+        displayLabel = "Prophetic History";
+      }
+      return { id, label: displayLabel, color: meta.color };
+    });
+  }, [availableCategories]);
+
+  useEffect(() => {
+    if (
+      orderedCategoryButtons.length > 0 &&
+      !orderedCategoryButtons.some((c) => c.id === selectedCategory)
+    ) {
+      setSelectedCategory(orderedCategoryButtons[0].id);
+    }
+    const t = setTimeout(updateCategoryScrollState, 60);
+    return () => clearTimeout(t);
+  }, [orderedCategoryButtons, selectedCategory, isOpen, activeTab]);
 
   // Feedback & Status — Vault Session Notes persist in the pop-out across navigation/refreshes until sign-out
   const [isSaving, setIsSaving] = useState(false);
@@ -350,57 +468,153 @@ export const FloatingQuickNote: React.FC = () => {
     textareaRef.current?.focus();
   };
 
+  const scrollCategoriesBy = (direction: "left" | "right") => {
+    const el = categoryScrollRef.current;
+    if (!el) return;
+    const step = Math.max(120, el.clientWidth * 0.55);
+    el.scrollBy({ left: direction === "left" ? -step : step, behavior: "smooth" });
+    setTimeout(updateCategoryScrollState, 240);
+  };
+
+  const handleQuickNotePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const formatted = formatClipboardForStudyNote(e.clipboardData);
+    if (!formatted) return;
+
+    e.preventDefault();
+    const ta = textareaRef.current;
+    const start = ta?.selectionStart ?? noteContent.length;
+    const end = ta?.selectionEnd ?? start;
+    const before = noteContent.slice(0, start);
+    const after = noteContent.slice(end);
+
+    const needsLeadingBreak = before.length > 0 && !/\s$/.test(before) && /^#{1,6}\s|^[-*]\s|^\d+\.\s|^>\s/.test(formatted);
+    const prefix = needsLeadingBreak ? "\n\n" : "";
+    const inserted = `${prefix}${formatted}`;
+    const nextValue = `${before}${inserted}${after}`;
+
+    setNoteContent(nextValue);
+    const nextPos = start + inserted.length;
+    requestAnimationFrame(() => {
+      if (textareaRef.current) {
+        textareaRef.current.focus();
+        textareaRef.current.setSelectionRange(nextPos, nextPos);
+      }
+    });
+  };
+
+  const handleReopenSessionNoteForEdit = (note: StudyNote) => {
+    setEditingVaultNoteId(note.id);
+    setNoteTitle(note.title || "");
+    setNoteContent(extractEditableBodyFromVaultNote(note));
+    setSelectedCategory(note.category || context.category);
+    setScriptureTags(
+      Array.isArray(note.scriptureTags) && note.scriptureTags.length > 0
+        ? note.scriptureTags
+        : [context.suggestedTag]
+    );
+    setIsPreviewMode(false);
+    setActiveTab("write");
+    setTimeout(() => {
+      textareaRef.current?.focus();
+    }, 120);
+  };
+
+  const handleCancelEditVaultNote = () => {
+    setEditingVaultNoteId(null);
+    setNoteTitle("");
+    setNoteContent("");
+    setSelectedCategory(context.category);
+    setScriptureTags([context.suggestedTag]);
+    setIsPreviewMode(false);
+  };
+
   const handleSaveNote = async () => {
     if (!noteContent.trim() && !noteTitle.trim()) return;
 
     setIsSaving(true);
     try {
-      const generatedId =
-        typeof crypto !== "undefined" && crypto.randomUUID
+      const existingNotes = loadNotes();
+      const targetEditNote = editingVaultNoteId
+        ? recentSessionNotes.find((n) => n.id === editingVaultNoteId) ||
+          existingNotes.find(
+            (n) => getDeterministicUUID(n.id) === getDeterministicUUID(editingVaultNoteId)
+          )
+        : null;
+
+      const isUpdatingExisting = Boolean(editingVaultNoteId);
+      const noteId =
+        editingVaultNoteId ||
+        (typeof crypto !== "undefined" && crypto.randomUUID
           ? crypto.randomUUID()
           : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
               const r = (Math.random() * 16) | 0;
               return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
-            });
+            }));
 
       const title =
         noteTitle.trim() ||
         `Discipleship Vault: ${context.contextName} (${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })})`;
 
+      const cleanBody = noteContent.trim();
       let fullContent = `# ${title}\n\n`;
-      fullContent += `*Context: ${context.contextName} • Recorded on ${new Date().toLocaleDateString()}*\n\n`;
-      fullContent += noteContent.trim();
+      fullContent += `*Context: ${context.contextName} • Recorded on ${new Date(
+        targetEditNote?.createdAt || Date.now()
+      ).toLocaleDateString()}*\n\n`;
+      fullContent += cleanBody;
 
-      const newNote: StudyNote = {
-        id: generatedId,
+      const cleanSummarySource = cleanBody
+        .replace(/^#{1,6}\s+/gm, "")
+        .replace(/\*\*([^*]+)\*\*/g, "$1")
+        .replace(/\*([^*]+)\*/g, "$1")
+        .replace(/^>\s?/gm, "")
+        .trim();
+
+      const savedNote: StudyNote = {
+        id: noteId,
         title,
-        summary: noteContent.trim().substring(0, 160) || `Insight recorded in ${context.contextName}`,
+        summary: cleanSummarySource.substring(0, 160) || `Insight recorded in ${context.contextName}`,
         content: fullContent,
         category: selectedCategory,
         scriptureTags: scriptureTags.length > 0 ? scriptureTags : [context.suggestedTag],
-        createdAt: new Date().toISOString(),
+        createdAt: targetEditNote?.createdAt || new Date().toISOString(),
         updatedAt: new Date().toISOString(),
-        isFavorite: false,
-        children: [],
-        order: -1
+        isFavorite: targetEditNote?.isFavorite ?? false,
+        children: targetEditNote?.children ?? [],
+        order: targetEditNote?.order ?? -1
       };
 
-      const existingNotes = loadNotes();
-      const updatedNotes = [newNote, ...existingNotes];
+      const targetUuid = getDeterministicUUID(noteId);
+      const alreadyInStore = existingNotes.some(
+        (n) => n.id === noteId || getDeterministicUUID(n.id) === targetUuid
+      );
+      const updatedNotes = isUpdatingExisting && alreadyInStore
+        ? existingNotes.map((n) =>
+            n.id === noteId || getDeterministicUUID(n.id) === targetUuid ? savedNote : n
+          )
+        : [savedNote, ...existingNotes];
+
       saveNotes(updatedNotes);
 
-      saveNoteToSupabase(newNote).catch((e) => {
+      saveNoteToSupabase(savedNote).catch((e) => {
         console.warn("Background cloud note sync warning:", e);
       });
 
       window.dispatchEvent(
-        new CustomEvent("stba-note-created", {
-          detail: newNote
+        new CustomEvent(isUpdatingExisting ? "stba-note-updated" : "stba-note-created", {
+          detail: savedNote
         })
       );
 
       setRecentSessionNotes((prev) => {
-        const nextList = [newNote, ...prev];
+        const existsInSession = prev.some(
+          (n) => n.id === noteId || getDeterministicUUID(n.id) === targetUuid
+        );
+        const nextList =
+          isUpdatingExisting && existsInSession
+            ? prev.map((n) =>
+                n.id === noteId || getDeterministicUUID(n.id) === targetUuid ? savedNote : n
+              )
+            : [savedNote, ...prev];
         try {
           localStorage.setItem(
             VAULT_SESSION_NOTES_KEY,
@@ -409,15 +623,22 @@ export const FloatingQuickNote: React.FC = () => {
         } catch {}
         return nextList;
       });
+
+      setLastSaveWasUpdate(isUpdatingExisting);
       setSaveSuccess(true);
-      showConfetti("notebook");
+      setIsPreviewMode(false);
+      if (!isUpdatingExisting) {
+        showConfetti("notebook");
+      }
 
       setTimeout(() => {
         setSaveSuccess(false);
+        setLastSaveWasUpdate(false);
+        setEditingVaultNoteId(null);
         setNoteTitle("");
         setNoteContent("");
         setScriptureTags([context.suggestedTag]);
-      }, 1800);
+      }, 1500);
     } catch (err) {
       console.error("Failed to save Discipleship Vault note:", err);
     } finally {
@@ -674,9 +895,28 @@ export const FloatingQuickNote: React.FC = () => {
                 </button>
               </div>
 
-              {/* TAB 1: WRITE NEW VAULT NOTE */}
+              {/* TAB 1: WRITE / EDIT VAULT NOTE */}
               {activeTab === "write" && (
                 <div className="flex-1 overflow-y-auto p-5 space-y-4 min-h-0 text-left">
+                  {/* Editing Vaulted Session Note Banner */}
+                  {editingVaultNoteId && (
+                    <div className="px-3.5 py-2.5 rounded-xl bg-[#C9973A]/15 border border-[#C9973A]/45 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <PenLine className="w-3.5 h-3.5 text-[#F3CF65] shrink-0" />
+                        <span className="text-xs font-bold text-[#F3CF65] truncate not-italic">
+                          Editing Vaulted Session Note
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleCancelEditVaultNote}
+                        className="px-2.5 py-1 rounded-lg bg-[#141E33] hover:bg-[#1C2A46] border border-[#2E3E5C] text-[11px] font-bold text-stone-200 hover:text-white transition-colors cursor-pointer shrink-0 not-italic"
+                      >
+                        Cancel Edit
+                      </button>
+                    </div>
+                  )}
+
                   {/* Note Title */}
                   <div>
                     <label
@@ -695,37 +935,74 @@ export const FloatingQuickNote: React.FC = () => {
                     />
                   </div>
 
-                  {/* Category Pills */}
+                  {/* Category Pills — Dynamic Synced List (4 visible at once, horizontally scrollable when > 4) */}
                   <div>
-                    <label
-                      style={{ fontFamily: "'Lato', sans-serif" }}
-                      className="block text-xs font-bold uppercase tracking-wider text-stone-300 not-italic mb-1.5"
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <label
+                        style={{ fontFamily: "'Lato', sans-serif" }}
+                        className="block text-xs font-bold uppercase tracking-wider text-stone-300 not-italic"
+                      >
+                        Theological Category
+                      </label>
+                      {orderedCategoryButtons.length > 4 && (
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => scrollCategoriesBy("left")}
+                            disabled={!canScrollCatsLeft}
+                            className="p-1 rounded-md bg-[#141E33] border border-[#2E3E5C] text-stone-300 hover:text-[#F3CF65] hover:border-[#C9973A]/50 disabled:opacity-30 disabled:cursor-default cursor-pointer transition-colors"
+                            title="Scroll categories left"
+                            aria-label="Scroll categories left"
+                          >
+                            <ChevronLeft className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => scrollCategoriesBy("right")}
+                            disabled={!canScrollCatsRight}
+                            className="p-1 rounded-md bg-[#141E33] border border-[#2E3E5C] text-stone-300 hover:text-[#F3CF65] hover:border-[#C9973A]/50 disabled:opacity-30 disabled:cursor-default cursor-pointer transition-colors"
+                            title="Scroll categories right"
+                            aria-label="Scroll categories right"
+                          >
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    <div
+                      ref={categoryScrollRef}
+                      onScroll={updateCategoryScrollState}
+                      onWheel={(e) => {
+                        if (
+                          orderedCategoryButtons.length > 4 &&
+                          categoryScrollRef.current &&
+                          Math.abs(e.deltaY) > Math.abs(e.deltaX)
+                        ) {
+                          categoryScrollRef.current.scrollLeft += e.deltaY;
+                          updateCategoryScrollState();
+                        }
+                      }}
+                      className="flex flex-nowrap items-stretch gap-2 overflow-x-auto pb-1 scroll-smooth snap-x snap-mandatory [scrollbar-width:thin]"
                     >
-                      Theological Category
-                    </label>
-                    <div className="flex flex-wrap gap-2">
-                      {(
-                        [
-                          { id: "theology", label: "Theology & Doctrine" },
-                          { id: "biblical-studies", label: "Biblical Studies" },
-                          { id: "personal-growth", label: "Personal Growth" },
-                          { id: "history", label: "Prophetic History" }
-                        ] as const
-                      ).map((cat) => {
+                      {orderedCategoryButtons.map((cat) => {
                         const isSelected = selectedCategory === cat.id;
                         return (
                           <button
                             key={cat.id}
                             type="button"
                             onClick={() => setSelectedCategory(cat.id)}
-                            style={{ fontFamily: "'Lato', sans-serif" }}
-                            className={`text-xs px-3 py-1.5 rounded-lg not-italic transition-all cursor-pointer ${
+                            style={{
+                              fontFamily: "'Lato', sans-serif",
+                              flex: "0 0 calc((100% - 1.5rem) / 4)"
+                            }}
+                            title={cat.label}
+                            className={`snap-start shrink-0 min-w-0 text-[11px] sm:text-xs px-2 py-2 rounded-lg not-italic transition-all cursor-pointer flex items-center justify-center text-center leading-tight ${
                               isSelected
                                 ? "bg-[#C9973A] text-stone-950 font-bold shadow"
                                 : "bg-[#141E33] text-stone-300 border border-[#2E3E5C] hover:border-[#C9973A]/50"
                             }`}
                           >
-                            {cat.label}
+                            <span className="line-clamp-2 break-words">{cat.label}</span>
                           </button>
                         );
                       })}
@@ -753,9 +1030,9 @@ export const FloatingQuickNote: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Content Textarea */}
+                  {/* Content Textarea + Formatted Preview */}
                   <div className="relative flex-1 flex flex-col">
-                    <div className="flex items-center justify-between mb-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
                       <label
                         style={{ fontFamily: "'Lato', sans-serif" }}
                         className="text-xs font-bold uppercase tracking-wider text-stone-300 not-italic"
@@ -763,49 +1040,90 @@ export const FloatingQuickNote: React.FC = () => {
                         Scripture Insight / Exegesis Outline
                       </label>
                       <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleInsertSnippet("bullet")}
-                          className="px-2 py-1 rounded-lg bg-[#141E33] hover:bg-[#1C2A46] border border-[#2E3E5C] text-stone-200 text-xs flex items-center gap-1 cursor-pointer"
-                          title="Add bullet item"
-                        >
-                          <List className="w-3 h-3 text-[#C9973A]" /> List
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleInsertSnippet("quote")}
-                          className="px-2 py-1 rounded-lg bg-[#141E33] hover:bg-[#1C2A46] border border-[#2E3E5C] text-stone-200 text-xs flex items-center gap-1 cursor-pointer"
-                          title="Add quotation block"
-                        >
-                          <Quote className="w-3 h-3 text-[#C9973A]" /> Quote
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleInsertSnippet("scripture")}
-                          className="px-2 py-1 rounded-lg bg-[#141E33] hover:bg-[#1C2A46] border border-[#2E3E5C] text-stone-200 text-xs flex items-center gap-1 cursor-pointer"
-                          title="Add scripture note marker"
-                        >
-                          <BookOpen className="w-3 h-3 text-[#C9973A]" /> Scripture
-                        </button>
+                        {!isPreviewMode && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleInsertSnippet("bullet")}
+                              className="px-2 py-1 rounded-lg bg-[#141E33] hover:bg-[#1C2A46] border border-[#2E3E5C] text-stone-200 text-xs flex items-center gap-1 cursor-pointer"
+                              title="Add bullet item"
+                            >
+                              <List className="w-3 h-3 text-[#C9973A]" /> List
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleInsertSnippet("quote")}
+                              className="px-2 py-1 rounded-lg bg-[#141E33] hover:bg-[#1C2A46] border border-[#2E3E5C] text-stone-200 text-xs flex items-center gap-1 cursor-pointer"
+                              title="Add quotation block"
+                            >
+                              <Quote className="w-3 h-3 text-[#C9973A]" /> Quote
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleInsertSnippet("scripture")}
+                              className="px-2 py-1 rounded-lg bg-[#141E33] hover:bg-[#1C2A46] border border-[#2E3E5C] text-stone-200 text-xs flex items-center gap-1 cursor-pointer"
+                              title="Add scripture note marker"
+                            >
+                              <BookOpen className="w-3 h-3 text-[#C9973A]" /> Scripture
+                            </button>
+                          </>
+                        )}
+                        {noteContent.trim().length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setIsPreviewMode((p) => !p)}
+                            className={`px-2.5 py-1 rounded-lg border text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors ${
+                              isPreviewMode
+                                ? "bg-[#C9973A]/20 border-[#C9973A]/60 text-[#F3CF65]"
+                                : "bg-[#141E33] hover:bg-[#1C2A46] border-[#2E3E5C] text-stone-200"
+                            }`}
+                            title={isPreviewMode ? "Return to editing text" : "Preview formatted layout"}
+                          >
+                            {isPreviewMode ? (
+                              <>
+                                <PenLine className="w-3 h-3 text-[#F3CF65]" /> Edit
+                              </>
+                            ) : (
+                              <>
+                                <Eye className="w-3 h-3 text-[#C9973A]" /> Preview
+                              </>
+                            )}
+                          </button>
+                        )}
                       </div>
                     </div>
 
-                    <textarea
-                      ref={textareaRef}
-                      value={noteContent}
-                      onChange={(e) => setNoteContent(e.target.value)}
-                      onKeyDown={(e) => {
-                        if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-                          e.preventDefault();
-                          handleSaveNote();
-                        }
-                      }}
-                      placeholder="Record your biblical insights, cross-references, doctrinal ties, and personal applications in the Discipleship Vault..."
-                      style={{ fontFamily: "'Lato', sans-serif" }}
-                      className="w-full min-h-[240px] bg-[#141E33] border border-[#2E3E5C] focus:border-[#C9973A] text-white text-sm p-4 rounded-xl outline-none placeholder:text-stone-500 not-italic leading-relaxed resize-none"
-                    />
+                    {isPreviewMode ? (
+                      <div className="w-full min-h-[240px] max-h-[360px] overflow-y-auto bg-[#141E33] border border-[#C9973A]/45 text-stone-100 text-sm p-4 rounded-xl leading-relaxed">
+                        <ElderDocumentRenderer
+                          text={noteContent}
+                          theme="dark"
+                          onNavigateRef={(ref) => {
+                            setIsOpen(false);
+                            navigate(`/stba?ref=${encodeURIComponent(ref)}`);
+                          }}
+                        />
+                      </div>
+                    ) : (
+                      <textarea
+                        ref={textareaRef}
+                        value={noteContent}
+                        onChange={(e) => setNoteContent(e.target.value)}
+                        onPaste={handleQuickNotePaste}
+                        onKeyDown={(e) => {
+                          if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                            e.preventDefault();
+                            handleSaveNote();
+                          }
+                        }}
+                        placeholder="Record your biblical insights, cross-references, doctrinal ties, and personal applications in the Discipleship Vault..."
+                        style={{ fontFamily: "'Lato', sans-serif" }}
+                        className="w-full min-h-[240px] bg-[#141E33] border border-[#2E3E5C] focus:border-[#C9973A] text-white text-sm p-4 rounded-xl outline-none placeholder:text-stone-500 not-italic leading-relaxed resize-none"
+                      />
+                    )}
                     <div className="text-[11px] text-stone-400 text-right mt-1 not-italic">
-                      Press <kbd className="px-1.5 py-0.5 bg-stone-800 rounded text-stone-200">Ctrl+Enter</kbd> to save to Vault
+                      Press <kbd className="px-1.5 py-0.5 bg-stone-800 rounded text-stone-200">Ctrl+Enter</kbd> to{" "}
+                      {editingVaultNoteId ? "update note" : "save to Vault"}
                     </div>
                   </div>
 
@@ -881,36 +1199,68 @@ export const FloatingQuickNote: React.FC = () => {
                       </button>
                     </div>
                   ) : (
-                    recentSessionNotes.map((note) => (
-                      <div
-                        key={note.id}
-                        className="p-4 rounded-xl bg-[#141E33] border border-[#2E3E5C] hover:border-[#C9973A]/50 transition-colors space-y-2"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <h4 className="text-sm font-bold text-white leading-snug truncate not-italic">
-                            {note.title}
-                          </h4>
-                          <span className="text-xs text-stone-400 shrink-0 not-italic">
-                            {new Date(note.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                          </span>
-                        </div>
-                        <p className="text-xs text-stone-300 line-clamp-3 leading-relaxed whitespace-pre-wrap not-italic">
-                          {note.summary || note.content}
-                        </p>
-                        {note.scriptureTags.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5 pt-1">
-                            {note.scriptureTags.map((t) => (
-                              <span
-                                key={t}
-                                className="text-[11px] font-bold text-[#F3CF65] bg-[#C9973A]/15 px-2 py-0.5 rounded not-italic"
-                              >
-                                #{t}
+                    recentSessionNotes.map((note) => {
+                      const catLabel =
+                        orderedCategoryButtons.find((c) => c.id === note.category)?.label ||
+                        availableCategories[note.category]?.label ||
+                        note.category;
+                      const isCurrentlyEditing = editingVaultNoteId === note.id;
+                      return (
+                        <div
+                          key={note.id}
+                          className={`p-4 rounded-xl bg-[#141E33] border transition-colors space-y-2 ${
+                            isCurrentlyEditing
+                              ? "border-[#C9973A] ring-1 ring-[#C9973A]/40"
+                              : "border-[#2E3E5C] hover:border-[#C9973A]/50"
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1">
+                              <h4 className="text-sm font-bold text-white leading-snug truncate not-italic">
+                                {note.title}
+                              </h4>
+                              {catLabel && (
+                                <span className="inline-block mt-0.5 text-[10px] font-bold uppercase tracking-wider text-[#C9973A] not-italic">
+                                  {catLabel}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="text-xs text-stone-400 not-italic">
+                                {new Date(note.updatedAt || note.createdAt).toLocaleTimeString([], {
+                                  hour: "2-digit",
+                                  minute: "2-digit"
+                                })}
                               </span>
-                            ))}
+                              <button
+                                type="button"
+                                onClick={() => handleReopenSessionNoteForEdit(note)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#C9973A]/15 hover:bg-[#C9973A]/30 border border-[#C9973A]/45 text-[#F3CF65] text-xs font-bold transition-colors cursor-pointer not-italic"
+                                title="Reopen and edit this vaulted note"
+                              >
+                                <PenLine className="w-3 h-3" />
+                                <span>Edit</span>
+                              </button>
+                            </div>
                           </div>
-                        )}
-                      </div>
-                    ))
+                          <p className="text-xs text-stone-300 line-clamp-3 leading-relaxed whitespace-pre-wrap not-italic">
+                            {cleanSnippetPreview(note)}
+                          </p>
+                          {note.scriptureTags.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 pt-1">
+                              {note.scriptureTags.map((t) => (
+                                <span
+                                  key={t}
+                                  className="text-[11px] font-bold text-[#F3CF65] bg-[#C9973A]/15 px-2 py-0.5 rounded not-italic"
+                                >
+                                  #{t}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
                   )}
                 </div>
               )}
@@ -934,7 +1284,7 @@ export const FloatingQuickNote: React.FC = () => {
                   {saveSuccess ? (
                     <div className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-xs font-bold animate-in fade-in not-italic">
                       <Check className="w-4 h-4" />
-                      <span>Saved to Discipleship Vault!</span>
+                      <span>{lastSaveWasUpdate ? "Vault Note Updated!" : "Saved to Discipleship Vault!"}</span>
                     </div>
                   ) : (
                     <button
@@ -944,7 +1294,13 @@ export const FloatingQuickNote: React.FC = () => {
                       className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[#C9973A] hover:bg-[#D9A74A] text-stone-950 font-bold text-xs shadow-lg transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer not-italic"
                     >
                       <PenLine className="w-3.5 h-3.5" />
-                      <span>{isSaving ? "Synchronizing to Vault..." : "Save to Discipleship Vault"}</span>
+                      <span>
+                        {isSaving
+                          ? "Synchronizing to Vault..."
+                          : editingVaultNoteId
+                            ? "Update Vault Note"
+                            : "Save to Discipleship Vault"}
+                      </span>
                     </button>
                   )}
                 </div>
