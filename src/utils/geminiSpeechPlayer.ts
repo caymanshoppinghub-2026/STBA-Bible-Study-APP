@@ -455,33 +455,40 @@ async function fetchAndDecodeNameBuffer(nameText: string, voice = "Andrew"): Pro
       let fetched: FetchedAudioChunk | null = w?.__STBA_TTS_CACHE__?.[cacheKey] || null;
 
       if (!fetched) {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 4500);
-        try {
-          const res = await apiFetch("/api/study/narrate", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            signal: controller.signal,
-            body: JSON.stringify({
-              text: clean,
-              voice,
-              verbatimReadAloud: true,
-              strictMicrosoftNatural: false,
-              model: "gemini-3.8-live",
-            }),
-          });
-          if (res.ok && !isAuthRedirectResponse(res)) {
-            const data = await safeParseResponseJson<any>(res);
-            if (data?.success && data?.audio) {
-              fetched = { audio: data.audio, format: data.format === "mp3" ? "mp3" : "pcm" };
-              if (w) {
-                w.__STBA_TTS_CACHE__ = w.__STBA_TTS_CACHE__ || {};
-                w.__STBA_TTS_CACHE__[cacheKey] = fetched;
+        for (let attempt = 0; attempt < 2 && !fetched; attempt++) {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 5500);
+          try {
+            const res = await apiFetch("/api/study/narrate", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              signal: controller.signal,
+              body: JSON.stringify({
+                text: clean,
+                voice,
+                verbatimReadAloud: true,
+                strictMicrosoftNatural: true,
+                model: "gemini-3.8-live",
+              }),
+            });
+            if (res.ok && !isAuthRedirectResponse(res)) {
+              const data = await safeParseResponseJson<any>(res);
+              if (data?.success && data?.audio) {
+                fetched = { audio: data.audio, format: data.format === "mp3" ? "mp3" : "pcm" };
+                if (w) {
+                  w.__STBA_TTS_CACHE__ = w.__STBA_TTS_CACHE__ || {};
+                  w.__STBA_TTS_CACHE__[cacheKey] = fetched;
+                }
               }
             }
+          } catch {
+            // Brief retry once if Microsoft Edge dropped the cold socket
+          } finally {
+            clearTimeout(timer);
           }
-        } finally {
-          clearTimeout(timer);
+          if (!fetched && attempt === 0) {
+            await new Promise((r) => setTimeout(r, 200));
+          }
         }
       }
 
@@ -567,7 +574,7 @@ export function playInstantNamePronunciation(
     if (cancelled) return;
     const ctx = getOrCreateSharedAudioContext();
     if (!ctx) {
-      speakLocallyNow();
+      options.onEnd?.();
       return;
     }
     if (ctx.state === "suspended") {
@@ -586,65 +593,34 @@ export function playInstantNamePronunciation(
     source.start(0);
   };
 
-  const speakLocallyNow = () => {
-    if (cancelled) return;
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      try {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(clean);
-        const preferred = getMicrosoftAndrewUSVoice() || getMicrosoftJennyUSVoice();
-        if (preferred) utter.voice = preferred;
-        utter.lang = "en-US";
-        utter.rate = rate;
-        utter.onstart = () => {
-          if (!cancelled) options.onStart?.();
-        };
-        utter.onend = () => {
-          if (!cancelled) options.onEnd?.();
-        };
-        utter.onerror = (e) => {
-          if (!cancelled) options.onError?.(e);
-        };
-        window.speechSynthesis.speak(utter);
-        return;
-      } catch {}
-    }
-    options.onEnd?.();
-  };
-
-  // Path 1: Instant 0ms playback from pre-decoded AudioBuffer cache
+  // Path 1: Instant 0ms playback from pre-decoded Andrew AudioBuffer cache
   const cachedBuf = decodedNameBufferCache.get(key);
   if (cachedBuf) {
     playBufferNow(cachedBuf);
     return;
   }
 
-  // Path 2: Race Andrew's neural voice against a crisp 1250ms ceiling
-  const fetchPromise = fetchAndDecodeNameBuffer(clean, voice);
-  let settled = false;
-
-  const fastTimer = setTimeout(() => {
-    if (settled || cancelled) return;
-    settled = true;
-    speakLocallyNow();
-  }, 1250);
-
-  fetchPromise
+  // Path 2: Fetch & decode Andrew's neural voice directly (never fall back to robotic browser speech)
+  fetchAndDecodeNameBuffer(clean, voice)
     .then((buf) => {
-      if (settled || cancelled) return;
-      settled = true;
-      clearTimeout(fastTimer);
+      if (cancelled) return;
       if (buf) {
         playBufferNow(buf);
       } else {
-        speakLocallyNow();
+        // Final fallback through main Andrew neural pipeline (still strictMicrosoftNatural)
+        playGeminiSpeech(clean, {
+          voice,
+          rate,
+          verbatimReadAloud: true,
+          strictMicrosoftNatural: true,
+          onStart: options.onStart,
+          onEnd: options.onEnd,
+          onError: options.onError,
+        });
       }
     })
-    .catch(() => {
-      if (settled || cancelled) return;
-      settled = true;
-      clearTimeout(fastTimer);
-      speakLocallyNow();
+    .catch((err) => {
+      if (!cancelled) options.onError?.(err);
     });
 }
 
