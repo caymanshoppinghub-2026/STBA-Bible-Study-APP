@@ -18948,7 +18948,7 @@ async function startServer() {
   });
   const distVersionManifestPath = import_path2.default.join(distPath, "version.json");
   const getLiveBuildManifest = () => {
-    if (!isProductionMode) {
+    if (process.env.NODE_ENV !== "production") {
       return { version: "stba-dev", dev: true };
     }
     try {

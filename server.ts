@@ -14815,7 +14815,7 @@ async function startServer() {
   // Compute the live production build version hash from dist/version.json (falling back to dist/index.html)
   const distVersionManifestPath = path.join(distPath, "version.json");
   const getLiveBuildManifest = (): { version: string; builtAt?: string; dev?: boolean } => {
-    if (!isProductionMode) {
+    if (process.env.NODE_ENV !== "production") {
       return { version: "stba-dev", dev: true };
     }
     try {
