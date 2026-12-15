@@ -7920,7 +7920,7 @@ Respond with ONLY valid raw JSON matching this exact schema:
     "Concrete conceptual insight #2 unpacking a key Hebrew/Greek word nuance, historical detail, or prophetic connection on ${cleanTopic}.",
     "Concrete conceptual insight #3 showing how the supporting scriptures harmonize with ${cleanRef} so the learner has the exact facts needed to synthesize in their own words."
   ],
-  "exegesisDemo": "2\u20133 sentences providing a concrete Stage ${meta.num} worked insight on ${cleanRef} (e.g. lexical/context in Stage 1, Great Controversy contrast in Stage 2, SDA doctrinal/Sanctuary link in Stage 3, daily life application in Stage 4, or homiletic illustration/appeal in Stage 5).",
+  "exegesisDemo": "2\u20133 clear, cohesive sentences presenting Elder Stephen's own complete synthesis tying together the Overview, Exegetical Thesis, Historical Context, and Supporting Scriptures into one unified biblical takeaway that the learner can study and then explain in their own words (NEVER write meta-instructions like 'Focus on historical setting...' or 'Connect at least one passage').",
   "foundationalScriptures": [
     {
       "reference": "${cleanRef}",
@@ -7947,9 +7947,21 @@ Respond with ONLY valid raw JSON matching this exact schema:
       "stageInsight": "1\u20132 rich informational sentences underneath this scripture."
     }
   ],
-  "egwQuote": "Authentic, accurate Ellen G. White quote directly relevant to ${cleanTopic} and Stage ${meta.num}.",
+  "egwQuote": "Authentic, accurate Ellen G. White quote #1 directly addressing ${cleanTopic} and Stage ${meta.num}.",
   "egwSource": "Exact Ellen G. White book title and page (or book title if exact page uncertain)",
-  "egwCommentary": "1\u20132 sentences explaining how this Spirit of Prophecy quote enriches the student's understanding for Stage ${meta.num}."
+  "egwCommentary": "2 clear sentences explicitly connecting our study on ${cleanTopic} (${cleanRef}) to what Ellen G. White says in this quote, showing exactly how her insight anchors and illuminates the scripture.",
+  "egwQuotes": [
+    {
+      "quote": "Authentic, accurate Ellen G. White quote #1 directly about ${cleanTopic} or linguistically/thematically connected to ${cleanRef}.",
+      "source": "Exact Ellen G. White book title and page",
+      "studyConnection": "2 clear sentences connecting our study on ${cleanTopic} (${cleanRef}) directly to what Ellen G. White is saying here."
+    },
+    {
+      "quote": "Authentic, accurate Ellen G. White quote #2 further illuminating ${cleanTopic} for Stage ${meta.num}.",
+      "source": "Exact Ellen G. White book title and page",
+      "studyConnection": "2 clear sentences explaining how this second quote deepens our understanding of ${cleanRef}."
+    }
+  ]
 }`;
     const response = await generateContentWithFallback(aiClient, {
       model: "gemini-3.8-flash",
@@ -7982,9 +7994,20 @@ Respond with ONLY valid raw JSON matching this exact schema:
           role: String(s?.role || `Stage ${meta.num} Witness`).trim(),
           stageInsight: String(s?.stageInsight || s?.theologicalInsight || "").trim()
         })) : fb.foundationalScriptures,
-        egwQuote: parsed.egwQuote || fb.egwQuote,
-        egwSource: parsed.egwSource || fb.egwSource,
-        egwCommentary: parsed.egwCommentary || fb.egwCommentary
+        egwQuote: parsed.egwQuote || parsed.egwQuotes?.[0]?.quote || fb.egwQuote,
+        egwSource: parsed.egwSource || parsed.egwQuotes?.[0]?.source || fb.egwSource,
+        egwCommentary: parsed.egwCommentary || parsed.egwQuotes?.[0]?.studyConnection || fb.egwCommentary,
+        egwQuotes: Array.isArray(parsed.egwQuotes) && parsed.egwQuotes.length > 0 ? parsed.egwQuotes.slice(0, 3).filter((q) => q && typeof q.quote === "string" && q.quote.trim()).map((q) => ({
+          quote: String(q.quote).trim(),
+          source: String(q.source || "Ellen G. White Writings").trim(),
+          studyConnection: String(q.studyConnection || parsed.egwCommentary || "").trim()
+        })) : parsed.egwQuote ? [
+          {
+            quote: String(parsed.egwQuote).trim(),
+            source: String(parsed.egwSource || "Ellen G. White Writings").trim(),
+            studyConnection: String(parsed.egwCommentary || "").trim()
+          }
+        ] : []
       });
     }
     return res.json(buildFallbackStageSlate());
@@ -18677,7 +18700,14 @@ UNIFIED BRAIN & DYNAMIC TOOL ADAPTATION:
                 exegesisDemo: String(args.exegesisDemo || ""),
                 primaryReference: String(args.primaryReference || ""),
                 primaryText: String(args.primaryText || ""),
-                egwCommentary: String(args.egwCommentary || ""),
+                egwQuote: String(args.egwQuote || args.egwQuotes?.[0]?.quote || ""),
+                egwSource: String(args.egwSource || args.egwQuotes?.[0]?.source || ""),
+                egwCommentary: String(args.egwCommentary || args.egwQuotes?.[0]?.studyConnection || ""),
+                egwQuotes: Array.isArray(args.egwQuotes) ? args.egwQuotes.slice(0, 3).filter((q) => q && typeof q.quote === "string" && q.quote.trim()).map((q) => ({
+                  quote: String(q.quote).trim(),
+                  source: String(q.source || "Ellen G. White Writings").trim(),
+                  studyConnection: String(q.studyConnection || args.egwCommentary || "").trim()
+                })) : [],
                 foundationalScriptures: Array.isArray(args.foundationalScriptures) ? args.foundationalScriptures.slice(0, 5).map((s) => ({
                   reference: String(s?.reference || ""),
                   role: String(s?.role || "Supporting Text"),
@@ -18799,13 +18829,34 @@ UNIFIED BRAIN & DYNAMIC TOOL ADAPTATION:
                     type: import_genai.Type.STRING,
                     description: "The KJV wording of the primary text"
                   },
+                  egwQuote: {
+                    type: import_genai.Type.STRING,
+                    description: "An authentic Ellen G. White quotation specifically about THIS study topic (e.g. on the Latter Rain if studying the Latter Rain \u2014 never a generic fallback quote)"
+                  },
+                  egwSource: {
+                    type: import_genai.Type.STRING,
+                    description: "The Ellen G. White book title and page citation for egwQuote (e.g. Testimonies to Ministers, p. 506)"
+                  },
                   egwCommentary: {
                     type: import_genai.Type.STRING,
-                    description: "Elder Stephen's 1-2 sentence pastoral commentary on why it is essential for each disciple to understand the Bible and this specific topic for themselves, following the Ellen White quotation"
+                    description: "2 clear sentences explicitly connecting the active study verse/topic to what Ellen G. White is saying in egwQuote"
+                  },
+                  egwQuotes: {
+                    type: import_genai.Type.ARRAY,
+                    description: "1 to 3 authentic Ellen G. White quotes specifically addressing or connected to THIS study topic/verse, each paired with its own explicit studyConnection explaining how it connects to our study",
+                    items: {
+                      type: import_genai.Type.OBJECT,
+                      properties: {
+                        quote: { type: import_genai.Type.STRING, description: "Authentic Ellen G. White quotation on this topic" },
+                        source: { type: import_genai.Type.STRING, description: "Book title and page citation" },
+                        studyConnection: { type: import_genai.Type.STRING, description: "2 clear sentences connecting the active study verse/topic to what Ellen G. White says in this quote" }
+                      },
+                      required: ["quote", "source", "studyConnection"]
+                    }
                   },
                   exegesisDemo: {
                     type: import_genai.Type.STRING,
-                    description: "Concrete primary-text exegesis example unpacking historical context and original Hebrew/Greek terms"
+                    description: "2\u20133 clear, cohesive sentences presenting Elder Stephen's own complete synthesis tying together the Overview, Exegetical Thesis, Historical Context, and Supporting Scriptures into one unified biblical takeaway that the student can study and explain in their own words (never meta-instructions)"
                   },
                   foundationalScriptures: {
                     type: import_genai.Type.ARRAY,
@@ -18821,7 +18872,7 @@ UNIFIED BRAIN & DYNAMIC TOOL ADAPTATION:
                     }
                   }
                 },
-                required: ["topicTitle", "topicOverview", "exegeticalThesis", "historicalContext", "topicImportance", "stageStudyNotes", "primaryReference", "primaryText", "foundationalScriptures"]
+                required: ["topicTitle", "topicOverview", "exegeticalThesis", "historicalContext", "topicImportance", "stageStudyNotes", "exegesisDemo", "egwQuote", "egwSource", "primaryReference", "primaryText", "foundationalScriptures"]
               }
             }
           ]

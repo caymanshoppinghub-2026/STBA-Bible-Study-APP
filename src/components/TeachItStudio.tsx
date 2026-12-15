@@ -228,6 +228,9 @@ export const TeachItStudio: React.FC<TeachItStudioProps> = ({
     source: string;
     relatedScripture: string;
   } | null>(savedSessionSnapshot?.activeStageEgwOverride || null);
+  const [activeStageEgwQuotes, setActiveStageEgwQuotes] = useState<
+    Array<{ quote: string; source: string; studyConnection: string; relatedScripture: string }>
+  >([]);
   const [isPreparingStageSlate, setIsPreparingStageSlate] = useState<boolean>(false);
   const [archivedStageModules, setArchivedStageModules] = useState<
     Record<
@@ -767,6 +770,35 @@ export const TeachItStudio: React.FC<TeachItStudioProps> = ({
       setActiveStageStudyNotes(slate.stageStudyNotes);
     }
     if (slate.exegesisDemo) setActiveExegesisDemo(slate.exegesisDemo);
+    if (Array.isArray(slate.egwQuotes) && slate.egwQuotes.length > 0) {
+      const normalized = slate.egwQuotes.slice(0, 3).map((q: any) => ({
+        quote: String(q.quote || "").trim(),
+        source: String(q.source || "Ellen G. White Writings").trim(),
+        studyConnection: String(q.studyConnection || slate.egwCommentary || "").trim(),
+        relatedScripture: slate.primaryReference || scripture.reference || "2 Timothy 2:15"
+      })).filter((q: any) => q.quote);
+      if (normalized.length > 0) {
+        setActiveStageEgwQuotes(normalized);
+        setActiveStageEgwOverride({
+          quote: normalized[0].quote,
+          source: normalized[0].source,
+          relatedScripture: normalized[0].relatedScripture
+        });
+      }
+    } else if (slate.egwQuote) {
+      const single = {
+        quote: slate.egwQuote,
+        source: slate.egwSource || "Ellen G. White Writings",
+        studyConnection: slate.egwCommentary || "",
+        relatedScripture: slate.primaryReference || scripture.reference || "2 Timothy 2:15"
+      };
+      setActiveStageEgwQuotes([single]);
+      setActiveStageEgwOverride({
+        quote: single.quote,
+        source: single.source,
+        relatedScripture: single.relatedScripture
+      });
+    }
     if (slate.egwCommentary) setActiveEgwCommentary(slate.egwCommentary);
     if (Array.isArray(slate.foundationalScriptures) && slate.foundationalScriptures.length > 0) {
       setCustomFoundationalScriptures(slate.foundationalScriptures);
@@ -2801,12 +2833,38 @@ Take all the time you need—our dialogue has no time limits. **In your own word
             if (Array.isArray(data.foundationalScriptures) && data.foundationalScriptures.length > 0 && (!isFallbackResp || snap.slateScripturesList.length === 0)) {
               setCustomFoundationalScriptures(data.foundationalScriptures);
             }
-            if (data.egwQuote && !isFallbackResp) {
-              setActiveStageEgwOverride({
+            if (Array.isArray(data.egwQuotes) && data.egwQuotes.length > 0 && !isFallbackResp) {
+              const normalized = data.egwQuotes
+                .slice(0, 3)
+                .map((q: any) => ({
+                  quote: String(q.quote || "").trim(),
+                  source: String(q.source || "Ellen G. White Writings").trim(),
+                  studyConnection: String(q.studyConnection || data.egwCommentary || "").trim(),
+                  relatedScripture:
+                    data.foundationalScriptures?.[0]?.reference || snap.scripture.reference || "2 Timothy 2:15"
+                }))
+                .filter((q: any) => q.quote);
+              if (normalized.length > 0) {
+                setActiveStageEgwQuotes(normalized);
+                setActiveStageEgwOverride({
+                  quote: normalized[0].quote,
+                  source: normalized[0].source,
+                  relatedScripture: normalized[0].relatedScripture
+                });
+              }
+            } else if (data.egwQuote && !isFallbackResp) {
+              const single = {
                 quote: data.egwQuote,
                 source: data.egwSource || "Ellen G. White Writings",
+                studyConnection: data.egwCommentary || "",
                 relatedScripture:
                   data.foundationalScriptures?.[0]?.reference || snap.scripture.reference || "2 Timothy 2:15"
+              };
+              setActiveStageEgwQuotes([single]);
+              setActiveStageEgwOverride({
+                quote: single.quote,
+                source: single.source,
+                relatedScripture: single.relatedScripture
               });
             }
             if (data.egwCommentary && !isFallbackResp) {
@@ -4378,7 +4436,16 @@ Take all the time you need—our dialogue has no time limits. **In your own word
                         </div>
 
                         <div className="space-y-3">
-                          {(activeSlateTab === "all"
+                          {(activeStageEgwQuotes.length > 0
+                            ? activeStageEgwQuotes.map((q, idx) => ({
+                                id: `egw-dynamic-${phase}-${idx}`,
+                                stageLabel: `Stage ${activeStage.number} • Spirit of Prophecy Insight ${activeStageEgwQuotes.length > 1 ? `#${idx + 1}` : ""}`.trim(),
+                                source: q.source,
+                                quote: q.quote,
+                                studyConnection: q.studyConnection,
+                                relatedScripture: q.relatedScripture
+                              }))
+                            : activeSlateTab === "all"
                             ? [
                                 activeStageEgwOverride
                                   ? {
@@ -4386,12 +4453,16 @@ Take all the time you need—our dialogue has no time limits. **In your own word
                                       stageLabel: `Stage ${activeStage.number} • ${activeStage.title}`,
                                       source: activeStageEgwOverride.source,
                                       quote: activeStageEgwOverride.quote,
+                                      studyConnection: activeEgwCommentary,
                                       relatedScripture: activeStageEgwOverride.relatedScripture
                                     }
-                                  : slateEllenWhiteList[Math.min(activeStageIndex + 1, slateEllenWhiteList.length - 1)] ||
-                                    slateEllenWhiteList[0]
+                                  : {
+                                      ...(slateEllenWhiteList[Math.min(activeStageIndex + 1, slateEllenWhiteList.length - 1)] ||
+                                        slateEllenWhiteList[0]),
+                                      studyConnection: activeEgwCommentary
+                                    }
                               ]
-                            : slateEllenWhiteList
+                            : slateEllenWhiteList.map((item) => ({ ...item, studyConnection: activeEgwCommentary }))
                           ).map((egw, eIdx) => (
                             <div
                               key={egw.id}
@@ -4417,10 +4488,11 @@ Take all the time you need—our dialogue has no time limits. **In your own word
                               </blockquote>
 
                               <p className="text-[15px] sm:text-base text-[#E8E4DA] leading-relaxed bg-[#101520] border border-[#C9973A]/20 rounded-lg p-3">
-                                <span className="font-bold text-[#F3CF65] mr-1.5">Study Connection:</span>
+                                <span className="font-bold text-[#F3CF65] mr-1.5">Study Connection:</span>{" "}
                                 {renderTextWithScriptureTriggers(
-                                  activeEgwCommentary ||
-                                    `When it comes to ${activeTopicTitle || scripture.reference}, searching these texts for yourself lets the Holy Spirit build a conviction that is truly your own, so you can stand firm and teach others with confidence.`,
+                                  egw.studyConnection ||
+                                    activeEgwCommentary ||
+                                    `This Spirit of Prophecy insight anchors our study of ${activeTopicTitle || scripture.reference} by reinforcing the biblical truth directly from Scripture.`,
                                   `egw-cm-${eIdx}`
                                 )}
                               </p>
