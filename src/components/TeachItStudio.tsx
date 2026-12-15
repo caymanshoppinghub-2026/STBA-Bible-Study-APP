@@ -200,6 +200,12 @@ export const TeachItStudio: React.FC<TeachItStudioProps> = ({
   const [activeTopicOverview, setActiveTopicOverview] = useState<string>(
     savedSessionSnapshot?.activeTopicOverview || ""
   );
+  const [activeExegeticalThesis, setActiveExegeticalThesis] = useState<string>(
+    savedSessionSnapshot?.activeExegeticalThesis || ""
+  );
+  const [activeHistoricalContext, setActiveHistoricalContext] = useState<string>(
+    savedSessionSnapshot?.activeHistoricalContext || ""
+  );
   const [activeTopicImportance, setActiveTopicImportance] = useState<string>(
     savedSessionSnapshot?.activeTopicImportance || ""
   );
@@ -754,7 +760,12 @@ export const TeachItStudio: React.FC<TeachItStudioProps> = ({
     setActiveSlateTab("all");
     if (slate.topicTitle) setActiveTopicTitle(slate.topicTitle);
     if (slate.topicOverview) setActiveTopicOverview(slate.topicOverview);
+    if (slate.exegeticalThesis) setActiveExegeticalThesis(slate.exegeticalThesis);
+    if (slate.historicalContext) setActiveHistoricalContext(slate.historicalContext);
     if (slate.topicImportance) setActiveTopicImportance(slate.topicImportance);
+    if (Array.isArray(slate.stageStudyNotes) && slate.stageStudyNotes.length > 0) {
+      setActiveStageStudyNotes(slate.stageStudyNotes);
+    }
     if (slate.exegesisDemo) setActiveExegesisDemo(slate.exegesisDemo);
     if (slate.egwCommentary) setActiveEgwCommentary(slate.egwCommentary);
     if (Array.isArray(slate.foundationalScriptures) && slate.foundationalScriptures.length > 0) {
@@ -2685,6 +2696,8 @@ Take all the time you need—our dialogue has no time limits. **In your own word
               setActiveTopicTitle(data.topicTitle);
             }
             if (data.topicOverview) setActiveTopicOverview(data.topicOverview);
+            if (data.exegeticalThesis) setActiveExegeticalThesis(data.exegeticalThesis);
+            if (data.historicalContext) setActiveHistoricalContext(data.historicalContext);
             if (data.topicImportance) setActiveTopicImportance(data.topicImportance);
             if (Array.isArray(data.stageStudyNotes)) {
               setActiveStageStudyNotes(data.stageStudyNotes);
@@ -4075,12 +4088,35 @@ Take all the time you need—our dialogue has no time limits. **In your own word
                             <div>
                               <span className="font-bold text-[#F3CF65] mr-1.5">
                                 Stage {activeStage.number} Overview ({activeStage.title}):
-                              </span>
+                              </span>{" "}
                               {renderTextWithScriptureTriggers(activeTopicOverview, "topic-ov")}
                             </div>
+
+                            {activeExegeticalThesis && (
+                              <div className="p-3.5 rounded-xl bg-[#161F30] border-l-4 border-[#C9973A] border-y border-r border-white/10 space-y-1">
+                                <span className="font-bold text-[#F3CF65] block text-[11px] font-mono uppercase tracking-wider">
+                                  Exegetical Thesis
+                                </span>
+                                <div className="text-stone-100 leading-relaxed">
+                                  {renderTextWithScriptureTriggers(activeExegeticalThesis, "exec-thesis")}
+                                </div>
+                              </div>
+                            )}
+
+                            {activeHistoricalContext && (
+                              <div className="p-3.5 rounded-xl bg-[#141D2E] border border-white/15 space-y-1">
+                                <span className="font-bold text-[#DFC57B] block text-[11px] font-mono uppercase tracking-wider">
+                                  Historical Context &amp; Original Language
+                                </span>
+                                <div className="text-stone-200 leading-relaxed">
+                                  {renderTextWithScriptureTriggers(activeHistoricalContext, "hist-ctx")}
+                                </div>
+                              </div>
+                            )}
+
                             {activeTopicImportance && (
                               <div>
-                                <span className="font-bold text-[#F3CF65] mr-1.5">Why This Matters:</span>
+                                <span className="font-bold text-[#F3CF65] mr-1.5">Why This Matters:</span>{" "}
                                 {renderTextWithScriptureTriggers(activeTopicImportance, "topic-imp")}
                               </div>
                             )}

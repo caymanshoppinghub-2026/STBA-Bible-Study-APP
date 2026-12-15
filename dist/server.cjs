@@ -7865,6 +7865,8 @@ app.post("/api/teach/stage-slate", async (req, res) => {
       stage,
       topicTitle: cleanTopic,
       topicOverview: `In Stage ${meta.num} (${meta.title}), we examine "${cleanTopic}" (${cleanRef}) through the lens of: ${meta.focus}`,
+      exegeticalThesis: `${cleanRef} reveals the core biblical truth of "${cleanTopic}" \u2014 grounded in Sola Scriptura and harmonizing with the broader prophetic testimony of Scripture.`,
+      historicalContext: `Examine the original biblical author, historical audience, covenant setting, and key Hebrew/Greek lexical meaning behind ${cleanRef} for "${cleanTopic}".`,
       topicImportance: `Mastering this stage equips you to explain clearly why ${cleanRef} matters and respond thoughtfully to Elder Stephen's evaluation question.`,
       stageStudyNotes: [
         `Anchor your answer in ${cleanRef} and identify how this passage directly illuminates "${cleanTopic}" within Stage ${meta.num} (${meta.title}).`,
@@ -7912,12 +7914,14 @@ Supply clear, dynamically tailored reference study notes on the right-hand board
 Respond with ONLY valid raw JSON matching this exact schema:
 {
   "topicTitle": "Concise topic title for ${cleanTopic}",
-  "topicOverview": "2\u20133 clear sentences introducing ${cleanTopic} specifically from the angle of Stage ${meta.num} (${meta.title}) and Elder Stephen's current question.",
-  "topicImportance": "1\u20132 sentences explaining why this Stage ${meta.num} perspective is vital for teaching ${cleanTopic} faithfully.",
+  "topicOverview": "2\u20133 clear sentences introducing ${cleanTopic} specifically from the angle of Stage ${meta.num} (${meta.title}) and Elder Stephen's current prompt.",
+  "exegeticalThesis": "2\u20133 clear sentences stating the central theological/exegetical thesis of ${cleanRef} for Stage ${meta.num} \u2014 explaining clearly what this truth is all about and its prophetic/doctrinal significance.",
+  "historicalContext": "2\u20133 clear sentences unpacking the historical setting, original author and audience, and key original Hebrew/Greek term (with transliteration and definition, e.g. malkosh) behind ${cleanRef}.",
+  "topicImportance": "1\u20132 crystal-clear, direct sentences explaining unmistakably WHY understanding ${cleanTopic} matters for a believer's spiritual life, discernment, and faithfulness to God (avoid vague filler).",
   "stageStudyNotes": [
-    "Key study insight 1 directly unpacking a core biblical concept needed for Elder Stephen's question.",
-    "Key study insight 2 highlighting a crucial textual, doctrinal, or practical connection on ${cleanTopic}.",
-    "Key study insight 3 helping the student synthesize the truth clearly for teaching."
+    "Concrete conceptual insight #1 specifically teaching a core biblical truth about ${cleanTopic} from ${cleanRef} (NEVER write generic meta-instructions like 'Anchor your answer in...' or 'Compare the supporting scriptures below').",
+    "Concrete conceptual insight #2 unpacking a key Hebrew/Greek word nuance, historical detail, or prophetic connection on ${cleanTopic}.",
+    "Concrete conceptual insight #3 showing how the supporting scriptures harmonize with ${cleanRef} so the learner has the exact facts needed to synthesize in their own words."
   ],
   "exegesisDemo": "2\u20133 sentences providing a concrete Stage ${meta.num} worked insight on ${cleanRef} (e.g. lexical/context in Stage 1, Great Controversy contrast in Stage 2, SDA doctrinal/Sanctuary link in Stage 3, daily life application in Stage 4, or homiletic illustration/appeal in Stage 5).",
   "foundationalScriptures": [
@@ -7969,6 +7973,8 @@ Respond with ONLY valid raw JSON matching this exact schema:
         stage,
         topicTitle: parsed.topicTitle || cleanTopic,
         topicOverview: parsed.topicOverview || fb.topicOverview,
+        exegeticalThesis: parsed.exegeticalThesis || fb.exegeticalThesis,
+        historicalContext: parsed.historicalContext || fb.historicalContext,
         topicImportance: parsed.topicImportance || fb.topicImportance,
         stageStudyNotes: Array.isArray(parsed.stageStudyNotes) && parsed.stageStudyNotes.length > 0 ? parsed.stageStudyNotes.slice(0, 4) : fb.stageStudyNotes,
         exegesisDemo: parsed.exegesisDemo || fb.exegesisDemo,
@@ -18652,7 +18658,10 @@ UNIFIED BRAIN & DYNAMIC TOOL ADAPTATION:
               const slateUpdate = {
                 topicTitle: String(args.topicTitle || scriptureRef || "Scripture Study"),
                 topicOverview: String(args.topicOverview || ""),
+                exegeticalThesis: String(args.exegeticalThesis || ""),
+                historicalContext: String(args.historicalContext || ""),
                 topicImportance: String(args.topicImportance || ""),
+                stageStudyNotes: Array.isArray(args.stageStudyNotes) ? args.stageStudyNotes.map((s) => String(s || "").trim()).filter(Boolean).slice(0, 4) : [],
                 exegesisDemo: String(args.exegesisDemo || ""),
                 primaryReference: String(args.primaryReference || ""),
                 primaryText: String(args.primaryText || ""),
@@ -18751,11 +18760,24 @@ UNIFIED BRAIN & DYNAMIC TOOL ADAPTATION:
                   },
                   topicOverview: {
                     type: import_genai.Type.STRING,
-                    description: "Clear structured outline and overview of the topic or passage"
+                    description: "Clear structured outline and overview of the topic or passage for the active stage"
+                  },
+                  exegeticalThesis: {
+                    type: import_genai.Type.STRING,
+                    description: "Clear theological and exegetical thesis explaining the central meaning and prophetic significance of the passage for this stage"
+                  },
+                  historicalContext: {
+                    type: import_genai.Type.STRING,
+                    description: "Historical setting, original author and audience, and original Hebrew/Greek keyword with transliteration and meaning (e.g. malkosh)"
                   },
                   topicImportance: {
                     type: import_genai.Type.STRING,
-                    description: "Why it is important for the disciple/teacher to study and master this topic"
+                    description: "1\u20132 crystal-clear sentences explaining unmistakably why it matters for the believer to understand and master this topic"
+                  },
+                  stageStudyNotes: {
+                    type: import_genai.Type.ARRAY,
+                    description: "3 concrete, topic-specific biblical and exegetical study points (never generic instructions) that give the student the exact facts needed to synthesize in their own words",
+                    items: { type: import_genai.Type.STRING }
                   },
                   primaryReference: {
                     type: import_genai.Type.STRING,
