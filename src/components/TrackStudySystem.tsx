@@ -4804,17 +4804,28 @@ export const LessonPreTestPage: React.FC = () => {
       setUserAnswer("");
       setHasChecked(false);
     } else {
-      // Completed pre-test!
-      // Update overall track lesson completed progress
-      const savedProgress = localStorage.getItem("stba_tracks_progress");
-      let currentProgress: Record<string, number> = {};
-      if (savedProgress) {
-        try { currentProgress = JSON.parse(savedProgress); } catch(e){}
-      }
-      // Set to current lesson number if it is higher than saved progress
-      const savedVal = currentProgress[id || ""] || 0;
-      if (numId > savedVal) {
-        currentProgress[id || ""] = numId;
+      // Completed pre-test! Record this exact distinct lesson number so users can jump around
+      // freely while only reaching 100% once every distinct lesson in the track is completed.
+      const trackKey = id || "";
+      if (trackKey) {
+        let completedLessonsMap: Record<string, number[]> = {};
+        try {
+          const rawMap = localStorage.getItem("stba_tracks_completed_lessons_v1");
+          if (rawMap) completedLessonsMap = JSON.parse(rawMap) || {};
+        } catch {}
+        const existingSet = new Set<number>(
+          Array.isArray(completedLessonsMap[trackKey]) ? completedLessonsMap[trackKey] : []
+        );
+        existingSet.add(numId);
+        completedLessonsMap[trackKey] = Array.from(existingSet).sort((a, b) => a - b);
+        localStorage.setItem("stba_tracks_completed_lessons_v1", JSON.stringify(completedLessonsMap));
+
+        const savedProgress = localStorage.getItem("stba_tracks_progress");
+        let currentProgress: Record<string, number> = {};
+        if (savedProgress) {
+          try { currentProgress = JSON.parse(savedProgress); } catch {}
+        }
+        currentProgress[trackKey] = completedLessonsMap[trackKey].length;
         localStorage.setItem("stba_tracks_progress", JSON.stringify(currentProgress));
       }
 

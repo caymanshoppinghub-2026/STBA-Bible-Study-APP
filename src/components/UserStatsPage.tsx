@@ -1298,7 +1298,9 @@ export const UserStatsPage: React.FC<UserStatsPageProps> = ({ isEmbedded = false
                           {badge.name}
                         </h4>
                         <span className="text-[10px] font-mono text-stone-400 block mt-0.5">
-                          {badge.earned ? badge.earnedDate : `${badge.current} / ${badge.target} required`}
+                          {badge.earned
+                            ? badge.earnedDate || `${badge.target} / ${badge.target} completed`
+                            : `${Math.min(badge.current, badge.target)} / ${badge.target} required`}
                         </span>
                       </div>
                     </div>
@@ -1503,7 +1505,7 @@ export const UserStatsPage: React.FC<UserStatsPageProps> = ({ isEmbedded = false
                 <div className="flex justify-between font-mono">
                   <span className="text-stone-500">Requirement</span>
                   <span className="font-bold text-stone-800">
-                    {selectedBadge.current} / {selectedBadge.target} completed
+                    {Math.min(selectedBadge.current, selectedBadge.target)} / {selectedBadge.target} completed
                   </span>
                 </div>
                 <p className="font-sans text-stone-700 text-xs">

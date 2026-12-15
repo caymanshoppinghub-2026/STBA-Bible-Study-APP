@@ -156,42 +156,44 @@ export function aggregateUserStats(
     });
   });
 
-  // Count distinct studied verses from completedVerseIds + recentSessions
+  // Count ONLY genuinely distinct studied verses from completedVerseIds + recentSessions
+  // (never raw click/scroll counters like cumulativeModules.bibleStudy)
   const distinctStudiedVerses = new Set<string>(
     (completedVerseIds || []).map((v) => String(v).toLowerCase().trim()).filter(Boolean)
   );
   recentSessions.forEach((s) => {
-    if (s.reference) distinctStudiedVerses.add(s.reference.toLowerCase().trim());
+    if (s.reference && s.reference.trim()) {
+      distinctStudiedVerses.add(s.reference.toLowerCase().trim());
+    }
   });
 
-  const totalVersesStudied = Math.max(
-    completedVerseIds?.length || 0,
-    distinctStudiedVerses.size,
-    cumulativeModules.bibleStudy
-  );
+  const totalVersesStudied = distinctStudiedVerses.size;
   const currentStreakDays = Math.max(gridSummary.currentStreak, weekHeatmap.completedCount > 0 ? 1 : 0);
   const longestStreakDays = Math.max(gridSummary.longestStreak, currentStreakDays);
-  const totalStudySessions = Math.max(
-    recentSessions.length,
-    gridSummary.totalContributions,
-    totalVersesStudied + gridSummary.activeDaysCount
-  );
+  const totalStudySessions = Math.max(recentSessions.length, gridSummary.activeDaysCount);
 
   // 2. MEMORY VAULT & VERSES
   let vaultedCount = 0;
+  let vaultedMasteryLevel4Count = 0;
   try {
     const rawVault = typeof localStorage !== "undefined" ? localStorage.getItem("stba_memory_vault_list_v2") : null;
     if (rawVault) {
       const parsed = JSON.parse(rawVault);
       if (Array.isArray(parsed)) {
         vaultedCount = parsed.length;
+        vaultedMasteryLevel4Count = parsed.filter(
+          (item: any) =>
+            item?.tier === "Mastered" ||
+            Number(item?.masteryStage || item?.stageMilestones || 0) >= 4 ||
+            Number(item?.score || 0) >= 90
+        ).length;
       }
     }
   } catch (e) {}
 
   const totalVersesMastered = Math.max(vaultedCount, completedVerseIds?.length || 0);
 
-  // 3. TRANSLATIONS & EXEGESIS (including persisted Strong's lexicon lookup counter)
+  // 3. TRANSLATIONS & EXEGESIS (Strictly real Strong's lexicon lookup counter — zero synthetic multiplication)
   let persistedStrongsLookups = 0;
   try {
     const rawLexCount =
@@ -200,15 +202,13 @@ export function aggregateUserStats(
       persistedStrongsLookups = Math.max(0, parseInt(rawLexCount, 10) || 0);
     }
   } catch (e) {}
-  const totalTranslationsCompared = totalVersesStudied > 0 || cumulativeModules.bibleStudy > 0 ? 4 : 0;
-  const totalStrongLexiconLookups = Math.max(
-    persistedStrongsLookups,
-    totalVersesStudied > 0 ? Math.min(28, totalVersesStudied * 2) : 0
-  );
+  const totalTranslationsCompared = totalVersesStudied > 0 ? 4 : 0;
+  const totalStrongLexiconLookups = persistedStrongsLookups;
 
   // 4. NOTEBOOK & REFLECTIONS (Strictly synced from Supabase stba_study_notes into stba_notebook_notes_v2)
   let totalNotesCount = 0;
   let totalWordsCount = 0;
+  let distinctNoteCategories = 0;
   try {
     const rawNotes = typeof localStorage !== "undefined" ? localStorage.getItem("stba_notebook_notes_v2") : null;
     if (rawNotes) {
@@ -216,75 +216,99 @@ export function aggregateUserStats(
       if (Array.isArray(parsed)) {
         totalNotesCount = parsed.length;
         totalWordsCount = parsed.reduce((acc, note) => acc + (note.content ? note.content.trim().split(/\s+/).filter(Boolean).length : 0), 0);
+        const catSet = new Set(parsed.map((n: any) => n?.category).filter(Boolean));
+        distinctNoteCategories = catSet.size;
       }
     }
   } catch (e) {}
-  totalNotesCount = Math.max(totalNotesCount, cumulativeModules.notebook);
 
-  // 5. TEACH-IT, STUDY TRACKS, DOCTRINE & SABBATH SCHOOL
-  let savedTracksCompleted = 0;
+  // 5. TEACH-IT, STUDY TRACKS, DOCTRINE & SABBATH SCHOOL (Strictly per-track distinct completed lessons)
+  let completedLessonsByTrack: Record<string, number[]> = {};
+  try {
+    const rawMap =
+      typeof localStorage !== "undefined" ? localStorage.getItem("stba_tracks_completed_lessons_v1") : null;
+    if (rawMap) {
+      const parsed = JSON.parse(rawMap);
+      if (parsed && typeof parsed === "object") {
+        completedLessonsByTrack = parsed;
+      }
+    }
+  } catch (e) {}
+
+  let legacyTrackProgress: Record<string, number> = {};
   try {
     const rawTrackProg = typeof localStorage !== "undefined" ? localStorage.getItem("stba_tracks_progress") : null;
     if (rawTrackProg) {
       const parsed = JSON.parse(rawTrackProg);
       if (parsed && typeof parsed === "object") {
-        savedTracksCompleted = Object.values(parsed).reduce(
-          (sum: number, v: any) => sum + (typeof v === "number" ? v : 0),
-          0
-        );
+        legacyTrackProgress = parsed;
       }
     }
   } catch (e) {}
 
+  const getTrackCompletedCount = (trackId: string, maxLessons: number): number => {
+    const distinctArr = completedLessonsByTrack[trackId];
+    if (Array.isArray(distinctArr)) {
+      return Math.min(maxLessons, new Set(distinctArr).size);
+    }
+    const legacyCount = Number(legacyTrackProgress[trackId] || 0);
+    return Number.isFinite(legacyCount) && legacyCount > 0 ? Math.min(maxLessons, Math.floor(legacyCount)) : 0;
+  };
+
+  const fundamentalBeliefsCompleted = getTrackCompletedCount("fundamental-beliefs", 28);
+  const threeAngelsCompleted = getTrackCompletedCount("three-angels", 12);
+  const sanctuaryCompleted = getTrackCompletedCount("sanctuary-doctrine", 9);
+  const prophecyFoundationsCompleted = getTrackCompletedCount("book-by-book", 12);
+  const totalTrackLessonsCompleted =
+    fundamentalBeliefsCompleted +
+    threeAngelsCompleted +
+    sanctuaryCompleted +
+    prophecyFoundationsCompleted;
+
+  const fundamentalBeliefsPercent = Math.round((fundamentalBeliefsCompleted / 28) * 100);
+  const threeAngelsPercent = Math.round((threeAngelsCompleted / 12) * 100);
+  const sanctuaryPercent = Math.round((sanctuaryCompleted / 9) * 100);
+
+  let activeTeachStagesCompleted = 0;
+  let activeTeachScore = 0;
   let hasActiveTeachSession = false;
   try {
     const rawTeach = typeof localStorage !== "undefined" ? localStorage.getItem("stba_teach_it_active_session_v1") : null;
     if (rawTeach) {
       hasActiveTeachSession = true;
+      const parsedTeach = JSON.parse(rawTeach);
+      const stageScoresObj = parsedTeach?.scoreStats?.stageScores || {};
+      activeTeachStagesCompleted = Object.values(stageScoresObj).filter((v: any) => Number(v) >= 70).length;
+      activeTeachScore = Math.min(100, Math.max(0, Math.round(Number(parsedTeach?.scoreStats?.overallScore || 0))));
     }
   } catch (e) {}
 
   const teachSessionsCount = recentSessions.filter((s) => s.modeKey === "teach-it").length;
-  const outlinesGenerated = Math.max(
-    cumulativeModules.teachIt,
-    teachSessionsCount,
-    hasActiveTeachSession ? 1 : 0
-  );
+  const outlinesGenerated = Math.max(teachSessionsCount, hasActiveTeachSession ? 1 : 0);
 
   const doctrineSessionsCount = recentSessions.filter((s) => s.modeKey === "doctrine-navigator").length;
-  const doctrinesExplored = Math.min(
-    28,
-    Math.max(totalVersesStudied, cumulativeModules.doctrine + doctrineSessionsCount, savedTracksCompleted)
-  );
+  const doctrinesExplored = Math.min(28, Math.max(fundamentalBeliefsCompleted, doctrineSessionsCount));
 
-  const sabbathSessionsCount =
-    cumulativeModules.sabbathSchool +
-    recentSessions.filter((s) => s.modeKey === "sabbath-school").length;
+  const sabbathSessionsCount = recentSessions.filter((s) => s.modeKey === "sabbath-school").length;
 
   // 6. TOTAL STUDY TIME
   const recentSessionMinutes = recentSessions.reduce((sum, s) => sum + (Number(s.durationMinutes) || 1), 0);
   const totalStudyMinutes = Math.max(
     gridSummary.totalMinutes,
     weekHeatmap.totalMinutes,
-    recentSessionMinutes,
-    totalVersesStudied * 15
+    recentSessionMinutes
   );
 
   // 7. COMPOSITE OVERALL MASTERY SCORE (0 - 100)
-  // Weighted: Vault (25%), Recall Accuracy (25%), Tracks (20%), Doctrine (15%), Exegesis/Notes (15%)
+  // Weighted: Vault (25%), Recall Accuracy (25%), Tracks (20%), Doctrine (15%), Notes (15%)
   const vaultScore = totalVersesMastered > 0 ? Math.min(100, Math.round((totalVersesMastered / 16) * 100)) : 0;
-  const recallTrialsCount = Math.max(
-    cumulativeModules.activeRecall,
-    recentSessions.filter((s) => s.modeKey === "active-recall").length,
-    totalVersesStudied
-  );
+  const recallTrialsCount = recentSessions.filter((s) => s.modeKey === "active-recall").length;
   const recallAccuracyScore = recallTrialsCount > 0 ? Math.min(96, 75 + Math.min(20, recallTrialsCount * 3)) : 0;
-  const trackUnits = Math.max(totalVersesStudied, savedTracksCompleted, cumulativeModules.studyTracks);
-  const trackScore = trackUnits > 0 ? Math.min(100, Math.round((trackUnits / 28) * 100)) : 0;
+  const trackScore = Math.min(100, Math.round((totalTrackLessonsCompleted / 61) * 100));
   const doctrineScore = doctrinesExplored > 0 ? Math.min(100, Math.round((doctrinesExplored / 28) * 100)) : 0;
   const notebookScore = totalNotesCount > 0 ? Math.min(100, Math.round((totalNotesCount / 10) * 100)) : 0;
   const sabbathScore = sabbathSessionsCount > 0 ? Math.min(100, Math.round((sabbathSessionsCount / 7) * 100)) : 0;
-  const teachScore = outlinesGenerated > 0 ? Math.min(100, 65 + Math.min(35, outlinesGenerated * 10)) : 0;
+  const teachScore = activeTeachScore > 0 ? activeTeachScore : Math.min(100, Math.round((activeTeachStagesCompleted / 5) * 100));
 
   const overallMasteryScore = (
     totalVersesStudied > 0 ||
@@ -460,7 +484,7 @@ export function aggregateUserStats(
       categoryLabel: "Habits & Streaks",
       description: "Maintained an unbroken 7-day study streak of daily scripture contemplation.",
       requirement: "Achieve 7 consecutive active study days.",
-      current: currentStreakDays,
+      current: Math.min(7, currentStreakDays),
       target: 7,
       earned: currentStreakDays >= 7,
       earnedDate: currentStreakDays >= 7 ? "Week 1 Completed" : undefined,
@@ -482,7 +506,7 @@ export function aggregateUserStats(
       categoryLabel: "Habits & Streaks",
       description: "Reached a 14-day consecutive active recall study streak with steadfast fidelity.",
       requirement: "Achieve 14 consecutive active study days.",
-      current: currentStreakDays,
+      current: Math.min(14, currentStreakDays),
       target: 14,
       earned: currentStreakDays >= 14,
       earnedDate: currentStreakDays >= 14 ? "Active Streak" : undefined,
@@ -526,7 +550,7 @@ export function aggregateUserStats(
       categoryLabel: "Translation & Exegesis",
       description: "Parsed 25+ Hebrew & Greek lemma roots using Strong's Concordance integration.",
       requirement: "Investigate at least 25 Strong's Hebrew and Greek lexical roots.",
-      current: totalStrongLexiconLookups,
+      current: Math.min(25, totalStrongLexiconLookups),
       target: 25,
       earned: totalStrongLexiconLookups >= 25,
       earnedDate: totalStrongLexiconLookups >= 25 ? "Strong's Lexicon Verified" : undefined,
@@ -548,10 +572,10 @@ export function aggregateUserStats(
       categoryLabel: "Doctrinal Mastery",
       description: "Mastered the 2300-day prophecy of Daniel 8:14 and the heavenly Day of Atonement sanctuary type.",
       requirement: "Complete the Sanctuary Doctrine track and memorize key chain texts.",
-      current: Math.min(9, totalVersesStudied),
+      current: Math.min(9, sanctuaryCompleted),
       target: 9,
-      earned: totalVersesStudied >= 9,
-      earnedDate: totalVersesStudied >= 9 ? "Doctrinal Pillar Mastered" : undefined,
+      earned: sanctuaryCompleted >= 9,
+      earnedDate: sanctuaryCompleted >= 9 ? "Doctrinal Pillar Mastered" : undefined,
       iconName: "Shield",
       colorScheme: {
         bg: "bg-blue-50",
@@ -570,10 +594,10 @@ export function aggregateUserStats(
       categoryLabel: "Doctrinal Mastery",
       description: "Mastered the scriptural chain of the Seventh-day Sabbath from Edenic Creation through Revelation 14.",
       requirement: "Trace and recall the Genesis 2, Exodus 20, Isaiah 58, and Luke 4 Sabbath lineage.",
-      current: Math.min(8, totalVersesStudied),
+      current: Math.min(8, fundamentalBeliefsCompleted),
       target: 8,
-      earned: totalVersesStudied >= 8,
-      earnedDate: totalVersesStudied >= 8 ? "Sabbath Chain Verified" : undefined,
+      earned: fundamentalBeliefsCompleted >= 8,
+      earnedDate: fundamentalBeliefsCompleted >= 8 ? "Sabbath Chain Verified" : undefined,
       iconName: "Compass",
       colorScheme: {
         bg: "bg-emerald-50",
@@ -592,10 +616,10 @@ export function aggregateUserStats(
       categoryLabel: "Doctrinal Mastery",
       description: "Mastered the everlasting gospel, the fall of Babylon, and the warning against the mark of the beast.",
       requirement: "Recite and explain Revelation 14:6–12 in all 3 pedagogical levels.",
-      current: Math.min(3, totalVersesStudied),
-      target: 3,
-      earned: totalVersesStudied >= 3,
-      earnedDate: totalVersesStudied >= 3 ? "Rev 14 Mastered" : undefined,
+      current: Math.min(12, threeAngelsCompleted),
+      target: 12,
+      earned: threeAngelsCompleted >= 12,
+      earnedDate: threeAngelsCompleted >= 12 ? "Rev 14 Mastered" : undefined,
       iconName: "Award",
       colorScheme: {
         bg: "bg-purple-50",
@@ -614,10 +638,10 @@ export function aggregateUserStats(
       categoryLabel: "Active Recall",
       description: "Maintained a 90%+ active recall accuracy rate across 20+ spaced review trials.",
       requirement: "Sustain >= 90% accuracy over 20+ test repetitions.",
-      current: recallAccuracyScore,
+      current: Math.min(90, recallAccuracyScore),
       target: 90,
-      earned: recallAccuracyScore >= 90 && totalStudySessions >= 20,
-      earnedDate: (recallAccuracyScore >= 90 && totalStudySessions >= 20) ? `${recallAccuracyScore}% Accuracy Achieved` : undefined,
+      earned: recallAccuracyScore >= 90 && recallTrialsCount >= 20,
+      earnedDate: (recallAccuracyScore >= 90 && recallTrialsCount >= 20) ? `${recallAccuracyScore}% Accuracy Achieved` : undefined,
       iconName: "Brain",
       colorScheme: {
         bg: "bg-rose-50",
@@ -636,7 +660,7 @@ export function aggregateUserStats(
       categoryLabel: "Active Recall",
       description: "Secured at least 10 key scriptures in your permanent Memory Vault with active decay monitoring.",
       requirement: "Store 10 or more scriptures in the Memory Vault.",
-      current: vaultedCount,
+      current: Math.min(10, vaultedCount),
       target: 10,
       earned: vaultedCount >= 10,
       earnedDate: vaultedCount >= 10 ? `${vaultedCount} Verses Vaulted` : undefined,
@@ -658,7 +682,7 @@ export function aggregateUserStats(
       categoryLabel: "Teach-It Discipleship",
       description: "Created structured teaching outlines adapting theology for Children, New Believers, and Seekers.",
       requirement: "Generate at least 3 pedagogical lesson outlines in Teach-It Mode.",
-      current: outlinesGenerated,
+      current: Math.min(3, outlinesGenerated),
       target: 3,
       earned: outlinesGenerated >= 3,
       earnedDate: outlinesGenerated >= 3 ? "Outlines Approved" : undefined,
@@ -733,22 +757,22 @@ export function aggregateUserStats(
       iconName: "List",
       route: "/tracks",
       progressPercent: trackScore,
-      statusLabel: completedVerseIds && completedVerseIds.length > 0 ? `${completedVerseIds.length} Verses Active` : "0 of 4 Tracks Active",
+      statusLabel: totalTrackLessonsCompleted > 0 ? `${totalTrackLessonsCompleted} Lessons Completed` : "0 Lessons Completed",
       colorTheme: "text-teal-700 bg-teal-50 border-teal-200",
       stats: [
-        { label: "28 Fundamental Beliefs", value: trackScore > 0 ? `${trackScore}% Complete` : "0% Complete" },
-        { label: "Three Angels' Messages", value: totalVersesStudied >= 12 ? "100% Complete" : `${Math.round((Math.min(12, totalVersesStudied) / 12) * 100)}% Complete` },
-        { label: "Sanctuary Doctrine", value: totalVersesStudied >= 9 ? "100% Complete" : `${Math.round((Math.min(9, totalVersesStudied) / 9) * 100)}% Complete` },
-        { label: "Completed Track Verses", value: `${completedVerseIds?.length || 0} Track Verses` }
+        { label: "28 Fundamental Beliefs", value: `${fundamentalBeliefsCompleted}/28 (${fundamentalBeliefsPercent}%)` },
+        { label: "Three Angels' Messages", value: `${threeAngelsCompleted}/12 (${threeAngelsPercent}%)` },
+        { label: "Sanctuary Doctrine", value: `${sanctuaryCompleted}/9 (${sanctuaryPercent}%)` },
+        { label: "Total Track Lessons", value: `${totalTrackLessonsCompleted} Completed` }
       ],
-      highlights: (!completedVerseIds || completedVerseIds.length === 0)
+      highlights: totalTrackLessonsCompleted === 0
         ? [
-            "No track progress logged yet",
-            "Select a study track to begin following systematic prophetic pathways"
+            "No track lessons completed yet",
+            "Complete lessons in any order across the 28 Fundamentals, Three Angels, or Sanctuary tracks"
           ]
         : [
-            `Completed ${completedVerseIds.length} key verses across systematic study tracks`,
-            "Actively progressing through doctrinal and prophetic milestones"
+            `Completed ${totalTrackLessonsCompleted} verified track lessons across systematic Adventist pathways`,
+            `28 Fundamental Beliefs progress: ${fundamentalBeliefsCompleted} of 28 completed`
           ]
     },
     {
@@ -783,47 +807,46 @@ export function aggregateUserStats(
       iconName: "Brain",
       route: "/recall",
       progressPercent: recallAccuracyScore,
-      statusLabel: totalStudySessions > 0 ? `${recallAccuracyScore}% Accuracy` : "0% (No Trials)",
+      statusLabel: recallTrialsCount > 0 ? `${recallAccuracyScore}% Accuracy` : "0% (No Trials)",
       colorTheme: "text-rose-700 bg-rose-50 border-rose-200",
       stats: [
-        { label: "Total Recall Trials", value: `${totalStudySessions > 0 ? totalStudySessions * 3 : 0} Trials` },
+        { label: "Total Recall Trials", value: `${recallTrialsCount} Trials` },
         { label: "Accuracy Rate", value: `${recallAccuracyScore}%` },
-        { label: "Spaced Queue Items", value: `${vaultedCount > 0 ? Math.min(5, vaultedCount) : 0} Verses Queued` },
+        { label: "Spaced Queue Items", value: `${vaultedCount} Verses Queued` },
         { label: "Retention Stability", value: `${retentionStabilityIndex}%` }
       ],
-      highlights: totalStudySessions === 0
+      highlights: recallTrialsCount === 0
         ? [
             "No active recall trials recorded yet",
             "Launch Active Recall mode to test unassisted scripture retrieval"
           ]
         : [
-            `Maintained ${recallAccuracyScore}% active recall accuracy across study trials`,
+            `Completed ${recallTrialsCount} active recall session${recallTrialsCount === 1 ? "" : "s"} at ${recallAccuracyScore}% accuracy`,
             `Spaced repetition stability index calculated at ${retentionStabilityIndex}%`
           ]
     },
     {
       moduleId: "teach",
       title: "Teach-It Discipleship Studio",
-      shortDesc: "Pedagogical training engine preparing disciples to teach children, new believers, and classes.",
+      shortDesc: "5-stage pedagogical coaching with Elder Stephen from Exegesis to Evangelistic Appeal.",
       iconName: "Mic",
       route: "/teach",
-      progressPercent: outlinesGenerated > 0 ? Math.min(100, Math.round((outlinesGenerated / 5) * 100)) : 0,
-      statusLabel: outlinesGenerated > 0 ? `${outlinesGenerated} Outlines Ready` : "0 Outlines Created",
+      progressPercent: teachScore,
+      statusLabel: outlinesGenerated > 0 ? `${outlinesGenerated} Session${outlinesGenerated === 1 ? "" : "s"} Logged` : "0 Sessions Logged",
       colorTheme: "text-emerald-700 bg-emerald-50 border-emerald-200",
       stats: [
-        { label: "Teaching Outlines", value: `${outlinesGenerated} Outlines` },
-        { label: "Audience Levels Covered", value: outlinesGenerated > 0 ? "3 Tiers (Child, Seeker, Adult)" : "0 Tiers" },
-        { label: "Teaching Simulations", value: `${outlinesGenerated > 0 ? outlinesGenerated * 2 : 0} Sessions` },
-        { label: "Clarity Score", value: outlinesGenerated > 0 ? "90 / 100" : "0 / 100" }
+        { label: "Study Sessions", value: `${outlinesGenerated} Session${outlinesGenerated === 1 ? "" : "s"}` },
+        { label: "Stages Mastered", value: `${activeTeachStagesCompleted} of 5 Stages` },
+        { label: "Evaluation Score", value: activeTeachScore > 0 ? `${activeTeachScore} / 100` : "Not Scored Yet" }
       ],
       highlights: outlinesGenerated === 0
         ? [
-            "No teaching outlines created yet",
-            "Enter Teach-It Studio to prepare lessons for children, seekers, and study groups"
+            "No Teach-It Studio sessions completed yet",
+            "Launch Teach-It Studio to build 5-stage exegesis and teaching outlines with Elder Stephen"
           ]
         : [
-            `Constructed ${outlinesGenerated} pedagogical lesson outlines for discipleship`,
-            "Adapted biblical theology across child and seeker levels"
+            `Logged ${outlinesGenerated} Teach-It Studio session${outlinesGenerated === 1 ? "" : "s"}`,
+            `Completed ${activeTeachStagesCompleted} of 5 pedagogical coaching stages`
           ]
     },
     {
@@ -838,7 +861,7 @@ export function aggregateUserStats(
       stats: [
         { label: "Vaulted Scriptures", value: `${vaultedCount} Verses` },
         { label: "Average Proficiency", value: `${vaultScore}%` },
-        { label: "Mastery Level 4 Verses", value: `${vaultedCount > 0 ? Math.round(vaultedCount * 0.5) : 0} Verses` },
+        { label: "Mastered Verses", value: `${vaultedMasteryLevel4Count} Verses` },
         { label: "Favorited Scriptures", value: `${favoriteScriptures.length} Bookmarks` }
       ],
       highlights: vaultedCount === 0
@@ -863,7 +886,7 @@ export function aggregateUserStats(
       stats: [
         { label: "Total Notes", value: `${totalNotesCount} Entries` },
         { label: "Words Documented", value: `${totalWordsCount.toLocaleString()} Words` },
-        { label: "Categories Tagged", value: totalNotesCount > 0 ? `${Math.min(5, Math.max(1, Math.round(totalNotesCount / 2)))} Categories` : "0 Categories" },
+        { label: "Categories Used", value: `${distinctNoteCategories} Categories` },
         { label: "Cloud Sync Status", value: "Synced to Supabase" }
       ],
       highlights: totalNotesCount === 0
@@ -882,22 +905,21 @@ export function aggregateUserStats(
       shortDesc: "Global adult Sabbath School quarterly integration with daily questions and golden verses.",
       iconName: "Users",
       route: "/sabbath-school",
-      progressPercent: totalStudySessions > 0 ? Math.min(100, Math.round((totalStudySessions / 13) * 100)) : 0,
-      statusLabel: totalStudySessions > 0 ? "Lesson Active" : "Not Started",
+      progressPercent: Math.min(100, Math.round((Math.min(13, sabbathSessionsCount) / 13) * 100)),
+      statusLabel: sabbathSessionsCount > 0 ? `${Math.min(13, sabbathSessionsCount)} of 13 Weeks` : "Not Started",
       colorTheme: "text-amber-700 bg-amber-50 border-amber-200",
       stats: [
-        { label: "Weekly Lessons Completed", value: `${totalStudySessions > 0 ? Math.min(13, totalStudySessions) : 0} of 13 Weeks` },
-        { label: "Golden Verses Mastered", value: `${Math.min(13, vaultedCount)} Verses` },
-        { label: "Discussion Cards Reviewed", value: `${totalStudySessions > 0 ? totalStudySessions * 2 : 0} Cards` },
-        { label: "Teacher Role Guide", value: totalStudySessions > 0 ? "In Progress" : "Not Started" }
+        { label: "Lessons Studied", value: `${Math.min(13, sabbathSessionsCount)} of 13 Weeks` },
+        { label: "Golden Verses Vaulted", value: `${Math.min(13, vaultedCount)} Verses` },
+        { label: "Study Sessions", value: `${sabbathSessionsCount} Sessions` }
       ],
-      highlights: totalStudySessions === 0
+      highlights: sabbathSessionsCount === 0
         ? [
             "No weekly lesson activity logged yet",
             "Open Sabbath School to study the global quarterly and commit golden verses to memory"
           ]
         : [
-            "Engaged weekly Sabbath School lesson study and memory retention",
+            `Logged ${sabbathSessionsCount} Sabbath School study session${sabbathSessionsCount === 1 ? "" : "s"}`,
             "Participating in global Seventh-day Adventist quarterly study"
           ]
     }
