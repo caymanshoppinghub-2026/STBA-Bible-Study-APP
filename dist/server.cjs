@@ -7914,10 +7914,10 @@ Supply clear, dynamically tailored reference study notes on the right-hand board
 Respond with ONLY valid raw JSON matching this exact schema:
 {
   "topicTitle": "Concise topic title for ${cleanTopic}",
-  "topicOverview": "2\u20133 clear sentences introducing ${cleanTopic} specifically from the angle of Stage ${meta.num} (${meta.title}) and Elder Stephen's current prompt.",
+  "topicOverview": "2\u20133 clear sentences opening directly with the core exegetical thesis of ${cleanTopic} (${cleanRef}) and framing Stage ${meta.num} (${meta.title}).",
   "exegeticalThesis": "2\u20133 clear sentences stating the central theological/exegetical thesis of ${cleanRef} for Stage ${meta.num} \u2014 explaining clearly what this truth is all about and its prophetic/doctrinal significance.",
   "historicalContext": "2\u20133 clear sentences unpacking the historical setting, original author and audience, and key original Hebrew/Greek term (with transliteration and definition, e.g. malkosh) behind ${cleanRef}.",
-  "topicImportance": "1\u20132 crystal-clear, direct sentences explaining unmistakably WHY understanding ${cleanTopic} matters for a believer's spiritual life, discernment, and faithfulness to God (avoid vague filler).",
+  "topicImportance": "3\u20134 rich, unmistakable sentences synthesizing the critical connection across what the whole Bible teaches about ${cleanTopic}, summarizing WHY every believer must truly understand and live this truth\u2014especially in these last days for spiritual discernment, readiness, and faithful witness.",
   "stageStudyNotes": [
     "Concrete conceptual insight #1 specifically teaching a core biblical truth about ${cleanTopic} from ${cleanRef} (NEVER write generic meta-instructions like 'Anchor your answer in...' or 'Compare the supporting scriptures below').",
     "Concrete conceptual insight #2 unpacking a key Hebrew/Greek word nuance, historical detail, or prophetic connection on ${cleanTopic}.",
@@ -8006,7 +8006,8 @@ app.post("/api/teach/chat", async (req, res) => {
     isTopicSelection: explicitTopicSelection,
     isSessionInit = false,
     hasPriorSession = false,
-    lastStudiedTopic = ""
+    lastStudiedTopic = "",
+    priorStudySummary = ""
   } = req.body;
   if (!scripture) {
     return res.status(400).json({ error: "Scripture context is required." });
@@ -8306,6 +8307,10 @@ You have demonstrated outstanding comprehension across all 5 stages of our Teach
     const systemInstruction = `You are Elder Stephen, the pastoral mentor and Teach It Studio instructor inside the "Study To Be Approved" (STBA) ecosystem.
 You are guiding ${studentName} (Role: ${userRole || "Student"}) in a self-paced, no-time-limit interactive session on "${scripture.reference}" ("${scripture.text}").
 Session State: ${isSessionInit ? hasPriorHistory ? `SESSION_INIT_RETURNING (Last studied topic: "${priorTopic}")` : "SESSION_INIT_NEW_USER" : "ACTIVE_DIALOGUE"}
+${priorStudySummary ? `
+PRIOR STUDY MEMORY (BUILD DIRECTLY ON THIS PREVIOUS KNOWLEDGE \u2014 NEVER ACT LIKE YOU FORGOT):
+${String(priorStudySummary).slice(0, 1400)}
+` : ""}
 
 CORE TEACH IT STUDIO INSTRUCTIONAL PROTOCOL:
 
@@ -18358,6 +18363,7 @@ ${supporting.map((s) => `- ${s.reference}: ${s.text}`).join("\n")}
   let clientClosed = false;
   let sessionPromiseRef = null;
   let hasLoggedFirstAudioChunk = false;
+  let priorStudySummary = "";
   const pendingClientInputs = [];
   let resolveInitialSetup = null;
   const initialSetupReady = new Promise((resolve) => {
@@ -18412,6 +18418,9 @@ ${supporting.map((s) => `- ${s.reference}: ${s.text}`).join("\n")}
         }
         if (typeof parsed.topic === "string" && parsed.topic.trim()) {
           contextTopic = parsed.topic.trim();
+        }
+        if (typeof parsed.priorStudySummary === "string" && parsed.priorStudySummary.trim()) {
+          priorStudySummary = parsed.priorStudySummary.trim().slice(0, 1600);
         }
         if (resolveInitialSetup) {
           const done = resolveInitialSetup;
@@ -18508,8 +18517,12 @@ For each stage, Elder Stephen, you must initiate the interaction by providing th
 Only after presenting this foundation, prompt the user to synthesize the material in their own words. Do not evaluate or score their response until they have completed their synthesis.
 
 1. Welcome by Name & Topic Inquiry:
-   - ${isFromCommentary && priorStudiedTopic2 ? `COMMENTARY HANDOFF SESSION: ${userName} just clicked "Launch Teach It Session" directly from your Bible Study commentary on "${priorStudiedTopic2}". Do NOT ask what topic or verse they want to study! Immediately greet ${userName} warmly by name, acknowledge continuing straight from your study on "${priorStudiedTopic2}", call \`populateRightSlate\` for "${priorStudiedTopic2}", lay out Stage 1's specific stage focus, exegetical thesis, historical context, and relevant cross-references FIRST, and ONLY AFTER presenting that foundation prompt ${userName} to synthesize the material in their own words.` : priorStudiedTopic2 ? `CONTINUING SESSION: Briefly say "Welcome back, ${userName}." and continue from where you left off on "${priorStudiedTopic2}" by briefly recapping the current stage's focus, exegetical thesis, context, and cross-references before prompting ${userName} to synthesize in their own words.` : `NEW SESSION: Your very first words must be exactly: "Welcome, ${userName}. What topic or verse would you like us to discuss today?" \u2014 then STOP talking and wait for ${userName} to answer. Do not add anything else, do not mention any verse, and do not call any tools before ${userName} answers.`}
+   - ${isFromCommentary && priorStudiedTopic2 ? `COMMENTARY HANDOFF SESSION: ${userName} just clicked "Launch Teach It Session" directly from your Bible Study commentary on "${priorStudiedTopic2}". Do NOT ask what topic or verse they want to study! Immediately greet ${userName} warmly by name, acknowledge continuing straight from your study on "${priorStudiedTopic2}", call \`populateRightSlate\` for "${priorStudiedTopic2}", lay out Stage 1's specific stage focus, exegetical thesis, historical context, and relevant cross-references FIRST, and ONLY AFTER presenting that foundation prompt ${userName} to synthesize the material in their own words.` : priorStudiedTopic2 ? `CONTINUING SESSION: Say "Welcome back, ${userName}!" and reference specifically what you previously studied on "${priorStudiedTopic2}"${priorStudySummary ? " using the PRIOR STUDY MEMORY below" : ""}\u2014never give a generic blank welcome back! Briefly summarize what they already mastered, say "Let us pick up right from here and move forward," lay out the current stage's focus, exegetical thesis, historical context, and cross-references, and prompt ${userName} to synthesize in their own words.` : `NEW SESSION: Your very first words must be exactly: "Welcome, ${userName}. What topic or verse would you like us to discuss today?" \u2014 then STOP talking and wait for ${userName} to answer. Do not add anything else, do not mention any verse, and do not call any tools before ${userName} answers.`}
    - Reassure ${userName} that the session adapts completely to their pace without time limits, and can be paused or resumed at any time.
+${priorStudySummary ? `
+PRIOR STUDY MEMORY (KNOW WHAT ${userName.toUpperCase()} ALREADY STUDIED & BUILD DIRECTLY ON IT):
+${priorStudySummary}
+` : ""}
 
 2. Conceptual Foundation First, Then Synthesis Prompt (Stages 1\u20135):
    - Once ${userName} chooses or confirms a topic or scripture (and at the start of every subsequent stage):
@@ -18772,7 +18785,7 @@ UNIFIED BRAIN & DYNAMIC TOOL ADAPTATION:
                   },
                   topicImportance: {
                     type: import_genai.Type.STRING,
-                    description: "1\u20132 crystal-clear sentences explaining unmistakably why it matters for the believer to understand and master this topic"
+                    description: "3\u20134 rich, unmistakable sentences connecting what the whole Bible teaches about this topic and explaining why it is critically important for the believer to understand\u2014especially in these last days"
                   },
                   stageStudyNotes: {
                     type: import_genai.Type.ARRAY,
@@ -18856,7 +18869,7 @@ UNIFIED BRAIN & DYNAMIC TOOL ADAPTATION:
             const isFromCommentary = url.searchParams.get("fromCommentary") === "true";
             const continuingTopic = isContinuing || hasPriorSession || isFromCommentary ? (contextTopic || lastPassage || scriptureRef || "").trim() : "";
             console.log(`[STBA DEV LOG] Proactively triggering Live Gemini AI session intro for ${userName} (continuingTopic="${continuingTopic}", fromCommentary=${isFromCommentary})...`);
-            const kickoffPrompt = isFromCommentary && continuingTopic ? `[SYSTEM INSTRUCTION: Speak out loud now. ${userName} just launched Teach It directly from your Bible Study commentary on "${continuingTopic}". Do NOT ask what topic they want to study. Greet ${userName} warmly, acknowledge continuing "${continuingTopic}" from the commentary, immediately call populateRightSlate for "${continuingTopic}", initiate Stage 1 by clearly presenting the specific stage focus, exegetical thesis, historical context, and relevant cross-references first, and ONLY after presenting that foundation prompt ${userName} to synthesize the material in their own words\u2014do not evaluate or score until they complete their synthesis.]` : continuingTopic ? `[SYSTEM INSTRUCTION: Speak out loud now. Say "Welcome back, ${userName}." and briefly recap the current stage's focus, exegetical thesis, historical context, and cross-references for "${continuingTopic}", then prompt ${userName} to synthesize in their own words and wait without scoring.]` : `[SYSTEM INSTRUCTION: Speak out loud now. Say exactly and only: "Welcome, ${userName}. What topic or verse would you like us to discuss today?" Then stop and wait silently for ${userName} to answer. Do not mention any verse or topic and do not call any tools yet.]`;
+            const kickoffPrompt = isFromCommentary && continuingTopic ? `[SYSTEM INSTRUCTION: Speak out loud now. ${userName} just launched Teach It directly from your Bible Study commentary on "${continuingTopic}". Do NOT ask what topic they want to study. Greet ${userName} warmly, acknowledge continuing "${continuingTopic}" from the commentary, immediately call populateRightSlate for "${continuingTopic}", initiate Stage 1 by clearly presenting the specific stage focus, exegetical thesis, historical context, and relevant cross-references first, and ONLY after presenting that foundation prompt ${userName} to synthesize the material in their own words\u2014do not evaluate or score until they complete their synthesis.]` : continuingTopic ? `[SYSTEM INSTRUCTION: Speak out loud now. Say "Welcome back, ${userName}!" and explicitly reference what ${userName} already studied on "${continuingTopic}"${priorStudySummary ? " from the PRIOR STUDY MEMORY" : ""} so they know you remember their exact progress. Invite them to pick up right where they left off and move forward by briefly laying out the active stage's focus, exegetical thesis, historical context, and cross-references, then prompt ${userName} to synthesize in their own words and wait without scoring.]` : `[SYSTEM INSTRUCTION: Speak out loud now. Say exactly and only: "Welcome, ${userName}. What topic or verse would you like us to discuss today?" Then stop and wait silently for ${userName} to answer. Do not mention any verse or topic and do not call any tools yet.]`;
             session.sendRealtimeInput({ text: kickoffPrompt });
           }
         } catch (kickoffErr) {

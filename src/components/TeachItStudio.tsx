@@ -775,6 +775,25 @@ export const TeachItStudio: React.FC<TeachItStudioProps> = ({
       const topicToSave = slate.topicTitle || activeTopicTitle || scripture.reference;
       const refToSave = slate.foundationalScriptures?.[0]?.reference || scripture.reference;
       ElderStephenMemoryEngine.saveTeachItSessionTopic(topicToSave, refToSave);
+      // Update strictly bounded O(1) lifetime study digest (max 12 recent topics + integer session count — <1KB forever)
+      try {
+        const rawDigest = localStorage.getItem("stba_teach_it_lifetime_digest_v1");
+        const prevDigest = rawDigest ? JSON.parse(rawDigest) : {};
+        const prevTopics: string[] = Array.isArray(prevDigest?.recentTopics) ? prevDigest.recentTopics : [];
+        const cleanLabel = String(topicToSave || refToSave || "").trim().slice(0, 80);
+        const mergedTopics = cleanLabel
+          ? [cleanLabel, ...prevTopics.filter((t) => t.toLowerCase() !== cleanLabel.toLowerCase())].slice(0, 12)
+          : prevTopics.slice(0, 12);
+        const isNewTopic = cleanLabel && !prevTopics.some((t) => t.toLowerCase() === cleanLabel.toLowerCase());
+        localStorage.setItem(
+          "stba_teach_it_lifetime_digest_v1",
+          JSON.stringify({
+            totalSessions: Number(prevDigest?.totalSessions || 0) + (isNewTopic ? 1 : 0),
+            recentTopics: mergedTopics,
+            updatedAt: new Date().toISOString()
+          })
+        );
+      } catch {}
     } catch (memErr) {
       console.warn("Teach It topic memory save warning:", memErr);
     }
@@ -1051,12 +1070,63 @@ export const TeachItStudio: React.FC<TeachItStudioProps> = ({
         return;
       }
 
+      // Build a strictly bounded O(1) rolling study digest (<= 1,500 chars forever — never grows unbounded over years of study)
+      const buildPriorStudySummary = (): string => {
+        const parts: string[] = [];
+        try {
+          const rawDigest = localStorage.getItem("stba_teach_it_lifetime_digest_v1");
+          if (rawDigest) {
+            const digest = JSON.parse(rawDigest);
+            const totalSessions = Number(digest?.totalSessions || 0);
+            const recentTopics: string[] = Array.isArray(digest?.recentTopics) ? digest.recentTopics.slice(0, 6) : [];
+            if (totalSessions > 0 || recentTopics.length > 0) {
+              parts.push(
+                `Lifetime Study Profile: ${Math.max(1, totalSessions)} prior session(s)${
+                  recentTopics.length > 0 ? ` | Recent topics studied: ${recentTopics.join(", ")}` : ""
+                }`
+              );
+            }
+          }
+        } catch {}
+
+        const topicLabel = activeTopicTitle || priorTopicStr || passageRef;
+        if (topicLabel) parts.push(`Active Topic & Primary Passage: ${topicLabel} (${passageRef})`);
+        const currentStageObj = stagesList.find((s) => s.id === phase);
+        if (currentStageObj) {
+          parts.push(`Current Stage: Stage ${currentStageObj.number} of 5 — ${currentStageObj.title}`);
+        }
+        const archivedKeys = Object.keys(archivedStageModules);
+        if (archivedKeys.length > 0) {
+          const completedLines = archivedKeys
+            .sort()
+            .slice(-5)
+            .map((k) => {
+              const mod = archivedStageModules[k];
+              return `  - Stage ${mod.stageNumber} (${mod.stageTitle}, Mastery ${mod.masteryScore}%): ${(mod.topicOverview || mod.exegesisDemo || "Completed").slice(0, 140)}`;
+            });
+          parts.push(`Completed Stages Already Mastered:\n${completedLines.join("\n")}`);
+        }
+        if (activeExegeticalThesis) {
+          parts.push(`Active Stage Exegetical Thesis: ${activeExegeticalThesis.slice(0, 260)}`);
+        }
+        if (chatMessages.length > 0) {
+          const recentTurns = chatMessages
+            .slice(-4)
+            .map((m) => `  - ${m.sender === "user" ? "Student" : "Elder Stephen"}: ${m.text.slice(0, 180)}`);
+          parts.push(`Recent Dialogue Window (Last 4 Turns):\n${recentTurns.join("\n")}`);
+        }
+        return parts.join("\n").slice(0, 1500);
+      };
+      const priorStudySummaryStr = buildPriorStudySummary();
+
       const geminiLiveSessionPayload = {
         type: "setup",
         model: "models/gemini-3.8-live",
         persona: "Elder Stephen",
         reference: passageRef,
         passageText: passageBody,
+        topic: activeTopicTitle || priorTopicStr || passageRef,
+        priorStudySummary: priorStudySummaryStr || undefined,
         accessToken: accessToken || undefined,
         systemInstruction: elderStephenSystemInstruction,
         setup: {
@@ -2171,7 +2241,7 @@ Let us explore: How would you explain this truth gently and respectfully to a se
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           scripture: targetScriptureForCall,
-          messages: nextMessages.map((m) => ({
+          messages: nextMessages.slice(-12).map((m) => ({
             sender: m.sender,
             text: m.text
           })),
@@ -2179,7 +2249,21 @@ Let us explore: How would you explain this truth gently and respectfully to a se
           userRole,
           isEvangelist,
           userName: resolveUserName(),
-          isTopicSelection: isSelectingTopicTurn
+          isTopicSelection: isSelectingTopicTurn,
+          hasPriorSession: Object.keys(archivedStageModules).length > 0,
+          lastStudiedTopic: activeTopicTitle || targetScriptureForCall.reference,
+          priorStudySummary: [
+            activeTopicTitle ? `Active Topic: ${activeTopicTitle} (${targetScriptureForCall.reference})` : "",
+            activeExegeticalThesis ? `Active Exegetical Thesis: ${activeExegeticalThesis.slice(0, 260)}` : "",
+            Object.keys(archivedStageModules).length > 0
+              ? `Completed Stages: ${Object.values(archivedStageModules)
+                  .map((m) => `Stage ${m.stageNumber} (${m.stageTitle}, ${m.masteryScore}%)`)
+                  .join("; ")}`
+              : ""
+          ]
+            .filter(Boolean)
+            .join("\n")
+            .slice(0, 1400)
         })
       });
 
