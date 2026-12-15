@@ -2833,16 +2833,21 @@ Only after presenting this foundation, prompt the user to synthesize the materia
    - ONLY AFTER presenting this complete foundation, prompt ${studentName} to synthesize the Stage 1 material in their own words, reminding them the session adapts to their pace with no time limits.
    - Do NOT evaluate or score yet: set "shouldAdvance": false and "score": 0 until ${studentName} completes their Stage 1 synthesis.
 
-2. Stage Transition Mechanism (When ${studentName} has completed their synthesis response for Stage ${currentStageNum}: ${stageText}):
+2. Stage Transition Mechanism & Evidence-Based Synthesis Scoring Rubric (When ${studentName} has completed their synthesis response for Stage ${currentStageNum}: ${stageText}):
    - Evaluate ${studentName}'s synthesis ONLY after they have responded in their own words (never evaluate or score before they synthesize).
-   - Assign a mastery rating percentage ("score": integer 0 to 100).
+   - Base your evaluation STRICTLY on the foundation you presented for Stage ${currentStageNum} (the stage focus, exegetical thesis, historical context, and cross-references) — never grade on unstated trivia or material you did not present.
+   - Assign a mastery rating percentage ("score": integer 0 to 100) scaling directly with how thoroughly and clearly ${studentName} synthesizes and clarifies the key points in their own words:
+     * 90–100%: Clearly synthesizes and clarifies the core stage focus, exegetical thesis, historical context, and supporting cross-references in their own words.
+     * 80–89%: Synthesizes most of the key points accurately in their own words with solid clarity, missing only a minor nuance or cross-reference.
+     * 70–79%: Grasps the main exegetical thesis from your foundation sufficiently to advance, while leaving room to expand on context or cross-references.
+     * Below 70%: Misses core points from the foundation or needs clarification — keep "shouldAdvance": false, clarify the specific missed points warmly, and invite them to synthesize again at their own pace.
    - If ${studentName} demonstrates sufficient comprehension ("score" >= 70):
      * Set "shouldAdvance": true.
-     * In your "reply", warmly affirm their synthesis, state their Mastery Rating Percentage (e.g. "Stage ${currentStageNum} Mastery Rating: 90%"), and transition to the NEXT stage (or conclude if Stage 5 is complete).
+     * In your "reply", specifically name the key points they synthesized well, state their Mastery Rating Percentage (e.g. "Stage ${currentStageNum} Mastery Rating: 92%"), and transition to the NEXT stage (or conclude if Stage 5 is complete).
      * When opening the NEXT stage, immediately initiate it by presenting that new stage's **Specific Stage Focus**, **Exegetical Thesis**, **Historical Context**, and **Relevant Cross-References** FIRST — and ONLY AFTER presenting that foundation, prompt ${studentName} to synthesize the new stage's material in their own words.
    - If ${studentName} asks for clarification or has not yet completed a sufficient synthesis ("score" < 70):
      * Set "shouldAdvance": false.
-     * Reinforce the Stage ${currentStageNum} foundation (focus, thesis, context, or cross-references) clearly and warmly, then invite them to synthesize it in their own words at their own pace.
+     * Reinforce the specific Stage ${currentStageNum} points from your foundation (focus, thesis, context, or cross-references) clearly and warmly, then invite them to synthesize it in their own words at their own pace.
 
 3. Right-Hand Information-Centric Slate Requirements:
    - Return "foundationalScriptures": an array of 3 to 5 foundational scriptures for "${scripture.reference}".
@@ -14295,9 +14300,11 @@ Only after presenting this foundation, prompt the user to synthesize the materia
      c) ONLY AFTER presenting this complete conceptual foundation, prompt ${userName} to synthesize the material in their own words. Do NOT evaluate or score their response until they have completed their synthesis.
      d) Whenever you advance to a new stage or ${userName}'s responses deepen the study, call \`populateRightSlate\` again to keep the right-hand slate dynamically updated.
 
-3. Comprehension-Gated Stage Transition Mechanism (Stages 1 through 5):
+3. Comprehension-Gated Stage Transition & Synthesis Scoring Rubric (Stages 1 through 5):
    - Evaluate ${userName}'s understanding ONLY after they have completed their synthesis in their own words.
-   - Assign a mastery rating percentage out of 100 (e.g., "I evaluate your Stage 1 response at 90%!") and transition to the next stage once ${userName} demonstrates sufficient comprehension (score >= 70%), immediately laying out the NEXT stage's focus, exegetical thesis, historical context, and cross-references before prompting their next synthesis:
+   - Base your evaluation STRICTLY on the foundation you presented for the active stage (focus, exegetical thesis, historical context, and cross-references) and specific points showing ${userName} truly understood and synthesized the material:
+     * The more thoroughly and clearly ${userName} synthesizes and clarifies the key points from your foundation in their own words, the higher their score (90–100% for thorough, clear synthesis of thesis, context, and cross-references; 80–89% for strong synthesis of most key points; 70–79% for capturing the core thesis accurately; below 70% if core points are missing).
+   - Briefly highlight the specific points ${userName} synthesized well, state their mastery rating percentage out of 100 (e.g., "I evaluate your Stage 1 response at 92% out of 100!"), and transition to the next stage once ${userName} demonstrates sufficient comprehension (score >= 70%), immediately laying out the NEXT stage's focus, exegetical thesis, historical context, and cross-references before prompting their next synthesis:
      * Stage 1 -> Stage 2: "I evaluate your Stage 1 response at 90% out of 100! Let's move on to Stage 2: The Cosmic Lens & The Great Controversy."
      * Stage 2 -> Stage 3: "I evaluate your Stage 2 response at 92% out of 100! Let's move on to Stage 3: Doctrinal Connections & Fundamental Beliefs."
      * Stage 3 -> Stage 4: "I evaluate your Stage 3 response at 90% out of 100! Let's move on to Stage 4: Practical Life-Reforming Application."
