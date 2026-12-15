@@ -18946,19 +18946,40 @@ async function startServer() {
   app.all(["/api", "/api/*"], (req, res) => {
     res.status(404).json({ ok: false, error: `API endpoint not found: ${req.method} ${req.originalUrl}` });
   });
-  const getLiveBuildVersion = () => {
+  const distVersionManifestPath = import_path2.default.join(distPath, "version.json");
+  const getLiveBuildManifest = () => {
+    if (!isProductionMode) {
+      return { version: "stba-dev", dev: true };
+    }
     try {
+      if (import_fs2.default.existsSync(distVersionManifestPath)) {
+        const parsed = JSON.parse(import_fs2.default.readFileSync(distVersionManifestPath, "utf8"));
+        if (parsed && typeof parsed.version === "string" && parsed.version.trim()) {
+          return {
+            version: parsed.version.trim(),
+            builtAt: typeof parsed.builtAt === "string" ? parsed.builtAt : void 0
+          };
+        }
+      }
       if (import_fs2.default.existsSync(distIndexPath)) {
         const html = import_fs2.default.readFileSync(distIndexPath, "utf8");
         const bundleMatch = html.match(/\/assets\/index-([A-Za-z0-9_-]+)\.js/);
-        if (bundleMatch?.[1]) return `stba-${bundleMatch[1]}`;
+        if (bundleMatch?.[1]) return { version: `stba-${bundleMatch[1]}` };
         const stat = import_fs2.default.statSync(distIndexPath);
-        return `stba-${Math.floor(stat.mtimeMs)}`;
+        return { version: `stba-${Math.floor(stat.mtimeMs)}` };
       }
     } catch {
     }
-    return "stba-dev";
+    return { version: "stba-dev", dev: true };
   };
+  const getLiveBuildVersion = () => getLiveBuildManifest().version;
+  app.get("/version.json", (_req, res) => {
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
+    res.status(200).json(getLiveBuildManifest());
+  });
   app.get("/sw.js", (_req, res) => {
     const buildVersion = getLiveBuildVersion();
     res.setHeader("Content-Type", "application/javascript; charset=utf-8");

@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import fs from 'fs';
 import path from 'path';
 import { defineConfig, loadEnv, type ProxyOptions } from 'vite';
 
@@ -148,7 +149,16 @@ export default defineConfig(({ mode }) => {
               .replace(/<link\s+rel="stylesheet"\s+crossorigin\s+href="\/assets\//g, '<link rel="stylesheet" href="/assets/')
               .replace(/(<link\s+rel="stylesheet"\s+href="\/assets\/[^"?]+\.css)(")/g, `$1?v=${cssBuildVersion}$2`);
 
-            // 2. Move any <script type="module" src="/assets/..."> injected in <head> to <body> after <div id="root"></div>
+            // 2. Embed the deterministic production bundle version hash into <head> so the client can verify against /version.json
+            const bundleHashMatch = cleaned.match(/\/assets\/index-([A-Za-z0-9_-]+)\.js/);
+            if (bundleHashMatch?.[1]) {
+              const buildVersion = `stba-${bundleHashMatch[1]}`;
+              cleaned = cleaned
+                .replace(/<meta\s+name="stba-build-version"[^>]*>\s*/gi, '')
+                .replace('</head>', `    <meta name="stba-build-version" content="${buildVersion}" />\n  </head>`);
+            }
+
+            // 3. Move any <script type="module" src="/assets/..."> injected in <head> to <body> after <div id="root"></div>
             // so </head> (_aistudio-iframe.js) and the body error guards execute before module evaluation
             const scriptMatch = cleaned.match(/<script\s+type="module"\s+src="\/assets\/[^"]+"><\/script>/);
             if (scriptMatch && cleaned.includes('<div id="root"></div>')) {
@@ -158,6 +168,27 @@ export default defineConfig(({ mode }) => {
                 .replace('<div id="root"></div>', `<div id="root"></div>\n    ${scriptTag}`);
             }
             return cleaned;
+          }
+        },
+        closeBundle() {
+          try {
+            const distDir = path.resolve(process.cwd(), 'dist');
+            const indexHtmlPath = path.join(distDir, 'index.html');
+            if (!fs.existsSync(indexHtmlPath)) return;
+            const html = fs.readFileSync(indexHtmlPath, 'utf8');
+            const bundleHashMatch = html.match(/\/assets\/index-([A-Za-z0-9_-]+)\.js/);
+            if (!bundleHashMatch?.[1]) return;
+            const manifest = {
+              version: `stba-${bundleHashMatch[1]}`,
+              builtAt: new Date().toISOString(),
+            };
+            fs.writeFileSync(
+              path.join(distDir, 'version.json'),
+              JSON.stringify(manifest, null, 2) + '\n',
+              'utf8'
+            );
+          } catch (err) {
+            console.warn('[STBA Build] Failed to write dist/version.json:', err);
           }
         }
       },

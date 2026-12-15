@@ -14812,19 +14812,43 @@ async function startServer() {
     res.status(404).json({ ok: false, error: `API endpoint not found: ${req.method} ${req.originalUrl}` });
   });
 
-  // Compute a build version token from dist/index.html so /sw.js byte-changes on every new deploy
-  const getLiveBuildVersion = (): string => {
+  // Compute the live production build version hash from dist/version.json (falling back to dist/index.html)
+  const distVersionManifestPath = path.join(distPath, "version.json");
+  const getLiveBuildManifest = (): { version: string; builtAt?: string; dev?: boolean } => {
+    if (!isProductionMode) {
+      return { version: "stba-dev", dev: true };
+    }
     try {
+      if (fs.existsSync(distVersionManifestPath)) {
+        const parsed = JSON.parse(fs.readFileSync(distVersionManifestPath, "utf8"));
+        if (parsed && typeof parsed.version === "string" && parsed.version.trim()) {
+          return {
+            version: parsed.version.trim(),
+            builtAt: typeof parsed.builtAt === "string" ? parsed.builtAt : undefined,
+          };
+        }
+      }
       if (fs.existsSync(distIndexPath)) {
         const html = fs.readFileSync(distIndexPath, "utf8");
         const bundleMatch = html.match(/\/assets\/index-([A-Za-z0-9_-]+)\.js/);
-        if (bundleMatch?.[1]) return `stba-${bundleMatch[1]}`;
+        if (bundleMatch?.[1]) return { version: `stba-${bundleMatch[1]}` };
         const stat = fs.statSync(distIndexPath);
-        return `stba-${Math.floor(stat.mtimeMs)}`;
+        return { version: `stba-${Math.floor(stat.mtimeMs)}` };
       }
     } catch {}
-    return "stba-dev";
+    return { version: "stba-dev", dev: true };
   };
+
+  const getLiveBuildVersion = (): string => getLiveBuildManifest().version;
+
+  // Serve uncached live build version manifest so clients can verify whether a new production deploy is live
+  app.get("/version.json", (_req, res) => {
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
+    res.status(200).json(getLiveBuildManifest());
+  });
 
   // Serve update-detecting Service Worker for /sw.js (never caches HTML/API; triggers update banner on new builds)
   app.get("/sw.js", (_req, res) => {

@@ -8,29 +8,109 @@ export interface ServiceWorkerUpdateState {
 }
 
 /**
- * Registers the lightweight /sw.js update-detector service worker, polls for
- * newly deployed builds on focus / visibility resume / interval, and exposes a
- * clean Reload trigger that activates the waiting worker without closing the app.
+ * Reads the running client's own production build version hash from the HTML
+ * that booted this bundle. Returns null in local Vite dev mode so the update
+ * banner never appears during development.
+ */
+function getRunningClientVersion(): string | null {
+  if (typeof document === "undefined") return null;
+
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="stba-build-version"]');
+  const metaVersion = meta?.content?.trim();
+  if (metaVersion && metaVersion !== "stba-dev") {
+    return metaVersion;
+  }
+
+  const scripts = Array.from(document.querySelectorAll<HTMLScriptElement>('script[type="module"][src]'));
+  for (const script of scripts) {
+    const match = script.getAttribute("src")?.match(/\/assets\/index-([A-Za-z0-9_-]+)\.js/);
+    if (match?.[1]) {
+      return `stba-${match[1]}`;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Verifies the live deployed version hash against /version.json and coordinates
+ * with /sw.js so the update banner ONLY appears when a genuinely new production
+ * build hash is live on the server.
  */
 export function useServiceWorkerUpdate(): ServiceWorkerUpdateState {
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
-  const [dismissed, setDismissed] = useState(false);
+  const [liveVersionHash, setLiveVersionHash] = useState<string | null>(null);
+  const [dismissedVersion, setDismissedVersion] = useState<string | null>(null);
   const [isReloading, setIsReloading] = useState(false);
   const reloadingRef = useRef(false);
 
   useEffect(() => {
-    if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    const clientVersion = getRunningClientVersion();
+    // Stay completely hidden in dev mode (when no production bundle hash is running)
+    if (!clientVersion) {
       return;
     }
 
     let isMounted = true;
     let registrationRef: ServiceWorkerRegistration | null = null;
     let pollTimer: ReturnType<typeof setInterval> | null = null;
+    let checkInFlight = false;
+
+    const verifyLiveManifestVersion = async (candidateWorker?: ServiceWorker | null) => {
+      if (checkInFlight || !isMounted) return;
+      checkInFlight = true;
+      try {
+        const res = await fetch(`/version.json?t=${Date.now()}`, {
+          cache: "no-store",
+          headers: { "Cache-Control": "no-cache" },
+        });
+        if (!res.ok) return;
+
+        const contentType = res.headers.get("content-type") || "";
+        if (!contentType.includes("application/json")) return;
+
+        const manifest = (await res.json()) as { version?: string; dev?: boolean };
+        const serverVersion = typeof manifest?.version === "string" ? manifest.version.trim() : "";
+
+        // Ignore dev manifests or empty responses
+        if (!serverVersion || manifest?.dev || serverVersion === "stba-dev") {
+          return;
+        }
+
+        if (!isMounted) return;
+
+        if (serverVersion !== clientVersion) {
+          setLiveVersionHash(serverVersion);
+          if (candidateWorker) {
+            setWaitingWorker(candidateWorker);
+          } else if (registrationRef?.waiting) {
+            setWaitingWorker(registrationRef.waiting);
+          }
+        } else {
+          // Live production hash still matches the running client: keep banner hidden
+          setLiveVersionHash(null);
+          if (candidateWorker) {
+            try {
+              candidateWorker.postMessage({ type: "SKIP_WAITING" });
+            } catch {}
+          }
+        }
+      } catch {
+        // Offline or transient network error: keep banner hidden
+      } finally {
+        checkInFlight = false;
+      }
+    };
 
     const triggerUpdateCheck = () => {
       if (registrationRef) {
         registrationRef.update().catch(() => {});
       }
+      void verifyLiveManifestVersion();
     };
 
     const handleVisibilityChange = () => {
@@ -45,55 +125,57 @@ export function useServiceWorkerUpdate(): ServiceWorkerUpdateState {
       }
     };
 
-    navigator.serviceWorker.addEventListener("controllerchange", handleControllerChange);
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.addEventListener("controllerchange", handleControllerChange);
 
-    navigator.serviceWorker
-      .register("/sw.js", { updateViaCache: "none" })
-      .then((registration) => {
-        if (!isMounted) return;
-        registrationRef = registration;
+      navigator.serviceWorker
+        .register("/sw.js", { updateViaCache: "none" })
+        .then((registration) => {
+          if (!isMounted) return;
+          registrationRef = registration;
 
-        // If a newer worker is already waiting when the app loads, show the banner immediately
-        if (registration.waiting && navigator.serviceWorker.controller) {
-          setWaitingWorker(registration.waiting);
-          setDismissed(false);
-        }
-
-        const trackInstallingWorker = (worker: ServiceWorker | null) => {
-          if (!worker) return;
-          worker.addEventListener("statechange", () => {
-            if (!isMounted) return;
-            if (worker.state === "installed" && navigator.serviceWorker.controller) {
-              setWaitingWorker(worker);
-              setDismissed(false);
-            }
-          });
-        };
-
-        if (registration.installing) {
-          trackInstallingWorker(registration.installing);
-        }
-
-        registration.addEventListener("updatefound", () => {
-          trackInstallingWorker(registration.installing);
-        });
-
-        // Check for updates whenever the user returns to the app/PWA or every 60s while visible
-        window.addEventListener("focus", triggerUpdateCheck);
-        document.addEventListener("visibilitychange", handleVisibilityChange);
-        pollTimer = setInterval(() => {
-          if (document.visibilityState === "visible") {
-            triggerUpdateCheck();
+          if (registration.waiting && navigator.serviceWorker.controller) {
+            void verifyLiveManifestVersion(registration.waiting);
           }
-        }, 60_000);
-      })
-      .catch((err) => {
-        console.warn("[SW Update] Registration skipped:", err);
-      });
+
+          const trackInstallingWorker = (worker: ServiceWorker | null) => {
+            if (!worker) return;
+            worker.addEventListener("statechange", () => {
+              if (!isMounted) return;
+              if (worker.state === "installed" && navigator.serviceWorker.controller) {
+                void verifyLiveManifestVersion(worker);
+              }
+            });
+          };
+
+          if (registration.installing) {
+            trackInstallingWorker(registration.installing);
+          }
+
+          registration.addEventListener("updatefound", () => {
+            trackInstallingWorker(registration.installing);
+          });
+        })
+        .catch((err) => {
+          console.warn("[SW Update] Registration skipped:", err);
+        });
+    }
+
+    // Initial check & periodic checks while visible
+    void verifyLiveManifestVersion();
+    window.addEventListener("focus", triggerUpdateCheck);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    pollTimer = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        triggerUpdateCheck();
+      }
+    }, 60_000);
 
     return () => {
       isMounted = false;
-      navigator.serviceWorker.removeEventListener("controllerchange", handleControllerChange);
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.removeEventListener("controllerchange", handleControllerChange);
+      }
       window.removeEventListener("focus", triggerUpdateCheck);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       if (pollTimer) clearInterval(pollTimer);
@@ -122,11 +204,13 @@ export function useServiceWorkerUpdate(): ServiceWorkerUpdateState {
   }, [waitingWorker]);
 
   const dismiss = useCallback(() => {
-    setDismissed(true);
-  }, []);
+    if (liveVersionHash) {
+      setDismissedVersion(liveVersionHash);
+    }
+  }, [liveVersionHash]);
 
   return {
-    updateAvailable: Boolean(waitingWorker) && !dismissed,
+    updateAvailable: Boolean(liveVersionHash) && liveVersionHash !== dismissedVersion,
     isReloading,
     reloadApp,
     dismiss,
