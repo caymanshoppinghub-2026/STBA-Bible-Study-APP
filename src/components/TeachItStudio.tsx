@@ -2804,30 +2804,67 @@ Take all the time you need—our dialogue has no time limits. **In your own word
     fetchDynamicStageSlate(phase, latestAi.text);
   }, [phase, isRightSlatePopulated, chatMessages, liveWebSocketActive, liveState, fetchDynamicStageSlate]);
 
-  // Build structured export sections for PDF and DOCX downloads (includes archived Pedagogy stage modules)
+  // Build structured beginning-to-end export sections for PDF and DOCX downloads
+  // Mirrors the exact conceptual framework for every stage: Focus -> Exegetical Thesis & Context -> Cross-References -> Synthesis & Evaluation
   const buildExportSections = () => {
     const stageNotes = stagesList.map((st) => {
       const archived = archivedStageModules[st.id];
-      const baseFeedback = scoreStats.stageFeedback[st.id] || "In progress — self-paced study.";
-      const archivedSummary = archived
-        ? [
-            archived.topicOverview ? `Stage Overview: ${archived.topicOverview}` : "",
-            archived.stageStudyNotes?.length ? `Study Points: ${archived.stageStudyNotes.join(" • ")}` : "",
-            archived.exegesisDemo ? `Synthesis: ${archived.exegesisDemo}` : "",
-            `Evaluation: ${archived.evaluationFeedback || baseFeedback}`
-          ]
-            .filter(Boolean)
-            .join("\n")
-        : baseFeedback;
+      const isCurrentStage = phase === st.id;
+      const baseFeedback = scoreStats.stageFeedback[st.id] || (isCurrentStage ? "Active stage — in progress." : "Pending stage.");
+
+      const stageFocus =
+        archived?.topicOverview ||
+        (isCurrentStage ? dynamicTopicOverview : "") ||
+        `${st.title}: ${st.subtitle}`;
+
+      const exegeticalThesisAndContext =
+        archived?.exegesisDemo ||
+        (isCurrentStage ? dynamicExegesisDemo : "") ||
+        "";
+
+      const keyStudyPoints: string[] =
+        archived?.stageStudyNotes?.length
+          ? archived.stageStudyNotes
+          : isCurrentStage && dynamicStageStudyNotes.length
+          ? dynamicStageStudyNotes
+          : [];
+
+      const crossReferences: Array<{ reference: string; role: string; insight: string }> =
+        archived?.foundationalScriptures?.length
+          ? archived.foundationalScriptures.map((s) => ({
+              reference: s.reference,
+              role: s.role,
+              insight: s.theologicalInsight || ""
+            }))
+          : isCurrentStage && slateScripturesList.length
+          ? slateScripturesList.map((s) => ({
+              reference: s.reference,
+              role: s.role,
+              insight: s.theologicalInsight || ""
+            }))
+          : [];
+
+      const egwInsight = archived?.egwQuote
+        ? `"${archived.egwQuote}" — ${archived.egwSource || "Ellen G. White"}`
+        : "";
+
+      const evaluationSummary = archived?.evaluationFeedback || baseFeedback;
+
       return {
+        number: st.number,
         title: `Stage ${st.number}: ${st.title} (${st.subtitle})`,
         score: scoreStats.stageScores[st.id] || archived?.masteryScore || 0,
-        feedback: archivedSummary
+        stageFocus,
+        exegeticalThesisAndContext,
+        keyStudyPoints,
+        crossReferences,
+        egwInsight,
+        evaluationSummary,
       };
     });
 
     return {
-      title: `Teach It Studio — Pedagogy & Exegesis Notes (${scripture.reference})`,
+      title: `Teach It Studio — Complete Study Outline (${scripture.reference})`,
       dateStr: `${new Date().toLocaleDateString()} ${new Date().toLocaleTimeString()}`,
       focalReference: scripture.reference,
       focalText: scripture.text,
@@ -2916,11 +2953,37 @@ Take all the time you need—our dialogue has no time limits. **In your own word
         addParagraph(`Elder Stephen's Coaching Feedback: ${data.outlineFeedback}`, false, 8);
       }
 
-      // 3. 5-Stage Pedagogical Evaluation
-      addHeading("3. 5-Stage Pedagogical Progress & Feedback");
+      // 3. Complete Beginning-to-End 5-Stage Conceptual Study Outline
+      addHeading("3. Complete 5-Stage Conceptual Study Outline (Beginning to End)");
       for (const st of data.stageNotes) {
-        addParagraph(`${st.title} — Score: ${st.score}/100`, true);
-        addParagraph(st.feedback, false, 10);
+        addParagraph(`${st.title} — Mastery: ${st.score}/100`, true);
+        if (st.stageFocus) {
+          addParagraph(`• Stage Focus: ${st.stageFocus}`, false, 10);
+        }
+        if (st.exegeticalThesisAndContext) {
+          addParagraph(`• Exegetical Thesis & Historical Context: ${st.exegeticalThesisAndContext}`, false, 10);
+        }
+        if (st.keyStudyPoints.length > 0) {
+          addParagraph("• Key Conceptual Takeaways:", true, 10);
+          for (const pt of st.keyStudyPoints) {
+            addParagraph(`- ${pt}`, false, 20);
+          }
+        }
+        if (st.crossReferences.length > 0) {
+          addParagraph("• Supporting Cross-References:", true, 10);
+          for (const ref of st.crossReferences) {
+            addParagraph(
+              `- ${ref.reference}${ref.role ? ` (${ref.role})` : ""}${ref.insight ? `: ${ref.insight}` : ""}`,
+              false,
+              20
+            );
+          }
+        }
+        if (st.egwInsight) {
+          addParagraph(`• Spirit of Prophecy: ${st.egwInsight}`, false, 10);
+        }
+        addParagraph(`• Synthesis & Elder Stephen Evaluation: ${st.evaluationSummary}`, false, 10);
+        y += 6;
       }
 
       // 4. Ellen G. White Spirit of Prophecy Insights
@@ -3005,10 +3068,36 @@ Take all the time you need—our dialogue has no time limits. **In your own word
         bodyParagraphs.push(makeDocxPara(`Elder Stephen's Coaching Feedback: ${data.outlineFeedback}`, { sizeHalfPt: 21 }));
       }
 
-      bodyParagraphs.push(makeDocxPara("3. 5-STAGE PEDAGOGICAL EVALUATION", { bold: true, sizeHalfPt: 24, colorHex: "8C5209" }));
+      bodyParagraphs.push(makeDocxPara("3. COMPLETE 5-STAGE CONCEPTUAL STUDY OUTLINE (BEGINNING TO END)", { bold: true, sizeHalfPt: 24, colorHex: "8C5209" }));
       for (const st of data.stageNotes) {
-        bodyParagraphs.push(makeDocxPara(`${st.title} — Score: ${st.score}/100`, { bold: true, sizeHalfPt: 22 }));
-        bodyParagraphs.push(makeDocxPara(st.feedback, { sizeHalfPt: 21 }));
+        bodyParagraphs.push(makeDocxPara(`${st.title} — Mastery: ${st.score}/100`, { bold: true, sizeHalfPt: 22, colorHex: "1C2333" }));
+        if (st.stageFocus) {
+          bodyParagraphs.push(makeDocxPara(`• Stage Focus: ${st.stageFocus}`, { sizeHalfPt: 21 }));
+        }
+        if (st.exegeticalThesisAndContext) {
+          bodyParagraphs.push(makeDocxPara(`• Exegetical Thesis & Historical Context: ${st.exegeticalThesisAndContext}`, { sizeHalfPt: 21 }));
+        }
+        if (st.keyStudyPoints.length > 0) {
+          bodyParagraphs.push(makeDocxPara("• Key Conceptual Takeaways:", { bold: true, sizeHalfPt: 21 }));
+          for (const pt of st.keyStudyPoints) {
+            bodyParagraphs.push(makeDocxPara(`    - ${pt}`, { sizeHalfPt: 20 }));
+          }
+        }
+        if (st.crossReferences.length > 0) {
+          bodyParagraphs.push(makeDocxPara("• Supporting Cross-References:", { bold: true, sizeHalfPt: 21 }));
+          for (const ref of st.crossReferences) {
+            bodyParagraphs.push(
+              makeDocxPara(
+                `    - ${ref.reference}${ref.role ? ` (${ref.role})` : ""}${ref.insight ? `: ${ref.insight}` : ""}`,
+                { sizeHalfPt: 20 }
+              )
+            );
+          }
+        }
+        if (st.egwInsight) {
+          bodyParagraphs.push(makeDocxPara(`• Spirit of Prophecy: ${st.egwInsight}`, { sizeHalfPt: 21 }));
+        }
+        bodyParagraphs.push(makeDocxPara(`• Synthesis & Elder Stephen Evaluation: ${st.evaluationSummary}`, { sizeHalfPt: 21 }));
       }
 
       bodyParagraphs.push(makeDocxPara("4. ELLEN G. WHITE SPIRIT OF PROPHECY INSIGHTS", { bold: true, sizeHalfPt: 24, colorHex: "8C5209" }));

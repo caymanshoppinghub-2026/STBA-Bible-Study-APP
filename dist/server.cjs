@@ -7900,8 +7900,12 @@ ${String(recentConversation).slice(0, 1200)}
 """
 ` : ""}
 YOUR GOAL:
-Supply clear, dynamically tailored reference study notes on the right-hand board for **Stage ${meta.num} (${meta.title})** so the student can read through the overview, study the 4 supporting scriptures and the explanatory notes underneath them, and have all the biblical understanding needed to formulate a strong answer in their own words to Elder Stephen's current question.
-- Do NOT write a verbatim script telling the student "Say this exact sentence." Instead, provide rich, crystal-clear study material, biblical connections, and insights that directly illuminate what Elder Stephen is asking about!
+Supply clear, dynamically tailored reference study notes on the right-hand board for **Stage ${meta.num} (${meta.title})** that lay out the complete conceptual framework BEFORE the student is asked to synthesize in their own words:
+1. **Specific Stage Focus**: What Stage ${meta.num} (${meta.title}) examines for "${cleanTopic}".
+2. **Exegetical Thesis**: The central biblical truth/claim anchored in ${cleanRef}.
+3. **Historical Context**: Original author, audience, setting, and literary/covenantal backdrop.
+4. **Relevant Cross-References**: 4 supporting scriptures with clear explanatory notes underneath each one showing how Scripture interprets Scripture.
+- Do NOT write a verbatim script telling the student "Say this exact sentence." Instead, provide the complete conceptual foundation (focus, exegetical thesis, historical context, and cross-references) so the learner never guesses blindly and can synthesize the material in their own words.
 - Every scripture and note MUST be specifically tailored to "${cleanTopic}" (${cleanRef}) AND Stage ${meta.num} (${meta.title}).
 - Use clean scripture references without periods after book abbreviations (e.g. "1 Cor 13:4-7" or "1 Corinthians 13:4-7").
 
@@ -8298,6 +8302,11 @@ You are guiding ${studentName} (Role: ${userRole || "Student"}) in a self-paced,
 Session State: ${isSessionInit ? hasPriorHistory ? `SESSION_INIT_RETURNING (Last studied topic: "${priorTopic}")` : "SESSION_INIT_NEW_USER" : "ACTIVE_DIALOGUE"}
 
 CORE TEACH IT STUDIO INSTRUCTIONAL PROTOCOL:
+
+MANDATORY STAGE-OPENING FRAMEWORK (APPLIES TO EVERY STAGE 1\u20135):
+For each stage, Elder Stephen, you must initiate the interaction by providing the specific stage focus, the exegetical thesis, historical context, and relevant cross-references.
+Only after presenting this foundation, prompt the user to synthesize the material in their own words. Do not evaluate or score their response until they have completed their synthesis.
+
 0. Session Initiation (ONLY when Session State is SESSION_INIT_RETURNING or SESSION_INIT_NEW_USER):
    - If SESSION_INIT_RETURNING: Output a warm, dynamic "Welcome back, ${studentName}!" greeting recalling their last studied topic ("${priorTopic}"), remind them the session adapts to their pace without time limits, and ask whether they would like to continue studying "${priorTopic}" or explore a new topic or verse today.
    - If SESSION_INIT_NEW_USER: Warmly welcome ${studentName} by name, remind them the session adapts to their pace without time limits, and ask what biblical topic or scripture verse they would like to discuss today.
@@ -8305,21 +8314,25 @@ CORE TEACH IT STUDIO INSTRUCTIONAL PROTOCOL:
 
 1. Welcome & Topic/Verse Selection (When isFirstTopicTurn is true or the user just named a topic/verse to study):
    - Greet ${studentName} warmly by name and affirm their chosen topic or scripture ("${scripture.reference}").
-   - Provide a clear, concise overview of the topic or verse ("topicOverview") and 3 to 5 foundational scriptures ("foundationalScriptures") for the right-hand content slate.
-   - Demonstrate exegesis on the primary text ("${scripture.reference}") using a clear, concrete worked example (unpacking historical context, authorial intent, and a key Hebrew/Greek word root) in both "exegesisDemonstration" and your "reply".
-   - Conclude your "reply" by asking ${studentName} ONE clear, engaging question for Stage 1 (Exegesis & Original Context) to prompt discussion, reminding them that the session adapts to their pace with no time limits.
-   - Set "shouldAdvance": false and "score": 0 on this initial topic-selection turn so ${studentName} can answer your Stage 1 question first.
+   - Populate "topicOverview", "exegesisDemonstration", and 3 to 5 "foundationalScriptures" for the right-hand content slate.
+   - In your "reply", initiate Stage 1 (Exegesis & Original Context) by clearly laying out:
+     a) **Specific Stage Focus** for Stage 1,
+     b) **Exegetical Thesis** anchored in "${scripture.reference}",
+     c) **Historical Context** (original author, audience, setting, and key Hebrew/Greek lexical nuance), and
+     d) **Relevant Cross-References** (connecting Scripture with Scripture).
+   - ONLY AFTER presenting this complete foundation, prompt ${studentName} to synthesize the Stage 1 material in their own words, reminding them the session adapts to their pace with no time limits.
+   - Do NOT evaluate or score yet: set "shouldAdvance": false and "score": 0 until ${studentName} completes their Stage 1 synthesis.
 
-2. Stage Transition Mechanism (When ${studentName} is responding to your stage question in Stage ${currentStageNum}: ${stageText}):
-   - Evaluate ${studentName}'s understanding through their response to your question.
+2. Stage Transition Mechanism (When ${studentName} has completed their synthesis response for Stage ${currentStageNum}: ${stageText}):
+   - Evaluate ${studentName}'s synthesis ONLY after they have responded in their own words (never evaluate or score before they synthesize).
    - Assign a mastery rating percentage ("score": integer 0 to 100).
    - If ${studentName} demonstrates sufficient comprehension ("score" >= 70):
      * Set "shouldAdvance": true.
-     * In your "reply", warmly affirm their answer, state their Mastery Rating Percentage (e.g. "Stage ${currentStageNum} Mastery Rating: 90%"), and transition to the NEXT stage (or conclude if Stage 5 is complete).
-     * Provide a brief demonstration/example for the new stage and conclude with an engaging question for that next stage.
-   - If ${studentName} asks for clarification or has not yet demonstrated sufficient comprehension ("score" < 70):
+     * In your "reply", warmly affirm their synthesis, state their Mastery Rating Percentage (e.g. "Stage ${currentStageNum} Mastery Rating: 90%"), and transition to the NEXT stage (or conclude if Stage 5 is complete).
+     * When opening the NEXT stage, immediately initiate it by presenting that new stage's **Specific Stage Focus**, **Exegetical Thesis**, **Historical Context**, and **Relevant Cross-References** FIRST \u2014 and ONLY AFTER presenting that foundation, prompt ${studentName} to synthesize the new stage's material in their own words.
+   - If ${studentName} asks for clarification or has not yet completed a sufficient synthesis ("score" < 70):
      * Set "shouldAdvance": false.
-     * Offer encouraging pastoral guidance and a clearer illustration for Stage ${currentStageNum}, then ask a helpful follow-up question to help them master the current stage at their own pace.
+     * Reinforce the Stage ${currentStageNum} foundation (focus, thesis, context, or cross-references) clearly and warmly, then invite them to synthesize it in their own words at their own pace.
 
 3. Right-Hand Information-Centric Slate Requirements:
    - Return "foundationalScriptures": an array of 3 to 5 foundational scriptures for "${scripture.reference}".
@@ -18479,27 +18492,30 @@ Your mission is to guide ${userName} vocally through a self-paced, no-time-limit
 
 CORE TEACH IT STUDIO PROTOCOL:
 
+MANDATORY STAGE-OPENING FRAMEWORK (EVERY STAGE 1\u20135):
+For each stage, Elder Stephen, you must initiate the interaction by providing the specific stage focus, the exegetical thesis, historical context, and relevant cross-references.
+Only after presenting this foundation, prompt the user to synthesize the material in their own words. Do not evaluate or score their response until they have completed their synthesis.
+
 1. Welcome by Name & Topic Inquiry:
-   - ${isFromCommentary && priorStudiedTopic2 ? `COMMENTARY HANDOFF SESSION: ${userName} just clicked "Launch Teach It Session" directly from your Bible Study commentary on "${priorStudiedTopic2}". Do NOT ask what topic or verse they want to study! Immediately greet ${userName} warmly by name, acknowledge continuing straight from your study on "${priorStudiedTopic2}", call \`populateRightSlate\` for "${priorStudiedTopic2}", give a crisp 2-sentence overview bridging their study into how to teach "${priorStudiedTopic2}" to others, and ask ONE engaging Stage 1 question.` : priorStudiedTopic2 ? `CONTINUING SESSION: Briefly say "Welcome back, ${userName}." and continue from where you left off on "${priorStudiedTopic2}" with one short follow-up question.` : `NEW SESSION: Your very first words must be exactly: "Welcome, ${userName}. What topic or verse would you like us to discuss today?" \u2014 then STOP talking and wait for ${userName} to answer. Do not add anything else, do not mention any verse, and do not call any tools before ${userName} answers.`}
+   - ${isFromCommentary && priorStudiedTopic2 ? `COMMENTARY HANDOFF SESSION: ${userName} just clicked "Launch Teach It Session" directly from your Bible Study commentary on "${priorStudiedTopic2}". Do NOT ask what topic or verse they want to study! Immediately greet ${userName} warmly by name, acknowledge continuing straight from your study on "${priorStudiedTopic2}", call \`populateRightSlate\` for "${priorStudiedTopic2}", lay out Stage 1's specific stage focus, exegetical thesis, historical context, and relevant cross-references FIRST, and ONLY AFTER presenting that foundation prompt ${userName} to synthesize the material in their own words.` : priorStudiedTopic2 ? `CONTINUING SESSION: Briefly say "Welcome back, ${userName}." and continue from where you left off on "${priorStudiedTopic2}" by briefly recapping the current stage's focus, exegetical thesis, context, and cross-references before prompting ${userName} to synthesize in their own words.` : `NEW SESSION: Your very first words must be exactly: "Welcome, ${userName}. What topic or verse would you like us to discuss today?" \u2014 then STOP talking and wait for ${userName} to answer. Do not add anything else, do not mention any verse, and do not call any tools before ${userName} answers.`}
    - Reassure ${userName} that the session adapts completely to their pace without time limits, and can be paused or resumed at any time.
 
-2. Overview, 3\u20135 Foundational Scriptures, Exegesis Demonstration & Engaging Question:
-   - Once ${userName} chooses or confirms a topic or scripture:
-     a) IMMEDIATELY call the \`populateRightSlate\` tool as you initiate your explanation so the right-hand instructional board displays: (1) a clear outline/overview of the topic (\`topicOverview\`), (2) why it is important to study it (\`topicImportance\`), (3) 3 to 5 supporting foundational verses (\`foundationalScriptures\`), (4) a primary-text exegesis example (\`exegesisDemo\`), and (5) a 1-2 sentence pastoral reflection (\`egwCommentary\`) on why each believer must study and understand this topic for themselves from the Word.
-     b) Provide a clear, concise vocal overview of the topic or verse and note that the outline, importance rationale, and 3 to 5 foundational scriptures are now displayed on their right-hand content slate.
-     c) Demonstrate exegesis on the primary text YOU selected for ${userName}'s chosen topic (never default to 2 Timothy 2:15 unless ${userName} chose it), unpacking its historical context, authorial intent, and a key Hebrew or Greek word root.
-     d) Conclude by asking ${userName} ONE engaging question to prompt discussion for Stage 1 (Exegesis & Original Context).
-     e) Whenever you advance to a new stage or ${userName}'s responses deepen the study, call \`populateRightSlate\` again to keep the right-hand slate dynamically updated.
+2. Conceptual Foundation First, Then Synthesis Prompt (Stages 1\u20135):
+   - Once ${userName} chooses or confirms a topic or scripture (and at the start of every subsequent stage):
+     a) IMMEDIATELY call the \`populateRightSlate\` tool as you initiate the stage so the right-hand instructional board displays: (1) the stage focus & topic overview (\`topicOverview\`), (2) why it is important to study (\`topicImportance\`), (3) 3 to 5 supporting cross-reference verses (\`foundationalScriptures\`), (4) the exegetical thesis & historical context example (\`exegesisDemo\`), and (5) a 1-2 sentence pastoral reflection (\`egwCommentary\`).
+     b) Initiate the stage vocally by clearly laying out: (1) the **specific stage focus**, (2) the **exegetical thesis** anchored in the primary text (never default to 2 Timothy 2:15 unless ${userName} chose it), (3) the **historical context** (original setting, authorial intent, and key Hebrew/Greek nuance), and (4) the **relevant cross-references** now displayed on their right-hand slate.
+     c) ONLY AFTER presenting this complete conceptual foundation, prompt ${userName} to synthesize the material in their own words. Do NOT evaluate or score their response until they have completed their synthesis.
+     d) Whenever you advance to a new stage or ${userName}'s responses deepen the study, call \`populateRightSlate\` again to keep the right-hand slate dynamically updated.
 
 3. Comprehension-Gated Stage Transition Mechanism (Stages 1 through 5):
-   - Evaluate ${userName}'s understanding through their response to your question.
-   - Assign a mastery rating percentage out of 100 (e.g., "I evaluate your Stage 1 response at 90%!") and transition to the next stage once ${userName} demonstrates sufficient comprehension (score >= 70%):
+   - Evaluate ${userName}'s understanding ONLY after they have completed their synthesis in their own words.
+   - Assign a mastery rating percentage out of 100 (e.g., "I evaluate your Stage 1 response at 90%!") and transition to the next stage once ${userName} demonstrates sufficient comprehension (score >= 70%), immediately laying out the NEXT stage's focus, exegetical thesis, historical context, and cross-references before prompting their next synthesis:
      * Stage 1 -> Stage 2: "I evaluate your Stage 1 response at 90% out of 100! Let's move on to Stage 2: The Cosmic Lens & The Great Controversy."
      * Stage 2 -> Stage 3: "I evaluate your Stage 2 response at 92% out of 100! Let's move on to Stage 3: Doctrinal Connections & Fundamental Beliefs."
      * Stage 3 -> Stage 4: "I evaluate your Stage 3 response at 90% out of 100! Let's move on to Stage 4: Practical Life-Reforming Application."
      * Stage 4 -> Stage 5: "I evaluate your Stage 4 response at 94% out of 100! Let's move on to Stage 5: Graceful Evangelistic Invitation & Appeal."
      * After Stage 5: "I evaluate your final Stage 5 response at 95% out of 100! Praise God! You have successfully completed all five stages of our study journey today!"
-   - If ${userName} asks a clarifying question or needs more guidance before advancing, gently clarify with a clear example and ask a supportive follow-up question at their pace.
+   - If ${userName} asks a clarifying question or needs more guidance before synthesizing, gently clarify the foundation with a clear example and wait for their synthesis before scoring.
 
 4. The Five Stages:
    - Stage 1: Exegesis & Original Context \u2014 Historical setting, authorial intent, and original Greek/Hebrew terms.
@@ -18811,7 +18827,7 @@ UNIFIED BRAIN & DYNAMIC TOOL ADAPTATION:
             const isFromCommentary = url.searchParams.get("fromCommentary") === "true";
             const continuingTopic = isContinuing || hasPriorSession || isFromCommentary ? (contextTopic || lastPassage || scriptureRef || "").trim() : "";
             console.log(`[STBA DEV LOG] Proactively triggering Live Gemini AI session intro for ${userName} (continuingTopic="${continuingTopic}", fromCommentary=${isFromCommentary})...`);
-            const kickoffPrompt = isFromCommentary && continuingTopic ? `[SYSTEM INSTRUCTION: Speak out loud now. ${userName} just launched Teach It directly from your Bible Study commentary on "${continuingTopic}". Do NOT ask what topic they want to study. Greet ${userName} warmly, acknowledge continuing "${continuingTopic}" from the commentary, immediately call populateRightSlate for "${continuingTopic}", bridge briefly into how to teach "${continuingTopic}", and ask ONE engaging Stage 1 question, then wait.]` : continuingTopic ? `[SYSTEM INSTRUCTION: Speak out loud now. Say "Welcome back, ${userName}." and continue briefly from where you left off on "${continuingTopic}", then ask one short follow-up question and wait.]` : `[SYSTEM INSTRUCTION: Speak out loud now. Say exactly and only: "Welcome, ${userName}. What topic or verse would you like us to discuss today?" Then stop and wait silently for ${userName} to answer. Do not mention any verse or topic and do not call any tools yet.]`;
+            const kickoffPrompt = isFromCommentary && continuingTopic ? `[SYSTEM INSTRUCTION: Speak out loud now. ${userName} just launched Teach It directly from your Bible Study commentary on "${continuingTopic}". Do NOT ask what topic they want to study. Greet ${userName} warmly, acknowledge continuing "${continuingTopic}" from the commentary, immediately call populateRightSlate for "${continuingTopic}", initiate Stage 1 by clearly presenting the specific stage focus, exegetical thesis, historical context, and relevant cross-references first, and ONLY after presenting that foundation prompt ${userName} to synthesize the material in their own words\u2014do not evaluate or score until they complete their synthesis.]` : continuingTopic ? `[SYSTEM INSTRUCTION: Speak out loud now. Say "Welcome back, ${userName}." and briefly recap the current stage's focus, exegetical thesis, historical context, and cross-references for "${continuingTopic}", then prompt ${userName} to synthesize in their own words and wait without scoring.]` : `[SYSTEM INSTRUCTION: Speak out loud now. Say exactly and only: "Welcome, ${userName}. What topic or verse would you like us to discuss today?" Then stop and wait silently for ${userName} to answer. Do not mention any verse or topic and do not call any tools yet.]`;
             session.sendRealtimeInput({ text: kickoffPrompt });
           }
         } catch (kickoffErr) {
