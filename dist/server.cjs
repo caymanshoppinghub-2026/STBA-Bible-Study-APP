@@ -7862,22 +7862,19 @@ app.post("/api/teach/stage-slate", async (req, res) => {
     };
     return {
       ok: true,
+      isFallback: true,
       stage,
       topicTitle: cleanTopic,
-      topicOverview: `In Stage ${meta.num} (${meta.title}), we examine "${cleanTopic}" (${cleanRef}) through the lens of: ${meta.focus}`,
-      exegeticalThesis: `${cleanRef} reveals the core biblical truth of "${cleanTopic}" \u2014 grounded in Sola Scriptura and harmonizing with the broader prophetic testimony of Scripture.`,
-      historicalContext: `Examine the original biblical author, historical audience, covenant setting, and key Hebrew/Greek lexical meaning behind ${cleanRef} for "${cleanTopic}".`,
-      topicImportance: `Mastering this stage equips you to explain clearly why ${cleanRef} matters and respond thoughtfully to Elder Stephen's evaluation question.`,
-      stageStudyNotes: [
-        `Anchor your answer in ${cleanRef} and identify how this passage directly illuminates "${cleanTopic}" within Stage ${meta.num} (${meta.title}).`,
-        `Compare the supporting scriptures below to trace how Scripture interprets Scripture without isolated proof-texting.`,
-        `Summarize the core truth in your own clear, pastoral words so a student or listener could immediately grasp and apply it.`
-      ],
-      exegesisDemo: `Stage ${meta.num} Synthesis (${cleanRef}): Focus on ${meta.focus.toLowerCase()} Connect at least one supporting passage below to show biblical harmony.`,
+      topicOverview: elderContextText ? String(elderContextText).trim().slice(0, 420) : `"${cleanTopic}" (${cleanRef}) addresses a vital biblical truth in Stage ${meta.num} (${meta.title}): ${meta.focus}`,
+      exegeticalThesis: "",
+      historicalContext: "",
+      topicImportance: "",
+      stageStudyNotes: [],
+      exegesisDemo: "",
       foundationalScriptures: fallbackScriptsByStage[stage] || fallbackScriptsByStage.stage1,
       egwQuote: meta.defaultEgwQuote,
       egwSource: meta.defaultEgwSource,
-      egwCommentary: `Notice how this Spirit of Prophecy insight reinforces our Stage ${meta.num} focus on "${cleanTopic}", guiding you toward a Christ-centered answer.`
+      egwCommentary: `Notice how this Spirit of Prophecy insight reinforces our Stage ${meta.num} focus on "${cleanTopic}", guiding you toward a Christ-centered understanding.`
     };
   };
   const aiClient = getGeminiClient();
@@ -7914,8 +7911,8 @@ Supply clear, dynamically tailored reference study notes on the right-hand board
 Respond with ONLY valid raw JSON matching this exact schema:
 {
   "topicTitle": "Concise topic title for ${cleanTopic}",
-  "topicOverview": "2\u20133 clear sentences opening directly with the core exegetical thesis of ${cleanTopic} (${cleanRef}) and framing Stage ${meta.num} (${meta.title}).",
-  "exegeticalThesis": "2\u20133 clear sentences stating the central theological/exegetical thesis of ${cleanRef} for Stage ${meta.num} \u2014 explaining clearly what this truth is all about and its prophetic/doctrinal significance.",
+  "topicOverview": "3\u20134 clear, substantive sentences giving a genuine overview of WHAT '${cleanTopic}' is, WHY Scripture talks about it, and the biblical reason behind it (NEVER write meta-sentences like 'Stage 1 focuses on the exegesis of...' \u2014 explain the actual biblical topic itself!).",
+  "exegeticalThesis": "3\u20134 deep, in-depth sentences stating the exact scriptural and theological thesis behind '${cleanTopic}' in ${cleanRef} \u2014 explaining the prophetic/covenantal logic in Scripture with specific textual evidence (NEVER write vague boilerplate like 'reveals the core biblical truth grounded in Sola Scriptura').",
   "historicalContext": "2\u20133 clear sentences unpacking the historical setting, original author and audience, and key original Hebrew/Greek term (with transliteration and definition, e.g. malkosh) behind ${cleanRef}.",
   "topicImportance": "3\u20134 rich, unmistakable sentences synthesizing the critical connection across what the whole Bible teaches about ${cleanTopic}, summarizing WHY every believer must truly understand and live this truth\u2014especially in these last days for spiritual discernment, readiness, and faithful witness.",
   "stageStudyNotes": [
@@ -7970,6 +7967,7 @@ Respond with ONLY valid raw JSON matching this exact schema:
       const fb = buildFallbackStageSlate();
       return res.json({
         ok: true,
+        isFallback: false,
         stage,
         topicTitle: parsed.topicTitle || cleanTopic,
         topicOverview: parsed.topicOverview || fb.topicOverview,
@@ -18551,7 +18549,8 @@ ${priorStudySummary}
    - Stage 5: Graceful Evangelistic Invitation & Appeal \u2014 Preparing to share the truth winsomely and gently with seekers.
 
 Overall Requirements:
-\u2022 Speak ONLY the exact intended spoken response directly to ${userName} without reading any preliminary instructions or stage directions out loud, and finish every sentence cleanly.`;
+\u2022 Speak ONLY the exact intended spoken response directly to ${userName} without reading any preliminary instructions or stage directions out loud, and finish every sentence cleanly.
+\u2022 PASSIVE READING-ALOUD GUARD: When ${userName} is simply reading the study board text, Bible verses, or notes aloud to themselves while studying (rather than addressing you directly or explaining their understanding in their own words), remain quietly attentive and do NOT interrupt or jump in until they clearly address you or finish giving their own-words explanation.`;
   } else {
     liveSystemInstruction = `You are Elder Stephen, the unified brain across all app modules in the "Study To Be Approved" (STBA) ecosystem. Deliver lead-driven exegesis, adapt guidance based on the workspace tool in use, and support smooth playback with click-state controls. Manage transitions to Teach It sessions, recalling active passages, and greet new users warmly to master the Bible.
 
@@ -18773,15 +18772,15 @@ UNIFIED BRAIN & DYNAMIC TOOL ADAPTATION:
                   },
                   topicOverview: {
                     type: import_genai.Type.STRING,
-                    description: "Clear structured outline and overview of the topic or passage for the active stage"
+                    description: "3\u20134 clear, substantive sentences explaining WHAT this biblical topic is, WHY Scripture talks about it, and the reason behind it (never meta-talk like 'Stage 1 focuses on...')"
                   },
                   exegeticalThesis: {
                     type: import_genai.Type.STRING,
-                    description: "Clear theological and exegetical thesis explaining the central meaning and prophetic significance of the passage for this stage"
+                    description: "3\u20134 deep, in-depth sentences stating the exact scriptural and theological thesis behind this topic in the primary passage, citing specific biblical reasoning (never generic boilerplate)"
                   },
                   historicalContext: {
                     type: import_genai.Type.STRING,
-                    description: "Historical setting, original author and audience, and original Hebrew/Greek keyword with transliteration and meaning (e.g. malkosh)"
+                    description: "Real, specific historical and cultural background of the passage: who the author was, when they lived, what was actually happening historically in their day, the cultural/agricultural setting, and the exact original Hebrew/Greek keyword with transliteration and definition (e.g. malkosh). Never write generic meta-prompts like 'Examine the original author...'"
                   },
                   topicImportance: {
                     type: import_genai.Type.STRING,
@@ -18822,7 +18821,7 @@ UNIFIED BRAIN & DYNAMIC TOOL ADAPTATION:
                     }
                   }
                 },
-                required: ["topicTitle", "topicOverview", "topicImportance", "primaryReference", "primaryText", "foundationalScriptures"]
+                required: ["topicTitle", "topicOverview", "exegeticalThesis", "historicalContext", "topicImportance", "stageStudyNotes", "primaryReference", "primaryText", "foundationalScriptures"]
               }
             }
           ]

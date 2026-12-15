@@ -2776,21 +2776,32 @@ Take all the time you need—our dialogue has no time limits. **In your own word
           const data = await safeParseResponseJson<any>(res);
           if (seq !== stageSlateReqSeqRef.current) return;
           if (data && data.ok) {
+            const isFallbackResp = Boolean(data.isFallback);
             if (data.topicTitle && !snap.activeTopicTitle) {
               setActiveTopicTitle(data.topicTitle);
             }
-            if (data.topicOverview) setActiveTopicOverview(data.topicOverview);
-            if (data.exegeticalThesis) setActiveExegeticalThesis(data.exegeticalThesis);
-            if (data.historicalContext) setActiveHistoricalContext(data.historicalContext);
-            if (data.topicImportance) setActiveTopicImportance(data.topicImportance);
-            if (Array.isArray(data.stageStudyNotes)) {
+            if (data.topicOverview && (!isFallbackResp || !snap.activeTopicOverview)) {
+              setActiveTopicOverview(data.topicOverview);
+            }
+            if (data.exegeticalThesis && !isFallbackResp) {
+              setActiveExegeticalThesis(data.exegeticalThesis);
+            }
+            if (data.historicalContext && !isFallbackResp) {
+              setActiveHistoricalContext(data.historicalContext);
+            }
+            if (data.topicImportance && (!isFallbackResp || !snap.activeTopicImportance)) {
+              setActiveTopicImportance(data.topicImportance);
+            }
+            if (Array.isArray(data.stageStudyNotes) && data.stageStudyNotes.length > 0 && !isFallbackResp) {
               setActiveStageStudyNotes(data.stageStudyNotes);
             }
-            if (data.exegesisDemo) setActiveExegesisDemo(data.exegesisDemo);
-            if (Array.isArray(data.foundationalScriptures) && data.foundationalScriptures.length > 0) {
+            if (data.exegesisDemo && (!isFallbackResp || !snap.activeExegesisDemo)) {
+              setActiveExegesisDemo(data.exegesisDemo);
+            }
+            if (Array.isArray(data.foundationalScriptures) && data.foundationalScriptures.length > 0 && (!isFallbackResp || snap.slateScripturesList.length === 0)) {
               setCustomFoundationalScriptures(data.foundationalScriptures);
             }
-            if (data.egwQuote) {
+            if (data.egwQuote && !isFallbackResp) {
               setActiveStageEgwOverride({
                 quote: data.egwQuote,
                 source: data.egwSource || "Ellen G. White Writings",
@@ -2798,7 +2809,7 @@ Take all the time you need—our dialogue has no time limits. **In your own word
                   data.foundationalScriptures?.[0]?.reference || snap.scripture.reference || "2 Timothy 2:15"
               });
             }
-            if (data.egwCommentary) {
+            if (data.egwCommentary && !isFallbackResp) {
               setActiveEgwCommentary(data.egwCommentary);
             }
             setIsRightSlatePopulated(true);
