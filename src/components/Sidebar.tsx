@@ -320,14 +320,33 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
         </Link>
 
-        <Link
-          to="/profile"
-          onClick={onClose}
-          className="p-1.5 rounded-lg text-stone-400 hover:text-[#F3CF65] hover:bg-[#0a2246] transition-colors"
-          title="Settings"
-        >
-          <Settings className="w-4 h-4" />
-        </Link>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <Link
+            to="/profile"
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-stone-400 hover:text-[#F3CF65] hover:bg-[#0a2246] transition-colors"
+            title="Account Settings"
+            aria-label="Account Settings"
+          >
+            <Settings className="w-4 h-4" />
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => {
+              logOut();
+              onClose?.();
+              navigate("/signin");
+            }}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-rose-300 hover:text-white bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/30 transition-colors cursor-pointer"
+            title="Log out of your session"
+            aria-label="Logout"
+            id="sidebar-logout-btn"
+          >
+            <LogOut className="w-4 h-4 shrink-0" />
+            <span>Logout</span>
+          </button>
+        </div>
       </div>
     </aside>
   );
