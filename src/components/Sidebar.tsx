@@ -42,7 +42,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isMobileDrawer = false,
   isDesktopFixed = false
 }) => {
-  const { user, logOut } = useApp();
+  const { user, userTier, logOut } = useApp();
   const { sabbathMode } = useSabbathMode();
   const navigate = useNavigate();
   const location = useLocation();
@@ -311,7 +311,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {user?.name || "Noble Berean"}
             </span>
             <span className="text-[9px] font-mono text-[#F3CF65] uppercase font-semibold">
-              Mastery Scholar
+              {userTier === "Leader"
+                ? "Leader Tier"
+                : userTier === "Scholar"
+                ? "Scholar Tier"
+                : "Beginner Tier"}
             </span>
           </div>
         </Link>

@@ -806,6 +806,10 @@ export const TourOverlay: React.FC = () => {
     };
 
     const handleReturnedFromProfile = () => {
+      if (localStorage.getItem("stba_study_tracks_conclusion_shown") === "true") {
+        return;
+      }
+      localStorage.setItem("stba_study_tracks_conclusion_shown", "true");
       startStudyTracksConclusion();
     };
 

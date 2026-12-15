@@ -541,7 +541,11 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
   const [classRosterList, setClassRosterList] = useState<any[]>([]);
   const [liveAnalyticsData, setLiveAnalyticsData] = useState<any>(null);
   const [isReturnToDesktopGlowing, setIsReturnToDesktopGlowing] = useState<boolean>(() => {
-    return localStorage.getItem("stba_profile_tour_completed") === "true" && !sessionStorage.getItem("stba_returned_after_profile_tour");
+    return (
+      localStorage.getItem("stba_profile_tour_completed") === "true" &&
+      localStorage.getItem("stba_returned_from_profile_tour") !== "true" &&
+      !sessionStorage.getItem("stba_returned_after_profile_tour")
+    );
   });
 
   // Sync live classroom analytics and roster on mount
@@ -1996,12 +2000,17 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
 
             <button
               onClick={() => {
+                const isFirstTimeProfileReturn =
+                  localStorage.getItem("stba_profile_tour_completed") === "true" &&
+                  localStorage.getItem("stba_returned_from_profile_tour") !== "true";
                 setIsReturnToDesktopGlowing(false);
-                sessionStorage.setItem("stba_returned_after_profile_tour", "true");
-                localStorage.setItem("stba_returned_from_profile_tour", "true");
-                localStorage.setItem("stba_onboarding_explain_first", "true");
-                window.dispatchEvent(new CustomEvent("stba-returned-from-profile-tour"));
-                window.dispatchEvent(new CustomEvent("stba-first-assignment-trigger"));
+                if (isFirstTimeProfileReturn) {
+                  sessionStorage.setItem("stba_returned_after_profile_tour", "true");
+                  localStorage.setItem("stba_returned_from_profile_tour", "true");
+                  localStorage.setItem("stba_onboarding_explain_first", "true");
+                  window.dispatchEvent(new CustomEvent("stba-returned-from-profile-tour"));
+                  window.dispatchEvent(new CustomEvent("stba-first-assignment-trigger"));
+                }
                 if (onNavigate) onNavigate("home");
               }}
               className={`flex-1 py-3.5 px-6 font-bold text-xs sm:text-sm rounded-xl transition-all duration-300 flex items-center justify-center space-x-2.5 uppercase tracking-widest cursor-pointer ${
