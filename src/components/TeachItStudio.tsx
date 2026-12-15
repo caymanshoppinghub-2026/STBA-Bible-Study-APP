@@ -3809,38 +3809,88 @@ Take all the time you need—our dialogue has no time limits. **In your own word
                     <AnimatePresence initial={false}>
                       {chatMessages.map((msg) => {
                         const isAi = msg.sender === "ai";
+
+                        // Separate Elder Stephen's question / explanation prompt into its own dedicated bubble
+                        const splitAiQuestion = (raw: string): { mainText: string; questionText: string | null } => {
+                          const trimmed = (raw || "").trim();
+                          if (!trimmed) return { mainText: "", questionText: null };
+                          const sentences = trimmed.match(/[^.!?\n]+(?:[.!?]+["”']?|\n+|$)/g)?.map((s) => s.trim()).filter(Boolean) || [trimmed];
+                          if (sentences.length < 2) return { mainText: trimmed, questionText: null };
+
+                          const isQuestionOrPrompt = (s: string) =>
+                            /\?["”']?\s*$/.test(s) ||
+                            /^(?:take a moment to read|read and study|please (?:read|explain|summarize|synthesize|share)|can you explain|could you explain|in your own words|how would you explain|your evaluation score)/i.test(s);
+
+                          let splitIdx = sentences.length;
+                          for (let i = sentences.length - 1; i >= 1; i--) {
+                            if (isQuestionOrPrompt(sentences[i])) {
+                              splitIdx = i;
+                            } else {
+                              break;
+                            }
+                          }
+
+                          if (splitIdx < sentences.length && splitIdx > 0) {
+                            const mainPart = sentences.slice(0, splitIdx).join(" ").trim();
+                            const qPart = sentences.slice(splitIdx).join(" ").trim();
+                            if (mainPart.length >= 25 && qPart.length >= 10) {
+                              return { mainText: mainPart, questionText: qPart };
+                            }
+                          }
+                          return { mainText: trimmed, questionText: null };
+                        };
+
+                        const { mainText, questionText } = isAi
+                          ? splitAiQuestion(msg.text)
+                          : { mainText: msg.text, questionText: null };
+
                         return (
-                          <motion.div
-                            key={msg.id}
-                            initial={{ opacity: 0, y: 8 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            className={`flex items-start gap-2.5 w-full ${
-                              isAi ? "mr-auto text-left" : "ml-auto flex-row-reverse text-right"
-                            }`}
-                          >
-                            <div
-                              className={`w-7 h-7 rounded-full text-[10px] font-mono font-bold flex items-center justify-center shrink-0 border ${
-                                isAi
-                                  ? "bg-[#C9973A]/20 border-[#C9973A]/40 text-[#F3CF65]"
-                                  : "bg-white/10 border-white/20 text-white"
+                          <React.Fragment key={msg.id}>
+                            <motion.div
+                              initial={{ opacity: 0, y: 8 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              className={`flex items-start gap-2.5 w-full ${
+                                isAi ? "mr-auto text-left" : "ml-auto flex-row-reverse text-right"
                               }`}
                             >
-                              {isAi ? "ES" : "You"}
-                            </div>
-                            <div
-                              className={`p-3 rounded-2xl leading-relaxed whitespace-pre-wrap select-text break-words [word-break:break-word] max-w-[88%] ${
-                                isAi
-                                  ? "text-[15px] sm:text-base bg-[#1B2334] text-[#E8E4DA] border border-white/10 rounded-tl-none font-sans"
-                                  : "text-xs sm:text-[13px] "
-                              } ${
-                                isAi
-                                  ? ""
-                                  : "bg-[#C9973A] text-stone-950 font-medium rounded-tr-none font-sans shadow-sm"
-                              }`}
-                            >
-                              {renderTextWithScriptureTriggers(msg.text, `chat-${msg.id}`)}
-                            </div>
-                          </motion.div>
+                              <div
+                                className={`w-7 h-7 rounded-full text-[10px] font-mono font-bold flex items-center justify-center shrink-0 border ${
+                                  isAi
+                                    ? "bg-[#C9973A]/20 border-[#C9973A]/40 text-[#F3CF65]"
+                                    : "bg-white/10 border-white/20 text-white"
+                                }`}
+                              >
+                                {isAi ? "ES" : "You"}
+                              </div>
+                              <div
+                                className={`p-3 rounded-2xl leading-relaxed whitespace-pre-wrap select-text break-words [word-break:break-word] max-w-[88%] ${
+                                  isAi
+                                    ? "text-[15px] sm:text-base bg-[#1B2334] text-[#E8E4DA] border border-white/10 rounded-tl-none font-sans"
+                                    : "text-xs sm:text-[13px] bg-[#C9973A] text-stone-950 font-medium rounded-tr-none font-sans shadow-sm"
+                                }`}
+                              >
+                                {renderTextWithScriptureTriggers(mainText, `chat-${msg.id}`)}
+                              </div>
+                            </motion.div>
+
+                            {isAi && questionText && (
+                              <motion.div
+                                initial={{ opacity: 0, y: 8 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                className="flex items-start gap-2.5 w-full mr-auto text-left"
+                              >
+                                <div className="w-7 h-7 rounded-full text-[10px] font-mono font-bold flex items-center justify-center shrink-0 border bg-[#C9973A] border-[#F3CF65] text-stone-950 shadow-sm">
+                                  ?
+                                </div>
+                                <div className="p-3.5 rounded-2xl rounded-tl-none leading-relaxed whitespace-pre-wrap select-text break-words [word-break:break-word] max-w-[88%] text-[15px] sm:text-base bg-[#C9973A]/15 text-[#FFF8E7] border border-[#C9973A]/55 shadow-md font-sans space-y-1">
+                                  <span className="block text-[10px] font-mono uppercase tracking-widest text-[#F3CF65] font-extrabold">
+                                    Elder Stephen&apos;s Question
+                                  </span>
+                                  <div>{renderTextWithScriptureTriggers(questionText, `chat-q-${msg.id}`)}</div>
+                                </div>
+                              </motion.div>
+                            )}
+                          </React.Fragment>
                         );
                       })}
                     </AnimatePresence>
