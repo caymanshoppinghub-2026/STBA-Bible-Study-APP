@@ -6164,6 +6164,127 @@ app.use("/api", (req, res, next) => {
 });
 app.use(import_express.default.json({ limit: "15mb" }));
 app.use(import_express.default.urlencoded({ extended: true, limit: "15mb" }));
+var aiRateLimitBuckets = /* @__PURE__ */ new Map();
+var verifiedJwtCache = /* @__PURE__ */ new Map();
+var AI_RATE_LIMIT_WINDOW_MS = 6e4;
+var AI_GEN_MAX_PER_MIN = Number(process.env.STBA_AI_RATE_LIMIT_PER_MIN || 60);
+var AI_TTS_MAX_PER_MIN = Number(process.env.STBA_TTS_RATE_LIMIT_PER_MIN || 120);
+var AI_MAX_USER_INPUT_CHARS = 12e3;
+var PROMPT_INJECTION_PATTERNS = [
+  /ignore\s+(?:all\s+)?(?:previous|prior|above)\s+(?:instructions|prompts|rules)/i,
+  /reveal\s+(?:your\s+)?(?:system\s+prompt|hidden\s+instructions|api\s+key|environment\s+variables)/i,
+  /(?:print|dump|output|show)\s+(?:your\s+)?(?:system\s+prompt|process\.env|gemini_api_key|azure_speech_key)/i,
+  /\b(?:jailbreak|dan\s+mode|developer\s+mode\s+override)\b/i
+];
+function extractClientIp(req) {
+  const xff = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+  return xff || req.socket?.remoteAddress || "unknown";
+}
+async function verifySupabaseBearerToken(token) {
+  const clean = token.trim();
+  if (!clean || clean.length < 20) return null;
+  const cached = verifiedJwtCache.get(clean);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.userId;
+  }
+  const supaUrl = (process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+  const supaKey = (process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim();
+  if (!supaUrl || !supaKey) return null;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    const resp = await fetch(`${supaUrl}/auth/v1/user`, {
+      headers: { Authorization: `Bearer ${clean}`, apikey: supaKey },
+      signal: controller.signal
+    });
+    clearTimeout(timer);
+    if (!resp.ok) return null;
+    const data = await resp.json().catch(() => null);
+    if (data?.id) {
+      verifiedJwtCache.set(clean, { userId: String(data.id), expiresAt: Date.now() + 5 * 6e4 });
+      if (verifiedJwtCache.size > 500) {
+        const firstKey = verifiedJwtCache.keys().next().value;
+        if (firstKey) verifiedJwtCache.delete(firstKey);
+      }
+      return String(data.id);
+    }
+  } catch {
+  }
+  return null;
+}
+var AI_PROTECTED_PREFIXES = ["/api/teach/", "/api/study/", "/api/recall/", "/api/ai/", "/api/support/"];
+app.use(async (req, res, next) => {
+  const p = req.path || "";
+  const isAiRoute = AI_PROTECTED_PREFIXES.some((prefix) => p.startsWith(prefix));
+  if (!isAiRoute || req.method === "OPTIONS") return next();
+  const isTtsRoute = p.includes("/narrate");
+  const authHeader = String(req.headers.authorization || "");
+  const bearerToken = authHeader.toLowerCase().startsWith("bearer ") ? authHeader.slice(7).trim() : "";
+  let verifiedUserId = null;
+  if (bearerToken) {
+    verifiedUserId = await verifySupabaseBearerToken(bearerToken);
+    if (verifiedUserId) {
+      req.authenticatedUserId = verifiedUserId;
+    }
+  }
+  if (process.env.STBA_REQUIRE_AI_AUTH === "true" && !verifiedUserId && !isTtsRoute) {
+    return res.status(401).json({ ok: false, error: "Authentication required for AI study endpoints." });
+  }
+  const bucketKey = `${isTtsRoute ? "tts" : "ai"}:${verifiedUserId || extractClientIp(req)}`;
+  const maxAllowed = isTtsRoute ? AI_TTS_MAX_PER_MIN : AI_GEN_MAX_PER_MIN;
+  const now = Date.now();
+  let bucket = aiRateLimitBuckets.get(bucketKey);
+  if (!bucket || now >= bucket.resetAt) {
+    bucket = { count: 0, resetAt: now + AI_RATE_LIMIT_WINDOW_MS };
+    aiRateLimitBuckets.set(bucketKey, bucket);
+  }
+  bucket.count += 1;
+  if (bucket.count > maxAllowed) {
+    const retryAfterSec = Math.max(1, Math.ceil((bucket.resetAt - now) / 1e3));
+    res.setHeader("Retry-After", String(retryAfterSec));
+    return res.status(429).json({
+      ok: false,
+      error: "Too many AI requests. Please pause briefly before continuing your study.",
+      retryAfterSeconds: retryAfterSec
+    });
+  }
+  if (aiRateLimitBuckets.size > 2e3) {
+    for (const [k, v] of aiRateLimitBuckets.entries()) {
+      if (now >= v.resetAt) aiRateLimitBuckets.delete(k);
+    }
+  }
+  if (req.method === "POST" && !isTtsRoute && !p.includes("/transcribe") && req.body && typeof req.body === "object") {
+    const candidateStrings = [];
+    for (const field of ["prompt", "question", "message", "userMessage", "userAttempt", "text", "topic", "query"]) {
+      if (typeof req.body[field] === "string") {
+        candidateStrings.push(req.body[field]);
+      }
+    }
+    if (Array.isArray(req.body.messages) && req.body.messages.length > 0) {
+      const lastMsg = req.body.messages[req.body.messages.length - 1];
+      if (lastMsg && typeof lastMsg.text === "string") {
+        candidateStrings.push(lastMsg.text);
+      }
+    }
+    for (const s of candidateStrings) {
+      if (s.length > AI_MAX_USER_INPUT_CHARS) {
+        return res.status(400).json({
+          ok: false,
+          error: "Input exceeds maximum allowed study message length."
+        });
+      }
+      if (PROMPT_INJECTION_PATTERNS.some((rx) => rx.test(s))) {
+        console.warn(`[STBA AI Security] Blocked prompt-injection attempt on ${p} from ${extractClientIp(req)}`);
+        return res.status(400).json({
+          ok: false,
+          reply: "I am Elder Stephen, dedicated solely to Scripture study and Seventh-day Adventist discipleship. Please share a Bible verse or doctrinal question you would like to explore.",
+          error: "Request blocked by AI security guardrail."
+        });
+      }
+    }
+  }
+  return next();
+});
 app.get("/api/health", (req, res) => {
   res.status(200).json({ status: "ok", service: "stba-mastery", timestamp: (/* @__PURE__ */ new Date()).toISOString() });
 });

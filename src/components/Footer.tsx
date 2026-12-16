@@ -120,12 +120,12 @@ export const Footer: React.FC = () => {
               <li>
                 <button
                   type="button"
-                  onClick={() => openSecurityPopup("Privacy Policy")}
+                  onClick={() => openSecurityPopup("AI Security")}
                   className="hover:text-[#DFC57B] text-stone-400 transition-all duration-300 flex items-center gap-1.5 group text-left cursor-pointer focus:outline-none"
                 >
-                  <Lock className="w-3.5 h-3.5 text-[#C9973A]/80 group-hover:text-[#DFC57B] transition-colors" />
+                  <Shield className="w-3.5 h-3.5 text-[#C9973A]/80 group-hover:text-[#DFC57B] transition-colors" />
                   <span className="relative pb-0.5">
-                    Privacy Policy
+                    AI Security
                     <span className="absolute bottom-0 left-0 right-0 h-px bg-[#DFC57B]/40 scale-x-0 group-hover:scale-x-100 transition-transform origin-left duration-300" />
                   </span>
                 </button>
@@ -334,7 +334,9 @@ export const Footer: React.FC = () => {
               {/* Body Content containing the exact requested short paragraph */}
               <div className="space-y-4 text-xs sm:text-sm text-stone-700 leading-relaxed font-lato pr-1">
                 <p className="font-medium font-lato">
-                  {modalTitle === "Terms & Conditions" ? (
+                  {modalTitle === "AI Security" ? (
+                    "Study To Be Approved™ protects every AI study session with layered server-side security. All AI and neural voice API keys are isolated strictly on our backend servers—never exposed to the browser. Every Elder Stephen session enforces Sola Scriptura doctrinal guardrails, server-side rate limiting, Supabase JWT verification, prompt-injection screening, and bounded rolling session memory so your studies stay private, safe, and fast."
+                  ) : modalTitle === "Terms & Conditions" ? (
                     "By accessing or using Study To Be Approved™ (“STBA”), you agree to the following terms, which govern all study tools, cognitive‑recall systems, theological resources, and interactive features provided through our platform. These terms exist to protect your learning journey, uphold doctrinal integrity, and maintain the highest standards of security and stewardship."
                   ) : modalTitle === "About Us" ? (
                     "Study To Be Approved™ is a discipleship‑driven, cognitive‑science‑powered Bible study platform built to strengthen theological intelligence, deepen scriptural mastery, and cultivate a lifelong Berean spirit. We blend reverent ministry values with advanced recall systems, calibration engines, and encrypted spiritual journaling tools to help believers engage Scripture with clarity, confidence, and conviction."
@@ -357,10 +359,12 @@ export const Footer: React.FC = () => {
                   </div>
                   <div className="space-y-1">
                     <h5 className="font-mono text-[10px] font-extrabold tracking-wider uppercase text-[#DFC57B]">
-                      {modalTitle === "Terms & Conditions" ? "Purpose of the Platform" : modalTitle === "About Us" ? "Every Feature" : modalTitle === "Our Mission" ? "We Exist" : modalTitle === "Our Vision" ? "Futuristic AI technology" : "ENC-LEVEL ZERO EXPOSURE"}
+                      {modalTitle === "AI Security" ? "LAYERED AI & INFRASTRUCTURE PROTECTION" : modalTitle === "Terms & Conditions" ? "Purpose of the Platform" : modalTitle === "About Us" ? "Every Feature" : modalTitle === "Our Mission" ? "We Exist" : modalTitle === "Our Vision" ? "Futuristic AI technology" : "ENC-LEVEL ZERO EXPOSURE"}
                     </h5>
                     <p className="text-[11px] text-stone-300 leading-normal font-lato">
-                      {modalTitle === "Terms & Conditions" ? (
+                      {modalTitle === "AI Security" ? (
+                        "Protected by TLS 1.3 encryption, Supabase Row-Level Security (RLS), per-user rate limiting, input/prompt-injection screening, and automated monthly TTS quota safeguards."
+                      ) : modalTitle === "Terms & Conditions" ? (
                         "STBA is designed to strengthen biblical literacy, doctrinal clarity, and long‑term scriptural retention through cognitive‑science‑driven study tools. All features—including active recall engines, mastery tracking, and theological research modules—exist to support serious, faithful engagement with Scripture."
                       ) : modalTitle === "About Us" ? (
                         "From active‑recall cycles to doctrinal research modules are designed to support serious students of the Word, empowering them to grow in wisdom while safeguarding their privacy with industry‑leading security."
@@ -377,7 +381,19 @@ export const Footer: React.FC = () => {
               </div>
 
               {/* Bottom dismissal details container */}
-              <div className="pt-5 mt-6 border-t border-stone-250 flex justify-end">
+              <div className="pt-5 mt-6 border-t border-stone-250 flex flex-wrap items-center justify-between gap-3">
+                {modalTitle === "AI Security" ? (
+                  <a
+                    href="/STBA_AI_Security_Architecture.md"
+                    download="STBA_AI_Security_Architecture.md"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#C9973A]/15 hover:bg-[#C9973A]/25 text-[#8A5A10] border border-[#C9973A]/50 font-mono font-extrabold tracking-wider uppercase text-[11px] rounded-xl transition-all cursor-pointer"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>Download Full Security Document</span>
+                  </a>
+                ) : (
+                  <span />
+                )}
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
