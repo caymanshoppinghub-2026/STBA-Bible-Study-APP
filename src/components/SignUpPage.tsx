@@ -31,6 +31,7 @@ import { useApp } from "../context/AppContext";
 import { STBA_LOGO_URL } from "../assets/branding";
 import { supabase } from "../lib/supabase";
 import { ensureInitialUserTrackProgress } from "../lib/trackSync";
+import { PayPalCheckoutPanel, PayPalCaptureResult } from "./PayPalCheckoutPanel";
 
 // Cloudinary Background Videos per Tier
 const TIER_VIDEOS: Record<TierType, string> = {
@@ -40,7 +41,7 @@ const TIER_VIDEOS: Record<TierType, string> = {
 };
 
 type TierType = "beginner" | "scholar" | "leader";
-type StageType = "tier-selection" | "credentials" | "email-verification";
+type StageType = "tier-selection" | "credentials" | "email-verification" | "paypal-checkout";
 
 interface TierDetail {
   id: TierType;
@@ -231,7 +232,7 @@ const TIER_THEME_STYLES: Record<TierType, {
 export const SignUpPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { setUser } = useApp();
+  const { setUser, setUserTier } = useApp();
 
   // Pick up pre-selected tier from router state if present
   const stateTier = location.state?.targetTier as TierType | undefined;
@@ -266,6 +267,8 @@ export const SignUpPage: React.FC = () => {
   const [sandboxFallbackCode, setSandboxFallbackCode] = useState<string | null>(null);
   const [isVerifyingCode, setIsVerifyingCode] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
+  const [selectedBillingCycle, setSelectedBillingCycle] = useState<"monthly" | "annual">("monthly");
+  const [paypalError, setPaypalError] = useState<string | null>(null);
   const [isResending, setIsResending] = useState(false);
 
   // Background Video Refs per Tier
@@ -391,6 +394,7 @@ export const SignUpPage: React.FC = () => {
 
       setVerificationMsg(data.message || `A verification code was dispatched to ${email.trim()}.`);
       setCurrentStage("email-verification");
+      setResendCooldown(30);
       setResendCooldown(30);
     } catch (err: any) {
       setErrorMsg(err?.message || "Registration failed. Please check your connection and retry.");
@@ -570,7 +574,14 @@ export const SignUpPage: React.FC = () => {
       localStorage.setItem("stba_is_new_user", "true");
       localStorage.setItem("stba_onboarding_stage", "welcome_modal");
 
-      navigate("/dashboard", { state: { targetTier: selectedTier, fromVerification: true } });
+      if (selectedTier === "scholar" || selectedTier === "leader") {
+        // Keep Beginner until PayPal checkout completes, then upgrade immediately on capture
+        setUserTier("Beginner", "monthly");
+        setPaypalError(null);
+        setCurrentStage("paypal-checkout");
+      } else {
+        navigate("/dashboard", { state: { targetTier: selectedTier, fromVerification: true } });
+      }
     } catch {
       setVerificationError("Error connecting to verification service. Please retry.");
     } finally {
@@ -1409,6 +1420,88 @@ export const SignUpPage: React.FC = () => {
                   </p>
                 </div>
               )}
+            </motion.div>
+          )}
+
+          {/* STAGE 4: PAYPAL CHECKOUT & GUEST CARD PAYMENT (SCHOLAR / LEADER ONLY) */}
+          {currentStage === "paypal-checkout" && (selectedTier === "scholar" || selectedTier === "leader") && (
+            <motion.div
+              key="paypal-checkout"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+              transition={{ duration: 0.25 }}
+              className="w-full max-w-lg mx-auto bg-[#0D1528]/90 backdrop-blur-xl border border-[#C9973A]/35 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5 text-left"
+              id="signup-paypal-checkout-card"
+            >
+              <div className="space-y-1.5">
+                <span className="text-[10px] font-mono uppercase tracking-widest text-[#C9973A] font-bold block">
+                  Account Created • Final Step
+                </span>
+                <h2 className="font-serif font-extrabold text-2xl text-white">
+                  Activate {TIER_CONFIGS[selectedTier].name}
+                </h2>
+                <p className="text-xs text-stone-300 leading-relaxed">
+                  Complete your checkout below using PayPal or any Debit / Credit Card (no PayPal account required).
+                </p>
+              </div>
+
+              {/* Billing Cycle Toggle */}
+              <div className="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-[#070B14]/80 border border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setSelectedBillingCycle("monthly")}
+                  className={`flex-1 py-2 px-3 rounded-xl text-xs font-mono font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                    selectedBillingCycle === "monthly"
+                      ? "bg-[#C9973A] text-[#070B14] shadow"
+                      : "text-stone-300 hover:text-white"
+                  }`}
+                >
+                  Monthly (${TIER_CONFIGS[selectedTier].monthlyPrice}/mo)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedBillingCycle("annual")}
+                  className={`flex-1 py-2 px-3 rounded-xl text-xs font-mono font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                    selectedBillingCycle === "annual"
+                      ? "bg-[#C9973A] text-[#070B14] shadow"
+                      : "text-stone-300 hover:text-white"
+                  }`}
+                >
+                  Annual (${selectedTier === "scholar" ? "79" : "139"}/yr)
+                </button>
+              </div>
+
+              {paypalError && (
+                <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-400/40 text-rose-200 text-xs">
+                  {paypalError}
+                </div>
+              )}
+
+              <PayPalCheckoutPanel
+                tier={selectedTier}
+                billingCycle={selectedBillingCycle}
+                email={email.trim()}
+                onSuccess={(_result: PayPalCaptureResult) => {
+                  const tierCapitalized = (selectedTier.charAt(0).toUpperCase() + selectedTier.slice(1)) as "Scholar" | "Leader";
+                  setUserTier(tierCapitalized, selectedBillingCycle);
+                  navigate("/dashboard", { state: { targetTier: selectedTier, fromVerification: true } });
+                }}
+                onError={(msg) => setPaypalError(msg)}
+              />
+
+              <div className="pt-2 border-t border-white/10 text-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUserTier("Beginner", "monthly");
+                    navigate("/dashboard", { state: { targetTier: "beginner", fromVerification: true } });
+                  }}
+                  className="text-xs text-stone-400 hover:text-[#DFC57B] underline cursor-pointer"
+                >
+                  Continue with Free Beginner Tier instead →
+                </button>
+              </div>
             </motion.div>
           )}
 

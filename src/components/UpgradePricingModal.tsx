@@ -12,19 +12,16 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
+import { PayPalCheckoutPanel, PayPalCaptureResult } from "./PayPalCheckoutPanel";
 
 export const UpgradePricingModal: React.FC = () => {
-  const { upgradeModalState, closeUpgradeModal, userTier, setUserTier } = useApp();
+  const { upgradeModalState, closeUpgradeModal, user, userTier, setUserTier } = useApp();
   const { isOpen, requiredTier, featureName } = upgradeModalState;
 
   const [billingCycle, setBillingCycle] = useState<"monthly" | "annual">("monthly");
   const [selectedPlan, setSelectedPlan] = useState<"Scholar" | "Leader">("Scholar");
   const [step, setStep] = useState<"compare" | "checkout" | "success">("compare");
-  const [cardholderName, setCardholderName] = useState("");
-  const [cardNumber, setCardNumber] = useState("");
-  const [cardExpiry, setCardExpiry] = useState("");
-  const [cardCvc, setCardCvc] = useState("");
-  const [isProcessing, setIsProcessing] = useState(false);
+  const [captureResult, setCaptureResult] = useState<PayPalCaptureResult | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isOffline, setIsOffline] = useState<boolean>(
     typeof navigator !== "undefined" ? !navigator.onLine : false
@@ -85,28 +82,11 @@ export const UpgradePricingModal: React.FC = () => {
     setStep("checkout");
   };
 
-  const handleCompletePayment = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handlePayPalSuccess = (result: PayPalCaptureResult) => {
     setErrorMessage(null);
-
-    if (typeof navigator !== "undefined" && !navigator.onLine) {
-      setErrorMessage(
-        "An active internet connection is required to verify and activate your subscription."
-      );
-      return;
-    }
-
-    if (!cardholderName.trim() || cardNumber.replace(/\s+/g, "").length < 12) {
-      setErrorMessage("Please enter valid payment details to activate your subscription.");
-      return;
-    }
-
-    setIsProcessing(true);
-    setTimeout(() => {
-      setIsProcessing(false);
-      setUserTier(selectedPlan, billingCycle);
-      setStep("success");
-    }, 650);
+    setCaptureResult(result);
+    setUserTier(selectedPlan, billingCycle);
+    setStep("success");
   };
 
   return (
@@ -373,7 +353,7 @@ export const UpgradePricingModal: React.FC = () => {
           )}
 
           {step === "checkout" && (
-            <form onSubmit={handleCompletePayment} className="max-w-xl mx-auto space-y-5">
+            <div className="max-w-xl mx-auto space-y-5">
               <div className="p-5 rounded-2xl bg-[#061224] border border-[#C9973A]/40 flex items-center justify-between">
                 <div>
                   <span className="text-xs uppercase tracking-wider text-[#F3CF65] font-bold font-heading">
@@ -403,89 +383,19 @@ export const UpgradePricingModal: React.FC = () => {
               </div>
 
               {errorMessage && (
-                <div className="p-4 rounded-xl bg-rose-500/15 border border-rose-400/40 text-rose-200 text-base">
+                <div className="p-4 rounded-xl bg-rose-500/15 border border-rose-400/40 text-rose-200 text-sm">
                   {errorMessage}
                 </div>
               )}
 
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-bold text-slate-200 mb-1.5 font-heading">
-                    Cardholder Name
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={cardholderName}
-                    onChange={(e) => setCardholderName(e.target.value)}
-                    placeholder="Berean Student"
-                    className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-[#061224] border border-white/15 text-white text-base focus:outline-none focus:border-[#E5B842]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-bold text-slate-200 mb-1.5 font-heading">
-                    Card Number
-                  </label>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      required
-                      value={cardNumber}
-                      onChange={(e) => setCardNumber(e.target.value)}
-                      placeholder="4242 •••• •••• 4242"
-                      maxLength={19}
-                      className="w-full min-h-[48px] pl-11 pr-4 py-3 rounded-xl bg-[#061224] border border-white/15 text-white text-base focus:outline-none focus:border-[#E5B842]"
-                    />
-                    <CreditCard className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-bold text-slate-200 mb-1.5 font-heading">
-                      Expiration (MM/YY)
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={cardExpiry}
-                      onChange={(e) => setCardExpiry(e.target.value)}
-                      placeholder="08/28"
-                      maxLength={5}
-                      className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-[#061224] border border-white/15 text-white text-base focus:outline-none focus:border-[#E5B842]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-bold text-slate-200 mb-1.5 font-heading">
-                      Security Code (CVC)
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={cardCvc}
-                      onChange={(e) => setCardCvc(e.target.value)}
-                      placeholder="123"
-                      maxLength={4}
-                      className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-[#061224] border border-white/15 text-white text-base focus:outline-none focus:border-[#E5B842]"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={isProcessing || isOffline}
-                className="w-full min-h-[48px] py-3.5 px-6 rounded-xl gold-metallic-btn text-base font-bold flex items-center justify-center gap-2 font-heading disabled:opacity-50 cursor-pointer"
-              >
-                <ShieldCheck className="w-5 h-5" />
-                <span>
-                  {isProcessing
-                    ? "Verifying Subscription..."
-                    : `Authorize & Activate ${selectedPlan} Plan`}
-                </span>
-              </button>
-            </form>
+              <PayPalCheckoutPanel
+                tier={selectedPlan.toLowerCase() as "scholar" | "leader"}
+                billingCycle={billingCycle}
+                email={user?.email}
+                onSuccess={handlePayPalSuccess}
+                onError={(msg) => setErrorMessage(msg)}
+              />
+            </div>
           )}
 
           {step === "success" && (
@@ -500,6 +410,11 @@ export const UpgradePricingModal: React.FC = () => {
                 Your subscription is now active across Note Studio, Active Recall, Teach It Studio,
                 and Elder Stephen AI mentorship.
               </p>
+              {captureResult?.captureId && (
+                <div className="inline-block px-4 py-2 rounded-xl bg-[#061224] border border-white/10 text-xs font-mono text-slate-300">
+                  PayPal Receipt ID: <span className="text-[#F3CF65]">{captureResult.captureId}</span>
+                </div>
+              )}
               <button
                 type="button"
                 onClick={closeUpgradeModal}

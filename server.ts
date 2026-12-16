@@ -511,6 +511,166 @@ app.get("/api/health", (req, res) => {
 });
 
 // ==========================================
+// PAYPAL CHECKOUT & GUEST CARD PAYMENTS
+// ==========================================
+const PAYPAL_PLAN_PRICES: Record<"scholar" | "leader", { monthly: string; annual: string; label: string }> = {
+  scholar: { monthly: "7.99", annual: "79.00", label: "Scholar Tier" },
+  leader: { monthly: "14.99", annual: "139.00", label: "Leader Tier" }
+};
+
+function getPayPalConfig() {
+  const clientId = (process.env.PAYPAL_CLIENT_ID || "").trim();
+  const clientSecret = (process.env.PAYPAL_CLIENT_SECRET || "").trim();
+  const env = (process.env.PAYPAL_ENV || "sandbox").trim().toLowerCase() === "live" ? "live" : "sandbox";
+  const baseUrl = env === "live" ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com";
+  return {
+    enabled: Boolean(clientId && clientSecret),
+    clientId,
+    clientSecret,
+    env,
+    baseUrl
+  };
+}
+
+async function getPayPalAccessToken(): Promise<{ token: string; baseUrl: string; env: "sandbox" | "live" }> {
+  const cfg = getPayPalConfig();
+  if (!cfg.enabled) {
+    throw new Error("PayPal API credentials are not configured on the server.");
+  }
+  const auth = Buffer.from(`${cfg.clientId}:${cfg.clientSecret}`).toString("base64");
+  const resp = await fetch(`${cfg.baseUrl}/v1/oauth2/token`, {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${auth}`,
+      "Content-Type": "application/x-www-form-urlencoded"
+    },
+    body: "grant_type=client_credentials"
+  });
+  const data = await resp.json().catch(() => ({} as any));
+  if (!resp.ok || !data?.access_token) {
+    throw new Error(data?.error_description || data?.error || "Failed to authenticate with PayPal.");
+  }
+  return { token: data.access_token, baseUrl: cfg.baseUrl, env: cfg.env };
+}
+
+app.get("/api/paypal/config", (_req, res) => {
+  const cfg = getPayPalConfig();
+  res.json({
+    enabled: cfg.enabled,
+    clientId: cfg.clientId,
+    env: cfg.env,
+    plans: PAYPAL_PLAN_PRICES
+  });
+});
+
+app.post("/api/paypal/create-order", async (req, res) => {
+  try {
+    const rawTier = String(req.body?.tier || "scholar").toLowerCase();
+    const tierKey: "scholar" | "leader" = rawTier === "leader" ? "leader" : "scholar";
+    const billingCycle: "monthly" | "annual" = String(req.body?.billingCycle || "monthly").toLowerCase() === "annual" ? "annual" : "monthly";
+    const buyerEmail = typeof req.body?.email === "string" ? req.body.email.trim() : "";
+
+    const plan = PAYPAL_PLAN_PRICES[tierKey];
+    const amountValue = plan[billingCycle];
+    const cycleLabel = billingCycle === "annual" ? "Annual Plan" : "Monthly Plan";
+
+    const { token, baseUrl, env } = await getPayPalAccessToken();
+    const orderPayload: Record<string, any> = {
+      intent: "CAPTURE",
+      purchase_units: [
+        {
+          reference_id: `stba_${tierKey}_${billingCycle}`,
+          description: `Study To Be Approved™ — ${plan.label} (${cycleLabel})`,
+          custom_id: `${tierKey}:${billingCycle}${buyerEmail ? `:${buyerEmail}` : ""}`.slice(0, 127),
+          amount: {
+            currency_code: "USD",
+            value: amountValue
+          }
+        }
+      ],
+      payment_source: {
+        paypal: {
+          experience_context: {
+            payment_method_preference: "UNRESTRICTED",
+            brand_name: "Study To Be Approved™",
+            locale: "en-US",
+            landing_page: "GUEST_CHECKOUT",
+            shipping_preference: "NO_SHIPPING",
+            user_action: "PAY_NOW"
+          }
+        }
+      }
+    };
+
+    const resp = await fetch(`${baseUrl}/v2/checkout/orders`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(orderPayload)
+    });
+
+    const data = await resp.json().catch(() => ({} as any));
+    if (!resp.ok || !data?.id) {
+      return res.status(resp.status || 500).json({
+        error: data?.details?.[0]?.description || data?.message || "Failed to create PayPal order."
+      });
+    }
+
+    res.json({
+      orderId: data.id,
+      amount: amountValue,
+      tier: tierKey,
+      billingCycle,
+      env
+    });
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || "Failed to create PayPal order." });
+  }
+});
+
+app.post("/api/paypal/capture-order", async (req, res) => {
+  try {
+    const orderId = String(req.body?.orderId || "").trim();
+    if (!orderId) {
+      return res.status(400).json({ error: "Missing PayPal orderId." });
+    }
+
+    const { token, baseUrl, env } = await getPayPalAccessToken();
+    const resp = await fetch(`${baseUrl}/v2/checkout/orders/${encodeURIComponent(orderId)}/capture`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json"
+      }
+    });
+
+    const data = await resp.json().catch(() => ({} as any));
+    if (!resp.ok || data?.status !== "COMPLETED") {
+      return res.status(resp.status || 400).json({
+        error: data?.details?.[0]?.description || data?.message || "PayPal payment was not completed.",
+        status: data?.status || "FAILED"
+      });
+    }
+
+    const capture = data?.purchase_units?.[0]?.payments?.captures?.[0];
+    res.json({
+      success: true,
+      status: data.status,
+      orderId: data.id,
+      captureId: capture?.id || data.id,
+      amount: capture?.amount?.value || null,
+      currency: capture?.amount?.currency_code || "USD",
+      payerEmail: data?.payer?.email_address || null,
+      env
+    });
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || "Failed to capture PayPal payment." });
+  }
+});
+
+// ==========================================
 // CORE SECURE AUTHENTICATION SYSTEM (OAUTH)
 // ==========================================
 
