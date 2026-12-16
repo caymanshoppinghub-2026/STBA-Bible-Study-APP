@@ -384,12 +384,12 @@ export const Footer: React.FC = () => {
               <div className="pt-5 mt-6 border-t border-stone-250 flex flex-wrap items-center justify-between gap-3">
                 {modalTitle === "AI Security" ? (
                   <a
-                    href="/STBA_AI_Security_Architecture.md"
-                    download="STBA_AI_Security_Architecture.md"
+                    href="/STBA%20AI%20Security%20Architecture.pdf"
+                    download="STBA AI Security Architecture.pdf"
                     className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#C9973A]/15 hover:bg-[#C9973A]/25 text-[#8A5A10] border border-[#C9973A]/50 font-mono font-extrabold tracking-wider uppercase text-[11px] rounded-xl transition-all cursor-pointer"
                   >
                     <FileText className="w-3.5 h-3.5" />
-                    <span>Download Full Security Document</span>
+                    <span>Download Security PDF</span>
                   </a>
                 ) : (
                   <span />

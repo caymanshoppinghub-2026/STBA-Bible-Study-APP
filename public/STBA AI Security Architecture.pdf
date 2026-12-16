@@ -1,0 +1,584 @@
+%PDF-1.3
+%ºß¬à
+3 0 obj
+<</Type /Page
+/Parent 1 0 R
+/Resources 2 0 R
+/MediaBox [0 0 612. 792.]
+/Contents 4 0 R
+>>
+endobj
+4 0 obj
+<<
+/Length 5518
+>>
+stream
+0.200025 w
+0 G
+0.04 0.09 0.19 rg
+0. 792. 612. -92. re
+f
+0.79 0.59 0.23 rg
+0. 700. 612. -4. re
+f
+BT
+/F2 22 Tf
+25.2999999999999972 TL
+1. g
+52. 742. Td
+(STBA AI Security Architecture) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.875 0.773 0.482 rg
+52. 720. Td
+(Study To Be Approved \(STBA\)  •  AI Security & Data Protection Overview) Tj
+ET
+BT
+/F2 12.5 Tf
+14.3749999999999982 TL
+0.549 0.373 0.098 rg
+52. 664. Td
+(1. Server-Side Secret & API Key Isolation) Tj
+ET
+0.79 0.59 0.23 RG
+0.75 w
+52. 658. m
+560. 658. l
+S
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+52. 642. Td
+(•  Zero Client-Side Secret Exposure: Sensitive credentials—including Gemini AI, Azure AI Speech, and) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+64. 627. Td
+(SMTP relay keys—are stored strictly in server-side environment variables and excluded from version) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+64. 612. Td
+(control.) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+52. 591. Td
+(•  Proxied AI & Voice Execution: The browser never communicates directly with AI or voice providers using) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+64. 576. Td
+(raw API keys. All AI generation, stage evaluations, and neural TTS requests route through secured backend) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+64. 561. Td
+(endpoints and the Supabase Live relay.) Tj
+ET
+BT
+/F2 12.5 Tf
+14.3749999999999982 TL
+0.549 0.373 0.098 rg
+52. 532. Td
+(2. Server-Side Abuse Prevention & Rate Limiting) Tj
+ET
+0.79 0.59 0.23 RG
+0.75 w
+52. 526. m
+560. 526. l
+S
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+52. 510. Td
+(•  Sliding-Window Rate Limiting: All AI generation and TTS narration endpoints enforce per-user and per-IP) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+64. 495. Td
+(sliding-window rate limits \(60 AI requests/min and 120 TTS requests/min\) returning HTTP 429 with) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+64. 480. Td
+(Retry-After headers to block automated abuse.) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+52. 459. Td
+(•  Prompt-Injection & Input-Length Screening: Incoming AI payloads are validated on the server before) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+64. 444. Td
+(reaching the model—bounding oversized inputs and blocking prompt-override or credential-extraction) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+64. 429. Td
+(attempts with a safe refusal.) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+52. 408. Td
+(•  Supabase JWT Verification: Authorization Bearer tokens on AI routes are verified against Supabase Auth) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+64. 393. Td
+(with short-lived caching, attaching verified user identity to requests and supporting strict authentication) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+64. 378. Td
+(enforcement.) Tj
+ET
+BT
+/F2 12.5 Tf
+14.3749999999999982 TL
+0.549 0.373 0.098 rg
+52. 349. Td
+(3. Doctrinal, Pastoral & Behavioral AI Guardrails) Tj
+ET
+0.79 0.59 0.23 RG
+0.75 w
+52. 343. m
+560. 343. l
+S
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+52. 327. Td
+(•  Server-Enforced System Instructions: Elder Stephen is governed by server-side instructions anchored to) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+64. 312. Td
+(Sola Scriptura and historic Seventh-day Adventist hermeneutics. Speculative doctrines and medical, legal,) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+64. 297. Td
+(or financial advice are strictly prohibited.) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+52. 276. Td
+(•  Bounded Rolling Session Memory: Conversation context uses a constant-size rolling summary and) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+64. 261. Td
+(capped turn windows paired with output token limits and request timeouts, keeping sessions fast and agile) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+64. 246. Td
+(over years of study.) Tj
+ET
+BT
+/F2 12.5 Tf
+14.3749999999999982 TL
+0.549 0.373 0.098 rg
+52. 217. Td
+(4. Cost & Resource Protection) Tj
+ET
+0.79 0.59 0.23 RG
+0.75 w
+52. 211. m
+560. 211. l
+S
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+52. 195. Td
+(•  Azure AI Speech Monthly Character Cap: Persistent monthly tracking caps Azure AI Speech at 495,000) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+64. 180. Td
+(characters per month \(under the 500,000-character free tier ceiling\) and automatically falls back to Microsoft) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+64. 165. Td
+(Edge Neural if reached.) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+52. 144. Td
+(•  Tier Quotas & Content Sanitization: Free-tier session limits and voice quotas protect platform capacity. All) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+64. 129. Td
+(TTS text is XML-escaped and control-character stripped prior to synthesis, and rich HTML is sanitized with) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+64. 114. Td
+(DOMPurify.) Tj
+ET
+BT
+/F1 8.5 Tf
+9.7749999999999986 TL
+0.471 0.49 0.541 rg
+52. 28. Td
+(Study To Be Approved \(STBA\)  •  STBA AI Security Architecture) Tj
+ET
+BT
+/F1 8.5 Tf
+9.7749999999999986 TL
+0.471 0.49 0.541 rg
+516.82000000000005 28. Td
+(Page 1 of 2) Tj
+ET
+endstream
+endobj
+5 0 obj
+<</Type /Page
+/Parent 1 0 R
+/Resources 2 0 R
+/MediaBox [0 0 612. 792.]
+/Contents 6 0 R
+>>
+endobj
+6 0 obj
+<<
+/Length 1262
+>>
+stream
+0.75 w
+0.79 0.59 0.23 RG
+BT
+/F2 12.5 Tf
+14.3749999999999982 TL
+0.549 0.373 0.098 rg
+52. 736. Td
+(5. Data Privacy & Transport Security) Tj
+ET
+0.79 0.59 0.23 RG
+0.75 w
+52. 730. m
+560. 730. l
+S
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+52. 714. Td
+(•  TLS 1.3 & Row-Level Security \(RLS\): All client-server and database traffic is encrypted with TLS 1.3.) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+64. 699. Td
+(Study journals, recall progress, and personal reflections in Supabase are isolated per user via Postgres) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+64. 684. Td
+(Row-Level Security.) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+52. 663. Td
+(•  Berean Stewardship Principle: Your theological notes, active recall records, and devotional reflections) Tj
+ET
+BT
+/F1 10.5 Tf
+12.0749999999999993 TL
+0.125 0.149 0.204 rg
+64. 648. Td
+(remain private under your stewardship and are never sold or shared with third-party advertisers.) Tj
+ET
+BT
+/F1 8.5 Tf
+9.7749999999999986 TL
+0.471 0.49 0.541 rg
+52. 28. Td
+(Study To Be Approved \(STBA\)  •  STBA AI Security Architecture) Tj
+ET
+BT
+/F1 8.5 Tf
+9.7749999999999986 TL
+0.471 0.49 0.541 rg
+516.82000000000005 28. Td
+(Page 2 of 2) Tj
+ET
+endstream
+endobj
+1 0 obj
+<</Type /Pages
+/Kids [3 0 R 5 0 R ]
+/Count 2
+>>
+endobj
+7 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+8 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica-Bold
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+9 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica-Oblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+10 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica-BoldOblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+11 0 obj
+<<
+/Type /Font
+/BaseFont /Courier
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+12 0 obj
+<<
+/Type /Font
+/BaseFont /Courier-Bold
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+13 0 obj
+<<
+/Type /Font
+/BaseFont /Courier-Oblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+14 0 obj
+<<
+/Type /Font
+/BaseFont /Courier-BoldOblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+15 0 obj
+<<
+/Type /Font
+/BaseFont /Times-Roman
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+16 0 obj
+<<
+/Type /Font
+/BaseFont /Times-Bold
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+17 0 obj
+<<
+/Type /Font
+/BaseFont /Times-Italic
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+18 0 obj
+<<
+/Type /Font
+/BaseFont /Times-BoldItalic
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+19 0 obj
+<<
+/Type /Font
+/BaseFont /ZapfDingbats
+/Subtype /Type1
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+20 0 obj
+<<
+/Type /Font
+/BaseFont /Symbol
+/Subtype /Type1
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+2 0 obj
+<<
+/ProcSet [/PDF /Text /ImageB /ImageC /ImageI]
+/Font <<
+/F1 7 0 R
+/F2 8 0 R
+/F3 9 0 R
+/F4 10 0 R
+/F5 11 0 R
+/F6 12 0 R
+/F7 13 0 R
+/F8 14 0 R
+/F9 15 0 R
+/F10 16 0 R
+/F11 17 0 R
+/F12 18 0 R
+/F13 19 0 R
+/F14 20 0 R
+>>
+/XObject <<
+>>
+>>
+endobj
+21 0 obj
+<<
+/Producer (jsPDF 4.2.1)
+/CreationDate (D:20261216115214-05'00')
+>>
+endobj
+22 0 obj
+<<
+/Type /Catalog
+/Pages 1 0 R
+/OpenAction [3 0 R /FitH null]
+/PageLayout /OneColumn
+>>
+endobj
+xref
+0 23
+0000000000 65535 f 
+0000007109 00000 n 
+0000008934 00000 n 
+0000000015 00000 n 
+0000000120 00000 n 
+0000005690 00000 n 
+0000005795 00000 n 
+0000007172 00000 n 
+0000007297 00000 n 
+0000007427 00000 n 
+0000007560 00000 n 
+0000007698 00000 n 
+0000007822 00000 n 
+0000007951 00000 n 
+0000008083 00000 n 
+0000008219 00000 n 
+0000008347 00000 n 
+0000008474 00000 n 
+0000008603 00000 n 
+0000008736 00000 n 
+0000008838 00000 n 
+0000009184 00000 n 
+0000009270 00000 n 
+trailer
+<<
+/Size 23
+/Root 22 0 R
+/Info 21 0 R
+/ID [ <F3B7C7F31EE73CE813AB835C86E9D9FD> <F3B7C7F31EE73CE813AB835C86E9D9FD> ]
+>>
+startxref
+9374
+%%EOF
