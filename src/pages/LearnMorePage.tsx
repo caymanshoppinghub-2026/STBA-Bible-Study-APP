@@ -137,7 +137,8 @@ export const LearnMorePage: React.FC = () => {
       { id: "the-method", label: "Walkthrough" },
       { id: "forgetting-curve", label: "Walkthrough" },
       { id: "recall-platform", label: "Walkthrough" },
-      { id: "beginner-progression", label: "Get Started" }
+      { id: "beginner-progression", label: "Walkthrough" },
+      { id: "get-started-banner", label: "Get Started" }
     ];
     let raf = 0;
     const update = () => {
@@ -171,9 +172,9 @@ export const LearnMorePage: React.FC = () => {
     };
   }, []);
 
-  const goHub = (id: string) => {
+  const goHub = (id: string, offset = 84) => {
     setMenuOpen(false);
-    scrollToHubSection(id);
+    scrollToHubSection(id, offset);
   };
   const goHomeSection = (id: string) => {
     setMenuOpen(false);
@@ -187,7 +188,7 @@ export const LearnMorePage: React.FC = () => {
     { label: "Walkthrough", action: startTour },
     { label: "Pricing", action: () => goHomeSection("pricing") },
     { label: "Technology", action: () => goHub("study-engine") },
-    { label: "Get Started", action: () => goHub("beginner-progression") }
+    { label: "Get Started", action: () => goHub("get-started-banner", 113) }
   ];
 
   return (
