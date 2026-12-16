@@ -32,9 +32,12 @@ export const LearnMorePage: React.FC = () => {
   const [activeLabel, setActiveLabel] = useState<string>("Learn More");
   const tourActiveRef = useRef(false);
   tourActiveRef.current = tourIndex !== null;
+  const scrollSpyLockUntilRef = useRef<number>(0);
 
   const goTourStep = (idx: number) => {
     const clamped = Math.max(0, Math.min(TOUR_STEPS.length - 1, idx));
+    scrollSpyLockUntilRef.current = Date.now() + 1000;
+    setActiveLabel("Walkthrough");
     setTourIndex(clamped);
     scrollToHubSection(TOUR_STEPS[clamped].id);
   };
@@ -143,6 +146,7 @@ export const LearnMorePage: React.FC = () => {
     let raf = 0;
     const update = () => {
       raf = 0;
+      if (Date.now() < scrollSpyLockUntilRef.current) return;
       const frame = iframeRef.current;
       const doc = frame?.contentDocument;
       if (!frame || !doc) return;
@@ -172,23 +176,33 @@ export const LearnMorePage: React.FC = () => {
     };
   }, []);
 
-  const goHub = (id: string, offset = 84) => {
+  const goHub = (id: string, label: string, offset = 84) => {
     setMenuOpen(false);
+    scrollSpyLockUntilRef.current = Date.now() + 1000;
+    setActiveLabel(label);
     scrollToHubSection(id, offset);
   };
   const goHomeSection = (id: string) => {
     setMenuOpen(false);
     navigate("/");
-    setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" }), 300);
+    setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" }), 80);
   };
 
   const navItems: NavItem[] = [
     { label: "Home", action: () => { setMenuOpen(false); navigate("/"); } },
-    { label: "Learn More", action: () => { setMenuOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); } },
+    {
+      label: "Learn More",
+      action: () => {
+        setMenuOpen(false);
+        scrollSpyLockUntilRef.current = Date.now() + 1000;
+        setActiveLabel("Learn More");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    },
     { label: "Walkthrough", action: startTour },
     { label: "Pricing", action: () => goHomeSection("pricing") },
-    { label: "Technology", action: () => goHub("study-engine") },
-    { label: "Get Started", action: () => goHub("get-started-banner", 113) }
+    { label: "Technology", action: () => goHub("study-engine", "Technology") },
+    { label: "Get Started", action: () => goHub("get-started-banner", "Get Started", 113) }
   ];
 
   return (

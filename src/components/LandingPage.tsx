@@ -353,8 +353,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       navigate("/learn-more");
                       return;
                     }
-                    const targetId = item.label === "Walkthrough" ? "method" : item.id;
-                    const target = document.getElementById(targetId);
+                    setActiveTab(item.id);
+                    const target = document.getElementById(item.id);
                     if (target) {
                       const offset = 90;
                       const bodyRect = document.body.getBoundingClientRect().top;
@@ -433,13 +433,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                           navigate("/learn-more");
                           return;
                         }
-                        // Walkthrough targets "Active Recall vs Passive Illusion" (#method) which flows into Storyboard Explorer (#features)
-                        if (item.label === "Learn More") {
-                      navigate("/learn-more");
-                      return;
-                    }
-                    const targetId = item.label === "Walkthrough" ? "method" : item.id;
-                        const target = document.getElementById(targetId);
+                        // Walkthrough targets Storyboard Explorer (#features)
+                        setActiveTab(item.id);
+                        const target = document.getElementById(item.id);
                         if (target) {
                           const offset = 90;
                           const bodyRect = document.body.getBoundingClientRect().top;

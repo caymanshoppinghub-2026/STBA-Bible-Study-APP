@@ -81,6 +81,23 @@ function AnimatedRoutes() {
 
   const activeUser = user || fallbackUser;
 
+  const isMarketingKeepAlive = location.pathname === "/" || location.pathname === "/learn-more";
+  const [hasMountedHome, setHasMountedHome] = React.useState(location.pathname === "/");
+  const [hasMountedLearnMore, setHasMountedLearnMore] = React.useState(location.pathname === "/learn-more");
+
+  // Keep both Home (/) and Learn More (/learn-more) cached in memory for instant switching
+  React.useEffect(() => {
+    if (location.pathname === "/") {
+      setHasMountedHome(true);
+      const timer = window.setTimeout(() => setHasMountedLearnMore(true), 1200);
+      return () => window.clearTimeout(timer);
+    }
+    if (location.pathname === "/learn-more") {
+      setHasMountedLearnMore(true);
+      const timer = window.setTimeout(() => setHasMountedHome(true), 1200);
+      return () => window.clearTimeout(timer);
+    }
+  }, [location.pathname]);
   // Scroll to top on route change with manual scroll restoration safety
   React.useEffect(() => {
     if (location.pathname === "/dashboard") {
@@ -101,6 +118,7 @@ function AnimatedRoutes() {
   }, [location.pathname, location.key]);
 
   // Daily study reminder check scheduler
+  // Scroll to top on route change with manual scroll restoration safety
   React.useEffect(() => {
     if (typeof window === "undefined" || !("Notification" in window)) return;
 
@@ -152,45 +170,71 @@ function AnimatedRoutes() {
   }, []);
 
   // Background watcher for live section updates (28 Fundamentals, Sabbath School, STBA tracks)
+  // Scroll to top on route change with manual scroll restoration safety
   React.useEffect(() => {
     const cleanup = initContentUpdatesWatcher();
     return cleanup;
   }, []);
 
-  return (
-    <AnimatePresence mode="wait">
-      <motion.div
-        key={location.pathname}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.15 }}
-        className="w-full min-h-screen"
-      >
-        <Routes location={location}>
-          
-          {/* PUBLIC MARKETING LANDING PAGE */}
-          <Route
-            path="/"
-            element={
-              <PublicLayout>
-                <LandingPage
-                  onStartOnboarding={(isSignIn, targetTier) => {
-                    if (isSignIn) {
-                      navigate("/signin", { state: { isSignIn } });
-                    } else {
-                      navigate("/signup", { state: { targetTier } });
-                    }
-                  }}
-                  isSabbathMode={sabbathMode}
-                  setIsSabbathMode={toggleManualOverride}
-                />
-              </PublicLayout>
-            }
-          />
+  const hiddenKeepAliveStyle: React.CSSProperties = {
+    position: "fixed",
+    top: 0,
+    left: 0,
+    width: "100%",
+    height: 0,
+    overflow: "hidden",
+    visibility: "hidden",
+    pointerEvents: "none",
+    zIndex: -1
+  };
 
-          {/* PUBLIC LEARN MORE INTERACTIVE HUB */}
-          <Route path="/learn-more" element={<LearnMorePage />} />
+  return (
+    <>
+      {hasMountedHome && (
+        <div
+          style={location.pathname === "/" ? undefined : hiddenKeepAliveStyle}
+          className={location.pathname === "/" ? "w-full min-h-screen" : undefined}
+          aria-hidden={location.pathname !== "/"}
+        >
+          <PublicLayout>
+            <LandingPage
+              onStartOnboarding={(isSignIn, targetTier) => {
+                if (isSignIn) {
+                  navigate("/signin", { state: { isSignIn } });
+                } else {
+                  navigate("/signup", { state: { targetTier } });
+                }
+              }}
+              isSabbathMode={sabbathMode}
+              setIsSabbathMode={toggleManualOverride}
+            />
+          </PublicLayout>
+        </div>
+      )}
+
+      {hasMountedLearnMore && (
+        <div
+          style={location.pathname === "/learn-more" ? undefined : hiddenKeepAliveStyle}
+          className={location.pathname === "/learn-more" ? "w-full min-h-screen" : undefined}
+          aria-hidden={location.pathname !== "/learn-more"}
+        >
+          <LearnMorePage />
+        </div>
+      )}
+
+      {!isMarketingKeepAlive && (
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={location.pathname}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.15 }}
+            className="w-full min-h-screen"
+          >
+            <Routes location={location}>
+              <Route path="/" element={null} />
+              <Route path="/learn-more" element={null} />
 
           {/* PUBLIC SIGN IN PORTAL */}
           <Route
@@ -470,13 +514,15 @@ function AnimatedRoutes() {
               </AppLayout>
             }
           />
-        <Route path="/reset-password" element={<ResetPasswordPage />} />
-        </Routes>
-        <Confetti />
-        <RecallPopupModal />
-        <UpgradePricingModal />
-      </motion.div>
-    </AnimatePresence>
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+            </Routes>
+          </motion.div>
+        </AnimatePresence>
+      )}
+      <Confetti />
+      <RecallPopupModal />
+      <UpgradePricingModal />
+    </>
   );
 }
 
