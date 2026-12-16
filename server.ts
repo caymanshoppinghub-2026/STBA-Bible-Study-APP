@@ -563,6 +563,199 @@ app.get("/api/paypal/config", (_req, res) => {
   });
 });
 
+function splitPayPalName(fullName?: string): { given_name: string; surname: string } | undefined {
+  const cleaned = typeof fullName === "string" ? fullName.trim() : "";
+  if (!cleaned) return undefined;
+  const parts = cleaned.split(/\s+/);
+  const given_name = parts[0].slice(0, 140);
+  const surname = (parts.slice(1).join(" ") || parts[0]).slice(0, 140);
+  return { given_name, surname };
+}
+
+const PAYPAL_PLANS_CACHE_FILE = path.join(getPersistentDataDir(), ".stba_paypal_plans.json");
+const paypalPlansMemoryCache = new Map<string, string>();
+
+function loadPayPalPlansCache(): Record<string, string> {
+  try {
+    if (fs.existsSync(PAYPAL_PLANS_CACHE_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(PAYPAL_PLANS_CACHE_FILE, "utf-8"));
+      if (parsed && typeof parsed === "object") return parsed;
+    }
+  } catch {}
+  return {};
+}
+
+function savePayPalPlansCache(cacheObj: Record<string, string>) {
+  try {
+    fs.writeFileSync(PAYPAL_PLANS_CACHE_FILE, JSON.stringify(cacheObj, null, 2), "utf-8");
+  } catch {}
+}
+
+async function getOrCreatePayPalPlanId(
+  tierKey: "scholar" | "leader",
+  billingCycle: "monthly" | "annual"
+): Promise<{ planId: string; token: string; baseUrl: string; env: "sandbox" | "live" }> {
+  const { token, baseUrl, env } = await getPayPalAccessToken();
+  const planCacheKey = `${env}_${tierKey}_${billingCycle}`;
+
+  if (paypalPlansMemoryCache.has(planCacheKey)) {
+    return { planId: paypalPlansMemoryCache.get(planCacheKey)!, token, baseUrl, env };
+  }
+
+  const diskCache = loadPayPalPlansCache();
+  if (diskCache[planCacheKey]) {
+    paypalPlansMemoryCache.set(planCacheKey, diskCache[planCacheKey]);
+    return { planId: diskCache[planCacheKey], token, baseUrl, env };
+  }
+
+  // 1. Ensure Catalog Product exists for this env
+  const productCacheKey = `${env}_product_id`;
+  let productId = paypalPlansMemoryCache.get(productCacheKey) || diskCache[productCacheKey];
+
+  if (!productId) {
+    const prodRes = await fetch(`${baseUrl}/v1/catalogs/products`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        "PayPal-Request-Id": `stba-prod-${env}-v1`
+      },
+      body: JSON.stringify({
+        name: "Study To Be Approved™ Subscription",
+        description: "Cognitive Scripture Mastery & Elder Stephen Discipleship Membership",
+        type: "SERVICE",
+        category: "EDUCATIONAL_AND_TEXTBOOKS"
+      })
+    });
+    const prodData = await prodRes.json().catch(() => ({} as any));
+    if (!prodRes.ok || !prodData?.id) {
+      throw new Error(prodData?.message || "Failed to create PayPal catalog product.");
+    }
+    productId = prodData.id;
+    paypalPlansMemoryCache.set(productCacheKey, productId);
+    diskCache[productCacheKey] = productId;
+    savePayPalPlansCache(diskCache);
+  }
+
+  // 2. Create recurring Billing Plan (MONTH or YEAR)
+  const planSpec = PAYPAL_PLAN_PRICES[tierKey];
+  const amountValue = planSpec[billingCycle];
+  const intervalUnit = billingCycle === "annual" ? "YEAR" : "MONTH";
+  const cycleLabel = billingCycle === "annual" ? "Annual" : "Monthly";
+
+  const planRes = await fetch(`${baseUrl}/v1/billing/plans`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      "PayPal-Request-Id": `stba-plan-${env}-${tierKey}-${billingCycle}-v1`
+    },
+    body: JSON.stringify({
+      product_id: productId,
+      name: `STBA ${planSpec.label} (${cycleLabel})`,
+      description: `Study To Be Approved™ — ${planSpec.label} (${cycleLabel} Recurring)`,
+      status: "ACTIVE",
+      billing_cycles: [
+        {
+          frequency: { interval_unit: intervalUnit, interval_count: 1 },
+          tenure_type: "REGULAR",
+          sequence: 1,
+          total_cycles: 0,
+          pricing_scheme: {
+            fixed_price: {
+              value: amountValue,
+              currency_code: "USD"
+            }
+          }
+        }
+      ],
+      payment_preferences: {
+        auto_bill_outstanding: true,
+        setup_fee_failure_action: "CONTINUE",
+        payment_failure_threshold: 3
+      }
+    })
+  });
+
+  const planData = await planRes.json().catch(() => ({} as any));
+  if (!planRes.ok || !planData?.id) {
+    throw new Error(planData?.details?.[0]?.description || planData?.message || "Failed to create PayPal billing plan.");
+  }
+
+  paypalPlansMemoryCache.set(planCacheKey, planData.id);
+  diskCache[planCacheKey] = planData.id;
+  savePayPalPlansCache(diskCache);
+
+  return { planId: planData.id, token, baseUrl, env };
+}
+
+app.post("/api/paypal/create-subscription", async (req, res) => {
+  try {
+    const rawTier = String(req.body?.tier || "scholar").toLowerCase();
+    const tierKey: "scholar" | "leader" = rawTier === "leader" ? "leader" : "scholar";
+    const billingCycle: "monthly" | "annual" = String(req.body?.billingCycle || "monthly").toLowerCase() === "annual" ? "annual" : "monthly";
+    const buyerEmail = typeof req.body?.email === "string" ? req.body.email.trim() : "";
+    const buyerName = splitPayPalName(req.body?.fullName);
+
+    const { planId, env } = await getOrCreatePayPalPlanId(tierKey, billingCycle);
+    const subscriber: Record<string, any> = {};
+    if (buyerName) subscriber.name = buyerName;
+    if (buyerEmail) subscriber.email_address = buyerEmail;
+
+    res.json({
+      planId,
+      subscriber,
+      amount: PAYPAL_PLAN_PRICES[tierKey][billingCycle],
+      tier: tierKey,
+      billingCycle,
+      env
+    });
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || "Failed to prepare PayPal subscription." });
+  }
+});
+
+app.post("/api/paypal/activate-subscription", async (req, res) => {
+  try {
+    const subscriptionId = String(req.body?.subscriptionId || "").trim();
+    if (!subscriptionId) {
+      return res.status(400).json({ error: "Missing PayPal subscriptionId." });
+    }
+
+    const { token, baseUrl, env } = await getPayPalAccessToken();
+    const resp = await fetch(`${baseUrl}/v1/billing/subscriptions/${encodeURIComponent(subscriptionId)}`, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json"
+      }
+    });
+
+    const data = await resp.json().catch(() => ({} as any));
+    const allowedStatuses = new Set(["ACTIVE", "APPROVED", "APPROVAL_PENDING"]);
+    if (!resp.ok || !allowedStatuses.has(String(data?.status || "").toUpperCase())) {
+      return res.status(resp.status || 400).json({
+        error: data?.details?.[0]?.description || data?.message || "PayPal subscription was not activated.",
+        status: data?.status || "FAILED"
+      });
+    }
+
+    res.json({
+      success: true,
+      status: data.status,
+      subscriptionId: data.id || subscriptionId,
+      captureId: data.id || subscriptionId,
+      orderId: data.id || subscriptionId,
+      amount: data?.billing_info?.last_payment?.amount?.value || null,
+      currency: data?.billing_info?.last_payment?.amount?.currency_code || "USD",
+      payerEmail: data?.subscriber?.email_address || null,
+      env
+    });
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || "Failed to verify PayPal subscription." });
+  }
+});
+
 app.post("/api/paypal/create-order", async (req, res) => {
   try {
     const rawTier = String(req.body?.tier || "scholar").toLowerCase();

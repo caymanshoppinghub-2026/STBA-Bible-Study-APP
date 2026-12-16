@@ -26,7 +26,7 @@ export const ElderStevenBubble: React.FC<ElderStevenBubbleProps> = ({
   onExplainSubmit
 }) => {
   const { user } = useApp();
-  const userName = user?.name || "Jeremy";
+  const userName = user?.name || "Noble Berean";
 
   const [questionText, setQuestionText] = useState("");
   const [isAsking, setIsAsking] = useState(false);

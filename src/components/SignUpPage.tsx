@@ -1481,6 +1481,7 @@ export const SignUpPage: React.FC = () => {
               <PayPalCheckoutPanel
                 tier={selectedTier}
                 billingCycle={selectedBillingCycle}
+                fullName={fullName.trim()}
                 email={email.trim()}
                 onSuccess={(_result: PayPalCaptureResult) => {
                   const tierCapitalized = (selectedTier.charAt(0).toUpperCase() + selectedTier.slice(1)) as "Scholar" | "Leader";

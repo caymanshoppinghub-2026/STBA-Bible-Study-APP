@@ -92,7 +92,8 @@ export const TourOverlay: React.FC = () => {
   const tooltipRef = useRef<HTMLDivElement>(null);
   const nextButtonRef = useRef<HTMLButtonElement>(null);
 
-  const userName = user?.name && user.name !== "Guest Scholar" ? user.name : "Noble Berean";
+  const rawDisplayName = user?.name && user.name !== "Guest Scholar" ? user.name.trim() : "";
+  const userName = rawDisplayName ? rawDisplayName.split(/\s+/)[0] : "Noble Berean";
 
   // Exact personalized audio greeting requested by user specification
   const welcomeGreetingText = `Grace and peace to you, ${userName}. I am Elder Stephen, your AI Bible study mentor. Many people read the Bible again and again without truly retaining or applying what they learn. Using our STBA Study System, we help you understand Scripture deeply, remember it clearly, and use it meaningfully in your daily life. Click the button below to tour your dashboard.`;
@@ -431,8 +432,7 @@ export const TourOverlay: React.FC = () => {
         }
       }
 
-      const savedVoice = localStorage.getItem("stba_ai_voice");
-      const voice = savedVoice && savedVoice !== "Puck" ? savedVoice : "Charon";
+      const voice = "Charon";
       const cacheKey = `v2_${cleaned}_${voice}`;
       const cache = (window as any).__STBA_TTS_CACHE__ || {};
 
@@ -677,7 +677,7 @@ export const TourOverlay: React.FC = () => {
     localStorage.setItem("stba_onboarding_stage", "welcome_modal");
     triggerCelebrationConfetti();
     setTimeout(() => {
-      speakText(welcomeGreetingText, TOUR_AUDIO_MAP.welcome_modal);
+      speakText(welcomeGreetingText);
     }, 250);
   }, [cleanupHighlight, speakText, triggerCelebrationConfetti, welcomeGreetingText]);
 
@@ -731,7 +731,7 @@ export const TourOverlay: React.FC = () => {
         tracksCard.classList.add("tour-highlight");
         currentTargetRef.current = tracksCard;
       }
-      speakText(tracksConclusionSpeech, TOUR_AUDIO_MAP.study_tracks_conclusion);
+      speakText(tracksConclusionSpeech);
     }, 450);
   }, [cleanupHighlight, navigate, pathname, speakText, stopSpeech, tracksConclusionSpeech]);
 

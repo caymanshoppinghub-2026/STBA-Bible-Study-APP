@@ -7,6 +7,7 @@ export interface PayPalCaptureResult {
   status: string;
   orderId: string;
   captureId: string;
+  subscriptionId?: string;
   amount: string | null;
   currency: string;
   payerEmail: string | null;
@@ -16,6 +17,7 @@ export interface PayPalCaptureResult {
 interface PayPalCheckoutPanelProps {
   tier: "scholar" | "leader";
   billingCycle: "monthly" | "annual";
+  fullName?: string;
   email?: string;
   onSuccess: (result: PayPalCaptureResult) => void;
   onError?: (message: string) => void;
@@ -28,18 +30,19 @@ declare global {
 }
 
 let sdkLoadPromise: Promise<any> | null = null;
-let loadedClientId: string | null = null;
+let loadedSdkKey: string | null = null;
 
 function loadPayPalSdk(clientId: string): Promise<any> {
   if (typeof window === "undefined") return Promise.reject(new Error("Browser required"));
-  if (window.paypal && loadedClientId === clientId) {
+  const sdkKey = `${clientId}:subscription`;
+  if (window.paypal && loadedSdkKey === sdkKey) {
     return Promise.resolve(window.paypal);
   }
-  if (sdkLoadPromise && loadedClientId === clientId) {
+  if (sdkLoadPromise && loadedSdkKey === sdkKey) {
     return sdkLoadPromise;
   }
 
-  loadedClientId = clientId;
+  loadedSdkKey = sdkKey;
   sdkLoadPromise = new Promise((resolve, reject) => {
     const existing = document.getElementById("stba-paypal-sdk");
     if (existing) existing.remove();
@@ -48,7 +51,7 @@ function loadPayPalSdk(clientId: string): Promise<any> {
     script.id = "stba-paypal-sdk";
     script.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(
       clientId
-    )}&currency=USD&intent=capture&enable-funding=card`;
+    )}&currency=USD&vault=true&intent=subscription&enable-funding=card`;
     script.async = true;
     script.onload = () => {
       if (window.paypal) resolve(window.paypal);
@@ -67,6 +70,7 @@ function loadPayPalSdk(clientId: string): Promise<any> {
 export const PayPalCheckoutPanel: React.FC<PayPalCheckoutPanelProps> = ({
   tier,
   billingCycle,
+  fullName,
   email,
   onSuccess,
   onError
@@ -106,45 +110,58 @@ export const PayPalCheckoutPanel: React.FC<PayPalCheckoutPanelProps> = ({
             layout: "vertical",
             color: "gold",
             shape: "rect",
-            label: "pay",
+            label: "subscribe",
             height: 46
           },
-          createOrder: async () => {
+          createSubscription: async (_data: any, actions: any) => {
             setError(null);
-            const res = await apiFetch("/api/paypal/create-order", {
+            const res = await apiFetch("/api/paypal/create-subscription", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ tier, billingCycle, email })
+              body: JSON.stringify({ tier, billingCycle, fullName, email })
             });
             const data = await res.json();
-            if (!res.ok || !data?.orderId) {
-              const msg = data?.error || "Could not start PayPal order.";
+            if (!res.ok || !data?.planId) {
+              const msg = data?.error || "Could not prepare PayPal subscription.";
               setError(msg);
               onErrorRef.current?.(msg);
               throw new Error(msg);
             }
-            return data.orderId;
+            const subPayload: Record<string, any> = {
+              plan_id: data.planId,
+              application_context: {
+                brand_name: "Study To Be Approved™",
+                locale: "en-US",
+                shipping_preference: "NO_SHIPPING",
+                user_action: "SUBSCRIBE_NOW"
+              }
+            };
+            if (data.subscriber && (data.subscriber.email_address || data.subscriber.name)) {
+              subPayload.subscriber = data.subscriber;
+            }
+            return actions.subscription.create(subPayload);
           },
-          onApprove: async (data: { orderID: string }) => {
+          onApprove: async (data: { subscriptionID?: string; orderID?: string }) => {
             setCapturing(true);
             setError(null);
             try {
-              const res = await apiFetch("/api/paypal/capture-order", {
+              const subscriptionId = data.subscriptionID || data.orderID;
+              const res = await apiFetch("/api/paypal/activate-subscription", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                  orderId: data.orderID,
+                  subscriptionId,
                   tier,
                   billingCycle
                 })
               });
               const captureData = await res.json();
               if (!res.ok || !captureData?.success) {
-                throw new Error(captureData?.error || "Payment verification failed.");
+                throw new Error(captureData?.error || "Subscription verification failed.");
               }
               onSuccessRef.current(captureData);
             } catch (err: any) {
-              const msg = err?.message || "Payment capture failed.";
+              const msg = err?.message || "Subscription activation failed.";
               setError(msg);
               onErrorRef.current?.(msg);
             } finally {
@@ -180,14 +197,16 @@ export const PayPalCheckoutPanel: React.FC<PayPalCheckoutPanelProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [tier, billingCycle, email]);
+  }, [tier, billingCycle, fullName, email]);
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="inline-flex items-center gap-1.5 text-emerald-300 font-medium">
           <CreditCard className="w-4 h-4 text-[#DFC57B]" />
-          <span>Pay with PayPal or any Debit / Credit Card (no PayPal account required)</span>
+          <span>
+            {billingCycle === "annual" ? "Yearly" : "Monthly"} recurring • Pay with PayPal or any Debit / Credit Card
+          </span>
         </div>
         {envMode === "sandbox" && (
           <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 font-mono text-[10px] font-bold uppercase tracking-wider">
@@ -206,7 +225,11 @@ export const PayPalCheckoutPanel: React.FC<PayPalCheckoutPanelProps> = ({
       {(loading || capturing) && (
         <div className="flex items-center justify-center gap-2.5 py-6 rounded-xl bg-[#061224]/70 border border-white/10 text-slate-300 text-xs font-mono">
           <RefreshCw className="w-4 h-4 animate-spin text-[#DFC57B]" />
-          <span>{capturing ? "Verifying payment with PayPal..." : "Loading secure PayPal & Card checkout..."}</span>
+          <span>
+            {capturing
+              ? "Activating your recurring subscription with PayPal..."
+              : "Loading secure PayPal & Card checkout..."}
+          </span>
         </div>
       )}
 
@@ -224,7 +247,7 @@ export const PayPalCheckoutPanel: React.FC<PayPalCheckoutPanelProps> = ({
         </span>
         <span className="inline-flex items-center gap-1">
           <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-          Verified Server Capture
+          Verified Recurring Plan • Cancel Anytime
         </span>
       </div>
     </div>

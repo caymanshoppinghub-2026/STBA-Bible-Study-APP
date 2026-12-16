@@ -3258,7 +3258,7 @@ export const LessonDetailPage: React.FC = () => {
   const navigate = useNavigate();
   const { user, hasTierAccess, openUpgradeModal } = useApp();
   const hasScholarAccess = hasTierAccess("Scholar");
-  const userName = extractFirstName(user?.name, "Jeremy");
+  const userName = extractFirstName(user?.name, "Noble Berean");
 
   const isFB = id === "fundamental-beliefs";
   const numId = parseInt(lessonId || "1", 10);

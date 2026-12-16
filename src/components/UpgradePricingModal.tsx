@@ -391,6 +391,7 @@ export const UpgradePricingModal: React.FC = () => {
               <PayPalCheckoutPanel
                 tier={selectedPlan.toLowerCase() as "scholar" | "leader"}
                 billingCycle={billingCycle}
+                fullName={user?.name}
                 email={user?.email}
                 onSuccess={handlePayPalSuccess}
                 onError={(msg) => setErrorMessage(msg)}
