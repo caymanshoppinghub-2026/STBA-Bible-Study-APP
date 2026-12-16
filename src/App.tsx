@@ -36,6 +36,7 @@ import { Confetti } from "./components/Confetti";
 import { RecallPopupModal } from "./components/recall/RecallPopupModal";
 import { UpgradePricingModal } from "./components/UpgradePricingModal";
 import { HelpCenterPage } from "./pages/HelpCenterPage";
+import { LearnMorePage } from "./pages/LearnMorePage";
 import { PWAInstallBanner } from "./components/PWAInstallBanner";
 import { AppUpdateBanner } from "./components/AppUpdateBanner";
 
@@ -187,6 +188,9 @@ function AnimatedRoutes() {
               </PublicLayout>
             }
           />
+
+          {/* PUBLIC LEARN MORE INTERACTIVE HUB */}
+          <Route path="/learn-more" element={<LearnMorePage />} />
 
           {/* PUBLIC SIGN IN PORTAL */}
           <Route

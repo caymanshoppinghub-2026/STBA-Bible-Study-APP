@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import {
   BookOpen,
@@ -201,6 +202,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   isSabbathMode = false,
   setIsSabbathMode
 }) => {
+  const navigate = useNavigate();
   const [billingPeriod, setBillingPeriod] = useState<"monthly" | "yearly">("monthly");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [activeModal, setActiveModal] = useState<"privacy" | "terms" | null>(null);
@@ -347,6 +349,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   onClick={(e) => {
                     e.preventDefault();
                     // Walkthrough targets "Active Recall vs Passive Illusion" (#method) which flows into Storyboard Explorer (#features)
+                    if (item.label === "Learn More") {
+                      navigate("/learn-more");
+                      return;
+                    }
                     const targetId = item.label === "Walkthrough" ? "method" : item.id;
                     const target = document.getElementById(targetId);
                     if (target) {
@@ -423,8 +429,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       onClick={(e) => {
                         e.preventDefault();
                         setIsMobileMenuOpen(false);
+                        if (item.label === "Learn More") {
+                          navigate("/learn-more");
+                          return;
+                        }
                         // Walkthrough targets "Active Recall vs Passive Illusion" (#method) which flows into Storyboard Explorer (#features)
-                        const targetId = item.label === "Walkthrough" ? "method" : item.id;
+                        if (item.label === "Learn More") {
+                      navigate("/learn-more");
+                      return;
+                    }
+                    const targetId = item.label === "Walkthrough" ? "method" : item.id;
                         const target = document.getElementById(targetId);
                         if (target) {
                           const offset = 90;
