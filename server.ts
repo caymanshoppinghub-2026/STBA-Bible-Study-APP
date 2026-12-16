@@ -781,14 +781,7 @@ app.post("/api/paypal/create-order", async (req, res) => {
             value: amountValue
           }
         }
-      ],
-      application_context: {
-        brand_name: "Study To Be Approved™",
-        locale: "en-US",
-        landing_page: "GUEST_CHECKOUT",
-        shipping_preference: "NO_SHIPPING",
-        user_action: "PAY_NOW"
-      }
+      ]
     };
     if (buyerEmail || buyerName) {
       orderPayload.payer = {
