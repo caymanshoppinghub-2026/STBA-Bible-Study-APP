@@ -656,7 +656,7 @@ export const UserStatsPage: React.FC<UserStatsPageProps> = ({ isEmbedded = false
                     {stats.studyLevel.titleBadge}
                   </span>
                   <span className="text-xs font-mono text-stone-400">
-                    Level {stats.studyLevel.levelNumber} of 7
+                    Tier {stats.studyLevel.levelNumber} of {stats.studyLevel.maxLevel}
                   </span>
                 </div>
 
@@ -669,14 +669,16 @@ export const UserStatsPage: React.FC<UserStatsPageProps> = ({ isEmbedded = false
                   </p>
                 </div>
 
-                {/* Level XP Progress Bar */}
+                {/* Tier Milestone Progress Bar */}
                 <div className="space-y-1.5 pt-2">
                   <div className="flex justify-between text-xs font-mono text-stone-400">
                     <span>
-                      XP: <strong className="text-white">{stats.studyLevel.currentXp}</strong> / {stats.studyLevel.nextLevelXp} pts
+                      Scholar XP: <strong className="text-white">{stats.studyLevel.currentXp.toLocaleString()}</strong> pts
                     </span>
                     <span className="text-[#C9973A] font-bold">
-                      {stats.studyLevel.progressPercent}% to Level {Math.min(7, stats.studyLevel.levelNumber + 1)}
+                      {stats.scholarRoadmap.nextTier
+                        ? `${stats.studyLevel.progressPercent}% to ${stats.scholarRoadmap.nextTier.badge}`
+                        : `${stats.studyLevel.progressPercent}% Noble Berean Certification`}
                     </span>
                   </div>
                   <div className="w-full h-2.5 bg-black/40 rounded-full overflow-hidden border border-white/10">
@@ -742,6 +744,89 @@ export const UserStatsPage: React.FC<UserStatsPageProps> = ({ isEmbedded = false
                 </div>
               </div>
 
+            </div>
+          </div>
+
+          {/* LIVE 4-TIER SCHOLAR PROGRESSION ROADMAP */}
+          <div className="bg-white rounded-3xl p-6 border border-[#E8E4DA] shadow-2xs space-y-4" id="stats-scholar-roadmap">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <span className="text-[10px] font-mono uppercase tracking-widest text-[#C9973A] font-bold block">
+                  Live Academic Progression
+                </span>
+                <h3 className="font-serif font-extrabold text-xl text-[#1C2333]">
+                  4-Tier Scholar Progression Roadmap
+                </h3>
+              </div>
+              <span className="text-xs font-mono font-bold text-[#1C2333] bg-[#FAF7F0] border border-[#E8E2D1] px-3 py-1 rounded-full self-start sm:self-auto">
+                Roadmap Completion: {stats.scholarRoadmap.overallRoadmapPercent}%
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              {stats.scholarRoadmap.tiers.map((tierItem) => (
+                <div
+                  key={tierItem.tier}
+                  className={`rounded-2xl p-4 border flex flex-col justify-between gap-3 transition-all ${
+                    tierItem.isActive
+                      ? "bg-[#FAF7F0] border-[#C9973A] ring-1 ring-[#C9973A]/20"
+                      : tierItem.completed
+                        ? "bg-emerald-50/40 border-emerald-200"
+                        : "bg-stone-50/60 border-stone-200/80 opacity-85"
+                  }`}
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-mono uppercase tracking-wider font-extrabold text-[#C9973A]">
+                        {tierItem.tierLabel}
+                      </span>
+                      <span
+                        className={`text-[9px] font-mono uppercase font-bold px-2 py-0.5 rounded-full border ${
+                          tierItem.completed
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : tierItem.isActive
+                              ? "bg-amber-50 text-[#C9973A] border-[#C9973A]/40"
+                              : "bg-stone-100 text-stone-500 border-stone-200"
+                        }`}
+                      >
+                        {tierItem.completed ? "Completed" : tierItem.isActive ? "Active" : "Locked"}
+                      </span>
+                    </div>
+                    <h4 className="font-serif font-extrabold text-lg text-[#1C2333]">
+                      {tierItem.title}
+                    </h4>
+                    <p className="text-[11px] text-stone-500 leading-relaxed">
+                      {tierItem.description}
+                    </p>
+                  </div>
+
+                  <div className="space-y-2 pt-2 border-t border-stone-200/60">
+                    <span className="text-[9.5px] font-mono uppercase tracking-wider font-bold text-stone-400 block">
+                      Milestones Required
+                    </span>
+                    {tierItem.milestones.map((ms) => (
+                      <div key={ms.id} className="space-y-1">
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className={ms.completed ? "text-emerald-700 font-semibold" : "text-stone-600"}>
+                            {ms.completed ? "✓" : "•"} {ms.label}
+                          </span>
+                          <span className="font-mono text-[10px] font-bold text-[#1C2333] shrink-0 ml-1">
+                            {ms.current}/{ms.target}
+                          </span>
+                        </div>
+                        <div className="w-full h-1 bg-stone-200/80 rounded-full overflow-hidden">
+                          <div
+                            className={`h-full transition-all duration-700 ${
+                              ms.completed ? "bg-emerald-500" : "bg-[#C9973A]"
+                            }`}
+                            style={{ width: `${ms.progressPercent}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
 

@@ -45,6 +45,7 @@ import { TeacherRoleGuideModal } from "./sabbathSchool/TeacherRoleGuideModal";
 import { getElderStephenVoice, filterEdgeNaturalVoices } from "./stba/RightPaneTools";
 import { playGeminiSpeech, getMicrosoftAndrewUSVoice } from "../utils/geminiSpeechPlayer";
 import { MasteryPath } from "./MasteryPath";
+import { aggregateUserStats } from "../utils/userStatsAggregator";
 import { addNotification } from "../utils/notificationsManager";
 import { simulateLiveSectionUpdate, checkForLiveContentUpdates } from "../utils/contentUpdatesWatcher";
 import { ReflectionJournal } from "./ReflectionJournal";
@@ -70,8 +71,9 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
   userName = "Noble Berean",
   userEmail = "jago.7878@gmail.com"
 }) => {
-  const { user, setUser, completedVerseIds = [] } = useApp();
+  const { user, setUser, completedVerseIds = [], favoriteScriptures = [] } = useApp();
   const { sabbathMode, manualOverride, toggleManualOverride } = useSabbathMode();
+  const liveRoadmap = aggregateUserStats(user, completedVerseIds, favoriteScriptures).scholarRoadmap;
 
   const hasCompletedSession = (localStorage.getItem("stba_has_completed_session") === "true") || (localStorage.getItem("stba_completed_verses") !== null && JSON.parse(localStorage.getItem("stba_completed_verses") || "[]").length > 0) || (localStorage.getItem("stba_vaulted_verses") !== null && JSON.parse(localStorage.getItem("stba_vaulted_verses") || "[]").length > 0);
 
@@ -878,14 +880,11 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
                       Active Academic Rank
                     </span>
                     <span className="font-serif font-extrabold text-[#1C2333] text-sm group-hover:text-[#C9973A] transition-colors flex items-center gap-1.5">
-                      {totalCompletedVerses >= 25 
-                        ? "Noble Berean Scholar (Level 4)" 
-                        : totalCompletedVerses >= 10 
-                          ? "Sanctuary Scribe (Level 3)" 
-                          : totalCompletedVerses >= 3 
-                            ? "Scriptorium Student (Level 2)" 
-                            : "Devout Inquirer (Level 1)"}
-                      {totalCompletedVerses >= 3 && <Sparkles className="w-3.5 h-3.5 text-gold" style={{ display: "inline" }} />}
+                      {liveRoadmap.activeTier.badge}
+                      {liveRoadmap.activeTier.tier >= 2 && <Sparkles className="w-3.5 h-3.5 text-gold" style={{ display: "inline" }} />}
+                    </span>
+                    <span className="text-[11px] text-stone-500 font-sans block mt-0.5">
+                      {liveRoadmap.activeTier.progressPercent}% toward {liveRoadmap.nextTier ? liveRoadmap.nextTier.badge : "Full Certification"}
                     </span>
                   </div>
                 </div>
@@ -2071,7 +2070,7 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
                 </button>
 
                 <div className="max-w-3xl mx-auto">
-                  <MasteryPath onClose={() => setMasteryMapOpen(false)} embedded={true} />
+                  <MasteryPath onClose={() => setMasteryMapOpen(false)} embedded={true} roadmap={liveRoadmap} />
                 </div>
               </motion.div>
             </div>

@@ -72,17 +72,60 @@ export interface MonthlyTrajectoryDataPoint {
   retentionRate: number;
 }
 
+export interface ScholarProgressionMilestone {
+  id: string;
+  label: string;
+  current: number;
+  target: number;
+  unit: string;
+  completed: boolean;
+  progressPercent: number;
+}
+
+export interface ScholarProgressionTier {
+  tier: 1 | 2 | 3 | 4;
+  tierLabel: string;
+  title: string;
+  badge: string;
+  description: string;
+  unlocks: string[];
+  unlocked: boolean;
+  completed: boolean;
+  isActive: boolean;
+  progressPercent: number;
+  milestones: ScholarProgressionMilestone[];
+  quote: string;
+  quoteAuthor: string;
+}
+
+export interface ScholarRoadmapState {
+  activeTier: ScholarProgressionTier;
+  nextTier: ScholarProgressionTier | null;
+  tiers: ScholarProgressionTier[];
+  overallRoadmapPercent: number;
+  metrics: {
+    longestStreakDays: number;
+    anchorsPassed: number;
+    beliefsCompleted: number;
+    prophecyLessonsCompleted: number;
+    voiceDrillsPassed: number;
+    teachItStagesMastered: number;
+  };
+}
+
 export interface UserStatsSnapshot {
   user: UserAccount | null;
   studyLevel: {
     title: string;
     levelNumber: number;
+    maxLevel: number;
     currentXp: number;
     nextLevelXp: number;
     progressPercent: number;
     titleBadge: string;
     rankDescription: string;
   };
+  scholarRoadmap: ScholarRoadmapState;
   overallMasteryScore: number; // 0 - 100
   retentionStabilityIndex: number; // 0 - 100%
   totalStudySessions: number;
@@ -334,24 +377,199 @@ export function aggregateUserStats(
 
   const retentionStabilityIndex = overallMasteryScore > 0 ? Math.min(99, Math.round(overallMasteryScore * 0.98)) : 0;
 
-  // 8. STUDY LEVEL & XP
-  const totalXp = overallMasteryScore * 45 + totalStudySessions * 35 + totalVersesMastered * 50;
-  const levelNumber = Math.min(7, Math.max(1, Math.floor(totalXp / 1200) + 1));
-  
-  const levelTitles: { [key: number]: { title: string; badge: string; desc: string } } = {
-    1: { title: "Devout Inquirer", badge: "Level 1 • Initiate", desc: "Building your spiritual daily habit and memorizing primary covenant verses." },
-    2: { title: "Scriptorium Student", badge: "Level 2 • Disciple", desc: "Exploring foundational SDA doctrines with line-upon-line scripture proofs." },
-    3: { title: "Sanctuary Scribe", badge: "Level 3 • Researcher", desc: "Connecting the shadows of the earthly sanctuary to the heavenly reality." },
-    4: { title: "Noble Berean Scholar", badge: "Level 4 • Exegete", desc: "Rightly dividing the word of truth with Strong's lexicons and active recall." },
-    5: { title: "Covenant Instructor", badge: "Level 5 • Teacher", desc: "Equipping disciples, building homiletic outlines, and training others." },
-    6: { title: "Three Angels' Herald", badge: "Level 6 • Evangelist", desc: "Mastering prophetic timelines (2300 days) and Sabbath apologetics." },
-    7: { title: "Master Exegete & Elder", badge: "Level 7 • Master", desc: "Comprehensive mastery of the 28 Fundamentals and teaching disciples." }
+  // 8. UNIFIED 4-TIER SCHOLAR PROGRESSION ROADMAP (Live Milestone Engine)
+  // Mirrors the Learn More 4-Tier Scholar Progression Roadmap:
+  // Tier 01 Initiate -> Tier 02 Disciple -> Tier 03 Scholar Partner -> Tier 04 Noble Berean
+  const anchorsPassed = totalVersesMastered;
+  const prophecyLessonsCompleted = sanctuaryCompleted + threeAngelsCompleted; // 9 Sanctuary + 12 Three Angels = 21 lessons
+  const voiceDrillsPassed = Math.max(
+    cumulativeModules.activeRecall + cumulativeModules.teachIt,
+    recallTrialsCount + teachSessionsCount
+  );
+
+  // Also check lifetime Teach-It digest so completed 5-stage masteries persist even after starting a new topic
+  let bestTeachStagesMastered = activeTeachStagesCompleted;
+  try {
+    const rawDigest = typeof localStorage !== "undefined" ? localStorage.getItem("stba_teach_it_lifetime_digest_v1") : null;
+    if (rawDigest) {
+      const parsedDigest = JSON.parse(rawDigest);
+      if (Array.isArray(parsedDigest?.completedTopics) && parsedDigest.completedTopics.length > 0) {
+        bestTeachStagesMastered = 5;
+      } else if (Number(parsedDigest?.highestStageReached || 0) > bestTeachStagesMastered) {
+        bestTeachStagesMastered = Math.min(5, Number(parsedDigest.highestStageReached));
+      }
+    }
+  } catch (e) {}
+
+  const makeMilestone = (
+    id: string,
+    label: string,
+    rawCurrent: number,
+    target: number,
+    unit: string
+  ): ScholarProgressionMilestone => {
+    const cappedCurrent = Math.min(target, Math.max(0, Math.floor(rawCurrent)));
+    return {
+      id,
+      label,
+      current: cappedCurrent,
+      target,
+      unit,
+      completed: cappedCurrent >= target,
+      progressPercent: target > 0 ? Math.min(100, Math.round((cappedCurrent / target) * 100)) : 0
+    };
   };
 
-  const currentLevelInfo = levelTitles[levelNumber] || levelTitles[1];
-  const currentXpInLevel = totalXp % 1200;
-  const nextLevelXp = 1200;
-  const levelProgressPercent = totalXp > 0 ? Math.min(100, Math.round((currentXpInLevel / nextLevelXp) * 100)) : 0;
+  const tier1Milestones: ScholarProgressionMilestone[] = [
+    makeMilestone("streak-7", "7-Day Consistency", longestStreakDays, 7, "days"),
+    makeMilestone("anchors-10", "10 Anchors Passed", anchorsPassed, 10, "anchors")
+  ];
+  const tier1Completed = tier1Milestones.every((m) => m.completed);
+
+  const tier2Milestones: ScholarProgressionMilestone[] = [
+    makeMilestone("beliefs-28", "28 Beliefs Completed", fundamentalBeliefsCompleted, 28, "beliefs"),
+    makeMilestone("streak-30", "30-Day Retention Streak", longestStreakDays, 30, "days")
+  ];
+  const tier2Completed = tier1Completed && tier2Milestones.every((m) => m.completed);
+
+  const tier3Milestones: ScholarProgressionMilestone[] = [
+    makeMilestone("prophecy-certified", "Prophecy Certified (Sanctuary & Three Angels)", prophecyLessonsCompleted, 21, "lessons"),
+    makeMilestone("voice-drills-50", "50 Voice Drills Passed", voiceDrillsPassed, 50, "drills")
+  ];
+  const tier3Completed = tier2Completed && tier3Milestones.every((m) => m.completed);
+
+  const tier4Milestones: ScholarProgressionMilestone[] = [
+    makeMilestone("beliefs-mastered-28", "All 28 Beliefs Mastered", fundamentalBeliefsCompleted, 28, "beliefs"),
+    makeMilestone("teach-it-5-stages", "5-Stage Teach It Mastery", bestTeachStagesMastered, 5, "stages")
+  ];
+  const tier4Completed = tier3Completed && tier4Milestones.every((m) => m.completed);
+
+  const avgMilestoneProgress = (milestones: ScholarProgressionMilestone[]): number => {
+    if (milestones.length === 0) return 0;
+    const sum = milestones.reduce((acc, m) => acc + m.progressPercent, 0);
+    return Math.round(sum / milestones.length);
+  };
+
+  const activeTierNumber: 1 | 2 | 3 | 4 = tier3Completed
+    ? 4
+    : tier2Completed
+      ? 3
+      : tier1Completed
+        ? 2
+        : 1;
+
+  const roadmapTiers: ScholarProgressionTier[] = [
+    {
+      tier: 1,
+      tierLabel: "Tier 01",
+      title: "Initiate",
+      badge: "Tier 01 • Initiate",
+      description:
+        "Daily habit formation, parallel reader mastery, and committing your first 10 foundational salvation memory anchors.",
+      unlocks: [
+        "Parallel Bible Reader Mastery",
+        "Active Recall & Cloze Drills",
+        "28 Fundamental Beliefs Track"
+      ],
+      unlocked: true,
+      completed: tier1Completed,
+      isActive: activeTierNumber === 1,
+      progressPercent: avgMilestoneProgress(tier1Milestones),
+      milestones: tier1Milestones,
+      quote:
+        "The system of God ... is characterized by order and consistency, which tells of divine wisdom at every step.",
+      quoteAuthor: "Ellen G. White, Testimonies for the Church"
+    },
+    {
+      tier: 2,
+      tierLabel: "Tier 02",
+      title: "Disciple",
+      badge: "Tier 02 • Disciple",
+      description:
+        "Full 28 Fundamental Beliefs mastery, 30-day algorithmic spaced streak, and personal exegetical commentary annotations.",
+      unlocks: [
+        "Personal Exegetical Annotations",
+        "30-Day Algorithmic Retention Engine",
+        "Sanctuary & Prophecy Foundations"
+      ],
+      unlocked: tier1Completed,
+      completed: tier2Completed,
+      isActive: activeTierNumber === 2,
+      progressPercent: avgMilestoneProgress(tier2Milestones),
+      milestones: tier2Milestones,
+      quote:
+        "None should remain in ignorance. Let the student dig deep for the truth, for there are mines of precious wisdom to explore.",
+      quoteAuthor: "Ellen G. White, Christian Education"
+    },
+    {
+      tier: 3,
+      tierLabel: "Tier 03",
+      title: "Scholar Partner",
+      badge: "Tier 03 • Scholar Partner",
+      description:
+        "Sanctuary and Daniel/Revelation timelines, interlinear Greek/Hebrew cross-analysis, and hands-free voice studio fluency.",
+      unlocks: [
+        "Sanctuary & Daniel/Revelation Timelines",
+        "Interlinear Greek/Hebrew Lexicon",
+        "Hands-Free Voice Studio Fluency"
+      ],
+      unlocked: tier2Completed,
+      completed: tier3Completed,
+      isActive: activeTierNumber === 3,
+      progressPercent: avgMilestoneProgress(tier3Milestones),
+      milestones: tier3Milestones,
+      quote:
+        "The Bible is its own expositor. One passage will be key to unlock other passages, and in this way light will be shed upon the word.",
+      quoteAuthor: "Ellen G. White, Steps to Christ"
+    },
+    {
+      tier: 4,
+      tierLabel: "Tier 04",
+      title: "Noble Berean",
+      badge: "Tier 04 • Noble Berean",
+      description:
+        "Apologetics simulation certified, custom curriculum publishing privileges, and community study group teaching mentor.",
+      unlocks: [
+        "Apologetics Simulation Certified",
+        "Custom Curriculum Publishing",
+        "Community Study Group Mentorship"
+      ],
+      unlocked: tier3Completed,
+      completed: tier4Completed,
+      isActive: activeTierNumber === 4,
+      progressPercent: avgMilestoneProgress(tier4Milestones),
+      milestones: tier4Milestones,
+      quote:
+        "Those who receive the truth must teach it to others. Line upon line, precept upon precept, must the precious messages of God's grace be held forth.",
+      quoteAuthor: "Ellen G. White, Gospel Workers"
+    }
+  ];
+
+  const activeRoadmapTier = roadmapTiers[activeTierNumber - 1];
+  const nextRoadmapTier = activeTierNumber < 4 ? roadmapTiers[activeTierNumber] : null;
+  const overallRoadmapPercent = Math.round(
+    roadmapTiers.reduce((acc, t) => acc + t.progressPercent, 0) / roadmapTiers.length
+  );
+
+  const scholarRoadmap: ScholarRoadmapState = {
+    activeTier: activeRoadmapTier,
+    nextTier: nextRoadmapTier,
+    tiers: roadmapTiers,
+    overallRoadmapPercent,
+    metrics: {
+      longestStreakDays,
+      anchorsPassed,
+      beliefsCompleted: fundamentalBeliefsCompleted,
+      prophecyLessonsCompleted,
+      voiceDrillsPassed,
+      teachItStagesMastered: bestTeachStagesMastered
+    }
+  };
+
+  // Live XP for telemetry & progress reports, paired with the active 4-Tier roadmap rank
+  const totalXp = overallMasteryScore * 45 + totalStudySessions * 35 + totalVersesMastered * 50;
+  const nextLevelXp = activeTierNumber * 1200;
+  const levelProgressPercent = activeRoadmapTier.progressPercent;
 
   // 9. COMPETENCY RADAR DATA (All 6 pillars wired to live module activity)
   const exegesisScore =
@@ -928,14 +1146,16 @@ export function aggregateUserStats(
   return {
     user,
     studyLevel: {
-      title: currentLevelInfo.title,
-      levelNumber,
-      currentXp: currentXpInLevel,
+      title: activeRoadmapTier.title,
+      levelNumber: activeRoadmapTier.tier,
+      maxLevel: 4,
+      currentXp: totalXp,
       nextLevelXp,
       progressPercent: levelProgressPercent,
-      titleBadge: currentLevelInfo.badge,
-      rankDescription: currentLevelInfo.desc
+      titleBadge: activeRoadmapTier.badge,
+      rankDescription: activeRoadmapTier.description
     },
+    scholarRoadmap,
     overallMasteryScore,
     retentionStabilityIndex,
     totalStudySessions,
