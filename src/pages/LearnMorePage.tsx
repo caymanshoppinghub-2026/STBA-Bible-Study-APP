@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Menu, X } from "lucide-react";
+import { motion } from "motion/react";
 import { Footer } from "../components/Footer";
 import { STBA_LOGO_URL } from "../assets/branding";
 import { scrollToHubSection } from "../utils/hubScroll";
 
-type NavItem = { label: string; action: () => void; active?: boolean };
+type NavItem = { label: string; action: () => void };
 
 /**
  * Finalized Stitch Learn More — Interactive Method & Video Hub page.
@@ -18,6 +19,29 @@ export const LearnMorePage: React.FC = () => {
   const [frameHeight, setFrameHeight] = useState<number>(0);
   const [hasScrolled, setHasScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  // Guided Walkthrough: Section 2 -> Section 7 (hub sections in order)
+  const TOUR_STEPS = [
+    { id: "study-tracks", section: 2, title: "Active Study Tracks" },
+    { id: "passive-vs-active", section: 3, title: "Cognitive Science" },
+    { id: "the-method", section: 4, title: "The 4-Pillar Revolution" },
+    { id: "forgetting-curve", section: 5, title: "Empirical Retention" },
+    { id: "recall-platform", section: 6, title: "Active Drills" },
+    { id: "beginner-progression", section: 7, title: "Your Spiritual Ascent" }
+  ];
+  const [tourIndex, setTourIndex] = useState<number | null>(null);
+  const [activeLabel, setActiveLabel] = useState<string>("Learn More");
+  const tourActiveRef = useRef(false);
+  tourActiveRef.current = tourIndex !== null;
+
+  const goTourStep = (idx: number) => {
+    const clamped = Math.max(0, Math.min(TOUR_STEPS.length - 1, idx));
+    setTourIndex(clamped);
+    scrollToHubSection(TOUR_STEPS[clamped].id);
+  };
+  const startTour = () => {
+    setMenuOpen(false);
+    goTourStep(0);
+  };
 
   // Warm the cache for the hub's heavy media so sections don't pop in blank while scrolling
   useEffect(() => {
@@ -103,6 +127,50 @@ export const LearnMorePage: React.FC = () => {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  // Scroll-spy: the gold nav indicator follows whichever hub section is on screen
+  useEffect(() => {
+    const SPY: { id: string; label: string }[] = [
+      { id: "learn-more", label: "Learn More" },
+      { id: "study-engine", label: "Technology" },
+      { id: "study-tracks", label: "Walkthrough" },
+      { id: "passive-vs-active", label: "Walkthrough" },
+      { id: "the-method", label: "Walkthrough" },
+      { id: "forgetting-curve", label: "Walkthrough" },
+      { id: "recall-platform", label: "Walkthrough" },
+      { id: "beginner-progression", label: "Get Started" }
+    ];
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const frame = iframeRef.current;
+      const doc = frame?.contentDocument;
+      if (!frame || !doc) return;
+      const frameTop = frame.getBoundingClientRect().top;
+      const probe = 84 + window.innerHeight * 0.25; // viewport y of the reading line
+      let current = "Learn More";
+      for (const sec of SPY) {
+        const el = doc.getElementById(sec.id);
+        if (!el) continue;
+        if (frameTop + el.getBoundingClientRect().top <= probe) current = sec.label;
+      }
+      if (tourActiveRef.current && current === "Get Started") current = "Walkthrough";
+      setActiveLabel((prev) => (prev === current ? prev : current));
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    const t = window.setInterval(update, 1000); // catches layout shifts as media loads
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      window.clearInterval(t);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, []);
+
   const goHub = (id: string) => {
     setMenuOpen(false);
     scrollToHubSection(id);
@@ -115,10 +183,10 @@ export const LearnMorePage: React.FC = () => {
 
   const navItems: NavItem[] = [
     { label: "Home", action: () => { setMenuOpen(false); navigate("/"); } },
-    { label: "Learn More", active: true, action: () => { setMenuOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); } },
-    { label: "Walkthrough", action: () => goHub("study-engine") },
+    { label: "Learn More", action: () => { setMenuOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); } },
+    { label: "Walkthrough", action: startTour },
     { label: "Pricing", action: () => goHomeSection("pricing") },
-    { label: "Technology", action: () => goHub("the-method") },
+    { label: "Technology", action: () => goHub("study-engine") },
     { label: "Get Started", action: () => goHub("beginner-progression") }
   ];
 
@@ -176,8 +244,12 @@ export const LearnMorePage: React.FC = () => {
                 }}
                 className="relative px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wider font-mono transition-colors duration-200 text-stone-300 hover:text-[#DFC57B] select-none rounded-lg"
               >
-                {item.active && (
-                  <span className="absolute inset-0 bg-[#DFC57B]/10 border border-[#DFC57B]/30 rounded-lg" />
+                {activeLabel === item.label && (
+                  <motion.span
+                    layoutId="learnMoreActiveNav"
+                    className="absolute inset-0 bg-[#DFC57B]/10 border border-[#DFC57B]/30 rounded-lg"
+                    transition={{ type: "spring", stiffness: 350, damping: 28 }}
+                  />
                 )}
                 <span className="relative z-10">{item.label}</span>
               </a>
@@ -220,10 +292,10 @@ export const LearnMorePage: React.FC = () => {
                     item.action();
                   }}
                   className={`py-1 transition-colors relative flex items-center ${
-                    item.active ? "text-[#DFC57B] font-bold" : "text-stone-300 hover:text-[#DFC57B]"
+                    activeLabel === item.label ? "text-[#DFC57B] font-bold" : "text-stone-300 hover:text-[#DFC57B]"
                   }`}
                 >
-                  {item.active && <span className="w-1.5 h-1.5 rounded-full bg-[#DFC57B] mr-2" />}
+                  {activeLabel === item.label && <span className="w-1.5 h-1.5 rounded-full bg-[#DFC57B] mr-2" />}
                   {item.label}
                 </a>
               ))}
@@ -256,6 +328,53 @@ export const LearnMorePage: React.FC = () => {
         allow="autoplay; fullscreen; picture-in-picture"
         allowFullScreen
       />
+      {tourIndex !== null && (
+        <div
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[10000] w-[calc(100%-24px)] max-w-xl rounded-2xl border border-[#DFC57B]/30 bg-[#08132E]/95 shadow-2xl px-4 py-3 flex items-center justify-between gap-3"
+          role="dialog"
+          aria-label="Walkthrough"
+        >
+          <div className="min-w-0">
+            <span className="block text-[10px] font-mono uppercase tracking-widest text-[#C9973A] font-bold">
+              Walkthrough · Section {TOUR_STEPS[tourIndex].section} of 7
+            </span>
+            <span className="block text-sm font-serif font-bold text-[#DFC57B] truncate">
+              {TOUR_STEPS[tourIndex].title}
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={() => goTourStep(tourIndex - 1)}
+              disabled={tourIndex === 0}
+              className="px-3 py-2 rounded-lg text-xs font-mono font-bold uppercase text-stone-200 border border-white/10 disabled:opacity-40"
+            >
+              Back
+            </button>
+            {tourIndex < TOUR_STEPS.length - 1 ? (
+              <button
+                onClick={() => goTourStep(tourIndex + 1)}
+                className="px-3.5 py-2 rounded-lg text-xs font-mono font-extrabold uppercase bg-[#C9973A] text-[#041336] hover:bg-[#DFC57B]"
+              >
+                Next
+              </button>
+            ) : (
+              <button
+                onClick={() => setTourIndex(null)}
+                className="px-3.5 py-2 rounded-lg text-xs font-mono font-extrabold uppercase bg-[#C9973A] text-[#041336] hover:bg-[#DFC57B]"
+              >
+                Finish
+              </button>
+            )}
+            <button
+              onClick={() => setTourIndex(null)}
+              aria-label="Exit walkthrough"
+              className="p-2 rounded-lg text-stone-300 hover:text-[#DFC57B]"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
       <Footer />
     </div>
   );
