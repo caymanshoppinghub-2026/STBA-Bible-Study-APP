@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import { STBA_LOGO_URL } from "../assets/branding";
+import { scrollToHubSection } from "../utils/hubScroll";
 import { 
   Facebook, 
   Youtube, 
@@ -36,22 +37,7 @@ export const Footer: React.FC = () => {
       return;
     }
     // Learn More page: sections live inside the embedded hub iframe
-    const frame = document.querySelector("iframe[src*='learn-more-hub']") as HTMLIFrameElement | null;
-    const hubAliases: Record<string, string> = {
-      "active-study-engine": "study-engine",
-      "quick-access-section": "study-tracks",
-      "passive-recognition": "passive-vs-active",
-      "method": "the-method",
-      "forgetting-curve": "forgetting-curve",
-      "cognitive-recall": "recall-platform",
-      "beginner-map": "beginner-progression"
-    };
-    const frameEl = frame?.contentDocument?.getElementById(hubAliases[elementId] || elementId);
-    if (frame && frameEl) {
-      const top = frame.getBoundingClientRect().top + window.scrollY + frameEl.getBoundingClientRect().top - 80;
-      window.scrollTo({ top, behavior: "smooth" });
-      return;
-    }
+    if (scrollToHubSection(elementId)) return;
     // Otherwise jump to the matching section on the home page
     navigate("/");
     setTimeout(() => {
