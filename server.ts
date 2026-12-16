@@ -762,6 +762,7 @@ app.post("/api/paypal/create-order", async (req, res) => {
     const tierKey: "scholar" | "leader" = rawTier === "leader" ? "leader" : "scholar";
     const billingCycle: "monthly" | "annual" = String(req.body?.billingCycle || "monthly").toLowerCase() === "annual" ? "annual" : "monthly";
     const buyerEmail = typeof req.body?.email === "string" ? req.body.email.trim() : "";
+    const buyerName = splitPayPalName(req.body?.fullName);
 
     const plan = PAYPAL_PLAN_PRICES[tierKey];
     const amountValue = plan[billingCycle];
@@ -781,19 +782,20 @@ app.post("/api/paypal/create-order", async (req, res) => {
           }
         }
       ],
-      payment_source: {
-        paypal: {
-          experience_context: {
-            payment_method_preference: "UNRESTRICTED",
-            brand_name: "Study To Be Approved™",
-            locale: "en-US",
-            landing_page: "GUEST_CHECKOUT",
-            shipping_preference: "NO_SHIPPING",
-            user_action: "PAY_NOW"
-          }
-        }
+      application_context: {
+        brand_name: "Study To Be Approved™",
+        locale: "en-US",
+        landing_page: "GUEST_CHECKOUT",
+        shipping_preference: "NO_SHIPPING",
+        user_action: "PAY_NOW"
       }
     };
+    if (buyerEmail || buyerName) {
+      orderPayload.payer = {
+        ...(buyerName ? { name: buyerName } : {}),
+        ...(buyerEmail ? { email_address: buyerEmail } : {})
+      };
+    }
 
     const resp = await fetch(`${baseUrl}/v2/checkout/orders`, {
       method: "POST",

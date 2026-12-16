@@ -684,8 +684,8 @@ export const SignUpPage: React.FC = () => {
       {/* MAIN VIEWPORT CONTAINER                                                   */}
       {/* ========================================================================= */}
       <main className={`relative z-10 w-full max-w-7xl mx-auto ${
-        currentStage === "credentials" 
-          ? "pt-4 sm:pt-6 pb-6 px-4" 
+        currentStage === "credentials" || currentStage === "paypal-checkout"
+          ? "pt-1 sm:pt-2 pb-4 px-4" 
           : "pt-8 sm:pt-12 pb-10 px-2 sm:px-4"
       } flex flex-col items-center justify-start`}>
         
@@ -1431,94 +1431,129 @@ export const SignUpPage: React.FC = () => {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -20 }}
               transition={{ duration: 0.25 }}
-              className="w-full max-w-lg mx-auto bg-[#0D1528]/90 backdrop-blur-xl border border-[#C9973A]/35 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5 text-left"
+              className="w-full max-w-4xl mx-auto bg-[#0D1528]/90 backdrop-blur-xl border border-[#C9973A]/35 rounded-3xl p-5 sm:p-6 shadow-2xl text-left"
               id="signup-paypal-checkout-card"
             >
-              <div className="space-y-1.5">
-                <span className="text-[10px] font-mono uppercase tracking-widest text-[#C9973A] font-bold block">
-                  Account Created • Final Step
-                </span>
-                <h2 className="font-serif font-extrabold text-2xl text-white">
-                  Activate {TIER_CONFIGS[selectedTier].name}
-                </h2>
-                <p className="text-xs text-stone-300 leading-relaxed">
-                  Complete your checkout below using PayPal or any Debit / Credit Card (no PayPal account required).
-                </p>
-              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+                {/* Left Column: Plan Summary, Monthly/Annual Toggle & Links */}
+                <div className="lg:col-span-5 space-y-4">
+                  <div className="space-y-1.5">
+                    <span className="text-[10px] font-mono uppercase tracking-widest text-[#C9973A] font-bold block">
+                      Account Created • Final Step
+                    </span>
+                    <h2 className="font-serif font-extrabold text-2xl text-white leading-tight">
+                      Activate {TIER_CONFIGS[selectedTier].name}
+                    </h2>
+                    <p
+                      className={`text-xs leading-relaxed ${
+                        selectedBillingCycle === "annual" ? "text-emerald-400 font-semibold" : "text-stone-300"
+                      }`}
+                    >
+                      {selectedBillingCycle === "monthly"
+                        ? `By choosing this option, you will pay a monthly subscription of $${TIER_CONFIGS[selectedTier].monthlyPrice.toFixed(2)}/mo.`
+                        : `By choosing this option, you've received a 10% discount toward your annual subscription ($${selectedTier === "scholar" ? "79.00" : "139.00"}/yr).`}
+                    </p>
+                  </div>
 
-              {/* Billing Cycle Toggle */}
-              <div className="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-[#070B14]/80 border border-white/10">
-                <button
-                  type="button"
-                  onClick={() => setSelectedBillingCycle("monthly")}
-                  className={`flex-1 py-2 px-3 rounded-xl text-xs font-mono font-bold uppercase tracking-wider transition-all cursor-pointer ${
-                    selectedBillingCycle === "monthly"
-                      ? "bg-[#C9973A] text-[#070B14] shadow"
-                      : "text-stone-300 hover:text-white"
-                  }`}
-                >
-                  Monthly (${TIER_CONFIGS[selectedTier].monthlyPrice}/mo)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedBillingCycle("annual")}
-                  className={`flex-1 py-2 px-3 rounded-xl text-xs font-mono font-bold uppercase tracking-wider transition-all cursor-pointer ${
-                    selectedBillingCycle === "annual"
-                      ? "bg-[#C9973A] text-[#070B14] shadow"
-                      : "text-stone-300 hover:text-white"
-                  }`}
-                >
-                  Annual (${selectedTier === "scholar" ? "79" : "139"}/yr)
-                </button>
-              </div>
+                  {/* Billing Cycle Toggle */}
+                  <div className="flex flex-col sm:flex-row lg:flex-col gap-2 p-2 rounded-2xl bg-[#070B14]/80 border border-white/10">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedBillingCycle("monthly")}
+                      className={`w-full py-2 px-3 rounded-xl text-xs font-mono font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                        selectedBillingCycle === "monthly"
+                          ? "bg-[#C9973A] text-[#070B14] shadow"
+                          : "text-stone-300 hover:text-white"
+                      }`}
+                    >
+                      Monthly (${TIER_CONFIGS[selectedTier].monthlyPrice}/mo)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedBillingCycle("annual")}
+                      className={`w-full py-2 px-3 rounded-xl text-xs font-mono font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                        selectedBillingCycle === "annual"
+                          ? "bg-[#C9973A] text-[#070B14] shadow"
+                          : "text-stone-300 hover:text-white"
+                      }`}
+                    >
+                      Annual{" "}
+                      <span
+                        className={
+                          selectedBillingCycle === "annual"
+                            ? "inline-block px-1.5 py-0.5 rounded bg-[#070B14]/90 text-emerald-400 font-extrabold"
+                            : "text-emerald-400"
+                        }
+                      >
+                        (${selectedTier === "scholar" ? "79" : "139"}/yr)
+                      </span>
+                    </button>
+                  </div>
 
-              {paypalError && (
-                <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-400/40 text-rose-200 text-xs">
-                  {paypalError}
+                  {paypalError && (
+                    <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-400/40 text-rose-200 text-xs">
+                      {paypalError}
+                    </div>
+                  )}
+
+                  <div className="pt-2 border-t border-white/10 flex flex-col gap-1.5 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUserTier("Beginner", "monthly");
+                        navigate("/dashboard", { state: { targetTier: "beginner", fromVerification: true } });
+                      }}
+                      className="text-left text-stone-400 hover:text-[#DFC57B] underline cursor-pointer"
+                    >
+                      Continue with Free Beginner Tier instead →
+                    </button>
+                    <div className="text-stone-400 font-sans">
+                      Already have an STBA Account?{" "}
+                      <button
+                        type="button"
+                        onClick={() => navigate("/signin")}
+                        className="text-[#C9973A] hover:text-[#DFC57B] font-bold underline cursor-pointer ml-1"
+                      >
+                        Sign In here
+                      </button>
+                    </div>
+                  </div>
                 </div>
-              )}
 
-              <PayPalCheckoutPanel
-                tier={selectedTier}
-                billingCycle={selectedBillingCycle}
-                fullName={fullName.trim()}
-                email={email.trim()}
-                onSuccess={(_result: PayPalCaptureResult) => {
-                  const tierCapitalized = (selectedTier.charAt(0).toUpperCase() + selectedTier.slice(1)) as "Scholar" | "Leader";
-                  setUserTier(tierCapitalized, selectedBillingCycle);
-                  navigate("/dashboard", { state: { targetTier: selectedTier, fromVerification: true } });
-                }}
-                onError={(msg) => setPaypalError(msg)}
-              />
-
-              <div className="pt-2 border-t border-white/10 text-center">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setUserTier("Beginner", "monthly");
-                    navigate("/dashboard", { state: { targetTier: "beginner", fromVerification: true } });
-                  }}
-                  className="text-xs text-stone-400 hover:text-[#DFC57B] underline cursor-pointer"
-                >
-                  Continue with Free Beginner Tier instead →
-                </button>
+                {/* Right Column: Compact Inline PayPal & Card Checkout */}
+                <div className="lg:col-span-7">
+                  <PayPalCheckoutPanel
+                    tier={selectedTier}
+                    billingCycle={selectedBillingCycle}
+                    fullName={fullName.trim()}
+                    email={email.trim()}
+                    onSuccess={(_result: PayPalCaptureResult) => {
+                      const tierCapitalized = (selectedTier.charAt(0).toUpperCase() + selectedTier.slice(1)) as "Scholar" | "Leader";
+                      setUserTier(tierCapitalized, selectedBillingCycle);
+                      navigate("/dashboard", { state: { targetTier: selectedTier, fromVerification: true } });
+                    }}
+                    onError={(msg) => setPaypalError(msg)}
+                  />
+                </div>
               </div>
             </motion.div>
           )}
 
         </AnimatePresence>
 
-        {/* BOTTOM REDIRECT TO SIGN IN */}
-        <div className="mt-6 text-center text-xs text-stone-400 font-sans">
-          Already have an STBA Account?{" "}
-          <button
-            onClick={() => navigate("/signin")}
-            className="text-[#C9973A] hover:text-[#DFC57B] font-bold underline focus:outline-none cursor-pointer ml-1"
-            id="redirect-to-signin-btn"
-          >
-            Sign In here
-          </button>
-        </div>
+        {/* BOTTOM REDIRECT TO SIGN IN (Hidden on paypal-checkout since it's built into the card) */}
+        {currentStage !== "paypal-checkout" && (
+          <div className="mt-6 text-center text-xs text-stone-400 font-sans">
+            Already have an STBA Account?{" "}
+            <button
+              onClick={() => navigate("/signin")}
+              className="text-[#C9973A] hover:text-[#DFC57B] font-bold underline focus:outline-none cursor-pointer ml-1"
+              id="redirect-to-signin-btn"
+            >
+              Sign In here
+            </button>
+          </div>
+        )}
 
       </main>
 

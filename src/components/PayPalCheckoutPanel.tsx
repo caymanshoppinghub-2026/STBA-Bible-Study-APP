@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ShieldCheck, Lock, RefreshCw, AlertCircle, CreditCard, Sparkles } from "lucide-react";
+import { ShieldCheck, Lock, RefreshCw, AlertCircle, CreditCard } from "lucide-react";
 import { apiFetch } from "../lib/apiFetch";
 import { STBA_LOGO_URL } from "../assets/branding";
 
@@ -35,7 +35,7 @@ let loadedSdkKey: string | null = null;
 
 function loadPayPalSdk(clientId: string): Promise<any> {
   if (typeof window === "undefined") return Promise.reject(new Error("Browser required"));
-  const sdkKey = `${clientId}:subscription`;
+  const sdkKey = `${clientId}:card-fields`;
   if (window.paypal && loadedSdkKey === sdkKey) {
     return Promise.resolve(window.paypal);
   }
@@ -52,7 +52,7 @@ function loadPayPalSdk(clientId: string): Promise<any> {
     script.id = "stba-paypal-sdk";
     script.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(
       clientId
-    )}&currency=USD&vault=true&intent=subscription&enable-funding=card`;
+    )}&components=buttons,card-fields&currency=USD&intent=capture&enable-funding=card`;
     script.async = true;
     script.onload = () => {
       if (window.paypal) resolve(window.paypal);
@@ -71,21 +71,30 @@ function loadPayPalSdk(clientId: string): Promise<any> {
 export const PayPalCheckoutPanel: React.FC<PayPalCheckoutPanelProps> = ({
   tier,
   billingCycle,
-  fullName,
-  email,
+  fullName = "",
+  email = "",
   onSuccess,
   onError
 }) => {
-  const containerRef = useRef<HTMLDivElement>(null);
+  const buttonsRef = useRef<HTMLDivElement>(null);
+  const numberRef = useRef<HTMLDivElement>(null);
+  const expiryRef = useRef<HTMLDivElement>(null);
+  const cvvRef = useRef<HTMLDivElement>(null);
+  const cardFieldsInstanceRef = useRef<any>(null);
+
   const [loading, setLoading] = useState(true);
   const [capturing, setCapturing] = useState(false);
+  const [cardFieldsEligible, setCardFieldsEligible] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [envMode, setEnvMode] = useState<"sandbox" | "live">("sandbox");
 
   const onSuccessRef = useRef(onSuccess);
   const onErrorRef = useRef(onError);
+  const fullNameRef = useRef(fullName);
+  const emailRef = useRef(email);
   onSuccessRef.current = onSuccess;
   onErrorRef.current = onError;
+  fullNameRef.current = fullName;
+  emailRef.current = email;
 
   const tierLabel = tier === "leader" ? "Leader Tier" : "Scholar Tier";
   const priceLabel =
@@ -97,12 +106,60 @@ export const PayPalCheckoutPanel: React.FC<PayPalCheckoutPanelProps> = ({
         ? "$79.00 / yr"
         : "$7.99 / mo";
 
+  const createOrderOnServer = async () => {
+    setError(null);
+    const res = await apiFetch("/api/paypal/create-order", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        tier,
+        billingCycle,
+        fullName: fullNameRef.current.trim(),
+        email: emailRef.current.trim()
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || !data?.orderId) {
+      const msg = data?.error || "Could not create PayPal order.";
+      setError(msg);
+      onErrorRef.current?.(msg);
+      throw new Error(msg);
+    }
+    return data.orderId;
+  };
+
+  const captureOrderOnServer = async (orderId: string) => {
+    setCapturing(true);
+    setError(null);
+    try {
+      const res = await apiFetch("/api/paypal/capture-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId, tier, billingCycle })
+      });
+      const captureData = await res.json();
+      if (!res.ok || !captureData?.success) {
+        throw new Error(captureData?.error || "Payment verification failed.");
+      }
+      onSuccessRef.current(captureData);
+    } catch (err: any) {
+      const msg = err?.message || "Payment capture failed.";
+      setError(msg);
+      onErrorRef.current?.(msg);
+    } finally {
+      setCapturing(false);
+    }
+  };
+
   useEffect(() => {
     let cancelled = false;
 
     const init = async () => {
       setLoading(true);
       setError(null);
+      setCardFieldsEligible(false);
+      cardFieldsInstanceRef.current = null;
+
       try {
         const cfgRes = await apiFetch("/api/paypal/config");
         const cfg = await cfgRes.json();
@@ -110,89 +167,81 @@ export const PayPalCheckoutPanel: React.FC<PayPalCheckoutPanelProps> = ({
           throw new Error("PayPal checkout is not configured yet.");
         }
         if (cancelled) return;
-        setEnvMode(cfg.env === "live" ? "live" : "sandbox");
 
         const paypal = await loadPayPalSdk(cfg.clientId);
-        if (cancelled || !containerRef.current) return;
+        if (cancelled) return;
 
-        containerRef.current.innerHTML = "";
-        const buttons = paypal.Buttons({
-          style: {
-            layout: "vertical",
-            color: "gold",
-            shape: "pill",
-            label: "subscribe",
-            height: 46
-          },
-          createSubscription: async (_data: any, actions: any) => {
-            setError(null);
-            const res = await apiFetch("/api/paypal/create-subscription", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ tier, billingCycle, fullName, email })
-            });
-            const data = await res.json();
-            if (!res.ok || !data?.planId) {
-              const msg = data?.error || "Could not prepare PayPal subscription.";
+        // 1. Try mounting inline PayPal Hosted CardFields (zero popup for Credit/Debit Cards)
+        if (paypal.CardFields) {
+          const cf = paypal.CardFields({
+            createOrder: createOrderOnServer,
+            onApprove: async (data: { orderID: string }) => {
+              await captureOrderOnServer(data.orderID);
+            },
+            onError: (err: any) => {
+              const msg = err?.message || "Please check your card details and try again.";
               setError(msg);
               onErrorRef.current?.(msg);
-              throw new Error(msg);
-            }
-            const subPayload: Record<string, any> = {
-              plan_id: data.planId,
-              application_context: {
-                brand_name: "Study To Be Approved™",
-                locale: "en-US",
-                shipping_preference: "NO_SHIPPING",
-                user_action: "SUBSCRIBE_NOW"
+            },
+            style: {
+              input: {
+                "font-size": "14px",
+                "font-family": "Lato, sans-serif",
+                color: "#F5F5F4",
+                padding: "10px 12px"
+              },
+              ".invalid": {
+                color: "#FDA4AF"
               }
-            };
-            if (data.subscriber && (data.subscriber.email_address || data.subscriber.name)) {
-              subPayload.subscriber = data.subscriber;
             }
-            return actions.subscription.create(subPayload);
-          },
-          onApprove: async (data: { subscriptionID?: string; orderID?: string }) => {
-            setCapturing(true);
-            setError(null);
-            try {
-              const subscriptionId = data.subscriptionID || data.orderID;
-              const res = await apiFetch("/api/paypal/activate-subscription", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  subscriptionId,
-                  tier,
-                  billingCycle
-                })
-              });
-              const captureData = await res.json();
-              if (!res.ok || !captureData?.success) {
-                throw new Error(captureData?.error || "Subscription verification failed.");
-              }
-              onSuccessRef.current(captureData);
-            } catch (err: any) {
-              const msg = err?.message || "Subscription activation failed.";
-              setError(msg);
-              onErrorRef.current?.(msg);
-            } finally {
-              setCapturing(false);
+          });
+
+          if (cf.isEligible && cf.isEligible()) {
+            setCardFieldsEligible(true);
+            cardFieldsInstanceRef.current = cf;
+            if (numberRef.current) {
+              numberRef.current.innerHTML = "";
+              await cf.NumberField().render(numberRef.current);
             }
-          },
-          onCancel: () => {
-            setError("Checkout cancelled. Select PayPal or Debit/Credit Card below whenever you're ready.");
-          },
-          onError: (err: any) => {
-            const msg = err?.message || "PayPal checkout encountered an error. Please retry.";
-            setError(msg);
-            onErrorRef.current?.(msg);
+            if (expiryRef.current) {
+              expiryRef.current.innerHTML = "";
+              await cf.ExpiryField().render(expiryRef.current);
+            }
+            if (cvvRef.current) {
+              cvvRef.current.innerHTML = "";
+              await cf.CVVField().render(cvvRef.current);
+            }
           }
-        });
-
-        if (buttons.isEligible && !buttons.isEligible()) {
-          throw new Error("PayPal buttons are not eligible in this browser context.");
         }
-        await buttons.render(containerRef.current);
+
+        // 2. Render PayPal Button (or PayPal + Card fallback if CardFields is not yet enabled on account)
+        if (buttonsRef.current) {
+          buttonsRef.current.innerHTML = "";
+          const buttons = paypal.Buttons({
+            style: {
+              layout: "vertical",
+              color: "gold",
+              shape: "pill",
+              label: "pay",
+              height: 44
+            },
+            createOrder: createOrderOnServer,
+            onApprove: async (data: { orderID: string }) => {
+              await captureOrderOnServer(data.orderID);
+            },
+            onCancel: () => {
+              setError("Checkout cancelled. You can complete payment whenever you're ready.");
+            },
+            onError: (err: any) => {
+              const msg = err?.message || "PayPal checkout encountered an error. Please retry.";
+              setError(msg);
+              onErrorRef.current?.(msg);
+            }
+          });
+          if (!buttons.isEligible || buttons.isEligible()) {
+            await buttons.render(buttonsRef.current);
+          }
+        }
       } catch (err: any) {
         if (!cancelled) {
           const msg = err?.message || "Unable to load PayPal checkout.";
@@ -208,7 +257,24 @@ export const PayPalCheckoutPanel: React.FC<PayPalCheckoutPanelProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [tier, billingCycle, fullName, email]);
+  }, [tier, billingCycle]);
+
+  const handleInlineCardSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cardFieldsInstanceRef.current || capturing) return;
+    setError(null);
+    setCapturing(true);
+    try {
+      await cardFieldsInstanceRef.current.submit({
+        cardholderName: fullNameRef.current.trim() || undefined
+      });
+    } catch (err: any) {
+      setCapturing(false);
+      const msg = err?.message || "Please verify your card number, expiration, and CVV.";
+      setError(msg);
+      onErrorRef.current?.(msg);
+    }
+  };
 
   return (
     <div
@@ -233,14 +299,9 @@ export const PayPalCheckoutPanel: React.FC<PayPalCheckoutPanelProps> = ({
                 <span className="text-sm sm:text-base font-bold text-[#DFC57B] truncate">
                   Study To Be Approved™
                 </span>
-                {envMode === "sandbox" && (
-                  <span className="px-2 py-0.5 rounded-full bg-[#C9973A]/15 border border-[#DFC57B]/40 text-[#F3CF65] text-[9px] font-bold uppercase tracking-wider shrink-0">
-                    Sandbox
-                  </span>
-                )}
               </div>
               <p className="text-xs text-blue-200/80 truncate">
-                {tierLabel} • {billingCycle === "annual" ? "Yearly Recurring" : "Monthly Recurring"}
+                {tierLabel} • {billingCycle === "annual" ? "Annual Plan" : "Monthly Plan"}
               </p>
             </div>
           </div>
@@ -253,24 +314,6 @@ export const PayPalCheckoutPanel: React.FC<PayPalCheckoutPanelProps> = ({
           </div>
         </div>
 
-        {/* Pre-filled Scholar Info Pill */}
-        {(fullName || email) && (
-          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-[#041336]/80 border border-blue-400/20 text-xs text-blue-100">
-            <span className="inline-flex items-center gap-1.5 text-[#DFC57B] font-semibold">
-              <Sparkles className="w-3.5 h-3.5" />
-              Pre-filled for:
-            </span>
-            <span className="text-stone-200 truncate">
-              {[fullName, email].filter(Boolean).join(" • ")}
-            </span>
-          </div>
-        )}
-
-        <div className="flex items-center gap-2 text-xs text-blue-100/90">
-          <CreditCard className="w-4 h-4 text-[#DFC57B] shrink-0" />
-          <span>Pay securely with PayPal or any Debit / Credit Card (no PayPal account needed)</span>
-        </div>
-
         {error && (
           <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-rose-500/15 border border-rose-400/40 text-rose-200 text-xs sm:text-sm">
             <AlertCircle className="w-4 h-4 text-rose-300 shrink-0 mt-0.5" />
@@ -279,20 +322,78 @@ export const PayPalCheckoutPanel: React.FC<PayPalCheckoutPanelProps> = ({
         )}
 
         {(loading || capturing) && (
-          <div className="flex items-center justify-center gap-2.5 py-5 rounded-xl bg-[#041336]/80 border border-[#C9973A]/25 text-blue-100 text-xs">
+          <div className="flex items-center justify-center gap-2.5 py-4 rounded-xl bg-[#041336]/80 border border-[#C9973A]/25 text-blue-100 text-xs">
             <RefreshCw className="w-4 h-4 animate-spin text-[#DFC57B]" />
             <span>
               {capturing
-                ? "Activating your recurring subscription with PayPal..."
-                : "Loading secure PayPal & Card checkout..."}
+                ? "Completing your purchase securely..."
+                : "Loading encrypted inline checkout..."}
             </span>
           </div>
         )}
 
-        {/* Native Dark Blue & Gold Button Frame */}
+        {/* Inline Hosted Credit / Debit Card Fields (Zero Popup!) */}
+        <form
+          onSubmit={handleInlineCardSubmit}
+          className={cardFieldsEligible ? "space-y-3" : "hidden"}
+        >
+          <div className="flex items-center gap-2 text-xs text-[#DFC57B] font-semibold">
+            <CreditCard className="w-4 h-4" />
+            <span>Credit or Debit Card (Inline — No Popup)</span>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-blue-200/80 mb-1">
+              Card Number
+            </label>
+            <div
+              ref={numberRef}
+              className="min-h-[44px] rounded-xl bg-[#041336] border border-[#C9973A]/40 focus-within:border-[#F3CF65] overflow-hidden"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-blue-200/80 mb-1">
+                Expiration (MM/YY)
+              </label>
+              <div
+                ref={expiryRef}
+                className="min-h-[44px] rounded-xl bg-[#041336] border border-[#C9973A]/40 focus-within:border-[#F3CF65] overflow-hidden"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-blue-200/80 mb-1">
+                CVV
+              </label>
+              <div
+                ref={cvvRef}
+                className="min-h-[44px] rounded-xl bg-[#041336] border border-[#C9973A]/40 focus-within:border-[#F3CF65] overflow-hidden"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading || capturing}
+            className="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-[#C9973A] via-[#DFC57B] to-[#C9973A] text-[#041336] font-extrabold text-sm uppercase tracking-wider shadow-[0_10px_28px_rgba(201,151,58,0.35)] hover:brightness-110 transition-all cursor-pointer disabled:opacity-50"
+          >
+            {capturing ? "Processing Purchase..." : `Purchase & Activate (${priceLabel})`}
+          </button>
+
+          <div className="flex items-center gap-3 py-1">
+            <div className="h-px flex-1 bg-[#C9973A]/20" />
+            <span className="text-[10px] uppercase tracking-widest text-blue-200/60 font-bold">
+              Or Express Checkout
+            </span>
+            <div className="h-px flex-1 bg-[#C9973A]/20" />
+          </div>
+        </form>
+
+        {/* PayPal Express / Fallback Button Container */}
         <div
-          ref={containerRef}
-          className={`rounded-xl bg-[#041336]/90 border border-[#C9973A]/30 p-3 sm:p-4 shadow-inner transition-opacity ${
+          ref={buttonsRef}
+          className={`rounded-xl bg-[#041336]/90 border border-[#C9973A]/30 p-3 shadow-inner transition-opacity ${
             loading || capturing ? "opacity-40 pointer-events-none" : "opacity-100"
           }`}
         />
@@ -304,7 +405,7 @@ export const PayPalCheckoutPanel: React.FC<PayPalCheckoutPanelProps> = ({
           </span>
           <span className="inline-flex items-center gap-1">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-            Verified Recurring Plan
+            Verified Server Checkout
           </span>
         </div>
       </div>
