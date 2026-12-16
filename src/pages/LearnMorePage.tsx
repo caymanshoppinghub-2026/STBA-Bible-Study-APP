@@ -43,7 +43,8 @@ export const LearnMorePage: React.FC = () => {
     const measure = () => {
       const doc = iframe.contentDocument;
       if (!doc) return;
-      const h = Math.max(doc.documentElement.scrollHeight, doc.body ? doc.body.scrollHeight : 0);
+      // Use the body's own box (not documentElement.scrollHeight, which can never be smaller than the iframe viewport)
+      const h = doc.body ? Math.ceil(doc.body.getBoundingClientRect().height) : 0;
       if (h > 0) setFrameHeight((prev) => (Math.abs(prev - h) > 2 ? h : prev));
     };
 
