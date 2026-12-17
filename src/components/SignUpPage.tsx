@@ -1342,7 +1342,7 @@ export const SignUpPage: React.FC = () => {
                     onClick={() => setCurrentStage("tier-selection")}
                     className="text-[11px] text-stone-400 hover:text-white transition-colors cursor-pointer"
                   >
-                    ← Want to review plan details? Go back to Tier Selection
+                    ← Go back to Tier Selection
                   </button>
                 </div>
 

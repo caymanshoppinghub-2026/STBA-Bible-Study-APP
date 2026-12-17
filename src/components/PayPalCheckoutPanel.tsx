@@ -344,8 +344,8 @@ export const PayPalCheckoutPanel: React.FC<PayPalCheckoutPanelProps> = ({
             <CreditCard className="w-4 h-4" />
             <span>Credit or Debit Card</span>
           </div>
-          {/* Modern Card Brand Badges (Visa, Mastercard, Amex, Discover) */}
-          <div className="flex items-center gap-1.5" aria-label="Accepted cards: Visa, Mastercard, American Express, Discover">
+          {/* Modern Card Brand Badges (Visa & Mastercard) */}
+          <div className="flex items-center gap-1.5" aria-label="Accepted cards: Visa, Mastercard">
             {/* Newest Visa Logo Badge */}
             <span className="inline-flex items-center justify-center h-6 px-2 rounded bg-white border border-white/20 shadow-xs">
               <svg viewBox="0 0 48 16" className="h-3 w-auto" aria-label="Visa">
@@ -362,14 +362,6 @@ export const PayPalCheckoutPanel: React.FC<PayPalCheckoutPanelProps> = ({
                 <circle cx="11" cy="10" r="7" fill="#EB001B" />
                 <circle cx="21" cy="10" r="7" fill="#F79E1B" fillOpacity="0.9" />
               </svg>
-            </span>
-            {/* Amex */}
-            <span className="inline-flex items-center justify-center h-6 px-1.5 rounded bg-[#016FD0] text-white font-extrabold text-[9px] tracking-tight border border-white/15">
-              AMEX
-            </span>
-            {/* Discover */}
-            <span className="inline-flex items-center justify-center h-6 px-1.5 rounded bg-white text-[#1C2333] font-extrabold text-[8.5px] tracking-tight border border-white/20">
-              DISC<span className="text-[#FF6000]">O</span>VER
             </span>
           </div>
         </div>
