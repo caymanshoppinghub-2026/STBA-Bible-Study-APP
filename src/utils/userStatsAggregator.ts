@@ -357,20 +357,18 @@ export function aggregateUserStats(
     totalVersesStudied > 0 ||
     totalNotesCount > 0 ||
     vaultedCount > 0 ||
-    totalStudyMinutes > 0 ||
-    recentSessions.length > 0
+    totalTrackLessonsCompleted > 0 ||
+    recallTrialsCount > 0 ||
+    doctrinesExplored > 0
   )
     ? Math.min(
         99,
-        Math.max(
-          12,
-          Math.round(
-            vaultScore * 0.25 +
-            recallAccuracyScore * 0.25 +
-            trackScore * 0.20 +
-            doctrineScore * 0.15 +
-            notebookScore * 0.15
-          )
+        Math.round(
+          vaultScore * 0.25 +
+          recallAccuracyScore * 0.25 +
+          trackScore * 0.20 +
+          doctrineScore * 0.15 +
+          notebookScore * 0.15
         )
       )
     : 0;

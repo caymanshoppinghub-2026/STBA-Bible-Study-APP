@@ -675,9 +675,8 @@ export const TourOverlay: React.FC = () => {
     setStage("welcome_modal");
     localStorage.setItem("stba_onboarding_stage", "welcome_modal");
     triggerCelebrationConfetti();
-    setTimeout(() => {
-      speakText(welcomeGreetingText);
-    }, 250);
+    // Play immediately with zero artificial delay (uses pre-warmed Charon TTS cache when available)
+    speakText(welcomeGreetingText);
   }, [cleanupHighlight, speakText, triggerCelebrationConfetti, welcomeGreetingText]);
 
   const startDashboardClusterTour = useCallback(() => {
@@ -767,12 +766,9 @@ export const TourOverlay: React.FC = () => {
     }
 
     if (pathname === "/dashboard") {
-      // ONLY automatically launch the onboarding tour for newly signed up users
+      // ONLY automatically launch the onboarding tour for newly signed up users — immediately with 0ms delay
       if (isNewUser && (savedStage === "welcome_modal" || (!v3Done && !savedStage))) {
-        const timer = setTimeout(() => {
-          launchWelcomeModal();
-        }, 400);
-        return () => clearTimeout(timer);
+        launchWelcomeModal();
       } else if (savedStage === "dashboard_tour") {
         setStage("dashboard_tour");
       } else if (savedStage === "study_tracks_conclusion") {

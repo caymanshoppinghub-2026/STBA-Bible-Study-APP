@@ -203,15 +203,59 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const navigate = useNavigate();
   const userName = extractFirstName(user?.name, "Noble Berean");
 
-  // Dynamically derive Elder Stephen's Recommended Next Study from recent teachings & conversation history
-  const recommendedNextStudy = React.useMemo(() => {
-    const fallback = {
-      reference: "Hebrews 8:6",
-      title: "Hebrews 8 — The Better Covenant",
-      description: "Continue your study on God's New Covenant promise.",
-      minutes: 18
-    };
+  const { completedVerseIds = [], favoriteScriptures = [], userTier, openUpgradeModal } = useApp();
+  const [isExegesisDownloadOpen, setIsExegesisDownloadOpen] = useState(false);
+  const [exegesisSavedToNotebook, setExegesisSavedToNotebook] = useState(false);
+  const [savedExegesisNoteId, setSavedExegesisNoteId] = useState<string | null>(null);
 
+  // Weekly Study Recap State
+  const [isGeneratingRecap, setIsGeneratingRecap] = useState(false);
+  const [weeklyRecap, setWeeklyRecap] = useState<any | null>(() => {
+    try {
+      const saved = localStorage.getItem("stba_latest_weekly_recap");
+      if (saved) return JSON.parse(saved);
+    } catch (e) {}
+    return null;
+  });
+  const [showRecapModal, setShowRecapModal] = useState(false);
+  const [recapSavedToast, setRecapSavedToast] = useState(false);
+  const [recapCopiedToast, setRecapCopiedToast] = useState(false);
+
+  // Recent Studies dynamic dataset: combines live logged sessions across all 7 study modes & Ask STBA AI (reverse chronological) with Supabase records
+  const [recentStudiesList, setRecentStudiesList] = useState<
+    Array<{
+      id?: string;
+      reference: string;
+      topic: string;
+      date: string;
+      tag: string;
+      modeKey?: StudyModeKey;
+      modeLabel?: string;
+      durationMinutes?: number;
+      durationSeconds?: number;
+      timestamp?: string;
+      targetRoute?: string;
+    }>
+  >(() =>
+    getRecentStudySessions().map((s) => ({
+      id: s.id,
+      reference: s.reference,
+      topic: s.topic,
+      date: s.dateLabel,
+      tag: s.tag || s.modeLabel,
+      modeKey: s.modeKey,
+      modeLabel: s.modeLabel,
+      durationMinutes: s.durationMinutes,
+      durationSeconds: s.durationSeconds,
+      timestamp: s.timestamp,
+      targetRoute: s.targetRoute
+    }))
+  );
+  const [isRecentStudiesLoading, setIsRecentStudiesLoading] = useState(true);
+
+  // Dynamically derive Elder Stephen's Recommended Next Study from recent teachings, active sessions & conversation history.
+  // Returns null for brand-new accounts with zero study activity so nothing is pre-populated until the user begins studying.
+  const recommendedNextStudy = React.useMemo(() => {
     try {
       let recentPassage = "";
       let recentText = "";
@@ -232,6 +276,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
         recentPassage = localStorage.getItem("stba_last_studied_passage") || "";
       }
 
+      // Include live recent study sessions so any study dynamically updates Recommended Next
+      const latestSessionContext = recentStudiesList
+        .slice(0, 4)
+        .map((s) => `${s.reference || ""} ${s.topic || ""}`)
+        .join(" ");
+
       // Also inspect the user's most recently updated Notebook note so Notebook studies flow into Recommended Next
       let notebookContext = "";
       try {
@@ -247,7 +297,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
         }
       } catch (e) {}
 
-      const combined = `${recentPassage} ${recentText} ${notebookContext}`.toLowerCase();
+      const combined = `${recentPassage} ${recentText} ${latestSessionContext} ${notebookContext}`.trim().toLowerCase();
+
+      // Zero-state: do not show a canned recommendation until the user has at least one active study
+      if (!combined) {
+        return null;
+      }
 
       const nextStudyProgression: Array<{
         match: RegExp;
@@ -319,60 +374,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
           return item;
         }
       }
+
+      // Dynamic fallback once the user has started studying another passage
+      const latestRef = recentStudiesList[0]?.reference || recentPassage || "2 Timothy 2:15";
+      return {
+        reference: latestRef,
+        title: `Deepen Your Study — ${latestRef}`,
+        description: `Continue building line-upon-line exegesis and cross-references from your active study in ${latestRef}.`,
+        minutes: 15
+      };
     } catch (e) {}
 
-    return fallback;
-  }, []);
-
-  const { completedVerseIds = [], favoriteScriptures = [], userTier, openUpgradeModal } = useApp();
-  const [isExegesisDownloadOpen, setIsExegesisDownloadOpen] = useState(false);
-  const [exegesisSavedToNotebook, setExegesisSavedToNotebook] = useState(false);
-  const [savedExegesisNoteId, setSavedExegesisNoteId] = useState<string | null>(null);
-
-  // Weekly Study Recap State
-  const [isGeneratingRecap, setIsGeneratingRecap] = useState(false);
-  const [weeklyRecap, setWeeklyRecap] = useState<any | null>(() => {
-    try {
-      const saved = localStorage.getItem("stba_latest_weekly_recap");
-      if (saved) return JSON.parse(saved);
-    } catch (e) {}
     return null;
-  });
-  const [showRecapModal, setShowRecapModal] = useState(false);
-  const [recapSavedToast, setRecapSavedToast] = useState(false);
-  const [recapCopiedToast, setRecapCopiedToast] = useState(false);
-
-  // Recent Studies dynamic dataset: combines live logged sessions across all 7 study modes & Ask STBA AI (reverse chronological) with Supabase records
-  const [recentStudiesList, setRecentStudiesList] = useState<
-    Array<{
-      id?: string;
-      reference: string;
-      topic: string;
-      date: string;
-      tag: string;
-      modeKey?: StudyModeKey;
-      modeLabel?: string;
-      durationMinutes?: number;
-      durationSeconds?: number;
-      timestamp?: string;
-      targetRoute?: string;
-    }>
-  >(() =>
-    getRecentStudySessions().map((s) => ({
-      id: s.id,
-      reference: s.reference,
-      topic: s.topic,
-      date: s.dateLabel,
-      tag: s.tag || s.modeLabel,
-      modeKey: s.modeKey,
-      modeLabel: s.modeLabel,
-      durationMinutes: s.durationMinutes,
-      durationSeconds: s.durationSeconds,
-      timestamp: s.timestamp,
-      targetRoute: s.targetRoute
-    }))
-  );
-  const [isRecentStudiesLoading, setIsRecentStudiesLoading] = useState(true);
+  }, [recentStudiesList]);
 
   // Live Spiritual Learning Journey stats unified across Supabase + Verbatim Recall + Doctrine Navigator + CSMS Coach + Teach It Studio
   const latestSupabaseRowsRef = useRef<{ recallRows: any[] | null; trackRows: any[] | null }>({
@@ -2413,36 +2427,59 @@ Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy
               </div>
             </div>
 
-            <div className="flex items-center gap-3 my-auto py-1">
-              <div className="w-20 h-20 rounded-xl overflow-hidden shrink-0 border border-[#E5B842]/40">
-                <img
-                  src={FEATURED_COVENANT_IMAGE_URL}
-                  alt={recommendedNextStudy.title}
-                  className="w-full h-full object-cover"
-                />
-              </div>
+            {recommendedNextStudy ? (
+              <>
+                <div className="flex items-center gap-3 my-auto py-1">
+                  <div className="w-20 h-20 rounded-xl overflow-hidden shrink-0 border border-[#E5B842]/40">
+                    <img
+                      src={FEATURED_COVENANT_IMAGE_URL}
+                      alt={recommendedNextStudy.title}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
 
-              <div className="space-y-1 min-w-0">
-                <h4 className="font-serif font-bold text-xs sm:text-sm text-white truncate leading-snug">
-                  {recommendedNextStudy.title}
-                </h4>
-                <p className="text-[11px] text-stone-300 font-sans line-clamp-2 leading-tight">
-                  {recommendedNextStudy.description}
-                </p>
-                <div className="flex items-center gap-1.5 text-[10px] font-mono text-[#F3CF65]">
-                  <Clock className="w-3 h-3" />
-                  <span>{recommendedNextStudy.minutes} min</span>
+                  <div className="space-y-1 min-w-0">
+                    <h4 className="font-serif font-bold text-xs sm:text-sm text-white truncate leading-snug">
+                      {recommendedNextStudy.title}
+                    </h4>
+                    <p className="text-[11px] text-stone-300 font-sans line-clamp-2 leading-tight">
+                      {recommendedNextStudy.description}
+                    </p>
+                    <div className="flex items-center gap-1.5 text-[10px] font-mono text-[#F3CF65]">
+                      <Clock className="w-3 h-3" />
+                      <span>{recommendedNextStudy.minutes} min</span>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
 
-            <button
-              onClick={() => navigate(`/stba?ref=${encodeURIComponent(recommendedNextStudy.reference)}`)}
-              className="w-full py-2.5 px-3 rounded-xl gold-metallic-btn font-mono font-bold text-xs uppercase tracking-wider transition-all shadow-md active:scale-95 cursor-pointer flex items-center justify-center gap-1.5"
-            >
-              <span>Continue Study</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+                <button
+                  onClick={() => navigate(`/stba?ref=${encodeURIComponent(recommendedNextStudy.reference)}`)}
+                  className="w-full py-2.5 px-3 rounded-xl gold-metallic-btn font-mono font-bold text-xs uppercase tracking-wider transition-all shadow-md active:scale-95 cursor-pointer flex items-center justify-center gap-1.5"
+                >
+                  <span>Continue Study</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </>
+            ) : (
+              <>
+                <div className="my-auto py-3 px-3 rounded-2xl bg-[#06162c]/60 border border-dashed border-[#0d3060] text-center space-y-1.5">
+                  <p className="font-serif font-bold text-xs sm:text-sm text-white">
+                    Awaiting Your First Study
+                  </p>
+                  <p className="text-[11px] text-stone-300 font-sans leading-relaxed">
+                    Begin any Scripture study and Elder Stephen will analyze your session to recommend your next logical study.
+                  </p>
+                </div>
+
+                <button
+                  onClick={() => navigate("/stba")}
+                  className="w-full py-2.5 px-3 rounded-xl gold-metallic-btn font-mono font-bold text-xs uppercase tracking-wider transition-all shadow-md active:scale-95 cursor-pointer flex items-center justify-center gap-1.5"
+                >
+                  <span>Start First Study</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </>
+            )}
           </div>
         </div>
       </div>

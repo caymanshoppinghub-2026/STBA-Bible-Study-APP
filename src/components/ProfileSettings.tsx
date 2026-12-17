@@ -522,7 +522,7 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
 
   const [dailyVersesCount, setDailyVersesCount] = useState<number>(() => {
     const saved = localStorage.getItem("stba_daily_verse_limit");
-    return saved ? parseInt(saved, 10) : 5;
+    return saved ? parseInt(saved, 10) : 1;
   });
 
   // Sabbath School Centralized Management & Date Selector State

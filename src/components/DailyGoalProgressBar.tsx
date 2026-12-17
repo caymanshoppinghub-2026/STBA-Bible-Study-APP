@@ -111,6 +111,7 @@ export const DailyGoalProgressBar: React.FC<DailyGoalProgressBarProps> = ({
     const updated = updateUserRecallSettings({ dailyVerseLimit: newLimit });
     setSettings(updated);
     localStorage.setItem("stba_daily_verse_limit", newLimit.toString());
+    localStorage.setItem("stba_settings_customized", "true");
     const updatedProg = getDailyRecallProgress();
     setProgress(updatedProg);
     setIsEditingTarget(false);
@@ -135,7 +136,7 @@ export const DailyGoalProgressBar: React.FC<DailyGoalProgressBarProps> = ({
     );
   };
 
-  const goal = progress.goal > 0 ? progress.goal : 5;
+  const goal = progress.goal > 0 ? progress.goal : 1;
   const completed = progress.completedToday;
   const percentage = Math.min(100, Math.round((completed / goal) * 100));
   const isGoalAchieved = completed >= goal;
@@ -225,7 +226,7 @@ export const DailyGoalProgressBar: React.FC<DailyGoalProgressBarProps> = ({
               </span>
             </div>
             <p className="text-[10.5px] text-stone-500 font-serif">
-              {isGoalAchieved ? "You reached your target for today! Praise the Lord." : `${remaining} more verses to reach today's target.`}
+              {isGoalAchieved ? "You reached your target for today! Praise the Lord." : `${remaining} more ${remaining === 1 ? "verse" : "verses"} to reach today's target.`}
             </p>
           </div>
         </div>

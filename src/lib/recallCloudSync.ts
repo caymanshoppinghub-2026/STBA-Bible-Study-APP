@@ -8,7 +8,7 @@ import { apiFetch, safeParseResponseJson } from "./apiFetch";
 const QUEUE_KEY = "stba_recall_queue_items_v2";
 const GYM_SEQ_KEY = "stba_gym_verse_sequence_v1";
 const RETENTION_KEY = "stba_retention_chart_events_v3";
-const DAILY_LIMIT_KEY = "stba_recall_daily_limit";
+const DAILY_LIMIT_KEY = "stba_daily_verse_limit";
 const DECAY_INTERVAL_KEY = "stba_recall_queue_frequency";
 const POPUPS_ENABLED_KEY = "stba_recall_popups_enabled";
 
@@ -41,7 +41,7 @@ function readLocalSnapshot(): CloudRecallSnapshot {
     gymSequence: Array.isArray(gymSequence) ? gymSequence : [],
     retentionEvents: Array.isArray(retentionEvents) ? retentionEvents : [],
     settings: {
-      dailyVerseLimit: parseInt(localStorage.getItem(DAILY_LIMIT_KEY) || "5", 10) || 5,
+      dailyVerseLimit: parseInt(localStorage.getItem(DAILY_LIMIT_KEY) || "1", 10) || 1,
       decayIntervalDays: parseInt(localStorage.getItem(DECAY_INTERVAL_KEY) || "3", 10) || 3,
       popupsEnabled: localStorage.getItem(POPUPS_ENABLED_KEY) === "true",
     },

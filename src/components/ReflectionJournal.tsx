@@ -44,38 +44,7 @@ export interface DevotionalReflection {
   voiceTranscript?: string;
 }
 
-const SEED_REFLECTIONS: DevotionalReflection[] = [
-  {
-    id: "ref-1",
-    passage: "1 Corinthians 6:19",
-    timestamp: "2026-05-20T10:30:00Z",
-    character: "God is holy, meticulous, and values my physical being as an dwelling-place for His actual Spirit.",
-    trust: "I need to trust Him with my physical limitations, pacing, and daily recovery routines.",
-    releaseAndDo: "I will release the habit of working late into the night. Sabbath rest extends into daily physical discipline.",
-    stewardship: "This reminds me that cognitive clarity is a spiritual prerequisite. Caring for my body ensures my mind remains receptive to spiritual impressions.",
-    isHealthMessage: true
-  },
-  {
-    id: "ref-2",
-    passage: "Revelation 14:12",
-    timestamp: "2026-05-21T08:15:00Z",
-    character: "He is incredibly patient, keeping His covenant with those who maintain active moral focus through hardships.",
-    trust: "I must trust His ultimate justice and authority in history, even when the world's drift feels overwhelming.",
-    releaseAndDo: "I will cultivate the quiet peace of Jesus daily, letting go of fear about the coming final crisis.",
-    stewardship: "",
-    isHealthMessage: false
-  },
-  {
-    id: "ref-3",
-    passage: "Daniel 8:14",
-    timestamp: "2026-05-22T06:00:00Z",
-    character: "God is light, and His cosmic administration is grounded in holiness, order, restoration, and cosmic justice.",
-    trust: "I must trust that He is actively cleansing, restoring, and sorting through the broken histories of humanity.",
-    releaseAndDo: "I will release my internal guilt. If Christ is cleansing the heavenly sanctuary, He is ready to cleanse my internal temple too.",
-    stewardship: "",
-    isHealthMessage: false
-  }
-];
+const SEED_REFLECTIONS: DevotionalReflection[] = [];
 
 // Helper to determine if a passage string speaks to health / body stewardship
 export const checkForHealthTheme = (passage: string): boolean => {

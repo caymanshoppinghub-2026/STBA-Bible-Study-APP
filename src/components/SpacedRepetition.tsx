@@ -426,7 +426,7 @@ export const SpacedRepetition: React.FC<SpacedRepetitionProps> = ({ onSelectRevi
     const now = new Date(clockTick);
     const todayIdx = now.getDay();
     const weekResetMs = getSunday6amResetTimestamp(now);
-    const dailyTarget = Math.max(1, recallSettings.dailyVerseLimit || 4);
+    const dailyTarget = Math.max(1, recallSettings.dailyVerseLimit || 1);
     const dayLabels = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     const completedCounts = [0, 0, 0, 0, 0, 0, 0];
     const completedRefs: string[][] = [[], [], [], [], [], [], []];
@@ -467,7 +467,7 @@ export const SpacedRepetition: React.FC<SpacedRepetitionProps> = ({ onSelectRevi
   }, [retentionEvents, clockTick, recallSettings.dailyVerseLimit, remainingUrgentCount]);
 
   const maxWeeklyCount = React.useMemo(
-    () => Math.max(recallSettings.dailyVerseLimit || 4, ...completionData.map((d) => Math.max(d.completed, d.target)), 4),
+    () => Math.max(recallSettings.dailyVerseLimit || 1, ...completionData.map((d) => Math.max(d.completed, d.target)), 1),
     [completionData, recallSettings.dailyVerseLimit]
   );
 

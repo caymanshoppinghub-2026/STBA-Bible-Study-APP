@@ -198,6 +198,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const setUser = (u: UserAccount | null) => {
+    const prevEmail = user?.email?.toLowerCase().trim() || "";
+    const nextEmail = u?.email?.toLowerCase().trim() || "";
+    if (u && prevEmail && nextEmail && prevEmail !== nextEmail) {
+      setCompletedVerseIds([]);
+      setFavoriteScriptures([]);
+    }
     setUserState(u);
     if (u) {
       if (u.tier) {
@@ -233,6 +239,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       } catch (e) {}
       setCompletedVerseIds([]);
+      setFavoriteScriptures([]);
     }
   };
 

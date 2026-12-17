@@ -395,7 +395,48 @@ export const SignUpPage: React.FC = () => {
       setVerificationMsg(data.message || `A verification code was dispatched to ${email.trim()}.`);
       setCurrentStage("email-verification");
       setResendCooldown(30);
-      setResendCooldown(30);
+
+      // Begin pre-warming Elder Stephen's personalized Charon welcome audio immediately while user enters the code
+      try {
+        const firstName = fullName.trim().split(/\s+/)[0] || "Noble Berean";
+        const welcomeGreetingText = `Grace and peace to you, ${firstName}. I am Elder Stephen, your AI Bible study mentor. Many people read the Bible again and again without truly retaining or applying what they learn. Using our STBA Study System, we help you understand Scripture deeply, remember it clearly, and use it meaningfully in your daily life. Click the button below to tour your dashboard.`;
+        const cluster1Text = `Welcome to your study command center, ${firstName}! We have grouped your AI mentoring tools so you can study without distraction, including Elder Stephen's Corner, the Ask STBA AI Console, and your Weekly Study Recap.`;
+        const prewarmLine = (rawText: string) => {
+          const cleaned = rawText
+            .replace(/[*#_`~>\[\]]+/g, "")
+            .replace(/\s+/g, " ")
+            .trim();
+          const cacheKey = `v2_${cleaned}_Charon`;
+          if (!(window as any).__STBA_TTS_CACHE__) {
+            (window as any).__STBA_TTS_CACHE__ = {};
+          }
+          if ((window as any).__STBA_TTS_CACHE__[cacheKey]) return;
+          apiFetch("/api/study/narrate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({
+              text: cleaned,
+              voice: "Charon",
+              model: "gemini-3.8-live",
+              onboarding: true,
+              disableBrowserFallback: true
+            })
+          })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d) => {
+              if (d?.success && d?.audio) {
+                const payload = d.format === "mp3" ? `mp3:${d.audio}` : d.audio;
+                (window as any).__STBA_TTS_CACHE__[cacheKey] = payload;
+                try {
+                  sessionStorage.setItem(`stba_tts_${cacheKey}`, payload);
+                } catch {}
+              }
+            })
+            .catch(() => {});
+        };
+        prewarmLine(welcomeGreetingText);
+        prewarmLine(cluster1Text);
+      } catch {}
     } catch (err: any) {
       setErrorMsg(err?.message || "Registration failed. Please check your connection and retry.");
     } finally {
@@ -538,6 +579,33 @@ export const SignUpPage: React.FC = () => {
         console.warn("Supabase auth registration exception:", sbErr);
       }
 
+      // Zero out EVERY cached progress, telemetry, journal, preloaded-recent, recall, notification, CSMS, and stat key
+      // BEFORE calling setUser() so AppContext & Supabase sync start from a 100% blank slate for new accounts.
+      const preservedKeys = new Set([
+        "stba_theme",
+        "stba_bible_translation",
+        "stba_ai_voice"
+      ]);
+      try {
+        Object.keys(localStorage).forEach((k) => {
+          if (k.startsWith("stba_") && !preservedKeys.has(k)) {
+            localStorage.removeItem(k);
+          }
+        });
+      } catch (e) {}
+
+      // Explicitly initialize clean zero-state defaults for new accounts
+      localStorage.setItem("stba_user_notifications_v1", "[]");
+      localStorage.setItem("stba_recall_popups_user_activated", "false");
+      localStorage.setItem("stba_recall_popups_enabled", "false");
+      localStorage.setItem("stba_daily_verse_limit", "1");
+      localStorage.setItem("stba_onboarding_explain_first", "true");
+      localStorage.setItem("stba_onboarding_pending", "true");
+      localStorage.setItem("stba_is_new_user", "true");
+      localStorage.setItem("stba_onboarding_stage", "welcome_modal");
+      window.dispatchEvent(new CustomEvent("stba-notifications-changed", { detail: [] }));
+      window.dispatchEvent(new CustomEvent("stba-recall-queue-updated", { detail: { queue: [] } }));
+
       const registeredUser = {
         name: fullName.trim(),
         email: email.trim(),
@@ -557,59 +625,48 @@ export const SignUpPage: React.FC = () => {
         await ensureInitialUserTrackProgress(authUserId, "fundamental-beliefs");
       }
 
-      // Zero out EVERY cached progress, recent study, recall, notification, and stat key for new accounts
-      const keysToClear = [
-        "stba_latest_weekly_recap",
-        "stba_completed_verses",
-        "stba_vaulted_verses",
-        "stba_study_streak_count",
-        "stba_study_streak_count_v2",
-        "stba_weekly_streak_days_v2",
-        "stba_daily_activity_map",
-        "stba_daily_activity_map_v2",
-        "stba_retention_chart_events_v3",
-        "stba_recent_study_sessions_v1",
-        "stba_has_completed_session",
-        "stba_tracks_progress",
-        "stba_tracks_completed_lessons_v1",
-        "stba_memory_vault_list",
-        "stba_memory_vault_list_v2",
-        "stba_study_notes",
-        "stba_notebook_notes",
-        "stba_notebook_notes_v2",
-        "stba_strongs_lookup_count_v1",
-        "stba_teach_it_active_session_v1",
-        "stba_teach_it_lifetime_digest_v1",
-        "stba_user_notifications_v1",
-        "stba_favorite_scriptures",
-        "stba_recall_queue_items_v2",
-        "stba_recall_popups_user_activated",
-        "stba_settings_customized",
-        "stba_today_recalls_date_v2",
-        "stba_today_recalls_count_v2",
-        "stba_today_recalls_verse_ids_v2",
-        "stba_recall_popup_snooze_until",
-        "stba_recall_popup_last_shown",
-        "stba_recall_last_completed_at",
-        "stba_recall_streak_count_v2",
-        "stba_last_recall_completed_date_v2",
-        "stba_study_tracks_conclusion_shown",
-        "stba_return_to_desktop_used_v1",
-        "stba_tour_completed",
-        "stba_profile_tour_completed",
-        "stba_onboarding_v3_completed"
-      ];
-      keysToClear.forEach((k) => localStorage.removeItem(k));
-      // Explicitly initialize empty notifications & inactive recall popups
-      localStorage.setItem("stba_user_notifications_v1", "[]");
-      localStorage.setItem("stba_recall_popups_user_activated", "false");
-      window.dispatchEvent(new CustomEvent("stba-notifications-changed", { detail: [] }));
-      window.dispatchEvent(new CustomEvent("stba-recall-queue-updated", { detail: { queue: [] } }));
-
-      localStorage.setItem("stba_onboarding_explain_first", "true");
-      localStorage.setItem("stba_onboarding_pending", "true");
-      localStorage.setItem("stba_is_new_user", "true");
-      localStorage.setItem("stba_onboarding_stage", "welcome_modal");
+      // Proactively pre-warm Elder Stephen's personalized Charon welcome audio so the AI guided tour
+      // starts instantaneously with zero network delay the moment the user arrives on the Dashboard.
+      try {
+        const firstName = fullName.trim().split(/\s+/)[0] || "Noble Berean";
+        const welcomeGreetingText = `Grace and peace to you, ${firstName}. I am Elder Stephen, your AI Bible study mentor. Many people read the Bible again and again without truly retaining or applying what they learn. Using our STBA Study System, we help you understand Scripture deeply, remember it clearly, and use it meaningfully in your daily life. Click the button below to tour your dashboard.`;
+        const cluster1Text = `Welcome to your study command center, ${firstName}! We have grouped your AI mentoring tools so you can study without distraction, including Elder Stephen's Corner, the Ask STBA AI Console, and your Weekly Study Recap.`;
+        const prewarmLine = (rawText: string) => {
+          const cleaned = rawText
+            .replace(/[*#_`~>\[\]]+/g, "")
+            .replace(/\s+/g, " ")
+            .trim();
+          const cacheKey = `v2_${cleaned}_Charon`;
+          if (!(window as any).__STBA_TTS_CACHE__) {
+            (window as any).__STBA_TTS_CACHE__ = {};
+          }
+          if ((window as any).__STBA_TTS_CACHE__[cacheKey]) return;
+          apiFetch("/api/study/narrate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({
+              text: cleaned,
+              voice: "Charon",
+              model: "gemini-3.8-live",
+              onboarding: true,
+              disableBrowserFallback: true
+            })
+          })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((data) => {
+              if (data?.success && data?.audio) {
+                const payload = data.format === "mp3" ? `mp3:${data.audio}` : data.audio;
+                (window as any).__STBA_TTS_CACHE__[cacheKey] = payload;
+                try {
+                  sessionStorage.setItem(`stba_tts_${cacheKey}`, payload);
+                } catch {}
+              }
+            })
+            .catch(() => {});
+        };
+        prewarmLine(welcomeGreetingText);
+        prewarmLine(cluster1Text);
+      } catch {}
 
       if (selectedTier === "scholar" || selectedTier === "leader") {
         // Keep Beginner until PayPal checkout completes, then upgrade immediately on capture

@@ -11355,7 +11355,10 @@ app.get("/api/notebook/status", (req, res) => {
 
 // Fetch all notes for a specific user
 app.get("/api/notebook/notes", (req, res) => {
-  const userId = (req.query.userId as string) || "stba_default_user";
+  const userId = ((req.query.userId as string) || "").trim();
+  if (!userId || userId === "stba_default_user") {
+    return res.json({ ok: true, notes: [] });
+  }
   const userNotes = notebookMemoryDb.notesByUser[userId] || [];
   res.json({ ok: true, notes: userNotes });
 });
@@ -11385,7 +11388,10 @@ app.post("/api/notebook/save-note", (req, res) => {
 
 // Read/sync endpoint for Elder Stephen commentary in Bible Study Mode (supports GET & POST)
 app.get(["/api/user/study-notebook", "/api/notebook/study-sync"], (req, res) => {
-  const userId = (req.query.userId as string) || "stba_default_user";
+  const userId = ((req.query.userId as string) || "").trim();
+  if (!userId || userId === "stba_default_user") {
+    return res.json({ ok: true, notes: [] });
+  }
   const userNotes = notebookMemoryDb.notesByUser[userId] || [];
   return res.json({ ok: true, notes: userNotes });
 });
@@ -11489,7 +11495,10 @@ app.post("/api/notebook/categories", (req, res) => {
 
 // Get Highlights
 app.get("/api/notebook/highlights", (req, res) => {
-  const userId = (req.query.userId as string) || "stba_default_user";
+  const userId = ((req.query.userId as string) || "").trim();
+  if (!userId || userId === "stba_default_user") {
+    return res.json({ ok: true, highlights: [] });
+  }
   const list = notebookMemoryDb.highlightsByUser[userId] || [];
   res.json({ ok: true, highlights: list });
 });

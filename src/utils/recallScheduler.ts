@@ -191,7 +191,7 @@ export function calculateDecayStatus(dueAtIso: string, intervalDays: number): "O
 export function getUserRecallSettings(): UserRecallSettings {
   if (typeof window === "undefined") {
     return {
-      dailyVerseLimit: 5,
+      dailyVerseLimit: 1,
       decayIntervalDays: 3,
       popupsEnabled: false,
       snoozeMinutes: 15
@@ -202,7 +202,7 @@ export function getUserRecallSettings(): UserRecallSettings {
   const rawInterval = localStorage.getItem(STORAGE_KEYS.DECAY_INTERVAL);
   const rawEnabled = localStorage.getItem(STORAGE_KEYS.POPUPS_ENABLED);
 
-  const dailyVerseLimit = rawLimit ? Math.max(1, Math.min(7, parseInt(rawLimit, 10) || 5)) : 5;
+  const dailyVerseLimit = rawLimit ? Math.max(1, Math.min(7, parseInt(rawLimit, 10) || 1)) : 1;
   const decayIntervalDays = rawInterval ? Math.max(1, Math.min(14, parseInt(rawInterval, 10) || 3)) : 3;
   // Strictly inactive until the user explicitly activates recall pop-ups
   const popupsEnabled = rawEnabled === "true";
@@ -239,7 +239,7 @@ export function updateUserRecallSettings(partial: Partial<UserRecallSettings>): 
       if (queue.length > 0) {
         const now = Date.now();
         const baseDecayDays = Math.max(1, updated.decayIntervalDays || 3);
-        const dailyGoal = Math.max(1, updated.dailyVerseLimit || 5);
+        const dailyGoal = Math.max(1, updated.dailyVerseLimit || 1);
         let unreviewedIdx = 0;
 
         const restaggered = queue.map((item) => {
@@ -384,7 +384,7 @@ export function addScriptureToRecallQueue(scripture: {
   const scriptureId = `custom-${Date.now()}`;
   const settings = getUserRecallSettings();
   const baseDecayDays = Math.max(1, settings.decayIntervalDays || 3);
-  const dailyGoal = Math.max(1, settings.dailyVerseLimit || 5);
+  const dailyGoal = Math.max(1, settings.dailyVerseLimit || 1);
 
   // Systematically stagger newly added verses across the user's decay spacing window
   // so multiple selected verses are spaced out cleanly before the forgetting curve elapses.
@@ -478,7 +478,7 @@ export function syncSequenceToRecallQueue(
   const existingKeys = new Set(queue.map((q) => normalizeRef(q.reference)));
   const settings = getUserRecallSettings();
   const baseDecayDays = Math.max(1, settings.decayIntervalDays || 3);
-  const dailyGoal = Math.max(1, settings.dailyVerseLimit || 5);
+  const dailyGoal = Math.max(1, settings.dailyVerseLimit || 1);
   const now = Date.now();
   let unreviewedCount = queue.filter((q) => q.retrievalAttempts === 0).length;
   let addedAny = false;
@@ -599,9 +599,9 @@ export function getDailyRecallProgress(): DailyRecallProgress {
   if (typeof window === "undefined") {
     return {
       date: new Date().toISOString().split("T")[0],
-      goal: 5,
+      goal: 1,
       completedToday: 0,
-      remaining: 5,
+      remaining: 1,
       streak: 0,
       completedVerseIds: []
     };

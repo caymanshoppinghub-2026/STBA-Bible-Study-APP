@@ -721,7 +721,7 @@ export async function saveProfileToSupabase(profile: any): Promise<string | null
     await ensureSupabaseAuth();
 
     const aiVoice = localStorage.getItem("stba_ai_voice") || "Charon";
-    const dailyVerseLimit = localStorage.getItem("stba_daily_verse_limit") || "5";
+    const dailyVerseLimit = localStorage.getItem("stba_daily_verse_limit") || "1";
     const recallQueueFrequency = localStorage.getItem("stba_recall_queue_frequency") || "5";
     const notificationsEnabled = localStorage.getItem("stba_notifications_enabled") || "true";
     const reminderTime = localStorage.getItem("stba_reminder_time") || "07:30";
