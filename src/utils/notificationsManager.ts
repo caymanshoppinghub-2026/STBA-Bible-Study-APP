@@ -21,53 +21,8 @@ export interface AppNotification {
 const STORAGE_KEY = "stba_user_notifications_v1";
 export const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1000; // 7 days in milliseconds
 
-// Default seed notifications for discipleship workflow
-const DEFAULT_NOTIFICATIONS: AppNotification[] = [
-  {
-    id: "notif-ss-1",
-    title: "Sabbath School Lesson Ready",
-    description: "Lesson 9: The Heavenly Sanctuary & The Investigative Judgment study notes and exegesis are available.",
-    time: "10m ago",
-    createdAt: Date.now() - 10 * 60 * 1000,
-    read: false,
-    link: "/sabbath-school",
-    linkText: "Open Sabbath School Mode",
-    category: "sabbath-school"
-  },
-  {
-    id: "notif-recall-2",
-    title: "Daily Recall Milestone",
-    description: "You're 2 verses away from your daily Scripture retention target. Strengthen your memory today!",
-    time: "2h ago",
-    createdAt: Date.now() - 2 * 60 * 60 * 1000,
-    read: false,
-    link: "/recall",
-    linkText: "Launch Active Recall",
-    category: "recall"
-  },
-  {
-    id: "notif-teach-3",
-    title: "New Teaching Released",
-    description: "“The New Covenant — God's Everlasting Promise” exegesis outline is now live in STBA Study.",
-    time: "1d ago",
-    createdAt: Date.now() - 24 * 60 * 60 * 1000,
-    read: false,
-    link: "/stba",
-    linkText: "Open STBA Study",
-    category: "teaching"
-  },
-  {
-    id: "notif-doc-4",
-    title: "Doctrine Navigator Study",
-    description: "Deepen your exegesis on Revelation 14:6-12 and the Three Angels' Messages with Scripture references.",
-    time: "2d ago",
-    createdAt: Date.now() - 48 * 60 * 60 * 1000,
-    read: false,
-    link: "/doctrine",
-    linkText: "Explore Doctrine",
-    category: "doctrine"
-  }
-];
+// Strictly empty for fresh accounts — notifications are only added by real user/system events
+const DEFAULT_NOTIFICATIONS: AppNotification[] = [];
 
 /**
  * Filter out read notifications that have passed the 1-week retention period.

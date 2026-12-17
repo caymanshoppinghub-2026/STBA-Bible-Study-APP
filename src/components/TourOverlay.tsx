@@ -55,18 +55,17 @@ interface ConfettiParticle {
 }
 
 // Master Pre-Recorded Audio Files for Instantaneous 0ms Tour Playback (Standardized Gemini Charon Voice)
+// NOTE: welcome_modal, cluster-ai-mentor, and study_tracks_conclusion greet the user by first name,
+// so they are intentionally omitted here and dynamically synthesized in the exact same Charon voice.
 const TOUR_AUDIO_VERSION = "charon_perfect_master_v5";
 const TOUR_AUDIO_MAP: Record<string, string> = {
-  welcome_modal: `/audio/tour/welcome.wav?v=${TOUR_AUDIO_VERSION}`,
-  "cluster-ai-mentor": `/audio/tour/cluster_mentor.wav?v=${TOUR_AUDIO_VERSION}`,
   "cluster-study-modes": `/audio/tour/cluster_study_modes.wav?v=${TOUR_AUDIO_VERSION}`,
   "cluster-navigation-drawer": `/audio/tour/cluster_navigation.wav?v=${TOUR_AUDIO_VERSION}`,
   "cluster-profile-transition": `/audio/tour/cluster_profile_transition.wav?v=${TOUR_AUDIO_VERSION}`,
   "profile-avatar-pause": `/audio/tour/profile_avatar.wav?v=${TOUR_AUDIO_VERSION}`,
   "profile-scribal-journal": `/audio/tour/profile_journal.wav?v=${TOUR_AUDIO_VERSION}`,
   "profile-mastery-analytics": `/audio/tour/profile_analytics.wav?v=${TOUR_AUDIO_VERSION}`,
-  "profile-exit-to-dashboard": `/audio/tour/profile_exit.wav?v=${TOUR_AUDIO_VERSION}`,
-  study_tracks_conclusion: `/audio/tour/conclusion.wav?v=${TOUR_AUDIO_VERSION}`
+  "profile-exit-to-dashboard": `/audio/tour/profile_exit.wav?v=${TOUR_AUDIO_VERSION}`
 };
 
 // Module-level audio singleton to prevent any concurrent audio playback across component mounts/unmounts

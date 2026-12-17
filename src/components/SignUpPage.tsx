@@ -557,17 +557,54 @@ export const SignUpPage: React.FC = () => {
         await ensureInitialUserTrackProgress(authUserId, "fundamental-beliefs");
       }
 
-      // Zero out any stale cached progress metrics for new verified accounts
-      localStorage.removeItem("stba_latest_weekly_recap");
-      localStorage.removeItem("stba_completed_verses");
-      localStorage.removeItem("stba_vaulted_verses");
-      localStorage.removeItem("stba_study_streak_count_v2");
-      localStorage.removeItem("stba_has_completed_session");
-      localStorage.removeItem("stba_tracks_progress");
-      localStorage.removeItem("stba_memory_vault_list");
-      localStorage.removeItem("stba_tour_completed");
-      localStorage.removeItem("stba_profile_tour_completed");
-      localStorage.removeItem("stba_onboarding_v3_completed");
+      // Zero out EVERY cached progress, recent study, recall, notification, and stat key for new accounts
+      const keysToClear = [
+        "stba_latest_weekly_recap",
+        "stba_completed_verses",
+        "stba_vaulted_verses",
+        "stba_study_streak_count",
+        "stba_study_streak_count_v2",
+        "stba_weekly_streak_days_v2",
+        "stba_daily_activity_map",
+        "stba_daily_activity_map_v2",
+        "stba_retention_chart_events_v3",
+        "stba_recent_study_sessions_v1",
+        "stba_has_completed_session",
+        "stba_tracks_progress",
+        "stba_tracks_completed_lessons_v1",
+        "stba_memory_vault_list",
+        "stba_memory_vault_list_v2",
+        "stba_study_notes",
+        "stba_notebook_notes",
+        "stba_notebook_notes_v2",
+        "stba_strongs_lookup_count_v1",
+        "stba_teach_it_active_session_v1",
+        "stba_teach_it_lifetime_digest_v1",
+        "stba_user_notifications_v1",
+        "stba_favorite_scriptures",
+        "stba_recall_queue_items_v2",
+        "stba_recall_popups_user_activated",
+        "stba_settings_customized",
+        "stba_today_recalls_date_v2",
+        "stba_today_recalls_count_v2",
+        "stba_today_recalls_verse_ids_v2",
+        "stba_recall_popup_snooze_until",
+        "stba_recall_popup_last_shown",
+        "stba_recall_last_completed_at",
+        "stba_recall_streak_count_v2",
+        "stba_last_recall_completed_date_v2",
+        "stba_study_tracks_conclusion_shown",
+        "stba_return_to_desktop_used_v1",
+        "stba_tour_completed",
+        "stba_profile_tour_completed",
+        "stba_onboarding_v3_completed"
+      ];
+      keysToClear.forEach((k) => localStorage.removeItem(k));
+      // Explicitly initialize empty notifications & inactive recall popups
+      localStorage.setItem("stba_user_notifications_v1", "[]");
+      localStorage.setItem("stba_recall_popups_user_activated", "false");
+      window.dispatchEvent(new CustomEvent("stba-notifications-changed", { detail: [] }));
+      window.dispatchEvent(new CustomEvent("stba-recall-queue-updated", { detail: { queue: [] } }));
 
       localStorage.setItem("stba_onboarding_explain_first", "true");
       localStorage.setItem("stba_onboarding_pending", "true");
@@ -1435,9 +1472,9 @@ export const SignUpPage: React.FC = () => {
               id="signup-paypal-checkout-card"
             >
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
-                {/* Left Column: Plan Summary, Monthly/Annual Toggle & Links */}
-                <div className="lg:col-span-5 space-y-4">
-                  <div className="space-y-1.5">
+                {/* Left Column: Plan Summary, Monthly/Annual Toggle & Links (Centered) */}
+                <div className="lg:col-span-5 space-y-4 text-center flex flex-col items-center">
+                  <div className="space-y-1.5 text-center">
                     <span className="text-[10px] font-mono uppercase tracking-widest text-[#C9973A] font-bold block">
                       Account Created • Final Step
                     </span>
@@ -1451,12 +1488,12 @@ export const SignUpPage: React.FC = () => {
                     >
                       {selectedBillingCycle === "monthly"
                         ? `By choosing this option, you will pay a monthly subscription of $${TIER_CONFIGS[selectedTier].monthlyPrice.toFixed(2)}/mo.`
-                        : `By choosing this option, you've received a 10% discount toward your annual subscription ($${selectedTier === "scholar" ? "79.00" : "139.00"}/yr).`}
+                        : `By choosing this option, you've received a 17% discount toward your annual subscription ($${selectedTier === "scholar" ? "79.00" : "139.00"}/yr).`}
                     </p>
                   </div>
 
                   {/* Billing Cycle Toggle */}
-                  <div className="flex flex-col sm:flex-row lg:flex-col gap-2 p-2 rounded-2xl bg-[#070B14]/80 border border-white/10">
+                  <div className="w-full flex flex-col sm:flex-row lg:flex-col gap-2 p-2 rounded-2xl bg-[#070B14]/80 border border-white/10">
                     <button
                       type="button"
                       onClick={() => setSelectedBillingCycle("monthly")}
@@ -1491,23 +1528,23 @@ export const SignUpPage: React.FC = () => {
                   </div>
 
                   {paypalError && (
-                    <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-400/40 text-rose-200 text-xs">
+                    <div className="w-full p-3 rounded-xl bg-rose-500/15 border border-rose-400/40 text-rose-200 text-xs text-center">
                       {paypalError}
                     </div>
                   )}
 
-                  <div className="pt-2 border-t border-white/10 flex flex-col gap-1.5 text-xs">
+                  <div className="w-full pt-2 border-t border-white/10 flex flex-col items-center gap-1.5 text-xs text-center">
                     <button
                       type="button"
                       onClick={() => {
                         setUserTier("Beginner", "monthly");
                         navigate("/dashboard", { state: { targetTier: "beginner", fromVerification: true } });
                       }}
-                      className="text-left text-stone-400 hover:text-[#DFC57B] underline cursor-pointer"
+                      className="text-center text-stone-400 hover:text-[#DFC57B] underline cursor-pointer"
                     >
                       Continue with Free Beginner Tier instead →
                     </button>
-                    <div className="text-stone-400 font-sans">
+                    <div className="text-stone-400 font-sans text-center">
                       Already have an STBA Account?{" "}
                       <button
                         type="button"

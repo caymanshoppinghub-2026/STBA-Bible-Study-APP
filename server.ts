@@ -11548,7 +11548,11 @@ function loadRecallStateDb(): Record<string, any> {
 let recallStateMemoryDb: Record<string, any> = loadRecallStateDb();
 
 app.get("/api/recall/state", (req, res) => {
-  const userId = (req.query.userId as string) || "stba_default_user";
+  const userId = typeof req.query.userId === "string" ? req.query.userId.trim() : "";
+  // Never leak shared/default state to unauthenticated or fresh accounts
+  if (!userId || userId === "stba_default_user") {
+    return res.json({ ok: true, snapshot: null });
+  }
   res.json({ ok: true, snapshot: recallStateMemoryDb[userId] || null });
 });
 

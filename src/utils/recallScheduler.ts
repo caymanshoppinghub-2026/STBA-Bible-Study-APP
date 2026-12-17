@@ -785,6 +785,12 @@ export function canTriggerRecallPopup(
     return { canTrigger: false, reason: "Pop-ups disabled in user preferences", progress };
   }
 
+  // 2b. Must have at least 1 memory verse added by the user before recall pop-ups can activate
+  const liveQueue = getRecallQueue();
+  if (liveQueue.length === 0) {
+    return { canTrigger: false, reason: "No memory verses in user recall queue yet", progress };
+  }
+
   // 3. Excluded routes (during login/signup or when already on dedicated Recall Session)
   const excludedPrefixes = [
     "/signin",
