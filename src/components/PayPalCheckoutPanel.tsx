@@ -201,6 +201,9 @@ export const PayPalCheckoutPanel: React.FC<PayPalCheckoutPanelProps> = ({
             cardEligible = true;
             setCardFieldsEligible(true);
             cardFieldsInstanceRef.current = cf;
+            // Wait one frame so the inline card container is laid out before PayPal injects its iframes
+            await new Promise((r) => requestAnimationFrame(() => r(null)));
+            if (cancelled) return;
             if (numberRef.current) {
               numberRef.current.innerHTML = "";
               await cf.NumberField().render(numberRef.current);
@@ -335,45 +338,47 @@ export const PayPalCheckoutPanel: React.FC<PayPalCheckoutPanelProps> = ({
           </div>
         )}
 
-        {/* Inline Hosted Credit / Debit Card Fields (Zero Popup!) */}
+        {/* Accepted Card Brands Header (Always Visible Above Payment Fields) */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs text-[#DFC57B] font-semibold">
+            <CreditCard className="w-4 h-4" />
+            <span>Credit or Debit Card</span>
+          </div>
+          {/* Modern Card Brand Badges (Visa, Mastercard, Amex, Discover) */}
+          <div className="flex items-center gap-1.5" aria-label="Accepted cards: Visa, Mastercard, American Express, Discover">
+            {/* Newest Visa Logo Badge */}
+            <span className="inline-flex items-center justify-center h-6 px-2 rounded bg-white border border-white/20 shadow-xs">
+              <svg viewBox="0 0 48 16" className="h-3 w-auto" aria-label="Visa">
+                <path
+                  fill="#1434CB"
+                  d="M19.4 1.2 16.1 14.8h-3.9L15.5 1.2h3.9zm16.4 8.8 2-5.5 1.2 5.5h-3.2zm4.3 4.8h3.6L40.6 1.2h-3.3c-.7 0-1.4.4-1.7 1.1L30 14.8h4.1l.8-2.2h5l.2 2.2zm-10.3-4.4c0-3.6-5-3.8-4.9-5.4 0-.5.5-1 1.5-1.1.5-.1 1.9-.1 3.5.6l.6-2.9c-.8-.3-1.9-.6-3.3-.6-3.5 0-6 1.9-6 4.5 0 2 1.7 3.1 3.1 3.7 1.4.7 1.8 1.1 1.8 1.7 0 .9-1.1 1.3-2.1 1.4-1.8 0-2.8-.5-3.6-.8l-.6 3c.8.4 2.3.7 3.9.7 3.7.1 6.1-1.8 6.1-4.8zM13.6 1.2 7.3 14.8H3.2L.2 3.3C0 2.6-.1 2.4-.7 2.1-1.6 1.6-3.1 1.1-4.4.9l.1-.7h6.4c.8 0 1.6.5 1.8 1.5l1.6 8.4 3.9-9.9h4.2z"
+                  transform="translate(4.5 0)"
+                />
+              </svg>
+            </span>
+            {/* Mastercard Overlapping Circles */}
+            <span className="inline-flex items-center justify-center h-6 px-1.5 rounded bg-[#0A1A3A] border border-white/15 shadow-xs">
+              <svg viewBox="0 0 32 20" className="h-3.5 w-auto" aria-label="Mastercard">
+                <circle cx="11" cy="10" r="7" fill="#EB001B" />
+                <circle cx="21" cy="10" r="7" fill="#F79E1B" fillOpacity="0.9" />
+              </svg>
+            </span>
+            {/* Amex */}
+            <span className="inline-flex items-center justify-center h-6 px-1.5 rounded bg-[#016FD0] text-white font-extrabold text-[9px] tracking-tight border border-white/15">
+              AMEX
+            </span>
+            {/* Discover */}
+            <span className="inline-flex items-center justify-center h-6 px-1.5 rounded bg-white text-[#1C2333] font-extrabold text-[8.5px] tracking-tight border border-white/20">
+              DISC<span className="text-[#FF6000]">O</span>VER
+            </span>
+          </div>
+        </div>
+
+        {/* Inline Hosted Credit / Debit Card Fields (Zero Popup when Advanced Card Payments enabled on PayPal app!) */}
         <form
           onSubmit={handleInlineCardSubmit}
           className={cardFieldsEligible ? "space-y-3" : "hidden"}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs text-[#DFC57B] font-semibold">
-              <CreditCard className="w-4 h-4" />
-              <span>Credit or Debit Card</span>
-            </div>
-            {/* Modern Card Brand Badges (Visa, Mastercard, Amex, Discover) */}
-            <div className="flex items-center gap-1.5" aria-label="Accepted cards: Visa, Mastercard, American Express, Discover">
-              {/* Newest Visa Logo Badge */}
-              <span className="inline-flex items-center justify-center h-6 px-2 rounded bg-white border border-white/20 shadow-xs">
-                <svg viewBox="0 0 48 16" className="h-3 w-auto" aria-label="Visa">
-                  <path
-                    fill="#1434CB"
-                    d="M19.4 1.2 16.1 14.8h-3.9L15.5 1.2h3.9zm16.4 8.8 2-5.5 1.2 5.5h-3.2zm4.3 4.8h3.6L40.6 1.2h-3.3c-.7 0-1.4.4-1.7 1.1L30 14.8h4.1l.8-2.2h5l.2 2.2zm-10.3-4.4c0-3.6-5-3.8-4.9-5.4 0-.5.5-1 1.5-1.1.5-.1 1.9-.1 3.5.6l.6-2.9c-.8-.3-1.9-.6-3.3-.6-3.5 0-6 1.9-6 4.5 0 2 1.7 3.1 3.1 3.7 1.4.7 1.8 1.1 1.8 1.7 0 .9-1.1 1.3-2.1 1.4-1.8 0-2.8-.5-3.6-.8l-.6 3c.8.4 2.3.7 3.9.7 3.7.1 6.1-1.8 6.1-4.8zM13.6 1.2 7.3 14.8H3.2L.2 3.3C0 2.6-.1 2.4-.7 2.1-1.6 1.6-3.1 1.1-4.4.9l.1-.7h6.4c.8 0 1.6.5 1.8 1.5l1.6 8.4 3.9-9.9h4.2z"
-                    transform="translate(4.5 0)"
-                  />
-                </svg>
-              </span>
-              {/* Mastercard Overlapping Circles */}
-              <span className="inline-flex items-center justify-center h-6 px-1.5 rounded bg-[#0A1A3A] border border-white/15 shadow-xs">
-                <svg viewBox="0 0 32 20" className="h-3.5 w-auto" aria-label="Mastercard">
-                  <circle cx="11" cy="10" r="7" fill="#EB001B" />
-                  <circle cx="21" cy="10" r="7" fill="#F79E1B" fillOpacity="0.9" />
-                </svg>
-              </span>
-              {/* Amex */}
-              <span className="inline-flex items-center justify-center h-6 px-1.5 rounded bg-[#016FD0] text-white font-extrabold text-[9px] tracking-tight border border-white/15">
-                AMEX
-              </span>
-              {/* Discover */}
-              <span className="inline-flex items-center justify-center h-6 px-1.5 rounded bg-white text-[#1C2333] font-extrabold text-[8.5px] tracking-tight border border-white/20">
-                DISC<span className="text-[#FF6000]">O</span>VER
-              </span>
-            </div>
-          </div>
 
           <div>
             <label className="block text-[11px] font-bold uppercase tracking-wider text-blue-200/80 mb-1">
