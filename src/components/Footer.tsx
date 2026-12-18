@@ -53,8 +53,8 @@ export const Footer: React.FC = () => {
       <div className="absolute top-10 left-0 w-80 h-80 bg-blue-900/10 rounded-full blur-3xl pointer-events-none" />
 
       {/* Main Footer Container */}
-      <div className="max-w-7xl mx-auto px-6 py-16 sm:py-20 relative z-10">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-12 sm:gap-8 lg:gap-12" id="footer-columns-grid">
+      <div className="max-w-7xl mx-auto px-6 pt-7 pb-6 sm:pt-8 sm:pb-7 relative z-10">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-10" id="footer-columns-grid">
           
           {/* COLUMN 1: Learn More */}
           <div className="space-y-5" id="footer-col-learn-more">
@@ -69,9 +69,7 @@ export const Footer: React.FC = () => {
                 { label: "The Method", action: () => handleScrollToSection("method") },
                 { label: "The Forgetting Curve", action: () => handleScrollToSection("forgetting-curve") },
                 { label: "Cognitive Recall Platform", action: () => handleScrollToSection("cognitive-recall") },
-                { label: "Beginner Progression Map", action: () => handleScrollToSection("beginner-map") },
-                { label: "Help Center", action: () => navigate("/help") },
-                { label: "Our FAQ", action: () => navigate("/help#faq") }
+                { label: "Beginner Progression Map", action: () => handleScrollToSection("beginner-map") }
               ].map((item, idx) => (
                 <li key={idx}>
                   <button
@@ -100,7 +98,9 @@ export const Footer: React.FC = () => {
               {[
                 { label: "About Us", action: () => openSecurityPopup("About Us") },
                 { label: "Our Vision", action: () => openSecurityPopup("Our Vision") },
-                { label: "Our Mission", action: () => openSecurityPopup("Our Mission") }
+                { label: "Our Mission", action: () => openSecurityPopup("Our Mission") },
+                { label: "Help Center", action: () => navigate("/help") },
+                { label: "Our FAQ", action: () => navigate("/help#faq") }
               ].map((item, idx) => (
                 <li key={idx} className="list-none">
                   <button
@@ -191,58 +191,25 @@ export const Footer: React.FC = () => {
             </h4>
             
             <div className="space-y-4 text-xs font-lato text-stone-400">
-              <div className="space-y-1.5">
-                <span className="text-[10px] font-mono text-stone-500 block uppercase tracking-wider font-bold">
-                  Support & Help Center
-                </span>
-                <div className="flex flex-col gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => navigate("/help#ticket")}
-                    className="text-stone-300 hover:text-[#DFC57B] transition-all font-mono inline-flex items-center gap-1.5 hover:underline text-left cursor-pointer"
-                  >
-                    <Ticket className="w-3.5 h-3.5 text-[#C9973A]" />
-                    <span>Submit Support Ticket</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate("/help")}
-                    className="text-stone-300 hover:text-[#DFC57B] transition-all font-mono inline-flex items-center gap-1.5 hover:underline text-left cursor-pointer"
-                  >
-                    <Info className="w-3.5 h-3.5 text-[#C9973A]" />
-                    <span>Help Center Hub</span>
-                  </button>
-                  <a 
-                    href="mailto:STSTSApprovedMinistry@gmail.com"
-                    className="text-stone-300 hover:text-[#DFC57B] transition-all font-mono inline-flex items-center gap-1.5 hover:underline"
-                  >
-                    <Mail className="w-3.5 h-3.5 text-[#C9973A]" />
-                    <span>STSTSApprovedMinistry@gmail.com</span>
-                  </a>
-                </div>
-              </div>
-
               <div className="space-y-1">
                 <span className="text-[10px] font-mono text-stone-500 block uppercase tracking-wider font-bold">
-                  Newsletter
+                  Email
                 </span>
                 <a 
-                  href="https://ststapprovedministry.eo.page/ministry"
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href="mailto:STSTSApprovedMinistry@gmail.com"
                   className="text-stone-300 hover:text-[#DFC57B] transition-all font-mono inline-flex items-center gap-1.5 hover:underline"
                 >
-                  <ExternalLink className="w-3.5 h-3.5 text-[#C9973A]" />
-                  <span>Join Our Newsletter</span>
+                  <Mail className="w-3.5 h-3.5 text-[#C9973A]" />
+                  <span>Contact the STBA Ministry</span>
                 </a>
               </div>
 
               {/* Social Channels with labels as specified */}
-              <div className="space-y-2 pt-2">
+              <div className="space-y-2 pt-1">
                 <span className="text-[10px] font-mono text-stone-500 block uppercase tracking-wider font-bold">
                   Connect with Ministry
                 </span>
-                <div className="flex flex-col gap-2.5">
+                <div className="flex flex-col gap-2">
                   <a
                     href="https://www.facebook.com/jeremy.bush.313"
                     target="_blank"
@@ -274,6 +241,21 @@ export const Footer: React.FC = () => {
                   </a>
                 </div>
               </div>
+
+              <div className="space-y-1 pt-1">
+                <span className="text-[10px] font-mono text-stone-500 block uppercase tracking-wider font-bold">
+                  Newsletter
+                </span>
+                <a 
+                  href="https://ststapprovedministry.eo.page/ministry"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-stone-300 hover:text-[#DFC57B] transition-all font-mono inline-flex items-center gap-1.5 hover:underline"
+                >
+                  <ExternalLink className="w-3.5 h-3.5 text-[#C9973A]" />
+                  <span>Join Our Newsletter</span>
+                </a>
+              </div>
             </div>
           </div>
 
@@ -281,7 +263,7 @@ export const Footer: React.FC = () => {
       </div>
 
       {/* Sub-footer strip in Slightly Darker Blue #08132E */}
-      <div className="bg-[#08132E] py-8 px-6 border-t border-stone-900/40" id="sub-footer-copyright-strip">
+      <div className="bg-[#08132E] py-3.5 px-6 border-t border-stone-900/40" id="sub-footer-copyright-strip">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4 text-center sm:text-left">
           <div className="flex items-center gap-4">
             <img 

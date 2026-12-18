@@ -335,7 +335,7 @@ export const LearnMorePage: React.FC = () => {
 
       <iframe
         ref={iframeRef}
-        src="/learn-more-hub.html"
+        src="/learn-more-hub.html?v=20261217-28"
         title="Study To Be Approved — Learn More Interactive Method & Video Hub"
         scrolling="no"
         className="w-full border-0 block bg-[#041336]"

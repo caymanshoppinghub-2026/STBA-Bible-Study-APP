@@ -188,6 +188,22 @@ const FAQ_DATABASE: FAQItem[] = [
     question: "How does Sabbath Mode work and how is sunset calculated?",
     answer: "Sabbath Mode automatically quiets secular notifications, sets gentle holy palette styling, and emphasizes weekly worship and fellowship from Friday sunset to Saturday sunset based on your local coordinates or timezone.",
     tags: ["sabbath mode", "sunset", "rest", "holy hours"]
+  },
+
+  // Elder Stephen AI Mentor
+  {
+    id: "elder-1",
+    category: "elder-stephen",
+    question: "How does Elder Stephen guide lead-driven Bible exegesis and Teach It sessions?",
+    answer: "Elder Stephen acts as your unified Seventh-day Adventist pastoral tutor across every workspace tool—Bible Reader, Word Study, 7-Volume SDA Commentary, Cross-References, Cloud Notebook, and Teach It Studio. Grounded strictly in Sola Scriptura and historic SDA hermeneutics, he guides you step-by-step through context, original Greek and Hebrew roots, and Spirit of Prophecy insights, asks extracting questions to test your grasp, and recalls your active passage seamlessly across sessions so you can move from personal study to confidently teaching others.",
+    tags: ["elder stephen", "ai mentor", "exegesis", "teach it", "voice", "sola scriptura"]
+  },
+  {
+    id: "elder-2",
+    category: "elder-stephen",
+    question: "Can I pause, resume, or continue listening to Elder Stephen while switching study tools?",
+    answer: "Yes! Elder Stephen's audio continues smoothly in the background when you switch between Bible Reader, Word Study, SDA Commentary, Cross-References, or your Notebook so your flow is never interrupted. A single click on the activation button pauses him at the exact word and resumes right where he left off, while a triple-click ends the audio session completely.",
+    tags: ["elder stephen", "audio", "pause", "resume", "workspace", "voice"]
   }
 ];
 
@@ -802,9 +818,9 @@ export const HelpCenterPage: React.FC = () => {
       {/* ========================================================================= */}
       {/* 5. COLLAPSIBLE FAQ SECTION (Self-Service) */}
       {/* ========================================================================= */}
-      <section id="section-faq" className="max-w-7xl mx-auto px-4 sm:px-6 pt-12 scroll-mt-6">
+      <section id="section-faq" className="max-w-4xl mx-auto px-4 sm:px-6 pt-12 scroll-mt-6">
         <div className="space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-stone-200 pb-4">
+          <div className="flex flex-col items-center text-center gap-4 border-b border-stone-200 pb-5">
             <div>
               <div className="text-xs font-mono font-bold uppercase tracking-widest text-[#C9973A] mb-1">
                 Self-Service Knowledge Base
@@ -812,19 +828,20 @@ export const HelpCenterPage: React.FC = () => {
               <h2 className="text-2xl sm:text-3xl font-serif font-black text-stone-900">
                 Frequently Asked Questions
               </h2>
-              <p className="text-xs sm:text-sm text-stone-600 mt-1">
-                Explore verified solutions for Scripture mastery, audio playback, and doctrinal navigation.
+              <p className="text-sm sm:text-base text-stone-600 mt-1.5 max-w-2xl mx-auto">
+                Explore verified solutions for Scripture mastery, audio playback, Elder Stephen mentoring, and doctrinal navigation.
               </p>
             </div>
 
-            {/* Category Filter Pills (Functional Buttons) */}
-            <div className="flex items-center gap-1.5 flex-wrap">
+            {/* Category Filter Pills (7 Topic Sections + All Topics) */}
+            <div className="flex items-center justify-center gap-2 flex-wrap">
               {[
                 { id: "all", label: "All Topics" },
                 { id: "recall", label: "Active Recall" },
                 { id: "sabbath", label: "Sabbath School & Audio" },
                 { id: "doctrine", label: "28 Fundamentals" },
                 { id: "tracks", label: "Study Tracks" },
+                { id: "elder-stephen", label: "Elder Stephen AI" },
                 { id: "account", label: "Account & Security" },
                 { id: "tech", label: "Tech & Devices" }
               ].map((cat) => (
@@ -832,7 +849,7 @@ export const HelpCenterPage: React.FC = () => {
                   key={cat.id}
                   type="button"
                   onClick={() => setSelectedCategory(cat.id)}
-                  className={`px-3 py-1.5 text-xs rounded-lg transition-colors cursor-pointer ${
+                  className={`px-3.5 py-1.5 text-xs sm:text-sm rounded-lg transition-colors cursor-pointer ${
                     selectedCategory === cat.id
                       ? "bg-[#041336] text-white font-semibold shadow-xs"
                       : "bg-white border border-stone-200 text-stone-700 hover:bg-stone-50"
@@ -844,12 +861,12 @@ export const HelpCenterPage: React.FC = () => {
             </div>
           </div>
 
-          {/* FAQ Accordion List */}
+          {/* FAQ Accordion List — Centered and Sized to Longest Question Without Excess Blank Space */}
           {filteredFAQs.length === 0 ? (
-            <div className="p-12 text-center bg-white rounded-2xl border border-stone-200/80 space-y-3">
+            <div className="max-w-3xl mx-auto p-12 text-center bg-white rounded-2xl border border-stone-200/80 space-y-3">
               <Search className="w-10 h-10 text-stone-300 mx-auto" />
               <h3 className="font-serif font-bold text-lg text-stone-900">No articles matched your search</h3>
-              <p className="text-xs text-stone-600 max-w-md mx-auto">
+              <p className="text-sm text-stone-600 max-w-md mx-auto">
                 We couldn't find any guides matching "{searchQuery}". Try a different keyword or submit a ticket directly.
               </p>
               <button
@@ -861,7 +878,7 @@ export const HelpCenterPage: React.FC = () => {
               </button>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="max-w-3xl mx-auto space-y-3.5">
               {filteredFAQs.map((faq) => {
                 const isOpen = expandedFaqId === faq.id;
                 const feedback = faqFeedback[faq.id];
@@ -883,13 +900,13 @@ export const HelpCenterPage: React.FC = () => {
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div
-                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                          className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
                             isOpen ? "bg-[#C9973A]/10 text-[#C9973A]" : "bg-stone-100 text-stone-500"
                           }`}
                         >
                           <HelpCircle className="w-4 h-4" />
                         </div>
-                        <span className="font-serif font-bold text-sm sm:text-base text-stone-900">
+                        <span className="font-serif font-bold text-base sm:text-lg text-stone-900 leading-snug">
                           {faq.question}
                         </span>
                       </div>
@@ -912,14 +929,14 @@ export const HelpCenterPage: React.FC = () => {
                           transition={{ duration: 0.2 }}
                           className="overflow-hidden border-t border-stone-100"
                         >
-                          <div className="p-4 sm:p-6 bg-stone-50/50 space-y-4">
-                            <p className="text-xs sm:text-sm text-stone-700 leading-relaxed font-sans">
+                          <div className="p-5 sm:p-6 bg-stone-50/50 space-y-4">
+                            <p className="text-base sm:text-[17px] text-stone-700 leading-relaxed font-sans">
                               {faq.answer}
                             </p>
 
                             {/* Tags and Helpful feedback */}
-                            <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs border-t border-stone-200/60">
-                              <div className="flex items-center gap-1.5 flex-wrap text-[11px] text-stone-500 font-mono">
+                            <div className="pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm border-t border-stone-200/60">
+                              <div className="flex items-center gap-1.5 flex-wrap text-xs text-stone-500 font-mono">
                                 <span className="font-bold uppercase text-stone-400">Tags:</span>
                                 {faq.tags.map((t, idx) => (
                                   <span key={idx}>
@@ -930,9 +947,9 @@ export const HelpCenterPage: React.FC = () => {
                               </div>
 
                               <div className="flex items-center gap-3 shrink-0">
-                                <span className="text-[11px] text-stone-500">Was this answer helpful?</span>
+                                <span className="text-xs text-stone-500">Was this answer helpful?</span>
                                 {feedback ? (
-                                  <span className="text-emerald-700 font-medium text-[11px] flex items-center gap-1">
+                                  <span className="text-emerald-700 font-medium text-xs flex items-center gap-1">
                                     <Check className="w-3.5 h-3.5" />
                                     Thank you!
                                   </span>
@@ -941,18 +958,18 @@ export const HelpCenterPage: React.FC = () => {
                                     <button
                                       type="button"
                                       onClick={() => setFaqFeedback((prev) => ({ ...prev, [faq.id]: "yes" }))}
-                                      className="p-1 rounded hover:bg-stone-200 text-stone-600 transition-colors cursor-pointer"
+                                      className="p-1.5 rounded hover:bg-stone-200 text-stone-600 transition-colors cursor-pointer"
                                       title="Yes, helpful"
                                     >
-                                      <ThumbsUp className="w-3.5 h-3.5" />
+                                      <ThumbsUp className="w-4 h-4" />
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => setFaqFeedback((prev) => ({ ...prev, [faq.id]: "no" }))}
-                                      className="p-1 rounded hover:bg-stone-200 text-stone-600 transition-colors cursor-pointer"
+                                      className="p-1.5 rounded hover:bg-stone-200 text-stone-600 transition-colors cursor-pointer"
                                       title="No, need more details"
                                     >
-                                      <ThumbsDown className="w-3.5 h-3.5" />
+                                      <ThumbsDown className="w-4 h-4" />
                                     </button>
                                   </div>
                                 )}

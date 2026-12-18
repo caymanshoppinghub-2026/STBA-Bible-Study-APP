@@ -9,6 +9,155 @@
     font-size: 16px !important;
     line-height: 1.65 !important;
   }
+  .stba-reveal {
+    opacity: 0;
+    transition: opacity 0.68s cubic-bezier(0.22, 1, 0.36, 1), transform 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: opacity, transform;
+    transform: translate3d(0, 32px, 0);
+  }
+  .stba-reveal-left,
+  .stba-reveal-right {
+    opacity: 0;
+    transition: opacity 1.15s cubic-bezier(0.22, 1, 0.36, 1), transform 1.15s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: opacity, transform;
+  }
+  .stba-reveal-left {
+    transform: translate3d(-48px, 0, 0);
+  }
+  .stba-reveal-right {
+    transform: translate3d(48px, 0, 0);
+  }
+  .stba-reveal.stba-revealed,
+  .stba-reveal-left.stba-revealed,
+  .stba-reveal-right.stba-revealed {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    will-change: auto;
+  }
+  /* More dramatic up-and-down reveal + snappy, aggressive hover lift for Structured Curriculum / Lifelong Discipleship */
+  #study-tracks .stba-reveal {
+    transform: translate3d(0, 72px, 0) scale(0.95);
+    transition: opacity 0.75s cubic-bezier(0.16, 1, 0.3, 1), transform 0.75s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  #study-tracks .stba-reveal.stba-revealed {
+    transform: translate3d(0, 0, 0) scale(1);
+    transition: opacity 0.4s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.24s ease;
+  }
+  #study-tracks .grid > div.stba-reveal.stba-revealed:hover {
+    transform: translate3d(0, -14px, 0) scale(1.018);
+    border-color: rgba(243, 207, 101, 0.65) !important;
+    box-shadow: 0 28px 60px rgba(0, 0, 0, 0.72), 0 0 36px rgba(201, 151, 58, 0.28) !important;
+  }
+  /* Pricing-Card-Matched Glassmorphic Cards + Top Gold Edge Highlight + Specular Glass Sweep + Fluid Zoom Hover */
+  .stba-glass-card {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(145deg, rgba(17, 26, 48, 0.58) 0%, rgba(8, 19, 46, 0.44) 100%) !important;
+    border: 1px solid rgba(201, 151, 58, 0.34) !important;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.48), 0 0 24px rgba(201, 151, 58, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.32s ease, box-shadow 0.36s ease, background 0.32s ease !important;
+    contain: layout paint;
+  }
+  .stba-glass-card::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent 0%, rgba(223, 197, 123, 0.85) 50%, transparent 100%);
+    opacity: 0;
+    transition: opacity 0.4s ease;
+    pointer-events: none;
+    z-index: 3;
+  }
+  .stba-glass-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 22%, rgba(223, 197, 123, 0.13) 50%, transparent 78%);
+    transform: translate3d(-115%, 0, 0);
+    transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+    z-index: 3;
+  }
+  .stba-glass-card:hover {
+    transform: translate3d(0, -10px, 0) scale(1.022) !important;
+    border-color: #DFC57B !important;
+    background: linear-gradient(145deg, rgba(20, 34, 66, 0.72) 0%, rgba(11, 24, 54, 0.56) 100%) !important;
+    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.72), 0 0 42px rgba(201, 151, 58, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+    z-index: 10;
+  }
+  .stba-glass-card:hover::before {
+    opacity: 1;
+  }
+  .stba-glass-card:hover::after {
+    transform: translate3d(115%, 0, 0);
+  }
+  .stba-glass-card p,
+  .stba-glass-card li,
+  .stba-glass-card .stba-glass-body {
+    transition: color 0.24s ease !important;
+  }
+  .stba-glass-card:hover p,
+  .stba-glass-card:hover li,
+  .stba-glass-card:hover .stba-glass-body {
+    color: #FFFFFF !important;
+  }
+  .stba-tier-card h3 {
+    transition: color 0.24s ease !important;
+  }
+  .stba-tier-card:hover {
+    transform: translate3d(0, -10px, 0) scale(1.03) !important;
+  }
+  .stba-tier-card:hover h3 {
+    color: #F3CF65 !important;
+  }
+  .stba-tier-card:hover p,
+  .stba-tier-card:hover .stba-tier-body {
+    color: #FFFFFF !important;
+  }
+  /* Celebratory Cloze Drill Animations */
+  @keyframes stbaClozePop {
+    0% { transform: scale(0.84); opacity: 0.5; }
+    55% { transform: scale(1.1); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  @keyframes stbaClozeShake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    75% { transform: translateX(5px); }
+  }
+  @keyframes stbaClozeCelebrate {
+    0% { box-shadow: 0 0 0 0 rgba(243, 207, 101, 0.75); border-color: #F3CF65; }
+    50% { box-shadow: 0 0 38px 8px rgba(243, 207, 101, 0.45), inset 0 0 28px rgba(243, 207, 101, 0.28); border-color: #FFF4C2; }
+    100% { box-shadow: 0 0 18px 2px rgba(52, 211, 153, 0.25); border-color: rgba(52, 211, 153, 0.6); }
+  }
+  .stba-cloze-pop { animation: stbaClozePop 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+  .stba-cloze-shake { animation: stbaClozeShake 0.28s ease; }
+  .stba-cloze-celebrate { animation: stbaClozeCelebrate 1.15s ease-out forwards; }
+  /* Hide all native video controls completely on inline showcase stages even on hover */
+  #engine-stage-video::-webkit-media-controls,
+  #engine-stage-video::-webkit-media-controls-enclosure,
+  #engine-stage-video::-webkit-media-controls-panel,
+  #forgetting-stage-video::-webkit-media-controls,
+  #forgetting-stage-video::-webkit-media-controls-enclosure,
+  #forgetting-stage-video::-webkit-media-controls-panel {
+    display: none !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .stba-reveal,
+    .stba-reveal-left,
+    .stba-reveal-right {
+      opacity: 1 !important;
+      transform: none !important;
+      transition: none !important;
+    }
+  }
 </style>
 <link rel="preconnect" href="https://res.cloudinary.com" crossorigin/><link rel="preconnect" href="https://lh3.googleusercontent.com" crossorigin/><link rel="preload" as="image" href="https://lh3.googleusercontent.com/aida-public/AB6AXuBZnUAZ8kc2YaYbOUeBL9QJ3e2KEUJC0-0wtc47Ga5C7H0kO6kGIjOE4RHLIS6enhNq2G2g1E6yFdPAVIlEluuxGqKFT_KMKPsHnclJNag3KbUsGcYqE20UaQ4am9muiWiuWrbYK_JfK4Z0NmaGrxV3b-ruuiDd9M6fqbDRFnp11j4EfSxZI2AfmHnp9wCpY3orXPPQWnTn-1nPQv6IqiAgu6JVPqh5wKbgkffq6ttF3b9Bn5rUXhnQxXtzYMVwSp0"/><link rel="preload" as="image" href="https://lh3.googleusercontent.com/aida-public/AB6AXuAXPIMxZB1jPACEa13mp_WhyjGwG9LOiuUFhthjOHep1QDPz3HsI3YePaFV5CoSdRIT8jQsgmvRJngBCsvJYDI2faiZpHYR_Aje5rw1BlVGArWW0Y7NU_ZeGpf1r8h42F3GfyKZQQ9_alirPsO6NfMxPnp1HBxOBJFJDHD5pb-ZKjroc0oHNdq3qSGxUxEnoQA9Rieh_nk0C_cnvRFj5GisJHdLH2Sre64fGVQpw4cxzUpWjbfcE7IaGzdT-91cckI"/><link rel="preload" as="image" href="https://lh3.googleusercontent.com/aida-public/AB6AXuBVRdFZdxcB4HbFWu459b76X7PVsMbHxxxFNzrbVsmb8m3d9gGdvqcuWB2sf_7k_gYKxacQSye_qM9BDYIsUrAfGmON-9wF9W0EZGlIKuT3w6W1wVtdsnJuQ-QyXF0tBJtY84E_ZeejQ9sXRbBE3V0kjVWLcUhC6QCUnUoXjBlgcXbpPvX9Ybo3TB531_UBONM2KCwtkI4N4HFajaAgAMrSggBpcCpWL0bKtjCfKMzCn4GeoJXvIDQ83zexq8kp0H4"/><link rel="preload" as="image" href="https://lh3.googleusercontent.com/aida-public/AB6AXuAUUmJtYBq2SlO4zNoBGw6rPOipaYMLrYKCwpAbcDnLMcazRn5HTqgV3cyhOvplnmmVdJB24rf8MVb4Ozr6_TQxKlU53bZ8x9W5SwVCwuABZKISJdqN2N7Rvxac1U8XeyBPgLhvKJVaF1FklblH6azG-3PjyCnbJINvEy4CBIltYKJh6nzK6_733BpJvyu9kETF-l2vXBf4wetp9pxkliN3gCMynO2MNHllNSWdQtNFT4AOBvdwrgAxmNzfNiJDLh0"/></head><body class="bg-surface font-body-md text-body-md text-on-surface selection:bg-primary-container selection:text-on-primary-container" style="background-color: #041336 !important;"><main class="w-full pt-0 bg-surface" style="background-color: #041336 !important;"><div class="flex flex-col w-full">
 <!-- 2. FULL-BLEED AUTO-PLAYING BACKGROUND VIDEO HERO (MOBILE-CALIBRATED HIERARCHY) -->
@@ -41,7 +190,7 @@
     </h1>
 
     <p style="font-family: 'Lato', sans-serif; font-size: clamp(0.875rem, 1.35vw, 1.05rem); line-height: 1.62; text-shadow: 0 2px 12px rgba(0,0,0,0.95);" class="mt-4 sm:mt-5 text-stone-200 max-w-2xl px-2">
-      Explore how Study To Be Approved™ unites parallel Scripture exegesis, Strong’s original-language tools, spaced cognitive recall, and Elder Stephen’s pastoral guidance so what you study is understood, retained, and ready to share.
+      Explore how our Study to Be Approved™ AI Bible Study platform unites parallel Scripture exegesis, original language tools, spaced cognitive recall, and AI mentor guidance so what you study is understood, retained, and ready to share.
     </p>
 
     <div class="mt-6 sm:mt-7 flex flex-col sm:flex-row items-center gap-3 sm:gap-4 w-full sm:w-auto px-4 sm:px-0">
@@ -105,75 +254,56 @@
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
       <!-- Left Dynamic Video / Visual Stage (7 cols) -->
-      <div class="lg:col-span-7 flex flex-col justify-between rounded-2xl overflow-hidden shadow-2xl" style="background-color: #08132E; border: 1px solid rgba(201, 151, 58, 0.35);">
-        <div class="relative w-full aspect-[16/10] overflow-hidden" style="background-color: #041336;">
-          <video preload="auto"
+      <div id="engine-video-showcase" data-stba-reveal="0" class="stba-reveal lg:col-span-7 relative w-full h-full min-h-[380px] sm:min-h-[440px] rounded-2xl overflow-hidden shadow-2xl p-0" style="background-color: #08132E; border: 1px solid rgba(201, 151, 58, 0.35); contain: layout paint;">
+        <div class="relative w-full h-full overflow-hidden p-0" style="background-color: #041336;">
+          <video
+            preload="metadata"
             id="engine-stage-video"
-            src="https://res.cloudinary.com/dx3jgal9b/video/upload/v1787034364/Bible_Study_on_Laptop_4_n6qkuq.mp4"
-            autoplay
+            src="https://res.cloudinary.com/dx3jgal9b/video/upload/v1797539493/Polished_app_walkthrough_video_p__804cd553_kanwam.mp4"
             muted
-            loop
             playsinline
-            class="absolute inset-0 w-full h-full object-cover opacity-50 transition-opacity duration-300"
+            onclick="toggleEngineVideoPlay()"
+            class="block w-full h-full object-cover cursor-pointer"
+            style="transform: translateZ(0);"
           ></video>
-          <img
-            id="engine-stage-img"
-            src="https://lh3.googleusercontent.com/aida-public/AB6AXuBh3-RWcB8yj6d_Y-fzjPXNwnNUw7lNiaVBltqwnSpwsCEIrAuiRrr-hoQpA9unYhkTovBvvKUkRmgRpXOTYZ_tvyaqDbOjgj8KUiI6_dJrm2uZMrGHEPnzg6WCImzmrcSErkEihe9W92iXYxNN-StGFP9qo7LGPsy9CpdOtWcfrGxy5sBJW6HSSO7qg2cnGBi2yCHahrftD46hUE4gx8NJeZT3NCPnj7cb8E2WFnCXD6_3KL91_8_dfgU8IG7ODpE"
-            alt="Active Study Engine Preview"
-            class="absolute inset-0 w-full h-full object-cover  opacity-65 transition-all duration-300"
-          />
-          <div class="absolute inset-0" style="background: linear-gradient(to top, #08132E 4%, rgba(8,19,46,0.45) 55%, rgba(4,19,54,0.3) 100%);"></div>
+          <div id="engine-stage-scrim" class="absolute inset-0 pointer-events-none transition-opacity duration-300" style="background: linear-gradient(to top, rgba(8,19,46,0.82) 0%, rgba(8,19,46,0.22) 50%, rgba(4,19,54,0.35) 100%);"></div>
 
-          <!-- Top Pill Badges -->
-          <div class="absolute top-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2 z-10">
-            <div class="flex items-center gap-2">
+          <!-- Top Title Badge & Pop Out Video Button -->
+          <div class="absolute top-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2 z-10 pointer-events-none">
+            <div class="flex items-center gap-2 pointer-events-auto">
               <span id="engine-badge-primary" style="font-family: 'JetBrains Mono', monospace; background-color: #C9973A; color: #041336;" class="px-3 py-1 rounded-md text-xs font-extrabold uppercase tracking-wider shadow">
                 Parallel Bible · 4 Translations
               </span>
-              <span id="engine-badge-ref" style="font-family: 'JetBrains Mono', monospace; background-color: rgba(4,19,54,0.85); border: 1px solid rgba(223,197,123,0.35); color: #DFC57B;" class="px-3 py-1 rounded-md text-xs font-bold">
-                2 Timothy 2:15
-              </span>
             </div>
-            <button type="button" onclick="openStepVideoModal(window.currentEngineIdx || 0, true)" style="font-family: 'JetBrains Mono', monospace; background-color: rgba(4,19,54,0.85); border: 1px solid rgba(201,151,58,0.5); color: #DFC57B;" class="px-3 py-1.5 rounded-lg text-xs font-bold uppercase flex items-center gap-1.5 cursor-pointer hover:bg-[#C9973A] hover:text-[#041336] transition-all">
+            <button type="button" onclick="openStepVideoModal(window.currentEngineIdx || 0, true)" style="font-family: 'JetBrains Mono', monospace; background-color: rgba(4,19,54,0.85); border: 1px solid rgba(201,151,58,0.5); color: #DFC57B;" class="pointer-events-auto px-3 py-1.5 rounded-lg text-xs font-bold uppercase flex items-center gap-1.5 cursor-pointer hover:bg-[#C9973A] hover:text-[#041336] transition-all">
               <span class="material-symbols-outlined text-[16px]">open_in_full</span>
               <span>Pop Out Video</span>
             </button>
           </div>
 
-          <!-- Bottom Dynamic Tool HUD Overlay -->
-          <div class="absolute bottom-4 inset-x-4 p-5 rounded-xl z-10 shadow-xl" style="background-color: rgba(4, 19, 54, 0.90); border: 1px solid rgba(223, 197, 123, 0.24);">
+          <!-- Bottom Dynamic Tool HUD Overlay (Smoothly hides while video plays, restores on pause/stop) -->
+          <div id="engine-hud-card" onclick="toggleEngineVideoPlay()" class="absolute bottom-4 inset-x-4 p-5 rounded-xl z-10 shadow-xl cursor-pointer" style="background-color: rgba(4, 19, 54, 0.90); border: 1px solid rgba(223, 197, 123, 0.24); transition: opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1), transform 0.35s cubic-bezier(0.22, 1, 0.36, 1); will-change: opacity, transform;">
             <div class="flex items-center justify-between mb-1.5">
               <div class="flex items-center gap-2">
                 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span id="engine-hud-title" style="font-family: 'JetBrains Mono', monospace; color: #DFC57B;" class="text-xs font-bold uppercase tracking-wider">
+                <span id="engine-hud-title" style="font-family: 'JetBrains Mono', monospace; color: #DFC57B; font-style: normal;" class="text-xs font-bold uppercase tracking-wider">
                   Synchronized KJV · NKJV · ESV · NASB Reader
                 </span>
               </div>
-              <span id="engine-video-slot" style="font-family: 'JetBrains Mono', monospace;" class="text-[11px] text-stone-400">
-                Flow Video Slot #1 · Auto-Playing
-              </span>
             </div>
-            <p id="engine-hud-quote" style="font-family: 'Playfair Display', Georgia, serif;" class="text-base sm:text-lg text-stone-100 italic leading-relaxed">
+            <p id="engine-hud-quote" style="font-family: 'Playfair Display', Georgia, serif; font-style: normal;" class="text-base sm:text-lg text-stone-100 not-italic leading-relaxed">
               “Study to shew thyself approved unto God, a workman that needeth not to be ashamed, rightly dividing the word of truth.”
             </p>
-            <p id="engine-hud-meta" style="font-family: 'Lato', sans-serif;" class="text-xs text-stone-300 mt-2">
+            <p id="engine-hud-meta" style="font-family: 'Lato', sans-serif; font-style: normal;" class="text-xs text-stone-300 not-italic mt-2">
               Compare KJV side-by-side with NKJV, ESV, and NASB—highlighting verse structure and translation nuances at a glance.
             </p>
           </div>
-        </div>
-
-        <div class="px-5 py-3.5 flex items-center justify-between text-xs" style="background-color: #0B1228; border-top: 1px solid rgba(223, 197, 123, 0.12); font-family: 'JetBrains Mono', monospace;">
-          <span id="engine-footer-status" class="text-stone-300">Viewing Tool 1 of 4: 4-Translation Parallel Reader</span>
-          <a href="#the-method" style="color: #DFC57B;" class="font-bold hover:underline flex items-center gap-1">
-            <span>See 4-Step Workflow</span>
-            <span class="material-symbols-outlined text-[15px]">arrow_forward</span>
-          </a>
         </div>
       </div>
 
       <!-- Right 4 Clickable Selector Cards (5 cols) -->
       <div class="lg:col-span-5 flex flex-col justify-between gap-3.5" id="engine-selector-cards">
-        <button type="button" onclick="selectEngineTool(0)" id="engine-card-0" class="engine-tab-card text-left p-5 rounded-xl transition-all cursor-pointer relative overflow-hidden" style="background-color: #11141C; border: 2px solid #C9973A; box-shadow: 0 12px 30px rgba(0,0,0,0.45), 0 0 22px rgba(201,151,58,0.18);">
+        <button type="button" onclick="selectEngineTool(0, true, true)" id="engine-card-0" class="engine-tab-card text-left p-5 rounded-xl transition-all cursor-pointer relative overflow-hidden" style="background-color: #11141C; border: 2px solid #C9973A; box-shadow: 0 12px 30px rgba(0,0,0,0.45), 0 0 22px rgba(201,151,58,0.18);">
           <span class="engine-bar absolute left-0 top-0 bottom-0 w-1.5" style="background-color: #C9973A;"></span>
           <div class="flex items-start gap-4 pl-1">
             <div class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0" style="background-color: rgba(201,151,58,0.18); color: #DFC57B;">
@@ -182,7 +312,6 @@
             <div class="flex-1">
               <div class="flex items-center justify-between">
                 <h3 style="font-family: 'Playfair Display', Georgia, serif; color: #DFC57B;" class="text-xl font-bold">4-Translation Parallel Reader</h3>
-                <span style="font-family: 'JetBrains Mono', monospace; color: #C9973A;" class="text-[10px] uppercase font-bold">▶ Video 01</span>
               </div>
               <p style="font-family: 'Lato', sans-serif;" class="text-sm text-stone-300 mt-1 leading-relaxed">
                 Read KJV, NKJV, ESV, and NASB side-by-side with synchronized scrolling and instant verse comparison.
@@ -191,7 +320,7 @@
           </div>
         </button>
 
-        <button type="button" onclick="selectEngineTool(1)" id="engine-card-1" class="engine-tab-card text-left p-5 rounded-xl transition-all cursor-pointer relative overflow-hidden" style="background-color: #08132E; border: 1px solid rgba(223,197,123,0.16);">
+        <button type="button" onclick="selectEngineTool(1, true, true)" id="engine-card-1" class="engine-tab-card text-left p-5 rounded-xl transition-all cursor-pointer relative overflow-hidden" style="background-color: #08132E; border: 1px solid rgba(223,197,123,0.16);">
           <span class="engine-bar hidden absolute left-0 top-0 bottom-0 w-1.5" style="background-color: #C9973A;"></span>
           <div class="flex items-start gap-4 pl-1">
             <div class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0" style="background-color: rgba(201,151,58,0.12); color: #DFC57B;">
@@ -200,7 +329,6 @@
             <div class="flex-1">
               <div class="flex items-center justify-between">
                 <h3 style="font-family: 'Playfair Display', Georgia, serif;" class="text-xl font-bold text-stone-100">Greek &amp; Hebrew Word Study</h3>
-                <span style="font-family: 'JetBrains Mono', monospace; color: #C9973A;" class="text-[10px] uppercase font-bold">▶ Video 02</span>
               </div>
               <p style="font-family: 'Lato', sans-serif;" class="text-sm text-stone-300 mt-1 leading-relaxed">
                 Tap any biblical word to inspect Strong’s lexical roots (like <em>orthotomeō</em>), grammar, and natural voice pronunciation.
@@ -209,7 +337,7 @@
           </div>
         </button>
 
-        <button type="button" onclick="selectEngineTool(2)" id="engine-card-2" class="engine-tab-card text-left p-5 rounded-xl transition-all cursor-pointer relative overflow-hidden" style="background-color: #08132E; border: 1px solid rgba(223,197,123,0.16);">
+        <button type="button" onclick="selectEngineTool(2, true, true)" id="engine-card-2" class="engine-tab-card text-left p-5 rounded-xl transition-all cursor-pointer relative overflow-hidden" style="background-color: #08132E; border: 1px solid rgba(223,197,123,0.16);">
           <span class="engine-bar hidden absolute left-0 top-0 bottom-0 w-1.5" style="background-color: #C9973A;"></span>
           <div class="flex items-start gap-4 pl-1">
             <div class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0" style="background-color: rgba(201,151,58,0.12); color: #DFC57B;">
@@ -218,7 +346,6 @@
             <div class="flex-1">
               <div class="flex items-center justify-between">
                 <h3 style="font-family: 'Playfair Display', Georgia, serif;" class="text-xl font-bold text-stone-100">7-Volume SDA Commentary &amp; EGW</h3>
-                <span style="font-family: 'JetBrains Mono', monospace; color: #C9973A;" class="text-[10px] uppercase font-bold">▶ Video 03</span>
               </div>
               <p style="font-family: 'Lato', sans-serif;" class="text-sm text-stone-300 mt-1 leading-relaxed">
                 Explore historical context from the 7-Volume SDA Bible Commentary and illuminating Ellen G. White cross-references.
@@ -227,7 +354,7 @@
           </div>
         </button>
 
-        <button type="button" onclick="selectEngineTool(3)" id="engine-card-3" class="engine-tab-card text-left p-5 rounded-xl transition-all cursor-pointer relative overflow-hidden" style="background-color: #08132E; border: 1px solid rgba(223,197,123,0.16);">
+        <button type="button" onclick="selectEngineTool(3, true, true)" id="engine-card-3" class="engine-tab-card text-left p-5 rounded-xl transition-all cursor-pointer relative overflow-hidden" style="background-color: #08132E; border: 1px solid rgba(223,197,123,0.16);">
           <span class="engine-bar hidden absolute left-0 top-0 bottom-0 w-1.5" style="background-color: #C9973A;"></span>
           <div class="flex items-start gap-4 pl-1">
             <div class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0" style="background-color: rgba(201,151,58,0.12); color: #DFC57B;">
@@ -236,7 +363,6 @@
             <div class="flex-1">
               <div class="flex items-center justify-between">
                 <h3 style="font-family: 'Playfair Display', Georgia, serif;" class="text-xl font-bold text-stone-100">Elder Stephen AI Pastoral Mentor</h3>
-                <span style="font-family: 'JetBrains Mono', monospace; color: #C9973A;" class="text-[10px] uppercase font-bold">▶ Video 04</span>
               </div>
               <p style="font-family: 'Lato', sans-serif;" class="text-sm text-stone-300 mt-1 leading-relaxed">
                 Watch how students ask voice or text questions and receive dynamic, Scripture-interprets-Scripture pastoral guidance.
@@ -259,13 +385,9 @@
           Structured Curriculum for Life-Long Discipleship
         </h2>
         <p style="font-family: 'Lato', sans-serif;" class="text-base sm:text-lg text-stone-300 max-w-3xl">
-          Click the interactive module pills inside each enlarged track card below—or pop out a walkthrough video—to explore how STBA guides your daily study.
+          Click the interactive anchor pills inside each enlarged track card below to explore how STBA guides your daily study.
         </p>
       </div>
-      <button type="button" onclick="openStepVideoModal(4, false)" style="font-family: 'JetBrains Mono', monospace; background-color: rgba(201,151,58,0.15); border: 1px solid rgba(201,151,58,0.5); color: #DFC57B;" class="inline-flex items-center gap-2.5 px-5 py-3 rounded-xl text-xs font-bold uppercase tracking-wider hover:bg-[#C9973A] hover:text-[#041336] transition-all shrink-0 cursor-pointer shadow-lg">
-        <span class="material-symbols-outlined text-[20px]">play_circle</span>
-        <span>Watch Study Tracks Overview</span>
-      </button>
     </div>
 
     <!-- 3 Enlarged, Interactive Track Cards (max-w-7xl spacious layout) -->
@@ -278,10 +400,6 @@
           <span style="font-family: 'JetBrains Mono', monospace; background-color: #C9973A; color: #041336;" class="absolute top-4 left-4 px-3 py-1 rounded-md text-[11px] font-extrabold uppercase tracking-wider shadow">
             Core Doctrinal Track
           </span>
-          <button type="button" onclick="openStepVideoModal(4, false)" style="background-color: rgba(4,19,54,0.82); border: 1px solid rgba(223,197,123,0.45); color: #DFC57B;" class="absolute bottom-4 right-4 px-3 py-1.5 rounded-lg text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer hover:bg-[#C9973A] hover:text-[#041336] transition-all">
-            <span class="material-symbols-outlined text-[16px]">play_arrow</span>
-            <span>Preview</span>
-          </button>
         </div>
         <div class="p-8 flex flex-col flex-1 justify-between gap-6">
           <div class="space-y-3">
@@ -319,10 +437,6 @@
           <span style="font-family: 'JetBrains Mono', monospace; background-color: rgba(8,19,46,0.9); border: 1px solid rgba(201,151,58,0.5); color: #DFC57B;" class="absolute top-4 left-4 px-3 py-1 rounded-md text-[11px] font-extrabold uppercase tracking-wider shadow">
             Historicist Prophecy
           </span>
-          <button type="button" onclick="openStepVideoModal(5, false)" style="background-color: rgba(4,19,54,0.82); border: 1px solid rgba(223,197,123,0.45); color: #DFC57B;" class="absolute bottom-4 right-4 px-3 py-1.5 rounded-lg text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer hover:bg-[#C9973A] hover:text-[#041336] transition-all">
-            <span class="material-symbols-outlined text-[16px]">play_arrow</span>
-            <span>Preview</span>
-          </button>
         </div>
         <div class="p-8 flex flex-col flex-1 justify-between gap-6">
           <div class="space-y-3">
@@ -359,10 +473,6 @@
           <span style="font-family: 'JetBrains Mono', monospace; background-color: rgba(42,157,143,0.9); color: #ffffff;" class="absolute top-4 left-4 px-3 py-1 rounded-md text-[11px] font-extrabold uppercase tracking-wider shadow">
             Live Weekly Sync
           </span>
-          <button type="button" onclick="openStepVideoModal(6, false)" style="background-color: rgba(4,19,54,0.82); border: 1px solid rgba(223,197,123,0.45); color: #DFC57B;" class="absolute bottom-4 right-4 px-3 py-1.5 rounded-lg text-xs font-mono font-bold flex items-center gap-1.5 cursor-pointer hover:bg-[#C9973A] hover:text-[#041336] transition-all">
-            <span class="material-symbols-outlined text-[16px]">play_arrow</span>
-            <span>Preview</span>
-          </button>
         </div>
         <div class="p-8 flex flex-col flex-1 justify-between gap-6">
           <div class="space-y-3">
@@ -394,19 +504,19 @@
   </div>
 </section>
 <!-- 5. SECTION 3 — PASSIVE RECOGNITION VS ACTIVE MASTERY -->
-<section class="w-full px-margin py-space-xl bg-surface-container-lowest relative" id="passive-vs-active" style="background-color: #041336;">
+<section class="w-full px-margin py-space-xl bg-surface-container-lowest relative overflow-x-hidden" id="passive-vs-active" style="background-color: #041336;">
 <div class="max-w-6xl mx-auto flex flex-col gap-space-xl">
 <div class="flex flex-col items-center text-center gap-space-xs">
 <span class="font-label-sm text-label-sm text-secondary uppercase tracking-widest">Section 03 / Cognitive Science</span>
-<h2 class="font-headline-lg text-headline-lg text-on-surface">Why Reading Fails &amp; Active Retrieval Endures</h2>
+<h2 class="font-headline-lg text-headline-lg text-on-surface">Why Reading Fails &amp; Active Recall Works</h2>
 <p class="font-body-lg text-body-lg text-on-surface-variant max-w-2xl">
-          The human brain is wired to discard passive inputs. See the measurable difference between standard Bible reading and STBA active cognitive retrieval.
+          We naturally lose what we read passively. See the clear difference between standard Bible reading and our STBA active recall system.
         </p>
 </div>
 <!-- Comparison Cards -->
 <div class="grid grid-cols-1 md:grid-cols-2 gap-space-xl">
 <!-- Passive Trap -->
-<div class="p-space-xl rounded-xl bg-surface-container-low shadow-lg relative overflow-hidden flex flex-col justify-between">
+<div class="stba-glass-card p-space-xl rounded-xl shadow-lg relative overflow-hidden flex flex-col justify-between">
 <div class="absolute top-0 left-0 right-0 h-1 bg-error"></div>
 <div class="flex flex-col gap-space-md">
 <div class="flex items-center justify-between">
@@ -443,7 +553,7 @@
           </div>
 </div>
 <!-- STBA Active Mastery -->
-<div class="p-space-xl rounded-xl bg-surface-container shadow-xl relative overflow-hidden flex flex-col justify-between">
+<div class="stba-glass-card p-space-xl rounded-xl shadow-xl relative overflow-hidden flex flex-col justify-between">
 <div class="absolute top-0 left-0 right-0 h-1 bg-primary"></div>
 <div class="flex flex-col gap-space-md">
 <div class="flex items-center justify-between">
@@ -510,7 +620,7 @@
 <!-- Horizontal Timeline Flow -->
 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-space-md relative">
 <!-- Step 1 -->
-<div class="p-space-lg rounded-xl bg-surface-container-low flex flex-col justify-between gap-space-md relative shadow-md hover:bg-surface-container transition-all">
+<div class="stba-glass-card p-space-lg rounded-xl flex flex-col justify-between gap-space-md relative shadow-md">
 <div class="flex flex-col gap-space-sm">
 <div class="flex items-center justify-between">
 <span class="font-display-lg text-[28px] text-primary font-bold">01</span>
@@ -527,7 +637,7 @@
 </button>
 </div>
 <!-- Step 2 -->
-<div class="p-space-lg rounded-xl bg-surface-container-low flex flex-col justify-between gap-space-md relative shadow-md hover:bg-surface-container transition-all">
+<div class="stba-glass-card p-space-lg rounded-xl flex flex-col justify-between gap-space-md relative shadow-md">
 <div class="flex flex-col gap-space-sm">
 <div class="flex items-center justify-between">
 <span class="font-display-lg text-[28px] text-primary font-bold">02</span>
@@ -544,7 +654,7 @@
 </button>
 </div>
 <!-- Step 3 -->
-<div class="p-space-lg rounded-xl bg-surface-container-low flex flex-col justify-between gap-space-md relative shadow-md hover:bg-surface-container transition-all">
+<div class="stba-glass-card p-space-lg rounded-xl flex flex-col justify-between gap-space-md relative shadow-md">
 <div class="flex flex-col gap-space-sm">
 <div class="flex items-center justify-between">
 <span class="font-display-lg text-[28px] text-primary font-bold">03</span>
@@ -561,7 +671,7 @@
 </button>
 </div>
 <!-- Step 4 -->
-<div class="p-space-lg rounded-xl bg-surface-container-low flex flex-col justify-between gap-space-md relative shadow-md hover:bg-surface-container transition-all">
+<div class="stba-glass-card p-space-lg rounded-xl flex flex-col justify-between gap-space-md relative shadow-md">
 <div class="flex flex-col gap-space-sm">
 <div class="flex items-center justify-between">
 <span class="font-display-lg text-[28px] text-primary font-bold">04</span>
@@ -584,29 +694,40 @@
 <section class="w-full px-margin py-space-xl bg-surface-container-lowest relative" id="forgetting-curve" style="background-color: #041336;">
 <div class="max-w-6xl mx-auto flex flex-col gap-space-lg">
 <div class="flex flex-col items-center text-center gap-space-xs">
-<span class="font-label-sm text-label-sm text-secondary uppercase tracking-widest">Section 05 / Empirical Retention</span>
-<h2 class="font-headline-lg text-headline-lg text-on-surface">Defeating Ebbinghaus: Spaced Repetition in Action</h2>
+<span class="font-label-sm text-label-sm text-secondary uppercase tracking-widest">Section 05 / Lasting Retention</span>
+<h2 class="font-headline-lg text-headline-lg text-on-surface">Master Scripture Retention: Stop Forgetting What You Read</h2>
 <p class="font-body-lg text-body-lg text-on-surface-variant max-w-2xl">
-          Visualizing the decay curve of passive reading versus the ascending mastery of the STBA algorithmic retrieval protocol.
+          Replace passive reading with active recall and see how the STBA app turns daily study into permanent memory.
         </p>
 </div>
-<!-- High-Contrast SVG Chart Display -->
-<div class="p-space-lg md:p-space-xl rounded-xl bg-surface-container-low shadow-2xl flex flex-col gap-space-md">
-<div class="flex flex-wrap items-center justify-between gap-space-sm font-label-sm text-label-sm">
-<div class="flex items-center gap-space-md">
-<div class="flex items-center gap-space-xs">
-<span class="w-3 h-3 rounded-full bg-error inline-block"></span>
-<span class="text-on-surface-variant">Passive Reading Decay</span>
-</div>
-<div class="flex items-center gap-space-xs">
-<span class="w-3 h-3 rounded-full bg-primary inline-block"></span>
-<span class="text-secondary">STBA Algorithmic Retrieval</span>
-</div>
-</div>
-<span class="text-on-surface-variant italic">Data Model: Modified Ebbinghaus Forgetting Function</span>
-</div>
-<!-- Inline SVG Visualization -->
-<div class="w-full overflow-hidden">
+<!-- High-Contrast SVG Chart Display with Embedded Animated Forgetting Curve Video Behind -->
+<div id="forgetting-stage" onclick="toggleForgettingVideoPlay()" class="stba-glass-card relative rounded-xl shadow-2xl overflow-hidden cursor-pointer flex flex-col justify-between" style="contain: layout paint;">
+  <video
+    preload="metadata"
+    id="forgetting-stage-video"
+    src="https://res.cloudinary.com/dx3jgal9b/video/upload/v1797565808/Forgeting_Curve_j73djz.mp4"
+    muted
+    loop
+    playsinline
+    class="absolute inset-0 w-full h-full object-cover z-0"
+    style="transform: translateZ(0);"
+  ></video>
+  <div id="forgetting-chart-overlay" class="relative z-10 p-space-lg md:p-space-xl flex flex-col gap-space-md" style="background-color: rgba(8, 19, 46, 0.86); transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);">
+    <div class="flex flex-wrap items-center justify-between gap-space-sm font-label-sm text-label-sm">
+      <div class="flex items-center gap-space-md">
+        <div class="flex items-center gap-space-xs">
+          <span class="w-3 h-3 rounded-full bg-error inline-block"></span>
+          <span class="text-on-surface-variant">Passive Reading Decay</span>
+        </div>
+        <div class="flex items-center gap-space-xs">
+          <span class="w-3 h-3 rounded-full bg-primary inline-block"></span>
+          <span class="text-secondary">STBA Active Recall</span>
+        </div>
+      </div>
+      <span class="text-stone-300 text-xs font-mono">Hover or click to watch &amp; hear</span>
+    </div>
+    <!-- Inline SVG Visualization -->
+    <div class="w-full overflow-hidden">
 <svg class="w-full h-auto text-outline-variant" fill="none" viewbox="0 0 800 320" xmlns="http://www.w3.org/2000/svg">
 <!-- Grid Lines -->
 <line stroke="currentColor" stroke-dasharray="4 4" stroke-opacity="0.2" x1="60" x2="780" y1="40" y2="40"></line>
@@ -657,19 +778,20 @@
 <text fill="#ffb4ab" font-size="10" font-weight="bold" text-anchor="middle" x="722" y="258">Passive: 14% Decay</text>
 </svg>
 </div>
-<div class="p-space-md rounded bg-surface-container flex items-center gap-space-md text-on-surface-variant font-body-sm text-body-sm">
-<span class="material-symbols-outlined text-primary text-[20px] shrink-0">info</span>
-<span>Every prompt resets memory decay to a higher baseline. By Day 30, synaptic connections shift into crystallized long-term storage, rendering passages recallable at will.</span>
-</div>
+    <div class="p-space-md rounded bg-surface-container flex items-center gap-space-md text-on-surface-variant font-body-sm text-body-sm">
+      <span class="material-symbols-outlined text-primary text-[20px] shrink-0">info</span>
+      <span>Every prompt resets memory decay to a higher baseline. By Day 30, synaptic connections shift into crystallized long-term storage, rendering passages recallable at will.</span>
+    </div>
+  </div>
 </div>
 </div>
 </section>
 <!-- 8. SECTION 6 — COGNITIVE RECALL PLATFORM -->
-<section class="w-full px-margin py-space-xl relative" id="recall-platform">
+<section class="w-full px-margin py-space-xl relative overflow-x-hidden" id="recall-platform">
 <div class="max-w-6xl mx-auto flex flex-col gap-space-lg">
 <div class="flex flex-col items-center text-center gap-space-xs">
 <span class="font-label-sm text-label-sm text-secondary uppercase tracking-widest">Section 06 / Active Drills</span>
-<h2 class="font-headline-lg text-headline-lg text-on-surface">Practice Like a High-Stakes Scholar</h2>
+<h2 class="font-headline-lg text-headline-lg text-on-surface">Recall Scripture Like Never Before</h2>
 <p class="font-body-lg text-body-lg text-on-surface-variant max-w-2xl">
           Experience the active testing interfaces designed to build instant theological recall.
         </p>
@@ -686,35 +808,39 @@
               Tap the missing word chips into the appropriate positions to complete the canonical text:
             </p>
 <!-- Scripture Challenge Box -->
-<div class="p-space-md rounded-lg bg-surface-container font-scripture-verse text-scripture-verse leading-loose text-on-surface shadow-inner">
-<span class="inline-block px-2 py-0.5 border-b-2 border-primary text-primary font-bold min-w-[70px] text-center bg-surface-container-high/80 rounded mx-1" id="slot-1">Study</span>
+<div id="cloze-challenge-box" class="p-space-md rounded-lg bg-surface-container border border-transparent font-scripture-verse text-scripture-verse leading-loose text-on-surface shadow-inner transition-all duration-300 relative overflow-hidden">
+<span class="inline-block px-2.5 py-0.5 border-b-2 border-[#F3CF65] text-[#F3CF65] font-bold min-w-[78px] text-center bg-surface-container-high/80 rounded mx-1 transition-all" id="slot-1">_____</span>
               to shew thyself
-              <span class="inline-block px-2 py-0.5 border-b-2 border-primary text-primary font-bold min-w-[80px] text-center bg-surface-container-high/80 rounded mx-1" id="slot-2">approved</span>
+              <span class="inline-block px-2.5 py-0.5 border-b-2 border-[#F3CF65] text-[#F3CF65] font-bold min-w-[88px] text-center bg-surface-container-high/80 rounded mx-1 transition-all" id="slot-2">_____</span>
               unto God, a workman that needeth not to be
-              <span class="inline-block px-2 py-0.5 border-b-2 border-outline text-secondary font-bold min-w-[85px] text-center bg-surface-container-high/80 rounded mx-1" id="slot-3">[ashamed]</span>,
+              <span class="inline-block px-2.5 py-0.5 border-b-2 border-[#F3CF65] text-[#F3CF65] font-bold min-w-[88px] text-center bg-surface-container-high/80 rounded mx-1 transition-all" id="slot-3">_____</span>,
               rightly
-              <span class="inline-block px-2 py-0.5 border-b-2 border-outline text-secondary font-bold min-w-[75px] text-center bg-surface-container-high/80 rounded mx-1" id="slot-4">[dividing]</span>
+              <span class="inline-block px-2.5 py-0.5 border-b-2 border-[#F3CF65] text-[#F3CF65] font-bold min-w-[84px] text-center bg-surface-container-high/80 rounded mx-1 transition-all" id="slot-4">_____</span>
               the word of truth.
             </div>
 <!-- Chips Selector Tray -->
-<div class="flex flex-wrap gap-space-xs pt-space-xs">
-<span class="font-label-sm text-label-sm text-on-surface-variant self-center mr-space-xs">Word Bank:</span>
-<button class="px-space-sm py-space-xs rounded bg-surface-container-high hover:bg-primary-container text-on-surface hover:text-on-primary-container font-label-md text-label-md transition-all">ashamed</button>
-<button class="px-space-sm py-space-xs rounded bg-surface-container-high hover:bg-primary-container text-on-surface hover:text-on-primary-container font-label-md text-label-md transition-all">dividing</button>
-<button class="px-space-sm py-space-xs rounded bg-surface-container-high hover:bg-primary-container text-on-surface hover:text-on-primary-container font-label-md text-label-md transition-all">revealing</button>
-<button class="px-space-sm py-space-xs rounded bg-surface-container-high hover:bg-primary-container text-on-surface hover:text-on-primary-container font-label-md text-label-md transition-all">striving</button>
+<div id="cloze-word-bank" class="flex flex-wrap items-center gap-2 pt-space-xs">
+<span class="font-label-sm text-label-sm text-on-surface-variant self-center mr-1">Word Bank:</span>
+<button type="button" data-word="approved" onclick="handleClozeChipClick(this)" class="cloze-chip px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-primary-container text-on-surface hover:text-on-primary-container font-label-md text-label-md transition-all cursor-pointer border border-outline/30">approved</button>
+<button type="button" data-word="dividing" onclick="handleClozeChipClick(this)" class="cloze-chip px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-primary-container text-on-surface hover:text-on-primary-container font-label-md text-label-md transition-all cursor-pointer border border-outline/30">dividing</button>
+<button type="button" data-word="Study" onclick="handleClozeChipClick(this)" class="cloze-chip px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-primary-container text-on-surface hover:text-on-primary-container font-label-md text-label-md transition-all cursor-pointer border border-outline/30">Study</button>
+<button type="button" data-word="ashamed" onclick="handleClozeChipClick(this)" class="cloze-chip px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-primary-container text-on-surface hover:text-on-primary-container font-label-md text-label-md transition-all cursor-pointer border border-outline/30">ashamed</button>
+<button type="button" data-word="revealing" onclick="handleClozeChipClick(this)" class="cloze-chip px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-primary-container text-on-surface hover:text-on-primary-container font-label-md text-label-md transition-all cursor-pointer border border-outline/30">revealing</button>
+<button type="button" data-word="striving" onclick="handleClozeChipClick(this)" class="cloze-chip px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-primary-container text-on-surface hover:text-on-primary-container font-label-md text-label-md transition-all cursor-pointer border border-outline/30">striving</button>
+<button type="button" id="cloze-reset-btn" onclick="resetClozeDrill()" class="hidden ml-auto px-3 py-1.5 rounded-lg bg-primary/15 hover:bg-primary text-primary hover:text-on-primary font-label-sm text-label-sm uppercase tracking-wider transition-all cursor-pointer border border-primary/40">Try Again</button>
 </div>
 </div>
 <!-- Real-Time Feedback HUD -->
 <div class="p-space-sm rounded bg-surface-container-lowest flex items-center justify-between font-label-sm text-label-sm">
-<span class="text-primary font-bold flex items-center gap-1">
-<span class="material-symbols-outlined text-[16px]">speed</span> Ease: 98%
+<span id="cloze-progress-hud" class="text-primary font-bold flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px]">speed</span> Filled: 0 / 4
             </span>
-<span class="text-secondary font-bold flex items-center gap-1">
-<span class="material-symbols-outlined text-[16px]">task_alt</span> Accuracy: Mastered
+<span id="cloze-accuracy-hud" class="text-secondary font-bold flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px]">task_alt</span> Tap the first blank
             </span>
 <span class="text-on-surface-variant flex items-center gap-1">
-<span class="material-symbols-outlined text-[16px]">calendar_today</span> Next Drill: in 6 Days
+<span class="material-symbols-outlined text-[16px]">calendar_today</span> 2 Tim 2:15
+            </span>
             </span>
 </div>
 </div>
@@ -772,66 +898,66 @@
 </div>
 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-space-md">
 <!-- Tier 1 -->
-<div class="p-space-lg rounded-xl bg-surface-container-low shadow-md flex flex-col justify-between gap-space-md hover:bg-surface-container transition-all">
+<div class="stba-glass-card stba-tier-card p-space-lg rounded-xl shadow-md flex flex-col justify-between gap-space-md">
 <div class="flex flex-col gap-space-xs">
 <span class="font-label-sm text-label-sm text-secondary font-bold uppercase tracking-wider">Tier 01</span>
 <h3 class="font-headline-sm text-headline-sm text-on-surface">Initiate</h3>
-<p class="font-body-sm text-body-sm text-on-surface-variant mt-space-xs">
+<p class="stba-tier-body font-body-sm text-body-sm text-on-surface-variant mt-space-xs">
               Daily habit formation, parallel reader mastery, and committing your first 10 foundational salvation memory anchors.
             </p>
 </div>
 <div class="flex flex-col gap-space-xs pt-space-md">
 <span class="font-label-sm text-label-sm text-primary">Milestones Required:</span>
-<span class="font-body-sm text-body-sm text-on-surface-variant">• 7-Day Consistency</span>
-<span class="font-body-sm text-body-sm text-on-surface-variant">• 10 Anchors Passed</span>
+<span class="stba-tier-body font-body-sm text-body-sm text-on-surface-variant">• 7-Day Consistency</span>
+<span class="stba-tier-body font-body-sm text-body-sm text-on-surface-variant">• 10 Anchors Passed</span>
 </div>
 </div>
 <!-- Tier 2 -->
-<div class="p-space-lg rounded-xl bg-surface-container-low shadow-md flex flex-col justify-between gap-space-md hover:bg-surface-container transition-all">
+<div class="stba-glass-card stba-tier-card p-space-lg rounded-xl shadow-md flex flex-col justify-between gap-space-md">
 <div class="flex flex-col gap-space-xs">
 <span class="font-label-sm text-label-sm text-secondary font-bold uppercase tracking-wider">Tier 02</span>
 <h3 class="font-headline-sm text-headline-sm text-on-surface">Disciple</h3>
-<p class="font-body-sm text-body-sm text-on-surface-variant mt-space-xs">
+<p class="stba-tier-body font-body-sm text-body-sm text-on-surface-variant mt-space-xs">
               Full 28 Fundamental Beliefs mastery, 30-day algorithmic spaced streak, and personal exegetical commentary annotations.
             </p>
 </div>
 <div class="flex flex-col gap-space-xs pt-space-md">
 <span class="font-label-sm text-label-sm text-primary">Milestones Required:</span>
-<span class="font-body-sm text-body-sm text-on-surface-variant">• 28 Beliefs Completed</span>
-<span class="font-body-sm text-body-sm text-on-surface-variant">• 30-Day Retention Streak</span>
+<span class="stba-tier-body font-body-sm text-body-sm text-on-surface-variant">• 28 Beliefs Completed</span>
+<span class="stba-tier-body font-body-sm text-body-sm text-on-surface-variant">• 30-Day Retention Streak</span>
 </div>
 </div>
 <!-- Tier 3 -->
-<div class="p-space-lg rounded-xl bg-surface-container-low shadow-md flex flex-col justify-between gap-space-md hover:bg-surface-container transition-all">
+<div class="stba-glass-card stba-tier-card p-space-lg rounded-xl shadow-md flex flex-col justify-between gap-space-md">
 <div class="flex flex-col gap-space-xs">
 <span class="font-label-sm text-label-sm text-secondary font-bold uppercase tracking-wider">Tier 03</span>
 <h3 class="font-headline-sm text-headline-sm text-on-surface">Scholar Partner</h3>
-<p class="font-body-sm text-body-sm text-on-surface-variant mt-space-xs">
+<p class="stba-tier-body font-body-sm text-body-sm text-on-surface-variant mt-space-xs">
               Sanctuary and Daniel/Revelation timelines, interlinear Greek/Hebrew cross-analysis, and hands-free voice studio fluency.
             </p>
 </div>
 <div class="flex flex-col gap-space-xs pt-space-md">
 <span class="font-label-sm text-label-sm text-primary">Milestones Required:</span>
-<span class="font-body-sm text-body-sm text-on-surface-variant">• Prophecy Certified</span>
-<span class="font-body-sm text-body-sm text-on-surface-variant">• 50 Voice Drills Passed</span>
+<span class="stba-tier-body font-body-sm text-body-sm text-on-surface-variant">• Prophecy Certified</span>
+<span class="stba-tier-body font-body-sm text-body-sm text-on-surface-variant">• 50 Voice Drills Passed</span>
 </div>
 </div>
 <!-- Tier 4 -->
-<div class="p-space-lg rounded-xl bg-surface-container shadow-xl flex flex-col justify-between gap-space-md">
+<div class="stba-glass-card stba-tier-card p-space-lg rounded-xl shadow-md flex flex-col justify-between gap-space-md">
 <div class="flex flex-col gap-space-xs">
 <div class="flex items-center justify-between">
-<span class="font-label-sm text-label-sm text-primary font-bold uppercase tracking-wider">Tier 04</span>
+<span class="font-label-sm text-label-sm text-secondary font-bold uppercase tracking-wider">Tier 04</span>
 <span class="material-symbols-outlined text-primary text-[18px]">workspace_premium</span>
 </div>
-<h3 class="font-headline-sm text-headline-sm text-primary font-bold">Noble Berean</h3>
-<p class="font-body-sm text-body-sm text-on-surface mt-space-xs">
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Noble Berean</h3>
+<p class="stba-tier-body font-body-sm text-body-sm text-on-surface-variant mt-space-xs">
               Apologetics simulation certified, custom curriculum publishing privileges, and community study group teaching mentor.
             </p>
 </div>
 <div class="flex flex-col gap-space-xs pt-space-md">
 <span class="font-label-sm text-label-sm text-primary">Milestones Required:</span>
-<span class="font-body-sm text-body-sm text-on-surface">• All 28 Beliefs Mastered</span>
-<span class="font-body-sm text-body-sm text-on-surface">• 5-Stage Teach It Mastery</span>
+<span class="stba-tier-body font-body-sm text-body-sm text-on-surface-variant">• All 28 Beliefs Mastered</span>
+<span class="stba-tier-body font-body-sm text-body-sm text-on-surface-variant">• 5-Stage Teach It Mastery</span>
 </div>
 </div>
 </div>
@@ -851,7 +977,7 @@
 <p class="font-body-sm text-body-sm text-on-surface-variant">
               Explore step-by-step tutorials, audio syncing instructions, and device configuration guides.
             </p>
-<a class="inline-flex items-center gap-space-xs font-label-md text-label-md text-primary hover:text-secondary-fixed mt-space-xs uppercase tracking-wider" data-path="help-and-faqs" href="#">
+<a class="inline-flex items-center gap-space-xs font-label-md text-label-md text-primary hover:text-secondary-fixed mt-space-xs uppercase tracking-wider" data-path="help-and-faqs" href="/help">
 <span>Visit the STBA Help Center</span>
 <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
 </a>
@@ -866,7 +992,7 @@
 <p class="font-body-sm text-body-sm text-on-surface-variant">
               Read comprehensive answers regarding AI doctrinal safety, manuscript lineages, and offline study cache.
             </p>
-<a class="inline-flex items-center gap-space-xs font-label-md text-label-md text-secondary hover:text-primary mt-space-xs uppercase tracking-wider" data-path="help-and-faqs" href="#">
+<a class="inline-flex items-center gap-space-xs font-label-md text-label-md text-secondary hover:text-primary mt-space-xs uppercase tracking-wider" data-path="help-and-faqs" href="/help#faq">
 <span>Explore Frequently Asked Questions</span>
 <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
 </a>
@@ -930,11 +1056,10 @@
       <button type="button" onclick="closeStepVideoModal()" class="w-8 h-8 rounded-lg flex items-center justify-center text-stone-300 hover:text-white cursor-pointer" style="background-color: rgba(255,255,255,0.06);">✕</button>
     </div>
     <div class="relative aspect-video w-full bg-black">
-      <video preload="auto" id="modal-video-player" src="https://res.cloudinary.com/dx3jgal9b/video/upload/v1787034364/Bible_Study_on_Laptop_4_n6qkuq.mp4" controls autoplay muted loop playsinline class="w-full h-full object-cover"></video>
+      <video preload="metadata" id="modal-video-player" src="https://res.cloudinary.com/dx3jgal9b/video/upload/v1787034364/Bible_Study_on_Laptop_4_n6qkuq.mp4" controls playsinline class="w-full h-full object-cover"></video>
     </div>
     <div class="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3" style="background-color: #08132E;">
-      <p id="modal-step-desc" style="font-family: 'Lato', sans-serif;" class="text-sm text-stone-200"></p>
-      <span id="modal-flow-slot" style="font-family: 'JetBrains Mono', monospace; color: #DFC57B;" class="text-xs shrink-0">Ready for Google Flow Video</span>
+      <p id="modal-step-desc" style="font-family: 'Lato', sans-serif; font-style: normal;" class="text-sm text-stone-200 not-italic"></p>
     </div>
   </div>
 </div>
@@ -944,56 +1069,387 @@
   const engineTools = [
     {
       badge: 'Parallel Bible · 4 Translations',
-      ref: '2 Timothy 2:15',
       hudTitle: 'Synchronized KJV · NKJV · ESV · NASB Reader',
-      slot: 'Google Flow Slot #1 · Parallel Reader',
       quote: '“Study to shew thyself approved unto God, a workman that needeth not to be ashamed, rightly dividing the word of truth.”',
       meta: 'Compare KJV side-by-side with NKJV, ESV, and NASB—highlighting sentence structure and translation nuances instantly.',
-      video: 'https://res.cloudinary.com/dx3jgal9b/video/upload/v1787034364/Bible_Study_on_Laptop_4_n6qkuq.mp4'
+      video: 'https://res.cloudinary.com/dx3jgal9b/video/upload/v1797539493/Polished_app_walkthrough_video_p__804cd553_kanwam.mp4'
     },
     {
       badge: "Strong's Lexicon · Word Study",
-      ref: 'Greek G3718 · orthotomeō',
       hudTitle: 'Original Greek & Hebrew Morphological Parsing + Audio',
-      slot: 'Google Flow Slot #2 · Word Study',
       quote: 'ὀρθοτομέω (orthotomeō) — “to cut straight, to guide on a straight path, rightly dividing the Word of truth.”',
       meta: 'Tap any word to hear natural pronunciation audio and inspect Hebrew, Aramaic, and Koine Greek lexical roots without bias.',
-      video: 'https://res.cloudinary.com/dx3jgal9b/video/upload/v1787034376/Bible_Study_on_Laptop_3_nnnhqw.mp4'
+      video: 'https://res.cloudinary.com/dx3jgal9b/video/upload/v1797539540/App_walkthrough_for_word_study_a24e4b50_v1dupv.mp4'
     },
     {
       badge: '7-Vol SDABC & Spirit of Prophecy',
-      ref: 'Daniel 8:14 · Sanctuary',
       hudTitle: '7-Volume SDA Bible Commentary & Ellen G. White Insights',
-      slot: 'Google Flow Slot #3 · SDA Commentary',
       quote: '“The subject of the sanctuary and the investigative judgment should be clearly understood by the people of God.” — The Great Controversy, p. 488',
       meta: 'Read verse-matched historical exposition and Spirit of Prophecy illumination directly beside the biblical text.',
-      video: 'https://res.cloudinary.com/dx3jgal9b/video/upload/v1787034364/Bible_Study_on_Laptop_2_irlsxv.mp4'
+      video: 'https://res.cloudinary.com/dx3jgal9b/video/upload/v1797539466/App_walkthrough_of_Bible_commentary_889f4c77_uxwsw1.mp4'
     },
     {
       badge: 'Elder Stephen · Pastoral AI Mentor',
-      ref: 'Isaiah 28:10 · Line Upon Line',
       hudTitle: 'Elder Stephen Voice & Text Guided Exegesis',
-      slot: 'Google Flow Slot #4 · Elder Stephen Mentor',
       quote: '“Let us compare Scripture with Scripture together—notice how Daniel 8:14 and Hebrews 8:1–2 unite in Christ’s High Priestly ministry.”',
       meta: 'Ask custom questions across Study Mode, Sabbath School, or your Cloud Notebook and receive dynamic, context-aware answers.',
-      video: 'https://res.cloudinary.com/dx3jgal9b/video/upload/Working_from_bed_hkmrad.mp4'
+      video: 'https://res.cloudinary.com/dx3jgal9b/video/upload/v1797537464/App_walkthrough_with_AI_mentor_9ed13906_jltpj9.mp4'
     }
   ];
 
-  window.selectEngineTool = function(idx) {
+  window.toggleEngineVideoPlay = function() {
+    const vid = document.getElementById('engine-stage-video');
+    if (!vid) return;
+    if (vid.paused) {
+      vid.play().catch(function() {});
+    } else {
+      vid.pause();
+    }
+  };
+
+  function setEngineHudVisible(visible) {
+    const hud = document.getElementById('engine-hud-card');
+    const scrim = document.getElementById('engine-stage-scrim');
+    if (hud) {
+      hud.style.opacity = visible ? '1' : '0';
+      hud.style.transform = visible ? 'translateY(0)' : 'translateY(14px)';
+      hud.style.pointerEvents = visible ? 'auto' : 'none';
+    }
+    if (scrim) {
+      scrim.style.opacity = visible ? '1' : '0.18';
+    }
+  }
+
+  (function initEngineVideoBehavior() {
+    const vid = document.getElementById('engine-stage-video');
+    const heroVid = document.querySelector('#learn-more video');
+    let engineStageInView = false;
+    let userManuallyPaused = false;
+    let userRequestedAudio = false;
+    let isHoveringEngine = false;
+    let hoverSelectTimer = null;
+
+    function playStageVideo(withAudio) {
+      if (!vid) return;
+      vid.muted = !withAudio;
+      const p = vid.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(function() {
+          // If browser autoplay policy blocks unmuted playback before first click, fall back to muted so video never stalls
+          if (withAudio) {
+            vid.muted = true;
+            vid.play().catch(function() { setEngineHudVisible(true); });
+          } else {
+            setEngineHudVisible(true);
+          }
+        });
+      }
+    }
+
+    window.toggleEngineVideoPlay = function() {
+      if (!vid) return;
+      if (vid.paused) {
+        userManuallyPaused = false;
+        userRequestedAudio = true;
+        playStageVideo(true);
+      } else {
+        userManuallyPaused = true;
+        userRequestedAudio = false;
+        vid.muted = true;
+        vid.pause();
+      }
+    };
+
+    if (vid) {
+      vid.addEventListener('play', function() { setEngineHudVisible(false); });
+      vid.addEventListener('playing', function() { setEngineHudVisible(false); });
+      vid.addEventListener('pause', function() { setEngineHudVisible(true); });
+      // When a video finishes playing, seamlessly advance to the next tool in the 4-tool carousel and resume muted autoplay
+      vid.addEventListener('ended', function() {
+        setEngineHudVisible(true);
+        userRequestedAudio = false;
+        if (engineStageInView && !userManuallyPaused) {
+          const nextIdx = ((window.currentEngineIdx || 0) + 1) % engineTools.length;
+          window.selectEngineTool(nextIdx, true, isHoveringEngine);
+        }
+      });
+    }
+
+    // Tag right-hand engine selector cards for smooth slide-up entrance + hover-to-play with audio
+    const engineCards = document.querySelectorAll('#engine-selector-cards > button.engine-tab-card');
+    engineCards.forEach(function(card, idx) {
+      card.classList.add('stba-reveal');
+      card.setAttribute('data-stba-reveal', String(60 + idx * 75));
+      card.addEventListener('mouseenter', function() {
+        isHoveringEngine = true;
+        if (hoverSelectTimer) clearTimeout(hoverSelectTimer);
+        hoverSelectTimer = setTimeout(function() {
+          userManuallyPaused = false;
+          if (window.currentEngineIdx !== idx) {
+            window.selectEngineTool(idx, true, true);
+          } else if (vid) {
+            playStageVideo(true);
+          }
+        }, 120);
+      });
+      card.addEventListener('mouseleave', function() {
+        if (hoverSelectTimer) {
+          clearTimeout(hoverSelectTimer);
+          hoverSelectTimer = null;
+        }
+      });
+    });
+
+    // Hovering over the video showcase unmutes audio; leaving the engine showcase returns to muted autoplay unless clicked
+    const showcaseEl = document.getElementById('engine-video-showcase');
+    const engineGridEl = showcaseEl ? showcaseEl.parentElement : null;
+    if (showcaseEl && vid) {
+      showcaseEl.addEventListener('mouseenter', function() {
+        isHoveringEngine = true;
+        if (!userManuallyPaused) {
+          playStageVideo(true);
+        }
+      });
+    }
+    if (engineGridEl && vid) {
+      engineGridEl.addEventListener('mouseleave', function() {
+        isHoveringEngine = false;
+        if (!userRequestedAudio) {
+          vid.muted = true;
+        }
+      });
+    }
+
+    const trackHeader = document.querySelector('#study-tracks > div > div:first-child');
+    if (trackHeader) {
+      trackHeader.classList.add('stba-reveal');
+      trackHeader.setAttribute('data-stba-reveal', '0');
+    }
+    const trackCards = document.querySelectorAll('#study-tracks .grid > div');
+    trackCards.forEach(function(card, idx) {
+      card.classList.add('stba-reveal');
+      card.setAttribute('data-stba-reveal', String(70 + idx * 95));
+    });
+
+    // Why Reading Fails & Active Recall Works — left & right cards slide together smoothly in unison
+    const passiveCols = document.querySelectorAll('#passive-vs-active .grid > div');
+    if (passiveCols[0]) {
+      passiveCols[0].classList.add('stba-reveal-left');
+      passiveCols[0].setAttribute('data-stba-reveal', '60');
+    }
+    if (passiveCols[1]) {
+      passiveCols[1].classList.add('stba-reveal-right');
+      passiveCols[1].setAttribute('data-stba-reveal', '60');
+    }
+
+    // Defeating the Forgetting Curve / Spaced Repetition in Action — smooth slide-up entrance
+    const forgettingChildren = document.querySelectorAll('#forgetting-curve > div > div');
+    forgettingChildren.forEach(function(el, idx) {
+      el.classList.add('stba-reveal');
+      el.setAttribute('data-stba-reveal', String(idx * 90));
+    });
+
+    // Practice Like a High-Stakes Scholar — header slides up, left & right cards slide together in unison
+    const recallHeader = document.querySelector('#recall-platform > div > div:first-child');
+    if (recallHeader) {
+      recallHeader.classList.add('stba-reveal');
+      recallHeader.setAttribute('data-stba-reveal', '0');
+    }
+    const recallCols = document.querySelectorAll('#recall-platform .grid > div');
+    if (recallCols[0]) {
+      recallCols[0].classList.add('stba-reveal-left', 'stba-glass-card');
+      recallCols[0].setAttribute('data-stba-reveal', '60');
+    }
+    if (recallCols[1]) {
+      recallCols[1].classList.add('stba-reveal-right', 'stba-glass-card');
+      recallCols[1].setAttribute('data-stba-reveal', '60');
+    }
+
+    // Parent-scroll-aware smooth reveal + offscreen video auto-pause (works seamlessly inside full-height iframe & standalone)
+    let scrollWin = window;
+    let frameEl = null;
+    try {
+      if (window.parent && window.parent !== window && window.frameElement) {
+        scrollWin = window.parent;
+        frameEl = window.frameElement;
+      }
+    } catch (e) {}
+
+    const revealEls = Array.prototype.slice.call(document.querySelectorAll('.stba-reveal, .stba-reveal-left, .stba-reveal-right'));
+    let rafId = null;
+
+    function getViewportBounds() {
+      const vh = scrollWin.innerHeight || document.documentElement.clientHeight || 800;
+      const frameTop = frameEl ? frameEl.getBoundingClientRect().top : 0;
+      return { vh: vh, frameTop: frameTop };
+    }
+
+    function updateScrollEffects() {
+      rafId = null;
+      const bounds = getViewportBounds();
+      const triggerLine = bounds.vh * 0.93;
+
+      for (let i = 0; i < revealEls.length; i++) {
+        const el = revealEls[i];
+        const rect = el.getBoundingClientRect();
+        const elTopInViewport = bounds.frameTop + rect.top;
+        const elBottomInViewport = bounds.frameTop + rect.bottom;
+        const isInView = elTopInViewport <= triggerLine && elBottomInViewport >= 20;
+
+        if (isInView) {
+          if (!el.classList.contains('stba-revealed')) {
+            const delay = parseInt(el.getAttribute('data-stba-reveal') || '0', 10);
+            if (delay > 0) {
+              el.style.transitionDelay = delay + 'ms';
+            }
+            el.classList.add('stba-revealed');
+            (function(target, d) {
+              setTimeout(function() {
+                target.style.transitionDelay = '0ms';
+              }, d + 700);
+            })(el, delay);
+          }
+        } else if (elBottomInViewport < -35 || elTopInViewport > bounds.vh + 35) {
+          // Reset cleanly when scrolled completely out of view so animations replay on scroll up & down
+          if (el.classList.contains('stba-revealed')) {
+            el.style.transitionDelay = '0ms';
+            el.classList.remove('stba-revealed');
+          }
+        }
+      }
+
+      // Auto-play muted when scrolled into view and auto-pause when scrolled out of view to keep scrolling agile
+      if (vid) {
+        const vRect = vid.getBoundingClientRect();
+        const vTop = bounds.frameTop + vRect.top;
+        const vBottom = bounds.frameTop + vRect.bottom;
+        const isVisible = vBottom > 40 && vTop < bounds.vh - 40;
+        engineStageInView = isVisible;
+        if (!isVisible) {
+          if (!vid.paused) vid.pause();
+          vid.muted = true;
+          userRequestedAudio = false;
+        } else if (vid.paused && !userManuallyPaused) {
+          playStageVideo(isHoveringEngine || userRequestedAudio);
+        }
+      }
+
+      // Pause/resume hero background video when scrolled out of view so it doesn't consume GPU while scrolling
+      if (heroVid) {
+        const hRect = heroVid.getBoundingClientRect();
+        const hBottom = bounds.frameTop + hRect.bottom;
+        if (hBottom < -40) {
+          if (!heroVid.paused) heroVid.pause();
+        } else if (heroVid.paused) {
+          heroVid.play().catch(function() {});
+        }
+      }
+    }
+
+    function scheduleUpdate() {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(updateScrollEffects);
+    }
+
+    scrollWin.addEventListener('scroll', scheduleUpdate, { passive: true });
+    scrollWin.addEventListener('resize', scheduleUpdate, { passive: true });
+    if (scrollWin !== window) {
+      window.addEventListener('scroll', scheduleUpdate, { passive: true });
+    }
+    // Initial evaluation after layout settles
+    window.requestAnimationFrame(updateScrollEffects);
+    setTimeout(updateScrollEffects, 180);
+  })();
+
+  (function initForgettingCurveVideo() {
+    const fVid = document.getElementById('forgetting-stage-video');
+    const fStage = document.getElementById('forgetting-stage');
+    const fOverlay = document.getElementById('forgetting-chart-overlay');
+    if (!fVid || !fStage) return;
+
+    function setForgettingOverlay(visible) {
+      if (!fOverlay) return;
+      fOverlay.style.opacity = visible ? '1' : '0';
+      fOverlay.style.pointerEvents = visible ? 'auto' : 'none';
+    }
+
+    function playForgettingVid() {
+      fVid.muted = false;
+      const p = fVid.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(function() {
+          // If browser blocks unmuted hover before first click, play muted so visual animation still runs immediately
+          fVid.muted = true;
+          fVid.play().catch(function() { setForgettingOverlay(true); });
+        });
+      }
+    }
+
+    function stopAndRestoreImage() {
+      fVid.pause();
+      fVid.muted = true;
+      setForgettingOverlay(true);
+    }
+
+    window.toggleForgettingVideoPlay = function() {
+      if (fVid.paused) {
+        playForgettingVid();
+      } else {
+        stopAndRestoreImage();
+      }
+    };
+
+    fVid.addEventListener('play', function() { setForgettingOverlay(false); });
+    fVid.addEventListener('playing', function() { setForgettingOverlay(false); });
+    fVid.addEventListener('pause', function() { setForgettingOverlay(true); });
+    fVid.addEventListener('ended', function() { setForgettingOverlay(true); });
+
+    // Play immediately on hover, and pause + restore the chart image as soon as cursor leaves
+    fStage.addEventListener('mouseenter', function() {
+      playForgettingVid();
+    });
+    fStage.addEventListener('mouseleave', function() {
+      stopAndRestoreImage();
+    });
+  })();
+
+  window.selectEngineTool = function(idx, autoPlay, withAudio) {
     window.currentEngineIdx = idx;
     const t = engineTools[idx];
-    document.getElementById('engine-badge-primary').textContent = t.badge;
-    document.getElementById('engine-badge-ref').textContent = t.ref;
-    document.getElementById('engine-hud-title').textContent = t.hudTitle;
-    document.getElementById('engine-video-slot').textContent = t.slot;
-    document.getElementById('engine-hud-quote').textContent = t.quote;
-    document.getElementById('engine-hud-meta').textContent = t.meta;
-    document.getElementById('engine-footer-status').textContent = 'Viewing Tool ' + (idx + 1) + ' of 4: ' + t.badge;
+    const badgeEl = document.getElementById('engine-badge-primary');
+    const titleEl = document.getElementById('engine-hud-title');
+    const quoteEl = document.getElementById('engine-hud-quote');
+    const metaEl = document.getElementById('engine-hud-meta');
+    if (badgeEl) badgeEl.textContent = t.badge;
+    if (titleEl) titleEl.textContent = t.hudTitle;
+    if (quoteEl) quoteEl.textContent = t.quote;
+    if (metaEl) metaEl.textContent = t.meta;
     const vid = document.getElementById('engine-stage-video');
-    if (vid && vid.src !== t.video) {
-      vid.src = t.video;
-      vid.play().catch(() => {});
+    if (vid) {
+      const shouldPlay = autoPlay !== false;
+      const enableSound = withAudio === true;
+      if (vid.src !== t.video) {
+        vid.pause();
+        vid.src = t.video;
+        vid.currentTime = 0;
+        vid.load();
+      }
+      vid.muted = !enableSound;
+      if (shouldPlay) {
+        const p = vid.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(function() {
+            if (enableSound) {
+              vid.muted = true;
+              vid.play().catch(function() { setEngineHudVisible(true); });
+            } else {
+              setEngineHudVisible(true);
+            }
+          });
+        }
+      } else {
+        setEngineHudVisible(vid.paused);
+      }
     }
     for (let i = 0; i < 4; i++) {
       const card = document.getElementById('engine-card-' + i);
@@ -1021,26 +1477,56 @@
   };
 
   const modalVideos = [
-    { badge: 'Step 01', title: 'Study & Exegete Walkthrough', desc: 'Compare 4 translations, open Greek & Hebrew Word Study, and explore the 7-Volume SDA Commentary.', slot: 'Google Flow Slot · Method Step 01', video: 'https://res.cloudinary.com/dx3jgal9b/video/upload/v1787034364/Bible_Study_on_Laptop_4_n6qkuq.mp4' },
-    { badge: 'Step 02', title: 'Capture in Cloud Notebook', desc: 'Draft structured theological notes in Markdown and auto-sync seamlessly to the cloud on Read.', slot: 'Google Flow Slot · Method Step 02', video: 'https://res.cloudinary.com/dx3jgal9b/video/upload/v1787034376/Bible_Study_on_Laptop_3_nnnhqw.mp4' },
-    { badge: 'Step 03', title: 'Timed Spaced Recall', desc: 'Reinforce verses on Day 1, Day 3, Day 7, and Day 14 right before the Forgetting Curve dips.', slot: 'Google Flow Slot · Method Step 03', video: 'https://res.cloudinary.com/dx3jgal9b/video/upload/v1787034364/Bible_Study_on_Laptop_2_irlsxv.mp4' },
-    { badge: 'Step 04', title: '5-Stage Teach It Studio', desc: 'Practice explaining and teaching Scripture aloud with Elder Stephen’s live pastoral coaching.', slot: 'Google Flow Slot · Method Step 04', video: 'https://res.cloudinary.com/dx3jgal9b/video/upload/Working_from_bed_hkmrad.mp4' },
-    { badge: 'Track 01', title: '28 Fundamental Beliefs Track', desc: 'Guided study across all 28 biblical pillars with Child, Believer, and Scholar layers.', slot: 'Google Flow Slot · 28 Beliefs Track', video: 'https://res.cloudinary.com/dx3jgal9b/video/upload/v1787034364/Bible_Study_on_Laptop_4_n6qkuq.mp4' },
-    { badge: 'Track 02', title: 'Sanctuary & Prophetic Timelines', desc: 'Line-upon-line exegesis of Daniel 8:14, Hebrews 8–9, and Revelation 14:6–12.', slot: 'Google Flow Slot · Prophecy Track', video: 'https://res.cloudinary.com/dx3jgal9b/video/upload/v1787034376/Bible_Study_on_Laptop_3_nnnhqw.mp4' },
-    { badge: 'Track 03', title: 'Auto-Synced Weekly Sabbath School', desc: 'Automatic weekly quarterly scraping, EGW daily notes, video sync, and Elder Stephen Q&A.', slot: 'Google Flow Slot · Sabbath School', video: 'https://res.cloudinary.com/dx3jgal9b/video/upload/v1787034364/Bible_Study_on_Laptop_2_irlsxv.mp4' }
+    { badge: 'Step 01', title: 'Study & Exegete Walkthrough', desc: 'Compare 4 translations, open Greek & Hebrew Word Study, and explore the 7-Volume SDA Commentary.', video: 'https://res.cloudinary.com/dx3jgal9b/video/upload/v1787034364/Bible_Study_on_Laptop_4_n6qkuq.mp4' },
+    { badge: 'Step 02', title: 'Capture in Cloud Notebook', desc: 'Draft structured theological notes in Markdown and auto-sync seamlessly to the cloud on Read.', video: 'https://res.cloudinary.com/dx3jgal9b/video/upload/v1787034376/Bible_Study_on_Laptop_3_nnnhqw.mp4' },
+    { badge: 'Step 03', title: 'Timed Spaced Recall', desc: 'Reinforce verses on Day 1, Day 3, Day 7, and Day 14 right before the Forgetting Curve dips.', video: 'https://res.cloudinary.com/dx3jgal9b/video/upload/v1787034364/Bible_Study_on_Laptop_2_irlsxv.mp4' },
+    { badge: 'Step 04', title: '5-Stage Teach It Studio', desc: 'Practice explaining and teaching Scripture aloud with Elder Stephen’s live pastoral coaching.', video: 'https://res.cloudinary.com/dx3jgal9b/video/upload/v1797537464/App_walkthrough_with_AI_mentor_9ed13906_jltpj9.mp4' },
+    { badge: 'Track 01', title: '28 Fundamental Beliefs Track', desc: 'Guided study across all 28 biblical pillars with Child, Believer, and Scholar layers.', video: 'https://res.cloudinary.com/dx3jgal9b/video/upload/v1787034364/Bible_Study_on_Laptop_4_n6qkuq.mp4' },
+    { badge: 'Track 02', title: 'Sanctuary & Prophetic Timelines', desc: 'Line-upon-line exegesis of Daniel 8:14, Hebrews 8–9, and Revelation 14:6–12.', video: 'https://res.cloudinary.com/dx3jgal9b/video/upload/v1787034376/Bible_Study_on_Laptop_3_nnnhqw.mp4' },
+    { badge: 'Track 03', title: 'Auto-Synced Weekly Sabbath School', desc: 'Automatic weekly quarterly scraping, EGW daily notes, video sync, and Elder Stephen Q&A.', video: 'https://res.cloudinary.com/dx3jgal9b/video/upload/v1787034364/Bible_Study_on_Laptop_2_irlsxv.mp4' }
   ];
 
+  function positionModalInParentViewport(modalEl) {
+    if (!modalEl) return;
+    try {
+      if (window.parent && window.parent !== window && window.frameElement) {
+        const frameRect = window.frameElement.getBoundingClientRect();
+        const parentH = window.parent.innerHeight || 800;
+        const visibleTop = Math.max(0, -frameRect.top);
+        modalEl.style.position = 'absolute';
+        modalEl.style.top = visibleTop + 'px';
+        modalEl.style.left = '0';
+        modalEl.style.right = '0';
+        modalEl.style.bottom = 'auto';
+        modalEl.style.height = parentH + 'px';
+        return;
+      }
+    } catch (e) {}
+    modalEl.style.position = 'fixed';
+    modalEl.style.top = '0';
+    modalEl.style.left = '0';
+    modalEl.style.right = '0';
+    modalEl.style.bottom = '0';
+    modalEl.style.height = '';
+  }
+
   window.openStepVideoModal = function(idx, isEngine) {
+    const stageVid = document.getElementById('engine-stage-video');
+    if (stageVid && !stageVid.paused) {
+      stageVid.pause();
+    }
     const item = isEngine
-      ? { badge: 'Engine Tool 0' + (idx + 1), title: engineTools[idx].badge, desc: engineTools[idx].meta, slot: engineTools[idx].slot, video: engineTools[idx].video }
+      ? { badge: 'Engine Tool 0' + (idx + 1), title: engineTools[idx].badge, desc: engineTools[idx].meta, video: engineTools[idx].video }
       : modalVideos[idx] || modalVideos[0];
     document.getElementById('modal-step-badge').textContent = item.badge;
     document.getElementById('modal-step-title').textContent = item.title;
     document.getElementById('modal-step-desc').textContent = item.desc;
-    document.getElementById('modal-flow-slot').textContent = item.slot;
     const player = document.getElementById('modal-video-player');
     player.src = item.video;
-    document.getElementById('stba-video-modal').classList.remove('hidden');
+    player.muted = false;
+    const modal = document.getElementById('stba-video-modal');
+    positionModalInParentViewport(modal);
+    modal.classList.remove('hidden');
     player.play().catch(() => {});
   };
 
@@ -1049,6 +1535,327 @@
     player.pause();
     document.getElementById('stba-video-modal').classList.add('hidden');
   };
+
+  // Interactive Track Sample Lesson Modal (All 3 Study Tracks)
+  const trackPreviewData = {
+    creation: {
+      badge: 'Core Doctrinal Track · Interactive Sample Lesson',
+      title: 'Fundamental Belief #6 — Creation',
+      tab1Label: '1. Scripture & Hebrew Root',
+      ref: 'Genesis 1:1 · Exodus 20:11 (KJV)',
+      quoteHtml: '“In the beginning God <span style="color: #F3CF65; border-bottom: 2px solid #F3CF65;" class="font-bold px-1">created</span> the heaven and the earth.” — “For in six days the LORD made heaven and earth, the sea, and all that in them is, and rested the seventh day.”',
+      rootTitle: 'Hebrew Root · bārāʾ (בָּרָא · Strong’s H1254)',
+      rootDesc: 'Used exclusively of God in the Old Testament—signifying divine creation out of nothing by His spoken Word (Psalm 33:6, 9), establishing both our identity and the seventh-day Sabbath memorial.',
+      question: 'Quick Recall Check: Which Hebrew verb in Genesis 1:1 is reserved exclusively for God’s divine creative act?',
+      options: [
+        'A. bārāʾ (בָּרָא) — to create out of nothing',
+        'B. shabbat (שַׁבָּת) — to cease and rest',
+        'C. qadash (קָדַשׁ) — to set apart as holy'
+      ],
+      correctIdx: 0,
+      passMsg: '✓ Spot on! bārāʾ (Strong’s H1254) is used exclusively for God’s creative act in Genesis 1:1.',
+      failMsg: 'Not quite — check Tab 1 for the Genesis 1:1 Hebrew verb reserved exclusively for God.',
+      elderText: 'Notice how Genesis 1–2 and the First Angel’s Message in Revelation 14:7 (“Worship Him that made heaven, and earth, and the sea...”) form bookends of Scripture. Because Christ is our Creator (John 1:3; Colossians 1:16), the same power that spoke light into darkness recreates a clean heart in us today.',
+      footerMeta: '28 Fundamental Beliefs · Lesson 6 of 28'
+    },
+    sanctuary: {
+      badge: 'Historicist Prophecy · Interactive Sample Lesson',
+      title: 'Sanctuary & Three Angels’ Messages',
+      tab1Label: '1. Prophecy & Hebrew/Greek Root',
+      ref: 'Daniel 8:14 · Hebrews 8:1–2 (KJV)',
+      quoteHtml: '“Unto two thousand and three hundred days; then shall the <span style="color: #F3CF65; border-bottom: 2px solid #F3CF65;" class="font-bold px-1">sanctuary be cleansed</span>.” — “We have such an high priest... a minister of the sanctuary, and of the true tabernacle.”',
+      rootTitle: 'Hebrew Root · niṣdaq (נִצְדַּק · Strong’s H6663)',
+      rootDesc: 'Translated “cleansed” in Daniel 8:14, niṣdaq carries the rich legal and covenant meaning of vindicating, restoring, and setting right—pointing to Christ’s final Day of Atonement ministry in the Most Holy Place (Revelation 14:7).',
+      question: 'Quick Recall Check: What does the Hebrew verb niṣdaq in Daniel 8:14 signify about the cleansing of the heavenly sanctuary?',
+      options: [
+        'A. Christ’s final vindication and restoration of God’s sanctuary and people',
+        'B. A literal rebuilding of an earthly stone temple',
+        'C. The end of Christ’s intercessory ministry at the cross'
+      ],
+      correctIdx: 0,
+      passMsg: '✓ Correct! niṣdaq (H6663) signifies the judgment-hour vindication and restoration of the heavenly sanctuary.',
+      failMsg: 'Check Tab 1 — niṣdaq points to Christ’s final high-priestly ministry of vindication and restoration.',
+      elderText: 'The Three Angels’ Messages (Revelation 14:6–12) are not merely end-time warnings—they are the everlasting gospel anchored in Christ’s Sanctuary ministry. When we see Jesus ministering His blood in the Most Holy Place, judgment becomes good news for everyone trusting in Him.',
+      footerMeta: 'Sanctuary & Prophecy Track · 2300-Day Pillar'
+    },
+    sabbath: {
+      badge: 'Live Weekly Sync · Sample Daily Syllabus',
+      title: 'Auto-Synced Sabbath School Quarterly',
+      tab1Label: '1. Memory Text & Summary',
+      tab2Label: '2. Verse Breakdown',
+      ref: 'Memory Scripture · Exodus 20:8–11 & Rev 14:12 (KJV)',
+      quoteHtml: '“Remember the <span style="color: #F3CF65; border-bottom: 2px solid #F3CF65;" class="font-bold px-1">sabbath day</span>, to keep it holy.” — “Here are they that keep the commandments of God, and the faith of Jesus.”',
+      rootTitle: 'Daily Lesson Summary · End-Time Worship & Rest',
+      rootDesc: 'Today’s lesson connects Creation’s Sabbath memorial with the First Angel’s call to worship the Creator—showing how resting in Christ’s finished work guards our hearts against end-time deception.',
+      question: 'Contextual Verse Breakdown — Why each verse is used in today’s study:',
+      options: [
+        '1. Genesis 2:1–3 — Establishes the seventh-day Sabbath at Creation before sin, proving it is universal for all humanity.',
+        '2. Exodus 20:8–11 — Anchors Sabbath rest in God’s moral law as the Creator’s personal seal of authority.',
+        '3. Revelation 14:7, 12 — Echoes the fourth commandment in the Three Angels’ Messages as the final loyalty call.'
+      ],
+      correctIdx: -1,
+      passMsg: '',
+      failMsg: '',
+      elderText: 'Notice how every verse builds line upon line: Genesis 2 gives the origin, Exodus 20 gives the covenant command, and Revelation 14:7–12 reveals its end-time urgency. Your daily Sabbath School tab automatically pairs each day’s verses with Ellen G. White notes and class discussion prompts.',
+      footerMeta: 'Weekly Sabbath School · Daily Syllabus Preview'
+    }
+  };
+  let activeTrackPreviewKey = 'creation';
+
+  window.openTrackPreviewModal = function(trackKey) {
+    activeTrackPreviewKey = trackPreviewData[trackKey] ? trackKey : 'creation';
+    const d = trackPreviewData[activeTrackPreviewKey];
+    const modal = document.getElementById('stba-track-preview-modal');
+    if (!modal) return;
+    document.getElementById('tp-modal-badge').textContent = d.badge;
+    document.getElementById('tp-modal-title').textContent = d.title;
+    document.getElementById('tp-tab-scripture').textContent = d.tab1Label;
+    document.getElementById('tp-tab-recall').textContent = d.tab2Label || '2. Active Recall Check';
+    document.getElementById('tp-scripture-ref').textContent = d.ref;
+    document.getElementById('tp-scripture-quote').innerHTML = d.quoteHtml;
+    document.getElementById('tp-root-title').textContent = d.rootTitle;
+    document.getElementById('tp-root-desc').textContent = d.rootDesc;
+    document.getElementById('tp-quiz-question').textContent = d.question;
+    document.getElementById('tp-elder-text').textContent = d.elderText;
+    document.getElementById('tp-footer-meta').textContent = d.footerMeta;
+
+    const optsEl = document.getElementById('tp-quiz-options');
+    if (optsEl) {
+      if (d.correctIdx === -1) {
+        optsEl.innerHTML = d.options.map(function(opt) {
+          return '<div class="w-full text-left px-4 py-3 rounded-xl text-sm font-sans text-stone-100 leading-relaxed" style="background-color: rgba(4,19,54,0.75); border: 1px solid rgba(223,197,123,0.22);">' + opt + '</div>';
+        }).join('');
+      } else {
+        optsEl.innerHTML = d.options.map(function(opt, idx) {
+          return '<button type="button" onclick="checkTrackRecall(this, ' + idx + ')" class="tp-quiz-opt w-full text-left px-4 py-3 rounded-xl text-sm font-mono font-bold text-stone-100 cursor-pointer transition-all" style="background-color: rgba(4,19,54,0.75); border: 1px solid rgba(223,197,123,0.22);">' + opt + '</button>';
+        }).join('');
+      }
+    }
+
+    window.switchTrackPreviewTab('scripture');
+    const fb = document.getElementById('tp-quiz-feedback');
+    if (fb) fb.classList.add('hidden');
+    positionModalInParentViewport(modal);
+    modal.classList.remove('hidden');
+  };
+
+  window.closeTrackPreviewModal = function() {
+    const modal = document.getElementById('stba-track-preview-modal');
+    if (modal) modal.classList.add('hidden');
+  };
+
+  window.switchTrackPreviewTab = function(tabName) {
+    ['scripture', 'recall', 'elder'].forEach(function(name) {
+      const btn = document.getElementById('tp-tab-' + name);
+      const panel = document.getElementById('tp-panel-' + name);
+      if (panel) panel.classList.toggle('hidden', name !== tabName);
+      if (btn) {
+        if (name === tabName) {
+          btn.style.backgroundColor = 'rgba(201,151,58,0.18)';
+          btn.style.color = '#F3CF65';
+          btn.style.borderBottom = '2px solid #F3CF65';
+        } else {
+          btn.style.backgroundColor = 'transparent';
+          btn.style.color = '#d6d3d1';
+          btn.style.borderBottom = '2px solid transparent';
+        }
+      }
+    });
+  };
+
+  window.checkTrackRecall = function(btn, selectedIdx) {
+    const d = trackPreviewData[activeTrackPreviewKey] || trackPreviewData.creation;
+    const isCorrect = selectedIdx === d.correctIdx;
+    const fb = document.getElementById('tp-quiz-feedback');
+    document.querySelectorAll('.tp-quiz-opt').forEach(function(opt) {
+      opt.style.borderColor = 'rgba(223,197,123,0.22)';
+      opt.style.backgroundColor = 'rgba(4,19,54,0.75)';
+    });
+    if (isCorrect) {
+      btn.style.borderColor = '#34D399';
+      btn.style.backgroundColor = 'rgba(16,185,129,0.18)';
+      if (fb) {
+        fb.classList.remove('hidden');
+        fb.style.backgroundColor = 'rgba(16,185,129,0.15)';
+        fb.style.border = '1px solid rgba(52,211,153,0.45)';
+        fb.style.color = '#6EE7B7';
+        fb.textContent = d.passMsg;
+      }
+    } else {
+      btn.style.borderColor = '#EF4444';
+      btn.style.backgroundColor = 'rgba(239,68,68,0.15)';
+      if (fb) {
+        fb.classList.remove('hidden');
+        fb.style.backgroundColor = 'rgba(239,68,68,0.14)';
+        fb.style.border = '1px solid rgba(239,68,68,0.4)';
+        fb.style.color = '#FCA5A5';
+        fb.textContent = d.failMsg;
+      }
+    }
+  };
+
+  // Interactive Cerebral Cloze Drill (2 Timothy 2:15) with Web Audio Chimes & Celebration Flash
+  (function initClozeDrill() {
+    const expectedOrder = ['Study', 'approved', 'ashamed', 'dividing'];
+    const slotIds = ['slot-1', 'slot-2', 'slot-3', 'slot-4'];
+    const noteFreqs = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
+    let currentStep = 0;
+    let mistakes = 0;
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(function() {});
+      return audioCtx;
+    }
+
+    function playChime(stepIdx) {
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        const freq = noteFreqs[stepIdx] || 659.25;
+        osc.frequency.setValueAtTime(freq * 0.85, now);
+        osc.frequency.exponentialRampToValueAtTime(freq, now + 0.06);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.16, now + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.28);
+      } catch (e) {}
+    }
+
+    function playCelebrationFanfare() {
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach(function(freq, i) {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          const start = now + i * 0.065;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.exponentialRampToValueAtTime(0.15, start + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.48);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.5);
+        });
+      } catch (e) {}
+    }
+
+    function playWrongTone() {
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(210, now);
+        osc.frequency.exponentialRampToValueAtTime(150, now + 0.14);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.1, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.18);
+      } catch (e) {}
+    }
+
+    window.handleClozeChipClick = function(btn) {
+      if (!btn || btn.disabled || currentStep >= expectedOrder.length) return;
+      const word = btn.getAttribute('data-word');
+      const expected = expectedOrder[currentStep];
+      const progressHud = document.getElementById('cloze-progress-hud');
+      const accuracyHud = document.getElementById('cloze-accuracy-hud');
+      const resetBtn = document.getElementById('cloze-reset-btn');
+      const box = document.getElementById('cloze-challenge-box');
+
+      if (word === expected) {
+        const slot = document.getElementById(slotIds[currentStep]);
+        if (slot) {
+          slot.textContent = word;
+          slot.classList.remove('text-primary/70', 'text-stone-400', 'border-outline', 'stba-cloze-pop');
+          slot.classList.add('text-[#F3CF65]', 'border-[#F3CF65]', 'bg-primary/20', 'stba-cloze-pop');
+        }
+        btn.disabled = true;
+        btn.style.opacity = '0.35';
+        btn.style.pointerEvents = 'none';
+
+        const filledIdx = currentStep;
+        currentStep += 1;
+        if (resetBtn) resetBtn.classList.remove('hidden');
+
+        if (currentStep < expectedOrder.length) {
+          playChime(filledIdx);
+          const nextSlot = document.getElementById(slotIds[currentStep]);
+          if (nextSlot) {
+            nextSlot.classList.remove('border-outline', 'text-stone-400');
+            nextSlot.classList.add('border-primary', 'text-primary/80');
+          }
+          if (progressHud) progressHud.innerHTML = '<span class="material-symbols-outlined text-[16px]">speed</span> Filled: ' + currentStep + ' / 4';
+          if (accuracyHud) accuracyHud.innerHTML = '<span class="material-symbols-outlined text-[16px]">task_alt</span> Great! Next blank...';
+        } else {
+          playCelebrationFanfare();
+          if (box) {
+            box.classList.remove('stba-cloze-celebrate');
+            void box.offsetWidth;
+            box.classList.add('stba-cloze-celebrate');
+          }
+          const acc = Math.max(60, Math.round((4 / (4 + mistakes)) * 100));
+          if (progressHud) progressHud.innerHTML = '<span class="material-symbols-outlined text-[16px] text-emerald-400">verified</span> 4 / 4 Complete!';
+          if (accuracyHud) accuracyHud.innerHTML = '<span class="material-symbols-outlined text-[16px] text-emerald-400">task_alt</span> ' + acc + '% · Mastered!';
+        }
+      } else {
+        mistakes += 1;
+        playWrongTone();
+        btn.classList.remove('stba-cloze-shake');
+        void btn.offsetWidth;
+        btn.classList.add('stba-cloze-shake');
+        btn.style.borderColor = '#EF4444';
+        setTimeout(function() { btn.style.borderColor = ''; }, 360);
+        if (accuracyHud) accuracyHud.innerHTML = '<span class="material-symbols-outlined text-[16px] text-error">error_outline</span> Try the next word';
+      }
+    };
+
+    window.resetClozeDrill = function() {
+      currentStep = 0;
+      mistakes = 0;
+      const box = document.getElementById('cloze-challenge-box');
+      if (box) box.classList.remove('stba-cloze-celebrate');
+      slotIds.forEach(function(id) {
+        const slot = document.getElementById(id);
+        if (!slot) return;
+        slot.textContent = '_____';
+        slot.classList.remove('bg-primary/20', 'stba-cloze-pop', 'border-outline', 'text-stone-400');
+        slot.classList.add('border-[#F3CF65]', 'text-[#F3CF65]');
+      });
+      document.querySelectorAll('#cloze-word-bank .cloze-chip').forEach(function(chip) {
+        chip.disabled = false;
+        chip.style.opacity = '';
+        chip.style.pointerEvents = '';
+        chip.style.borderColor = '';
+      });
+      const resetBtn = document.getElementById('cloze-reset-btn');
+      if (resetBtn) resetBtn.classList.add('hidden');
+      const progressHud = document.getElementById('cloze-progress-hud');
+      const accuracyHud = document.getElementById('cloze-accuracy-hud');
+      if (progressHud) progressHud.innerHTML = '<span class="material-symbols-outlined text-[16px]">speed</span> Filled: 0 / 4';
+      if (accuracyHud) accuracyHud.innerHTML = '<span class="material-symbols-outlined text-[16px]">task_alt</span> Tap the first blank';
+    };
+  })();
 </script>
 <script id="stba-parent-nav-bridge">
 (function() {
