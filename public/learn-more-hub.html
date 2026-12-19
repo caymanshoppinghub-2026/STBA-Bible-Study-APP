@@ -138,6 +138,51 @@
   .stba-cloze-pop { animation: stbaClozePop 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
   .stba-cloze-shake { animation: stbaClozeShake 0.28s ease; }
   .stba-cloze-celebrate { animation: stbaClozeCelebrate 1.15s ease-out forwards; }
+  /* Refined periodic gold shimmer highlight for Explore the 7 Pillars CTA */
+  @keyframes stbaGoldPillShimmer {
+    0%, 72% {
+      transform: translateX(-140%) skewX(-20deg);
+      opacity: 0;
+    }
+    78% {
+      opacity: 1;
+    }
+    92% {
+      opacity: 1;
+    }
+    100% {
+      transform: translateX(260%) skewX(-20deg);
+      opacity: 0;
+    }
+  }
+  @keyframes stbaGoldPillGlow {
+    0%, 70%, 100% {
+      box-shadow: 0 10px 26px rgba(201, 151, 58, 0.32);
+    }
+    85% {
+      box-shadow: 0 12px 34px rgba(243, 207, 101, 0.58), 0 0 24px rgba(243, 207, 101, 0.35);
+    }
+  }
+  .stba-pillars-shimmer {
+    position: relative;
+    overflow: hidden;
+    animation: stbaGoldPillGlow 12s ease-in-out infinite;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease;
+  }
+  .stba-pillars-shimmer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 48%;
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 248, 214, 0.72) 50%, transparent 100%);
+    transform: translateX(-140%) skewX(-20deg);
+    animation: stbaGoldPillShimmer 12s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    pointer-events: none;
+  }
+  .stba-pillars-shimmer:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.06);
+  }
   /* Hide all native video controls completely on inline showcase stages even on hover */
   #engine-stage-video::-webkit-media-controls,
   #engine-stage-video::-webkit-media-controls-enclosure,
@@ -194,7 +239,7 @@
     </p>
 
     <div class="mt-6 sm:mt-7 flex flex-col sm:flex-row items-center gap-3 sm:gap-4 w-full sm:w-auto px-4 sm:px-0">
-      <a href="#study-engine" style="font-family: 'JetBrains Mono', monospace; font-size: 11.5px; font-weight: 800; letter-spacing: 0.11em; text-transform: uppercase; background: linear-gradient(90deg, #C9973A 0%, #DFC57B 100%); color: #090B0F; padding: 14px 26px; border-radius: 10px; box-shadow: 0 10px 26px rgba(201,151,58,0.32);" class="w-full sm:w-auto text-center">
+      <a href="#study-engine" style="font-family: 'JetBrains Mono', monospace; font-size: 11.5px; font-weight: 800; letter-spacing: 0.11em; text-transform: uppercase; background: linear-gradient(90deg, #C9973A 0%, #DFC57B 100%); color: #090B0F; padding: 14px 26px; border-radius: 10px;" class="stba-pillars-shimmer w-full sm:w-auto text-center">
         Explore the 7 Pillars
       </a>
       <a href="#the-method" style="font-family: 'JetBrains Mono', monospace; font-size: 11.5px; font-weight: 800; letter-spacing: 0.11em; text-transform: uppercase; background-color: rgba(9, 11, 15, 0.88); border: 1px solid rgba(201, 151, 58, 0.45); color: #F5F5F4; padding: 14px 26px; border-radius: 10px;" class="w-full sm:w-auto inline-flex items-center justify-center gap-2">
@@ -700,89 +745,19 @@
           Replace passive reading with active recall and see how the STBA app turns daily study into permanent memory.
         </p>
 </div>
-<!-- High-Contrast SVG Chart Display with Embedded Animated Forgetting Curve Video Behind -->
-<div id="forgetting-stage" onclick="toggleForgettingVideoPlay()" class="stba-glass-card relative rounded-xl shadow-2xl overflow-hidden cursor-pointer flex flex-col justify-between" style="contain: layout paint;">
+<!-- Live Continuously Looping Forgetting Curve Video (No Still Image Overlay, Volume Activates on Hover) -->
+<div id="forgetting-stage" onclick="toggleForgettingVideoAudio()" class="stba-glass-card relative rounded-xl shadow-2xl overflow-hidden cursor-pointer aspect-video w-full" style="background-color: #041336; contain: layout paint;">
   <video
-    preload="metadata"
+    preload="auto"
     id="forgetting-stage-video"
     src="https://res.cloudinary.com/dx3jgal9b/video/upload/v1797565808/Forgeting_Curve_j73djz.mp4"
+    autoplay
     muted
     loop
     playsinline
-    class="absolute inset-0 w-full h-full object-cover z-0"
+    class="block w-full h-full object-cover"
     style="transform: translateZ(0);"
   ></video>
-  <div id="forgetting-chart-overlay" class="relative z-10 p-space-lg md:p-space-xl flex flex-col gap-space-md" style="background-color: rgba(8, 19, 46, 0.86); transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);">
-    <div class="flex flex-wrap items-center justify-between gap-space-sm font-label-sm text-label-sm">
-      <div class="flex items-center gap-space-md">
-        <div class="flex items-center gap-space-xs">
-          <span class="w-3 h-3 rounded-full bg-error inline-block"></span>
-          <span class="text-on-surface-variant">Passive Reading Decay</span>
-        </div>
-        <div class="flex items-center gap-space-xs">
-          <span class="w-3 h-3 rounded-full bg-primary inline-block"></span>
-          <span class="text-secondary">STBA Active Recall</span>
-        </div>
-      </div>
-      <span class="text-stone-300 text-xs font-mono">Hover or click to watch &amp; hear</span>
-    </div>
-    <!-- Inline SVG Visualization -->
-    <div class="w-full overflow-hidden">
-<svg class="w-full h-auto text-outline-variant" fill="none" viewbox="0 0 800 320" xmlns="http://www.w3.org/2000/svg">
-<!-- Grid Lines -->
-<line stroke="currentColor" stroke-dasharray="4 4" stroke-opacity="0.2" x1="60" x2="780" y1="40" y2="40"></line>
-<line stroke="currentColor" stroke-dasharray="4 4" stroke-opacity="0.2" x1="60" x2="780" y1="100" y2="100"></line>
-<line stroke="currentColor" stroke-dasharray="4 4" stroke-opacity="0.2" x1="60" x2="780" y1="160" y2="160"></line>
-<line stroke="currentColor" stroke-dasharray="4 4" stroke-opacity="0.2" x1="60" x2="780" y1="220" y2="220"></line>
-<line stroke="currentColor" stroke-opacity="0.4" x1="60" x2="780" y1="280" y2="280"></line>
-<!-- Y Axis labels -->
-<text fill="currentColor" font-size="11" text-anchor="end" x="45" y="45">100%</text>
-<text fill="currentColor" font-size="11" text-anchor="end" x="45" y="105">75%</text>
-<text fill="currentColor" font-size="11" text-anchor="end" x="45" y="165">50%</text>
-<text fill="currentColor" font-size="11" text-anchor="end" x="45" y="225">25%</text>
-<text fill="currentColor" font-size="11" text-anchor="end" x="45" y="285">0%</text>
-<!-- X Axis labels -->
-<text fill="currentColor" font-size="11" text-anchor="middle" x="70" y="305">Day 0</text>
-<text fill="currentColor" font-size="11" text-anchor="middle" x="210" y="305">Day 3</text>
-<text fill="currentColor" font-size="11" text-anchor="middle" x="350" y="305">Day 7</text>
-<text fill="currentColor" font-size="11" text-anchor="middle" x="490" y="305">Day 14</text>
-<text fill="currentColor" font-size="11" text-anchor="middle" x="630" y="305">Day 30</text>
-<text fill="currentColor" font-size="11" text-anchor="middle" x="760" y="305">Day 90</text>
-<!-- Passive Decay Curve (Red Dashed) -->
-<path d="M 70 40 Q 110 180, 210 230 T 350 255 T 490 268 T 630 272 T 760 275" fill="none" stroke="#ffb4ab" stroke-dasharray="6 6" stroke-width="3"></path>
-<!-- STBA Spaced Retaining Curve (Gold Solid with Loops) -->
-<!-- Step 0 to 1 -->
-<path d="M 70 40 Q 140 140, 210 160" fill="none" stroke="#f4be5d" stroke-width="3.5"></path>
-<!-- Prompt 1 Retrieval -->
-<path d="M 210 160 L 210 45" stroke="#dec47a" stroke-dasharray="2 2" stroke-width="2"></path>
-<!-- Decay 2 -->
-<path d="M 210 45 Q 280 110, 350 125" fill="none" stroke="#f4be5d" stroke-width="3.5"></path>
-<!-- Prompt 2 Retrieval -->
-<path d="M 350 125 L 350 42" stroke="#dec47a" stroke-dasharray="2 2" stroke-width="2"></path>
-<!-- Decay 3 -->
-<path d="M 350 42 Q 420 80, 490 92" fill="none" stroke="#f4be5d" stroke-width="3.5"></path>
-<!-- Prompt 3 Retrieval -->
-<path d="M 490 92 L 490 40" stroke="#dec47a" stroke-dasharray="2 2" stroke-width="2"></path>
-<!-- Final Consolidation to 90 Days -->
-<path d="M 490 40 Q 600 52, 760 55" fill="none" stroke="#f4be5d" stroke-width="4"></path>
-<!-- Pulsing Data Points -->
-<circle cx="210" cy="45" fill="#f4be5d" r="5"></circle>
-<circle cx="350" cy="42" fill="#f4be5d" r="5"></circle>
-<circle cx="490" cy="40" fill="#f4be5d" r="5"></circle>
-<circle cx="760" cy="55" fill="#fce094" r="6"></circle>
-<!-- Highlight Callout at Day 90 -->
-<rect fill="#131f38" height="34" rx="4" stroke="#dec47a" stroke-width="1" width="105" x="670" y="70"></rect>
-<text fill="#dec47a" font-size="10" font-weight="bold" text-anchor="middle" x="722" y="85">STBA: 96% Memory</text>
-<text fill="#d9e2ff" font-size="9" text-anchor="middle" x="722" y="97">Permanent Traces</text>
-<rect fill="#131f38" height="30" rx="4" stroke="#ffb4ab" stroke-width="1" width="105" x="670" y="240"></rect>
-<text fill="#ffb4ab" font-size="10" font-weight="bold" text-anchor="middle" x="722" y="258">Passive: 14% Decay</text>
-</svg>
-</div>
-    <div class="p-space-md rounded bg-surface-container flex items-center gap-space-md text-on-surface-variant font-body-sm text-body-sm">
-      <span class="material-symbols-outlined text-primary text-[20px] shrink-0">info</span>
-      <span>Every prompt resets memory decay to a higher baseline. By Day 30, synaptic connections shift into crystallized long-term storage, rendering passages recallable at will.</span>
-    </div>
-  </div>
 </div>
 </div>
 </section>
@@ -1009,7 +984,7 @@
           </p>
 </div>
 <div class="flex flex-col sm:flex-row items-center gap-space-md shrink-0 z-10">
-<a href="#signup" data-path="sign-up" style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; background: linear-gradient(90deg, #C9973A 0%, #DFC57B 100%); color: #041336; padding: 18px 38px; border-radius: 12px; border: 1px solid rgba(201, 151, 58, 0.5); box-shadow: 0 12px 32px rgba(201, 151, 58, 0.38);" class="inline-flex items-center justify-center gap-2.5 hover:brightness-110 transition-all duration-300 whitespace-nowrap cursor-pointer">
+<a href="#signup" data-path="sign-up" style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; background: linear-gradient(90deg, #C9973A 0%, #DFC57B 100%); color: #041336; padding: 18px 38px; border-radius: 12px; border: 1px solid rgba(201, 151, 58, 0.5);" class="stba-pillars-shimmer inline-flex items-center justify-center gap-2.5 transition-all duration-300 whitespace-nowrap cursor-pointer">
             <span>Start Free Today</span>
             <span class="material-symbols-outlined text-[17px]">arrow_forward</span>
           </a>
@@ -1364,53 +1339,69 @@
   (function initForgettingCurveVideo() {
     const fVid = document.getElementById('forgetting-stage-video');
     const fStage = document.getElementById('forgetting-stage');
-    const fOverlay = document.getElementById('forgetting-chart-overlay');
     if (!fVid || !fStage) return;
+    let fUserUnmuted = false;
 
-    function setForgettingOverlay(visible) {
-      if (!fOverlay) return;
-      fOverlay.style.opacity = visible ? '1' : '0';
-      fOverlay.style.pointerEvents = visible ? 'auto' : 'none';
-    }
-
-    function playForgettingVid() {
-      fVid.muted = false;
-      const p = fVid.play();
-      if (p && typeof p.catch === 'function') {
-        p.catch(function() {
-          // If browser blocks unmuted hover before first click, play muted so visual animation still runs immediately
+    function ensureLoopingPlayback() {
+      if (fVid.paused) {
+        fVid.play().catch(function() {
           fVid.muted = true;
-          fVid.play().catch(function() { setForgettingOverlay(true); });
+          fVid.play().catch(function() {});
         });
       }
     }
 
-    function stopAndRestoreImage() {
-      fVid.pause();
-      fVid.muted = true;
-      setForgettingOverlay(true);
-    }
-
-    window.toggleForgettingVideoPlay = function() {
-      if (fVid.paused) {
-        playForgettingVid();
-      } else {
-        stopAndRestoreImage();
-      }
+    // Click toggles audio on/off while keeping continuous live loop running
+    window.toggleForgettingVideoAudio = function() {
+      fUserUnmuted = !fUserUnmuted;
+      fVid.muted = !fUserUnmuted;
+      ensureLoopingPlayback();
     };
 
-    fVid.addEventListener('play', function() { setForgettingOverlay(false); });
-    fVid.addEventListener('playing', function() { setForgettingOverlay(false); });
-    fVid.addEventListener('pause', function() { setForgettingOverlay(true); });
-    fVid.addEventListener('ended', function() { setForgettingOverlay(true); });
-
-    // Play immediately on hover, and pause + restore the chart image as soon as cursor leaves
+    // Volume activates immediately on hover, mutes back when cursor leaves
     fStage.addEventListener('mouseenter', function() {
-      playForgettingVid();
+      fVid.muted = false;
+      ensureLoopingPlayback();
     });
     fStage.addEventListener('mouseleave', function() {
-      stopAndRestoreImage();
+      if (!fUserUnmuted) {
+        fVid.muted = true;
+      }
     });
+
+    // Keep live looping smoothly while in viewport; pause only when scrolled completely away for smooth performance
+    let scrollWin = window;
+    let frameEl = null;
+    try {
+      if (window.parent && window.parent !== window && window.frameElement) {
+        scrollWin = window.parent;
+        frameEl = window.frameElement;
+      }
+    } catch (e) {}
+
+    let fRaf = null;
+    function syncForgettingLoop() {
+      fRaf = null;
+      const vh = scrollWin.innerHeight || document.documentElement.clientHeight || 800;
+      const frameTop = frameEl ? frameEl.getBoundingClientRect().top : 0;
+      const rect = fStage.getBoundingClientRect();
+      const top = frameTop + rect.top;
+      const bottom = frameTop + rect.bottom;
+      const inView = bottom > -80 && top < vh + 80;
+      if (inView) {
+        ensureLoopingPlayback();
+      } else {
+        fVid.muted = true;
+        if (!fVid.paused) fVid.pause();
+      }
+    }
+    function scheduleSync() {
+      if (fRaf !== null) return;
+      fRaf = window.requestAnimationFrame(syncForgettingLoop);
+    }
+    scrollWin.addEventListener('scroll', scheduleSync, { passive: true });
+    if (scrollWin !== window) window.addEventListener('scroll', scheduleSync, { passive: true });
+    ensureLoopingPlayback();
   })();
 
   window.selectEngineTool = function(idx, autoPlay, withAudio) {
@@ -1787,8 +1778,10 @@
         const slot = document.getElementById(slotIds[currentStep]);
         if (slot) {
           slot.textContent = word;
-          slot.classList.remove('text-primary/70', 'text-stone-400', 'border-outline', 'stba-cloze-pop');
+          slot.classList.remove('text-primary/70', 'text-primary/80', 'text-stone-400', 'border-outline', 'border-primary', 'stba-cloze-pop');
           slot.classList.add('text-[#F3CF65]', 'border-[#F3CF65]', 'bg-primary/20', 'stba-cloze-pop');
+          slot.style.color = '#F3CF65';
+          slot.style.borderBottomColor = '#F3CF65';
         }
         btn.disabled = true;
         btn.style.opacity = '0.35';
@@ -1802,8 +1795,10 @@
           playChime(filledIdx);
           const nextSlot = document.getElementById(slotIds[currentStep]);
           if (nextSlot) {
-            nextSlot.classList.remove('border-outline', 'text-stone-400');
-            nextSlot.classList.add('border-primary', 'text-primary/80');
+            nextSlot.classList.remove('border-outline', 'text-stone-400', 'text-primary/80');
+            nextSlot.classList.add('border-[#F3CF65]', 'text-[#F3CF65]');
+            nextSlot.style.color = '#F3CF65';
+            nextSlot.style.borderBottomColor = '#F3CF65';
           }
           if (progressHud) progressHud.innerHTML = '<span class="material-symbols-outlined text-[16px]">speed</span> Filled: ' + currentStep + ' / 4';
           if (accuracyHud) accuracyHud.innerHTML = '<span class="material-symbols-outlined text-[16px]">task_alt</span> Great! Next blank...';
@@ -1839,8 +1834,10 @@
         const slot = document.getElementById(id);
         if (!slot) return;
         slot.textContent = '_____';
-        slot.classList.remove('bg-primary/20', 'stba-cloze-pop', 'border-outline', 'text-stone-400');
+        slot.classList.remove('bg-primary/20', 'stba-cloze-pop', 'border-outline', 'text-stone-400', 'text-primary/80', 'border-primary');
         slot.classList.add('border-[#F3CF65]', 'text-[#F3CF65]');
+        slot.style.color = '';
+        slot.style.borderBottomColor = '';
       });
       document.querySelectorAll('#cloze-word-bank .cloze-chip').forEach(function(chip) {
         chip.disabled = false;

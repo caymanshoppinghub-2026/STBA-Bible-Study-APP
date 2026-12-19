@@ -385,7 +385,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="hidden sm:flex items-center space-x-4">
             <button
               onClick={() => handleStart(false, "beginner")}
-              className="bg-transparent text-stone-100 hover:text-[#DFC57B] text-xs font-mono uppercase font-extrabold tracking-widest px-5 py-2.5 rounded-lg transition-all duration-300 hover:shadow-[0_0_12px_rgba(223,197,123,0.6)] cursor-pointer border border-transparent hover:border-[#DFC57B]/60"
+              className="stba-signup-trace bg-[#041336]/70 text-stone-100 hover:text-[#DFC57B] text-xs font-mono uppercase font-extrabold tracking-widest px-5 py-2.5 rounded-lg transition-all duration-300 cursor-pointer"
               style={{
                 transition: "all 0.3s ease"
               }}
@@ -465,7 +465,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       setIsMobileMenuOpen(false);
                       handleStart(false, "beginner");
                     }}
-                    className="w-full text-center border border-[#DFC57B] py-3 rounded-lg text-stone-200 text-xs font-mono font-extrabold tracking-widest uppercase transition-all duration-300 hover:shadow-[0_0_12px_rgba(223,197,123,0.6)]"
+                    className="stba-signup-trace w-full text-center bg-[#041336]/70 py-3 rounded-lg text-stone-200 text-xs font-mono font-extrabold tracking-widest uppercase transition-all duration-300"
                     style={{ transition: "all 0.3s ease" }}
                   >
                     Sign Up

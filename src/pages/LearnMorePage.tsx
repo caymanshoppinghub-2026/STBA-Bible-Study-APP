@@ -274,7 +274,7 @@ export const LearnMorePage: React.FC = () => {
           <div className="hidden sm:flex items-center space-x-4">
             <button
               onClick={() => navigate("/signup")}
-              className="bg-transparent text-stone-100 hover:text-[#DFC57B] text-xs font-mono uppercase font-extrabold tracking-widest px-5 py-2.5 rounded-lg transition-all duration-300 hover:shadow-[0_0_12px_rgba(223,197,123,0.6)] cursor-pointer border border-transparent hover:border-[#DFC57B]/60"
+              className="stba-signup-trace bg-[#041336]/70 text-stone-100 hover:text-[#DFC57B] text-xs font-mono uppercase font-extrabold tracking-widest px-5 py-2.5 rounded-lg transition-all duration-300 cursor-pointer"
             >
               Sign Up
             </button>
@@ -317,7 +317,7 @@ export const LearnMorePage: React.FC = () => {
               <div className="pt-4 border-t border-stone-800/60 flex flex-col gap-3">
                 <button
                   onClick={() => navigate("/signup")}
-                  className="w-full text-center border border-[#DFC57B] py-3 rounded-lg text-stone-200 text-xs font-mono font-extrabold tracking-widest uppercase"
+                  className="stba-signup-trace w-full text-center bg-[#041336]/70 py-3 rounded-lg text-stone-200 text-xs font-mono font-extrabold tracking-widest uppercase"
                 >
                   Sign Up
                 </button>
@@ -335,7 +335,7 @@ export const LearnMorePage: React.FC = () => {
 
       <iframe
         ref={iframeRef}
-        src="/learn-more-hub.html?v=20261217-28"
+        src="/learn-more-hub.html?v=20261218-33"
         title="Study To Be Approved — Learn More Interactive Method & Video Hub"
         scrolling="no"
         className="w-full border-0 block bg-[#041336]"

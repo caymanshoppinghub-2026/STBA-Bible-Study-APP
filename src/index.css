@@ -206,6 +206,7 @@ main {
   }
 }
 
+
 .font-sabbath-body,
 .sabbath-lesson-body,
 .egw-notes-body {
@@ -886,6 +887,7 @@ main {
   }
 }
 
+
 #stba-landing-page section p,
 #stba-landing-page section li,
 #stba-landing-page #pricing li span {
@@ -965,6 +967,81 @@ main {
   select {
     font-size: 16px !important;
   }
+}
+
+/* ==========================================================================
+   Premium Traveling Gold Border Trace for Sign Up CTA Buttons
+   ========================================================================== */
+@property --stba-trace-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes stbaTraceSpin {
+  0% {
+    --stba-trace-angle: 0deg;
+  }
+  100% {
+    --stba-trace-angle: 360deg;
+  }
+}
+
+.stba-signup-trace {
+  position: relative;
+  border-radius: 0.5rem;
+  border: 1px solid rgba(223, 197, 123, 0.25);
+  isolation: isolate;
+}
+
+.stba-signup-trace::before {
+  content: "";
+  position: absolute;
+  inset: -1.5px;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--stba-trace-angle),
+    transparent 0deg,
+    transparent 240deg,
+    rgba(201, 151, 58, 0.45) 280deg,
+    #f3cf65 325deg,
+    #fff6d1 345deg,
+    #c9973a 358deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: stbaTraceSpin 6.8s linear infinite;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.stba-signup-trace::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: inherit;
+  padding: 2px;
+  background: conic-gradient(
+    from var(--stba-trace-angle),
+    transparent 0deg,
+    transparent 265deg,
+    rgba(243, 207, 101, 0.45) 330deg,
+    rgba(255, 244, 194, 0.65) 350deg,
+    transparent 360deg
+  );
+  filter: blur(6px);
+  opacity: 0.85;
+  animation: stbaTraceSpin 6.8s linear infinite;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.stba-signup-trace:hover {
+  border-color: rgba(243, 207, 101, 0.65);
+  box-shadow: 0 0 18px rgba(243, 207, 101, 0.35);
 }
 
 
