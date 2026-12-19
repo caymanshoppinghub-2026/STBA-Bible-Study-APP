@@ -106,13 +106,15 @@
   .stba-glass-card:hover .stba-glass-body {
     color: #FFFFFF !important;
   }
-  .stba-tier-card h3 {
+  .stba-tier-card h3,
+  #the-method .stba-glass-card h3 {
     transition: color 0.24s ease !important;
   }
   .stba-tier-card:hover {
     transform: translate3d(0, -10px, 0) scale(1.03) !important;
   }
-  .stba-tier-card:hover h3 {
+  .stba-tier-card:hover h3,
+  #the-method .stba-glass-card:hover h3 {
     color: #F3CF65 !important;
   }
   .stba-tier-card:hover p,
@@ -140,14 +142,14 @@
   .stba-cloze-celebrate { animation: stbaClozeCelebrate 1.15s ease-out forwards; }
   /* Refined periodic gold shimmer highlight for Explore the 7 Pillars CTA */
   @keyframes stbaGoldPillShimmer {
-    0%, 72% {
+    0%, 28% {
       transform: translateX(-140%) skewX(-20deg);
       opacity: 0;
     }
-    78% {
+    38% {
       opacity: 1;
     }
-    92% {
+    88% {
       opacity: 1;
     }
     100% {
@@ -156,17 +158,17 @@
     }
   }
   @keyframes stbaGoldPillGlow {
-    0%, 70%, 100% {
+    0%, 25%, 100% {
       box-shadow: 0 10px 26px rgba(201, 151, 58, 0.32);
     }
-    85% {
+    64% {
       box-shadow: 0 12px 34px rgba(243, 207, 101, 0.58), 0 0 24px rgba(243, 207, 101, 0.35);
     }
   }
   .stba-pillars-shimmer {
     position: relative;
     overflow: hidden;
-    animation: stbaGoldPillGlow 12s ease-in-out infinite;
+    animation: stbaGoldPillGlow 5s ease-in-out infinite;
     transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease;
   }
   .stba-pillars-shimmer::after {
@@ -176,7 +178,7 @@
     width: 48%;
     background: linear-gradient(90deg, transparent 0%, rgba(255, 248, 214, 0.72) 50%, transparent 100%);
     transform: translateX(-140%) skewX(-20deg);
-    animation: stbaGoldPillShimmer 12s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    animation: stbaGoldPillShimmer 5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
     pointer-events: none;
   }
   .stba-pillars-shimmer:hover {
@@ -204,7 +206,7 @@
     }
   }
 </style>
-<link rel="preconnect" href="https://res.cloudinary.com" crossorigin/><link rel="preconnect" href="https://lh3.googleusercontent.com" crossorigin/><link rel="preload" as="image" href="https://lh3.googleusercontent.com/aida-public/AB6AXuBZnUAZ8kc2YaYbOUeBL9QJ3e2KEUJC0-0wtc47Ga5C7H0kO6kGIjOE4RHLIS6enhNq2G2g1E6yFdPAVIlEluuxGqKFT_KMKPsHnclJNag3KbUsGcYqE20UaQ4am9muiWiuWrbYK_JfK4Z0NmaGrxV3b-ruuiDd9M6fqbDRFnp11j4EfSxZI2AfmHnp9wCpY3orXPPQWnTn-1nPQv6IqiAgu6JVPqh5wKbgkffq6ttF3b9Bn5rUXhnQxXtzYMVwSp0"/><link rel="preload" as="image" href="https://lh3.googleusercontent.com/aida-public/AB6AXuAXPIMxZB1jPACEa13mp_WhyjGwG9LOiuUFhthjOHep1QDPz3HsI3YePaFV5CoSdRIT8jQsgmvRJngBCsvJYDI2faiZpHYR_Aje5rw1BlVGArWW0Y7NU_ZeGpf1r8h42F3GfyKZQQ9_alirPsO6NfMxPnp1HBxOBJFJDHD5pb-ZKjroc0oHNdq3qSGxUxEnoQA9Rieh_nk0C_cnvRFj5GisJHdLH2Sre64fGVQpw4cxzUpWjbfcE7IaGzdT-91cckI"/><link rel="preload" as="image" href="https://lh3.googleusercontent.com/aida-public/AB6AXuBVRdFZdxcB4HbFWu459b76X7PVsMbHxxxFNzrbVsmb8m3d9gGdvqcuWB2sf_7k_gYKxacQSye_qM9BDYIsUrAfGmON-9wF9W0EZGlIKuT3w6W1wVtdsnJuQ-QyXF0tBJtY84E_ZeejQ9sXRbBE3V0kjVWLcUhC6QCUnUoXjBlgcXbpPvX9Ybo3TB531_UBONM2KCwtkI4N4HFajaAgAMrSggBpcCpWL0bKtjCfKMzCn4GeoJXvIDQ83zexq8kp0H4"/><link rel="preload" as="image" href="https://lh3.googleusercontent.com/aida-public/AB6AXuAUUmJtYBq2SlO4zNoBGw6rPOipaYMLrYKCwpAbcDnLMcazRn5HTqgV3cyhOvplnmmVdJB24rf8MVb4Ozr6_TQxKlU53bZ8x9W5SwVCwuABZKISJdqN2N7Rvxac1U8XeyBPgLhvKJVaF1FklblH6azG-3PjyCnbJINvEy4CBIltYKJh6nzK6_733BpJvyu9kETF-l2vXBf4wetp9pxkliN3gCMynO2MNHllNSWdQtNFT4AOBvdwrgAxmNzfNiJDLh0"/></head><body class="bg-surface font-body-md text-body-md text-on-surface selection:bg-primary-container selection:text-on-primary-container" style="background-color: #041336 !important;"><main class="w-full pt-0 bg-surface" style="background-color: #041336 !important;"><div class="flex flex-col w-full">
+<link rel="preconnect" href="https://res.cloudinary.com" crossorigin/><link rel="preconnect" href="https://lh3.googleusercontent.com" crossorigin/><link rel="preload" as="image" href="https://res.cloudinary.com/dx3jgal9b/image/upload/v1797639289/Genesis_to_Revelation_a33uma.jpg"/><link rel="preload" as="image" href="https://res.cloudinary.com/dx3jgal9b/image/upload/v1797639290/The_Sanctuary_Daniel_Revelation_ypcyag.jpg"/><link rel="preload" as="image" href="https://res.cloudinary.com/dx3jgal9b/image/upload/v1797638191/image_86dc5718_mnboq0.jpg"/><link rel="preload" as="image" href="https://lh3.googleusercontent.com/aida-public/AB6AXuAUUmJtYBq2SlO4zNoBGw6rPOipaYMLrYKCwpAbcDnLMcazRn5HTqgV3cyhOvplnmmVdJB24rf8MVb4Ozr6_TQxKlU53bZ8x9W5SwVCwuABZKISJdqN2N7Rvxac1U8XeyBPgLhvKJVaF1FklblH6azG-3PjyCnbJINvEy4CBIltYKJh6nzK6_733BpJvyu9kETF-l2vXBf4wetp9pxkliN3gCMynO2MNHllNSWdQtNFT4AOBvdwrgAxmNzfNiJDLh0"/></head><body class="bg-surface font-body-md text-body-md text-on-surface selection:bg-primary-container selection:text-on-primary-container" style="background-color: #041336 !important;"><main class="w-full pt-0 bg-surface" style="background-color: #041336 !important;"><div class="flex flex-col w-full">
 <!-- 2. FULL-BLEED AUTO-PLAYING BACKGROUND VIDEO HERO (MOBILE-CALIBRATED HIERARCHY) -->
 <section id="learn-more" class="relative w-full min-h-[560px] sm:min-h-[620px] py-12 sm:py-16 lg:py-20 px-4 sm:px-6 flex flex-col items-center justify-center text-center overflow-hidden" style="background-color: #041336;">
   <div class="absolute inset-0 w-full h-full overflow-hidden pointer-events-none select-none z-0">
@@ -440,7 +442,7 @@
       <!-- Track Card 1: 28 Fundamental Beliefs -->
       <div class="group flex flex-col rounded-2xl overflow-hidden transition-all duration-300 hover:-translate-y-1.5" style="background-color: #041336; border: 1px solid rgba(201, 151, 58, 0.32); box-shadow: 0 22px 50px rgba(0,0,0,0.55);">
         <div class="relative h-64 w-full overflow-hidden">
-          <img class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" alt="28 Fundamental Beliefs" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBZnUAZ8kc2YaYbOUeBL9QJ3e2KEUJC0-0wtc47Ga5C7H0kO6kGIjOE4RHLIS6enhNq2G2g1E6yFdPAVIlEluuxGqKFT_KMKPsHnclJNag3KbUsGcYqE20UaQ4am9muiWiuWrbYK_JfK4Z0NmaGrxV3b-ruuiDd9M6fqbDRFnp11j4EfSxZI2AfmHnp9wCpY3orXPPQWnTn-1nPQv6IqiAgu6JVPqh5wKbgkffq6ttF3b9Bn5rUXhnQxXtzYMVwSp0"/>
+          <img class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" alt="28 Fundamental Beliefs" src="https://res.cloudinary.com/dx3jgal9b/image/upload/v1797639289/Genesis_to_Revelation_a33uma.jpg"/>
           <div class="absolute inset-0" style="background: linear-gradient(to top, #041336 2%, rgba(4,19,54,0.35) 60%, transparent 100%);"></div>
           <span style="font-family: 'JetBrains Mono', monospace; background-color: #C9973A; color: #041336;" class="absolute top-4 left-4 px-3 py-1 rounded-md text-[11px] font-extrabold uppercase tracking-wider shadow">
             Core Doctrinal Track
@@ -477,7 +479,7 @@
       <!-- Track Card 2: Sanctuary & Prophetic Timelines -->
       <div class="group flex flex-col rounded-2xl overflow-hidden transition-all duration-300 hover:-translate-y-1.5" style="background-color: #041336; border: 1px solid rgba(201, 151, 58, 0.32); box-shadow: 0 22px 50px rgba(0,0,0,0.55);">
         <div class="relative h-64 w-full overflow-hidden">
-          <img class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" alt="Sanctuary and Prophecy" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAXPIMxZB1jPACEa13mp_WhyjGwG9LOiuUFhthjOHep1QDPz3HsI3YePaFV5CoSdRIT8jQsgmvRJngBCsvJYDI2faiZpHYR_Aje5rw1BlVGArWW0Y7NU_ZeGpf1r8h42F3GfyKZQQ9_alirPsO6NfMxPnp1HBxOBJFJDHD5pb-ZKjroc0oHNdq3qSGxUxEnoQA9Rieh_nk0C_cnvRFj5GisJHdLH2Sre64fGVQpw4cxzUpWjbfcE7IaGzdT-91cckI"/>
+          <img class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" alt="Sanctuary and Prophecy" src="https://res.cloudinary.com/dx3jgal9b/image/upload/v1797639290/The_Sanctuary_Daniel_Revelation_ypcyag.jpg"/>
           <div class="absolute inset-0" style="background: linear-gradient(to top, #041336 2%, rgba(4,19,54,0.35) 60%, transparent 100%);"></div>
           <span style="font-family: 'JetBrains Mono', monospace; background-color: rgba(8,19,46,0.9); border: 1px solid rgba(201,151,58,0.5); color: #DFC57B;" class="absolute top-4 left-4 px-3 py-1 rounded-md text-[11px] font-extrabold uppercase tracking-wider shadow">
             Historicist Prophecy
@@ -513,7 +515,7 @@
       <!-- Track Card 3: Auto-Synced Sabbath School -->
       <div class="group flex flex-col rounded-2xl overflow-hidden transition-all duration-300 hover:-translate-y-1.5" style="background-color: #041336; border: 1px solid rgba(201, 151, 58, 0.32); box-shadow: 0 22px 50px rgba(0,0,0,0.55);">
         <div class="relative h-64 w-full overflow-hidden">
-          <img class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" alt="Auto-Synced Sabbath School" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBVRdFZdxcB4HbFWu459b76X7PVsMbHxxxFNzrbVsmb8m3d9gGdvqcuWB2sf_7k_gYKxacQSye_qM9BDYIsUrAfGmON-9wF9W0EZGlIKuT3w6W1wVtdsnJuQ-QyXF0tBJtY84E_ZeejQ9sXRbBE3V0kjVWLcUhC6QCUnUoXjBlgcXbpPvX9Ybo3TB531_UBONM2KCwtkI4N4HFajaAgAMrSggBpcCpWL0bKtjCfKMzCn4GeoJXvIDQ83zexq8kp0H4"/>
+          <img class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" alt="Auto-Synced Sabbath School" src="https://res.cloudinary.com/dx3jgal9b/image/upload/v1797638191/image_86dc5718_mnboq0.jpg"/>
           <div class="absolute inset-0" style="background: linear-gradient(to top, #041336 2%, rgba(4,19,54,0.35) 60%, transparent 100%);"></div>
           <span style="font-family: 'JetBrains Mono', monospace; background-color: rgba(42,157,143,0.9); color: #ffffff;" class="absolute top-4 left-4 px-3 py-1 rounded-md text-[11px] font-extrabold uppercase tracking-wider shadow">
             Live Weekly Sync
