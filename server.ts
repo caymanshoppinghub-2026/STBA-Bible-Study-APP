@@ -8940,6 +8940,7 @@ async function fetchSabbathSchoolLessonCore(options: { date?: string; url?: stri
   else if (yearQuarter === "2026-01") fallbackQuarterlyName = "Psalms";
   
   let cleanQuarterlyTitle = `${fallbackQuarterlyName} (${quarterFormatted})`;
+  let quarterlyCoverUrl = "";
   const sourceUrl = `https://sabbath-school.adventech.io/en/${yearQuarter}/${lessonId}`;
 
   try {
@@ -8949,6 +8950,9 @@ async function fetchSabbathSchoolLessonCore(options: { date?: string; url?: stri
         const qData = await qRes.json();
         if (qData.quarterly?.title) {
           cleanQuarterlyTitle = `${qData.quarterly.title} (${quarterFormatted})`;
+        }
+        if (qData.quarterly?.cover) {
+          quarterlyCoverUrl = String(qData.quarterly.cover);
         }
         if (Array.isArray(qData.lessons) && qData.lessons.length > 0 && !options.url) {
           const [tY, tM, tD] = targetDateStr.split("-").map(Number);
@@ -8977,6 +8981,7 @@ async function fetchSabbathSchoolLessonCore(options: { date?: string; url?: stri
     if (indexRes.ok) {
       const lessonIndexData = await indexRes.json();
       const overallLessonTitle = lessonIndexData.lesson?.title || `Spiritual Gifts`;
+      const lessonCoverUrl = String(lessonIndexData.lesson?.cover || quarterlyCoverUrl || "");
       const daysList = lessonIndexData.days || [];
 
       const dayReads = await Promise.all(
@@ -9136,6 +9141,9 @@ async function fetchSabbathSchoolLessonCore(options: { date?: string; url?: stri
       return {
         selectedDate: targetDateStr,
         quarterlyTitle: cleanQuarterlyTitle,
+        quarterlyCover: quarterlyCoverUrl,
+        lessonCover: lessonCoverUrl,
+        coverImage: lessonCoverUrl || quarterlyCoverUrl,
         lessonId,
         lessonTitle: overallLessonTitle,
         memoryVerse: memory_text,

@@ -1267,7 +1267,16 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
                 </div>
                 <button
                   type="button"
-                  onClick={() => showToast("Opening Official Quarterly Study Outline...")}
+                  onClick={() => {
+                    const num = String(parseInt(String(lessonId || "12"), 10) || 12).padStart(2, "0");
+                    const now = new Date();
+                    const qNum = String(Math.floor(now.getMonth() / 3) + 1).padStart(2, "0");
+                    const yrMatch = String(quarterlyTitle || "").match(/\b(20\d{2})\s*Q([1-4])\b/i);
+                    const quarterId = yrMatch ? `${yrMatch[1]}-0${yrMatch[2]}` : `${now.getFullYear()}-${qNum}`;
+                    const guideUrl = `https://sabbath-school.adventech.io/en/${quarterId}/${num}`;
+                    window.open(guideUrl, "_blank", "noopener,noreferrer");
+                    showToast("Opening Official Adult Bible Study Guide...");
+                  }}
                   className="w-full py-2 px-3 rounded-xl border border-amber-500/40 text-amber-300 hover:bg-amber-500/10 text-xs font-sans font-bold transition flex items-center justify-center gap-1.5"
                 >
                   <Download size={13} />
@@ -1288,7 +1297,10 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
                 </div>
                 <button
                   type="button"
-                  onClick={() => showToast("Preparing Sabbath School Slides Deck...")}
+                  onClick={() => {
+                    window.open("https://absg.adventist.org/", "_blank", "noopener,noreferrer");
+                    showToast("Opening Official Sabbath School Teacher Resources...");
+                  }}
                   className="w-full py-2 px-3 rounded-xl border border-amber-500/40 text-amber-300 hover:bg-amber-500/10 text-xs font-sans font-bold transition flex items-center justify-center gap-1.5"
                 >
                   <ExternalLink size={13} />
@@ -1301,22 +1313,38 @@ export const SabbathVideoPlayerModal: React.FC<SabbathVideoPlayerModalProps> = (
                 <div>
                   <div className="flex items-center gap-2 text-amber-400 mb-2">
                     <BookOpen size={18} />
-                    <span className="font-sans font-bold text-sm">Ellen White Daily Notes Audio</span>
+                    <span className="font-sans font-bold text-sm">Weekly Takeaway Notes (PDF)</span>
                   </div>
                   <p className="text-xs text-slate-400 leading-relaxed mb-4 font-sans">
-                    Daily Spirit of Prophecy commentary narrated for {activeLessonTitle} ({quarterlyTitle || "The Gift of Prophecy"}).
+                    Download the printable takeaway notes for this week&apos;s study: {activeLessonTitle} ({quarterlyTitle || "The Gift of Prophecy"}).
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => {
-                    if (onOpenAudio) onOpenAudio();
-                    onClose();
+                    const win = window.open("", "_blank", "width=850,height=700");
+                    if (!win) {
+                      showToast("Please allow pop-ups to download the Takeaway Notes PDF.");
+                      return;
+                    }
+                    const mv = (memoryVerse || "").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                    const titleSafe = (activeLessonTitle || "Sabbath School Lesson").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                    const qSafe = (quarterlyTitle || "The Gift of Prophecy").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                    const notesHtml = Array.isArray(egwDailyBreakdown) && egwDailyBreakdown.length > 0
+                      ? egwDailyBreakdown
+                          .map((d: any) => `<h3>${String(d.dayName || d.day || "Study Note").replace(/</g, "&lt;")}</h3><p>${String(d.title || d.summary || d.lessonDayTitle || "").replace(/</g, "&lt;")}</p>`)
+                          .join("")
+                      : `<p>Use this summary sheet to capture key doctrinal insights and weekly applications from <strong>${titleSafe}</strong>.</p>`;
+                    win.document.write(`<!doctype html><html><head><title>${titleSafe} — Weekly Takeaway Notes</title><style>body{font-family:Georgia,serif;max-width:720px;margin:32px auto;padding:0 24px;color:#111;line-height:1.6}h1{color:#0b1221;margin-bottom:4px}h2{color:#8c5209;font-size:14px;margin-top:0}blockquote{border-left:4px solid #c9973a;margin:16px 0;padding:8px 16px;background:#fcf7ed}h3{margin:18px 0 4px;color:#0b1221}@media print{.no-print{display:none}}</style></head><body><button class="no-print" onclick="window.print()" style="margin-bottom:16px;padding:8px 14px;cursor:pointer;">Save as PDF / Print</button><h1>${titleSafe}</h1><h2>${qSafe} — Weekly Takeaway Notes</h2>${mv ? `<blockquote><strong>Memory Verse:</strong> ${mv}</blockquote>` : ""}${notesHtml}</body></html>`);
+                    win.document.close();
+                    win.focus();
+                    setTimeout(() => win.print(), 250);
+                    showToast("Preparing Weekly Takeaway Notes PDF...");
                   }}
                   className="w-full py-2 px-3 rounded-xl bg-amber-500 text-neutral-950 hover:bg-amber-400 text-xs font-sans font-bold transition flex items-center justify-center gap-1.5"
                 >
-                  <Play size={13} fill="currentColor" />
-                  <span>Listen to Audio Player</span>
+                  <Download size={13} />
+                  <span>Download Takeaway Notes (PDF)</span>
                 </button>
               </div>
 

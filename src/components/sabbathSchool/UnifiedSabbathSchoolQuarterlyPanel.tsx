@@ -70,6 +70,7 @@ export const UnifiedSabbathSchoolQuarterlyPanel: React.FC = () => {
 
   const [isNavigatingDate, setIsNavigatingDate] = useState(false);
   const [currentLessonDate, setCurrentLessonDate] = useState<string>(activeLessonDate || "2026-10-17");
+  const [dynamicCoverImg, setDynamicCoverImg] = useState<string>("");
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [calendarView, setCalendarView] = useState<{ year: number; month: number }>(() => {
     const initial = (activeLessonDate || "2026-10-17").split("-").map(Number);
@@ -107,6 +108,9 @@ export const UnifiedSabbathSchoolQuarterlyPanel: React.FC = () => {
     try {
       setCurrentLessonDate(targetDateStr);
       const res = await fetchLessonByDateStore(targetDateStr);
+      if (res?.coverImage || res?.lessonCover || res?.quarterlyCover) {
+        setDynamicCoverImg(res.coverImage || res.lessonCover || res.quarterlyCover);
+      }
       setToastMsg(`Calendar Updated to ${targetDateStr}: "${res.lessonTitle || 'Sabbath School Lesson'}"`);
       setTimeout(() => setToastMsg(null), 4000);
     } catch (e: any) {
@@ -468,10 +472,11 @@ export const UnifiedSabbathSchoolQuarterlyPanel: React.FC = () => {
                 <div className="relative rounded-lg md:rounded-[16px] border-2 border-[#1A1208]/80 overflow-hidden bg-black/40">
                   {/* Official Seventh-day Adventist Adult Teachers Bible Study Guide Cover */}
                   <img
-                    src={ssqCoverImg}
+                    src={dynamicCoverImg || ssqCoverImg}
                     alt={`Seventh-day Adventist Adult Bible Study Guide - ${displayQuarterlyName}`}
                     className="w-full h-auto max-h-[560px] object-contain object-center select-none shadow-2xl transition-transform duration-300 group-hover:scale-[1.02] block"
                     referrerPolicy="no-referrer"
+                    onError={() => { if (dynamicCoverImg) setDynamicCoverImg(""); }}
                   />
                   {/* Subtle inner gold edge glow */}
                   <div className="absolute inset-0 pointer-events-none rounded-lg md:rounded-[16px] ring-1 ring-inset ring-[#C9973A]/50" />

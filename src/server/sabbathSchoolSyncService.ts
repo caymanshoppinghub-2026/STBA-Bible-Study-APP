@@ -1079,19 +1079,38 @@ export async function executeSabbathSchoolSync(forceRefresh = false): Promise<Sa
     fetchYouTubeChannelVideos("@3ABNSabbathSchoolPanelOfficial")
   ]);
 
+  const targetLessonNum = parseInt(String(scrapedLesson?.lessonId || "4"), 10) || 4;
+  const extractLessonNumberFromTitle = (title: string): number | null => {
+    const match = title.match(/\b(?:lesson|l)\s*#?\s*(\d{1,2})\b/i);
+    if (!match) return null;
+    const num = parseInt(match[1], 10);
+    return Number.isFinite(num) ? num : null;
+  };
+  const findVideoForLesson = <T extends { title: string }>(
+    videos: T[],
+    predicate: (v: T) => boolean
+  ): T | undefined => {
+    const candidates = videos.filter(predicate);
+    // 1. Prefer exact lesson number match (prevents pairing next week's early upload with this week's 7-day study)
+    const exactMatch = candidates.find(v => extractLessonNumberFromTitle(v.title) === targetLessonNum);
+    if (exactMatch) return exactMatch;
+    // 2. Fallback only to videos with NO explicit lesson number (never pick a mismatched lesson number)
+    return candidates.find(v => extractLessonNumberFromTitle(v.title) === null);
+  };
+
   // Channel 1: Claudio Carneiro (Featured Video & EGW Notes)
   let featuredVideoItem: WeeklyVideoItem = CANONICAL_BASELINE.videos.featured;
   let egwVideoId = CANONICAL_BASELINE.egwVideo.videoId;
   let egwVideoTitle = CANONICAL_BASELINE.egwVideo.title;
 
   if (claudioVids.length > 0) {
-    const egwMatch = claudioVids.find(v => /egw notes/i.test(v.title));
+    const egwMatch = findVideoForLesson(claudioVids, v => /egw notes/i.test(v.title));
     if (egwMatch) {
       egwVideoId = egwMatch.videoId;
       egwVideoTitle = egwMatch.title;
     }
 
-    const mainLessonVid = claudioVids.find(v => !/egw notes/i.test(v.title) && /lesson/i.test(v.title));
+    const mainLessonVid = findVideoForLesson(claudioVids, v => !/egw notes/i.test(v.title) && /lesson/i.test(v.title));
     if (mainLessonVid) {
       featuredVideoItem = {
         channelKey: "featured",
@@ -1103,7 +1122,7 @@ export async function executeSabbathSchoolSync(forceRefresh = false): Promise<Sa
         embedUrl: `https://www.youtube-nocookie.com/embed/${mainLessonVid.videoId}?autoplay=1&controls=1&enablejsapi=1`,
         publishedText: mainLessonVid.timeAgo || "Current Week",
         isCurrentWeek: true,
-        lessonNumberText: `Lesson ${parseInt(String(scrapedLesson?.lessonId || "4"), 10) || 4}`
+        lessonNumberText: `Lesson ${targetLessonNum}`
       };
     }
   }
@@ -1111,7 +1130,7 @@ export async function executeSabbathSchoolSync(forceRefresh = false): Promise<Sa
   // Channel 2: It Is Written
   let itiswrittenItem: WeeklyVideoItem = CANONICAL_BASELINE.videos.itiswritten;
   if (itIsWrittenVids.length > 0) {
-    const match = itIsWrittenVids.find(v => /sabbath school/i.test(v.title) || /lesson/i.test(v.title));
+    const match = findVideoForLesson(itIsWrittenVids, v => /sabbath school/i.test(v.title) || /lesson/i.test(v.title));
     if (match) {
       itiswrittenItem = {
         channelKey: "itiswritten",
@@ -1123,7 +1142,7 @@ export async function executeSabbathSchoolSync(forceRefresh = false): Promise<Sa
         embedUrl: `https://www.youtube-nocookie.com/embed/${match.videoId}?autoplay=1&controls=1&enablejsapi=1`,
         publishedText: match.timeAgo || "Current Week",
         isCurrentWeek: true,
-        lessonNumberText: `Lesson ${parseInt(String(scrapedLesson?.lessonId || "4"), 10) || 4}`
+        lessonNumberText: `Lesson ${targetLessonNum}`
       };
     }
   }
@@ -1131,7 +1150,7 @@ export async function executeSabbathSchoolSync(forceRefresh = false): Promise<Sa
   // Channel 3: Hope Sabbath School
   let hopeItem: WeeklyVideoItem = CANONICAL_BASELINE.videos.hope;
   if (hopeVids.length > 0) {
-    const match = hopeVids.find(v => /lesson/i.test(v.title) || /sabbath school/i.test(v.title));
+    const match = findVideoForLesson(hopeVids, v => /lesson/i.test(v.title) || /sabbath school/i.test(v.title));
     if (match) {
       hopeItem = {
         channelKey: "hope",
@@ -1143,7 +1162,7 @@ export async function executeSabbathSchoolSync(forceRefresh = false): Promise<Sa
         embedUrl: `https://www.youtube-nocookie.com/embed/${match.videoId}?autoplay=1&controls=1&enablejsapi=1`,
         publishedText: match.timeAgo || "Current Week",
         isCurrentWeek: true,
-        lessonNumberText: `Lesson ${parseInt(String(scrapedLesson?.lessonId || "4"), 10) || 4}`
+        lessonNumberText: `Lesson ${targetLessonNum}`
       };
     }
   }
@@ -1151,7 +1170,7 @@ export async function executeSabbathSchoolSync(forceRefresh = false): Promise<Sa
   // Channel 4: 3ABN Sabbath School Panel
   let threeABNItem: WeeklyVideoItem = CANONICAL_BASELINE.videos.threeABN;
   if (threeABNVids.length > 0) {
-    const match = threeABNVids.find(v => /sabbath school/i.test(v.title) || /panel/i.test(v.title));
+    const match = findVideoForLesson(threeABNVids, v => /sabbath school/i.test(v.title) || /panel/i.test(v.title));
     if (match) {
       threeABNItem = {
         channelKey: "threeABN",
@@ -1163,7 +1182,7 @@ export async function executeSabbathSchoolSync(forceRefresh = false): Promise<Sa
         embedUrl: `https://www.youtube-nocookie.com/embed/${match.videoId}?autoplay=1&controls=1&enablejsapi=1`,
         publishedText: match.timeAgo || "Current Week",
         isCurrentWeek: true,
-        lessonNumberText: `Lesson ${parseInt(String(scrapedLesson?.lessonId || "4"), 10) || 4}`
+        lessonNumberText: `Lesson ${targetLessonNum}`
       };
     }
   }
