@@ -1044,4 +1044,55 @@ main {
   box-shadow: 0 0 18px rgba(243, 207, 101, 0.35);
 }
 
+/* Refined periodic gold shimmer highlight (matches Explore the 7 Pillars CTA) */
+@keyframes stbaGoldPillShimmer {
+  0%, 28% {
+    transform: translateX(-140%) skewX(-20deg);
+    opacity: 0;
+  }
+  38% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(260%) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+@keyframes stbaGoldPillGlow {
+  0%, 25%, 100% {
+    box-shadow: 0 10px 26px rgba(201, 151, 58, 0.32);
+  }
+  64% {
+    box-shadow: 0 12px 34px rgba(243, 207, 101, 0.58), 0 0 24px rgba(243, 207, 101, 0.35);
+  }
+}
+
+.stba-pillars-shimmer {
+  position: relative;
+  overflow: hidden;
+  animation: stbaGoldPillGlow 5s ease-in-out infinite;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease;
+}
+
+.stba-pillars-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 48%;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 248, 214, 0.72) 50%, transparent 100%);
+  transform: translateX(-140%) skewX(-20deg);
+  animation: stbaGoldPillShimmer 5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
+}
+
+.stba-pillars-shimmer:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+}
+
+
 

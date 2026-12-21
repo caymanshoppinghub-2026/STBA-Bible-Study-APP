@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Menu, X } from "lucide-react";
 import { motion } from "motion/react";
 import { Footer } from "../components/Footer";
@@ -15,7 +15,9 @@ type NavItem = { label: string; action: () => void };
  */
 export const LearnMorePage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const hasAutoScrolledSectionRef = useRef<string | null>(null);
   const [frameHeight, setFrameHeight] = useState<number>(0);
   const [hasScrolled, setHasScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -121,6 +123,31 @@ export const LearnMorePage: React.FC = () => {
       observer?.disconnect();
     };
   }, []);
+
+  // Auto-scroll to ?section=<id> (e.g., ?section=the-method from Landing Page "Explore the Method")
+  // once the iframe has expanded to its full content height
+  useEffect(() => {
+    if (frameHeight < 1000) return;
+    const params = new URLSearchParams(location.search);
+    let target = params.get("section");
+    if (!target) {
+      const hashPart = window.location.hash || "";
+      const qIdx = hashPart.indexOf("?");
+      if (qIdx >= 0) {
+        target = new URLSearchParams(hashPart.slice(qIdx + 1)).get("section");
+      }
+    }
+    if (!target) {
+      hasAutoScrolledSectionRef.current = null;
+      return;
+    }
+    if (hasAutoScrolledSectionRef.current === target) return;
+    hasAutoScrolledSectionRef.current = target;
+    const timer = window.setTimeout(() => {
+      scrollToHubSection(target!);
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [frameHeight, location.search]);
 
   // Same glass-morphic scroll behaviour as the home page nav
   useEffect(() => {
@@ -335,7 +362,7 @@ export const LearnMorePage: React.FC = () => {
 
       <iframe
         ref={iframeRef}
-        src="/learn-more-hub.html?v=20261218-39"
+        src="/learn-more-hub.html?v=20261220-49"
         title="Study To Be Approved — Learn More Interactive Method & Video Hub"
         scrolling="no"
         className="w-full border-0 block bg-[#041336]"

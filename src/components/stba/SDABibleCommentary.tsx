@@ -593,14 +593,11 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
     const isGenesisOrExodusChapter =
       parsed &&
       (parsed.book === "Genesis" || parsed.book === "Exodus") &&
-      !parsed.isSingleVerse &&
-      parsed.startVerse === 1;
+      !clean.includes("overview");
 
     for (const key of Object.keys(PRELOADED_SDABC_DATA)) {
       if (
         isGenesisOrExodusChapter &&
-        parsed &&
-        parsed.endVerse > 10 &&
         (key === "genesis 1" || key === "genesis 2" || key === "genesis 3" || key === "genesis 1:1-31")
       ) {
         continue;
@@ -622,7 +619,7 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
           keyParsed &&
           keyParsed.book === parsed.book &&
           keyParsed.chapter === parsed.chapter &&
-          !(isGenesisOrExodusChapter && parsed.endVerse > 10 && key === "genesis 1:1-31")
+          !(isGenesisOrExodusChapter && key === "genesis 1:1-31")
         ) {
           const requestedStart = parsed.startVerse || 1;
           const requestedEnd = parsed.endVerse || requestedStart;
@@ -643,9 +640,11 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
     }
 
     // 2. Check IndexedDB Persistent Cache (< 2ms response, zero network latency)
+    // Bypass stale v1 cached entries so users immediately receive the upgraded multi-verse SDABC v2 commentary
     try {
-      const cached = await stbaStorage.getCommentary(refStr);
-      if (cached) {
+      const cached: any = await stbaStorage.getCommentary(refStr);
+      const isFreshSchema = cached && cached.schemaVersion === 3 && Array.isArray(cached.verses) && cached.verses.length > 0;
+      if (isFreshSchema) {
         setCommentaryData(cached);
         setActiveVolumeTab(cached.volumeNumber || getVolumeForBook(parsed?.book || selectedBook).volNumber);
         setIsLoading(false);
@@ -991,8 +990,11 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
     });
   };
 
-  // Filtered verses based on search filter
-  const displayedVerses = commentaryData ? commentaryData.verses.filter(v => {
+  // Filtered and strictly ascending verses based on search filter
+  const displayedVerses = commentaryData
+    ? [...commentaryData.verses]
+        .sort((a, b) => (Number(a.verseNumber) || 0) - (Number(b.verseNumber) || 0))
+        .filter(v => {
     if (!searchTermFilter.trim()) return true;
     const q = searchTermFilter.toLowerCase();
     return (
@@ -1354,28 +1356,20 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
                       : "bg-white border-stone-200 hover:border-amber-400 shadow-2xs"
                 }`}
               >
-                {/* Scripture Verse Text */}
-                <div className="flex items-start gap-2.5 mb-2.5 pb-2 border-b border-stone-500/15">
+                {/* Verse Header & SDABC Lemma Headword (leads directly with commentary rather than repeating verbatim Bible text) */}
+                <div className="flex items-start gap-2.5 mb-2 pb-2 border-b border-stone-500/15">
                   <span className="px-2 py-0.5 rounded font-mono font-extrabold text-xs bg-[#C9973A]/20 text-[#C9973A] shrink-0 mt-0.5">
                     v. {v.verseNumber}
                   </span>
-                  <p 
-                    className="font-serif not-italic leading-relaxed opacity-95 sdabc-body-text" 
-                    style={{ fontSize: `${Math.round(fontSize * 1.05)}px` }}
+                  <div
+                    className="font-sans font-bold text-[#C9973A] flex items-center gap-1.5 not-italic leading-snug"
+                    style={{ fontSize: `${Math.round(fontSize * 0.96)}px` }}
                   >
-                    "{v.text}"
-                  </p>
-                </div>
-
-                {/* SDABC Lemma Headwords */}
-                <div 
-                  className="font-sans font-bold text-[#C9973A] mb-1.5 flex items-center gap-1.5 not-italic" 
-                  style={{ fontSize: `${Math.round(fontSize * 0.9375)}px` }}
-                >
-                  <Bookmark className="w-3.5 h-3.5 shrink-0" />
-                  <span>
-                    <ScriptureLinkedText text={v.headwords} onNavigateRef={handleScriptureLinkClick} />
-                  </span>
+                    <Bookmark className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      <ScriptureLinkedText text={v.headwords || `Verse ${v.verseNumber} Expository Commentary`} onNavigateRef={handleScriptureLinkClick} />
+                    </span>
+                  </div>
                 </div>
 
                 {/* Original Hebrew / Greek Language Insight */}

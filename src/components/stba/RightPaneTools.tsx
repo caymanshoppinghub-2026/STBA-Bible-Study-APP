@@ -4282,27 +4282,34 @@ export const WordStudy: React.FC<ToolProps> = ({
       // Non-fatal
     }
 
-    // 2. Fetch from backend API (instant offline Strong's Greek & Hebrew lexicon)
+    // 2. Fetch from backend API (instant offline Strong's Greek & Hebrew lexicon) with automatic 1-time retry
     try {
-      const response = await apiFetch("/api/study/word-study", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          word: trimmed,
-          reference: activeRef,
-          verseNumber: activeVerseIndex
-        })
-      });
+      const fetchWordStudy = async () => {
+        const res = await apiFetch("/api/study/word-study", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            word: trimmed,
+            reference: activeRef,
+            verseNumber: activeVerseIndex
+          })
+        });
+        if (!res.ok) throw new Error("Linguistic ledger response failure.");
+        const parsed = await safeParseResponseJson<any>(res);
+        if (!parsed || parsed.ok === false) {
+          throw new Error(parsed?.error || "Linguistic ledger non-JSON response.");
+        }
+        return parsed;
+      };
 
-      if (!response.ok) {
-        throw new Error("Linguistic ledger response failure.");
+      let data: any;
+      try {
+        data = await fetchWordStudy();
+      } catch (_firstErr) {
+        await new Promise((r) => setTimeout(r, 600));
+        data = await fetchWordStudy();
       }
-
-      const data = await safeParseResponseJson<any>(response);
       if (lookupReqIdRef.current !== reqId) return;
-      if (!data || data.ok === false) {
-        throw new Error(data?.error || "Linguistic ledger non-JSON response.");
-      }
       setStudyData(data);
       setSearchQuery(trimmed);
 
@@ -4415,9 +4422,10 @@ export const WordStudy: React.FC<ToolProps> = ({
       }
       setVerseKeywords(unique);
       setExtracting(false);
-      // Do NOT overwrite an explicitly selected/double-clicked word (e.g. double-clicking a word in the Bible reader)
+      // Refresh Word Study when switching to a new passage/verse if no word from this verse is currently loaded (or if an earlier lookup errored)
       const currentSelected = (selectedWord || "").trim().toLowerCase();
-      if (unique[0] && !currentSelected) {
+      const selectedBelongsToVerse = currentSelected && unique.some((u) => u.toLowerCase() === currentSelected);
+      if (unique[0] && (!selectedBelongsToVerse || !!errorMsg)) {
         handleWordSelect(unique[0]);
       }
     };

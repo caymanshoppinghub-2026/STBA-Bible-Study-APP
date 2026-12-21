@@ -582,7 +582,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             onClick={() => handleStart(false, "beginner")}
             whileHover={{ scale: 1.03, boxShadow: "0 0 30px rgba(201,151,58,0.4)" }}
             whileTap={{ scale: 0.98 }}
-            className="px-8 py-5 bg-gradient-to-r from-[#C9973A] to-[#DFC57B] text-[#090B0F] text-xs font-mono font-extrabold tracking-widest uppercase rounded-xl cursor-pointer relative overflow-hidden group border border-[#C9973A]/50 transition-all duration-300 shadow-xl"
+            className="stba-pillars-shimmer px-8 py-5 bg-gradient-to-r from-[#C9973A] to-[#DFC57B] text-[#090B0F] text-xs font-mono font-extrabold tracking-widest uppercase rounded-xl cursor-pointer relative overflow-hidden group border border-[#C9973A]/50 transition-all duration-300 shadow-xl"
           >
             <span className="relative z-10">Start Retaining Now</span>
             
@@ -591,14 +591,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </motion.button>
 
           {/* Secondary CTA button */}
-          <motion.a
-            href="#method"
-            whileHover={{ scale: 1.02, border: "1px solid rgba(201,151,58,0.6)", textShadow: "0 0 8px rgba(223,197,123,0.3)" }}
-            className="px-8 py-5 bg-[#090B0F]/90 backdrop-blur-md border border-stone-700 text-stone-100 text-xs font-mono font-extrabold tracking-widest uppercase rounded-xl transition-all cursor-pointer flex items-center space-x-2 shadow-xl"
+          <motion.button
+            type="button"
+            onClick={() => navigate("/learn-more?section=the-method")}
+            whileHover={{ scale: 1.02, textShadow: "0 0 8px rgba(223,197,123,0.3)" }}
+            className="stba-signup-trace px-8 py-5 bg-[#090B0F]/90 backdrop-blur-md text-stone-100 text-xs font-mono font-extrabold tracking-widest uppercase rounded-xl transition-all cursor-pointer flex items-center space-x-2 shadow-xl"
           >
-            <span>Explore the Method</span>
-            <ChevronRight className="w-4 h-4 text-[#C9973A]" />
-          </motion.a>
+            <span className="relative z-10">Explore the Method</span>
+            <ChevronRight className="relative z-10 w-4 h-4 text-[#C9973A]" />
+          </motion.button>
         </motion.div>
 
         {/* Gentle Bobbing Cue indicating "Scroll to discover" */}
@@ -1761,7 +1762,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               onClick={() => handleStart(false, "beginner")}
               whileHover={{ scale: 1.03, boxShadow: "0 0 30px rgba(201,151,58,0.3)" }}
               whileTap={{ scale: 0.98 }}
-              className="relative px-12 py-5 bg-gradient-to-r from-[#C9973A] to-[#DFC57B] text-[#090B0F] text-xs font-mono font-extrabold tracking-widest uppercase rounded-xl transition-all duration-300 cursor-pointer overflow-hidden group border border-[#C9973A]/50 hover:border-[#DFC57B] hover:ring-2 hover:ring-[#DFC57B] hover:ring-offset-2 hover:ring-offset-[#08132E]"
+              className="stba-pillars-shimmer relative px-12 py-5 bg-gradient-to-r from-[#C9973A] to-[#DFC57B] text-[#090B0F] text-xs font-mono font-extrabold tracking-widest uppercase rounded-xl transition-all duration-300 cursor-pointer overflow-hidden group border border-[#C9973A]/50 hover:border-[#DFC57B] hover:ring-2 hover:ring-[#DFC57B] hover:ring-offset-2 hover:ring-offset-[#08132E]"
             >
               <span className="relative z-10">Sign Up for Free &rarr;</span>
               
@@ -1771,13 +1772,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
 
           <div className="pt-4">
-            <a 
-              href="#method" 
-              className="text-xs font-mono text-stone-500 hover:text-[#C9973A] uppercase tracking-widest relative group transition-colors"
+            <button
+              type="button"
+              onClick={() => navigate("/learn-more?section=the-method")}
+              className="text-xs font-mono text-stone-500 hover:text-[#C9973A] uppercase tracking-widest relative group transition-colors cursor-pointer"
             >
               Or explore the method first
               <span className="absolute bottom-[-2px] left-0 right-0 h-px bg-[#C9973A] scale-x-0 group-hover:scale-x-100 transition-transform origin-left duration-300" />
-            </a>
+            </button>
           </div>
         </div>
       </section>

@@ -568,6 +568,15 @@ export const HelpCenterPage: React.FC = () => {
             </Link>
             <ChevronRight className="w-3.5 h-3.5" />
             <span className="text-[#DFC57B] font-semibold">Help Center & Support Hub</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+            <a
+              href="/docs/index.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-stone-200 hover:text-[#DFC57B] transition-colors font-semibold"
+            >
+              Documentation Hub
+            </a>
           </div>
 
           <div className="flex items-center gap-4 text-[11px] font-mono text-stone-300">
@@ -805,6 +814,15 @@ export const HelpCenterPage: React.FC = () => {
                 </button>
               );
             })}
+            <a
+              href="/docs/index.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer bg-[#08132E] text-[#DFC57B] hover:bg-[#0D214F] hover:text-white border border-[#C9973A]/40"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-[#F3CF65]" />
+              <span>Documentation Hub</span>
+            </a>
           </div>
 
           <div className="text-xs text-stone-500 font-mono hidden md:flex items-center gap-3">

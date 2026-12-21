@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Study To Be Approved™ — Complete User Manual &amp; Docs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=JetBrains+Mono:wght@500;700&family=Lato:wght@300;400;700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --navy-deep: #041336;
+      --navy-card: #08132e;
+      --navy-panel: #0b193b;
+      --gold: #c9973a;
+      --gold-soft: #dfc57b;
+      --gold-bright: #f3cf65;
+      --text: #f4efe6;
+      --muted: #cbd5e1;
+      --dim: #94a3b8;
+      --border: rgba(201, 151, 58, 0.28);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: 'Lato', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #0d214f 0%, var(--navy-deep) 52%, #02091d 100%);
+      color: var(--text);
+      line-height: 1.68;
+      min-height: 100vh;
+    }
+    header.topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 24px;
+      background: rgba(4, 19, 54, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--text);
+    }
+    .brand-badge {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--gold), var(--gold-bright));
+      color: var(--navy-deep);
+      display: grid;
+      place-items: center;
+      font-family: 'Cinzel', Georgia, serif;
+      font-weight: 700;
+      font-size: 16px;
+      box-shadow: 0 4px 16px rgba(201, 151, 58, 0.35);
+    }
+    .brand-title { font-family: 'Cinzel', Georgia, serif; font-size: 16px; font-weight: 700; letter-spacing: 0.04em; color: var(--gold-soft); }
+    .brand-sub { font-family: 'JetBrains Mono', monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--dim); }
+    .top-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .btn {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 9px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(8, 19, 46, 0.85);
+      color: var(--gold-soft);
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .btn:hover { border-color: var(--gold-bright); color: #fff; background: rgba(201, 151, 58, 0.18); }
+    .btn-gold {
+      background: linear-gradient(90deg, var(--gold), var(--gold-soft));
+      color: #090b0f;
+      border-color: transparent;
+    }
+    .btn-gold:hover { filter: brightness(1.08); color: #090b0f; }
+
+    .layout {
+      max-width: 1320px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 290px minmax(0, 1fr);
+      gap: 28px;
+      padding: 28px 24px 72px;
+    }
+    aside.sidebar {
+      position: sticky;
+      top: 84px;
+      align-self: start;
+      max-height: calc(100vh - 104px);
+      overflow-y: auto;
+      background: rgba(8, 19, 46, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+    }
+    .search-box {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(201, 151, 58, 0.35);
+      background: rgba(4, 19, 54, 0.9);
+      color: var(--text);
+      font-size: 13px;
+      margin-bottom: 14px;
+      outline: none;
+    }
+    .search-box:focus { border-color: var(--gold-bright); box-shadow: 0 0 0 3px rgba(243, 207, 101, 0.14); }
+    .toc-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--gold-soft);
+      margin-bottom: 10px;
+      display: block;
+    }
+    nav.toc a {
+      display: block;
+      padding: 7px 10px;
+      margin-bottom: 2px;
+      border-radius: 8px;
+      font-size: 13px;
+      color: var(--muted);
+      text-decoration: none;
+      border-left: 2px solid transparent;
+      transition: all 0.18s ease;
+    }
+    nav.toc a:hover, nav.toc a.active {
+      color: var(--gold-bright);
+      background: rgba(201, 151, 58, 0.12);
+      border-left-color: var(--gold-bright);
+    }
+
+    main.content { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+    .hero {
+      background: linear-gradient(145deg, rgba(17, 30, 62, 0.85), rgba(8, 19, 46, 0.72));
+      border: 1px solid rgba(201, 151, 58, 0.42);
+      border-radius: 20px;
+      padding: 32px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .eyebrow {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: var(--gold-bright);
+    }
+    h1 {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: clamp(1.7rem, 3vw, 2.5rem);
+      margin: 8px 0 12px;
+      line-height: 1.2;
+      color: #fff;
+    }
+    .quote {
+      border-left: 3px solid var(--gold);
+      padding: 8px 14px;
+      margin: 16px 0 0;
+      color: var(--gold-soft);
+      font-style: italic;
+      background: rgba(201, 151, 58, 0.08);
+      border-radius: 0 8px 8px 0;
+    }
+    section.doc-card {
+      background: linear-gradient(145deg, rgba(17, 26, 48, 0.68), rgba(8, 19, 46, 0.56));
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 26px 28px;
+      scroll-margin-top: 86px;
+    }
+    section.doc-card h2 {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 1.35rem;
+      color: var(--gold-bright);
+      margin: 0 0 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(201, 151, 58, 0.22);
+    }
+    section.doc-card h3 {
+      font-size: 1rem;
+      color: #fff;
+      margin: 18px 0 8px;
+    }
+    p, li { color: var(--muted); font-size: 15px; }
+    strong { color: #fff; }
+    ul, ol { padding-left: 20px; margin: 8px 0 12px; }
+    li { margin-bottom: 6px; }
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85em;
+      background: rgba(201, 151, 58, 0.14);
+      color: var(--gold-soft);
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+      margin-top: 12px;
+    }
+    .mini-card {
+      background: rgba(4, 19, 54, 0.65);
+      border: 1px solid rgba(201, 151, 58, 0.22);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .mini-card h4 { margin: 0 0 6px; color: var(--gold-soft); font-size: 14px; }
+    .mini-card p { margin: 0; font-size: 13.5px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+      font-size: 14px;
+    }
+    th, td {
+      text-align: left;
+      padding: 11px 12px;
+      border-bottom: 1px solid rgba(201, 151, 58, 0.18);
+      vertical-align: top;
+    }
+    th {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--gold-bright);
+      background: rgba(4, 19, 54, 0.7);
+    }
+    footer {
+      text-align: center;
+      color: var(--dim);
+      font-size: 13px;
+      padding: 18px 0 0;
+    }
+    @media (max-width: 920px) {
+      .layout { grid-template-columns: 1fr; padding: 18px 16px 60px; }
+      aside.sidebar { position: static; max-height: none; }
+    }
+    @media print {
+      header.topbar, aside.sidebar { display: none !important; }
+      .layout { grid-template-columns: 1fr; padding: 0; }
+      body { background: #fff; color: #111; }
+      .hero, section.doc-card, .mini-card { background: #fff !important; border-color: #ccc !important; color: #111 !important; box-shadow: none !important; }
+      h1, h2, h3, h4, strong, th { color: #111 !important; }
+      p, li, td { color: #222 !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">
+      <div class="brand-badge">S</div>
+      <div>
+        <div class="brand-title">Study To Be Approved™</div>
+        <div class="brand-sub">Official Platform Docs</div>
+      </div>
+    </a>
+    <div class="top-actions">
+      <button class="btn" onclick="window.print()">Print / Save PDF</button>
+      <a class="btn btn-gold" href="/">Back to App</a>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <input id="doc-search" class="search-box" type="search" placeholder="Search documentation..." aria-label="Search documentation" />
+      <span class="toc-label">User Manual Outline</span>
+      <nav class="toc" id="toc">
+        <a href="#sec-1">1. Getting Started &amp; Navigation</a>
+        <a href="#sec-2">2. Dashboard &amp; Daily Rhythm</a>
+        <a href="#sec-3">3. STBA Study Mode (Exegesis)</a>
+        <a href="#sec-4">4. Elder Stephen AI &amp; Audio</a>
+        <a href="#sec-5">5. Sabbath School Mode</a>
+        <a href="#sec-6">6. Notebook &amp; Cloud Capture</a>
+        <a href="#sec-7">7. Active Recall Studio</a>
+        <a href="#sec-8">8. Teach It Studio (5 Stages)</a>
+        <a href="#sec-9">9. Study Tracks &amp; Curriculum</a>
+        <a href="#sec-10">10. Analytics, Vault &amp; Profile</a>
+        <a href="#sec-11">11. Help Center &amp; Support</a>
+        <a href="#sec-12">12. Desktop App &amp; Troubleshooting</a>
+      </nav>
+    </aside>
+
+    <main class="content">
+      <div class="hero">
+        <span class="eyebrow">Comprehensive User Manual · v1.0</span>
+        <h1>Study To Be Approved™ Documentation</h1>
+        <p>Complete step-by-step guide to every workspace, study mode, AI mentor feature, Sabbath School tool, and retention drill inside the STBA platform.</p>
+        <div class="quote">“Study to shew thyself approved unto God, a workman that needeth not to be ashamed, rightly dividing the word of truth.” — 2 Timothy 2:15</div>
+      </div>
+
+      <section class="doc-card" id="sec-1">
+        <h2>1. Getting Started &amp; Navigation Overview</h2>
+        <div class="grid-2">
+          <div class="mini-card"><h4>Home Page (<code>/</code>)</h4><p>Platform overview featuring <strong>Start Retaining Now</strong>, <strong>Explore the Method</strong> (jumps directly to Section 04), and <strong>Sign Up for Free</strong>.</p></div>
+          <div class="mini-card"><h4>Learn More (<code>/learn-more</code>)</h4><p>Interactive 7-pillar walkthrough hub with the 4-tool video showcase, 4-step methodology, live Forgetting Curve, and 2 Tim 2:15 Cloze drill.</p></div>
+          <div class="mini-card"><h4>Help Center (<code>/help</code>)</h4><p>Searchable FAQs across 7 categories (including Elder Stephen AI), contact details, and support ticket submission.</p></div>
+          <div class="mini-card"><h4>Zero-State Onboarding</h4><p>New accounts start with zero pre-populated stats, a gentle <strong>1-verse daily goal</strong>, and an interactive guided tour.</p></div>
+        </div>
+        <h3>Main App Navigation</h3>
+        <ul>
+          <li><strong>Top Bar:</strong> STBA logo, active page title, daily goal progress, notifications, theme toggle, and profile menu.</li>
+          <li><strong>Sidebar:</strong> One-click access to Dashboard, STBA Study Mode, Sabbath School, Notebook, Active Recall Studio, Teach It Studio, Study Tracks, Memory Vault &amp; Stats, Profile Settings, and Help Center.</li>
+        </ul>
+      </section>
+
+      <section class="doc-card" id="sec-2">
+        <h2>2. Dashboard &amp; Daily Study Rhythm</h2>
+        <ul>
+          <li><strong>Daily Goal Progress Bar:</strong> Tracks your daily Scripture retention target (default: 1 verse/day).</li>
+          <li><strong>Recommended Next Study:</strong> Dynamically updates based on your most recent study, Notebook notes, or Teach It session (hidden until you begin studying).</li>
+          <li><strong>Recent Studies:</strong> Reverse-chronological log across all study modes for one-click resumption.</li>
+          <li><strong>Streaks &amp; Heatmap:</strong> Visualizes daily consistency with contribution graphs and peak active time charts.</li>
+          <li><strong>Weekly Study Recap:</strong> Generates a structured weekly summary you can copy or save straight into your Notebook.</li>
+        </ul>
+      </section>
+
+      <section class="doc-card" id="sec-3">
+        <h2>3. STBA Study Mode (Deep Bible Exegesis)</h2>
+        <div class="grid-2">
+          <div class="mini-card"><h4>Parallel Bible Reader</h4><p>Compare <strong>KJV, NKJV, ESV, and NASB</strong> side by side with local KJV Pure Search (<code>31,102</code> verses).</p></div>
+          <div class="mini-card"><h4>Strong's Lexicon Word Study</h4><p>Inspect original <strong>Hebrew (<code>8,674</code>)</strong> and <strong>Greek (<code>5,523</code>)</strong> roots, transliterations, and definitions.</p></div>
+          <div class="mini-card"><h4>SDA Bible Commentary</h4><p>7-volume SDABC insights, historical context, and Ellen G. White cross-illuminations.</p></div>
+          <div class="mini-card"><h4>Cross-References Engine</h4><p>Connect Old and New Testament passages so Scripture interprets Scripture (Isaiah 28:9–10).</p></div>
+        </div>
+        <h3>Step 1 Workflow — Study &amp; Exegete</h3>
+        <ol>
+          <li>Open <strong>STBA Study Mode</strong> and search a passage (e.g., <code>2 Timothy 2:15</code> or <code>Revelation 14:12</code>).</li>
+          <li>Compare translations in the <strong>Parallel Bible Reader</strong>.</li>
+          <li>Open <strong>Word Study</strong> to examine key Hebrew/Greek roots (e.g., <em>orthotomeō</em>).</li>
+          <li>Open <strong>SDA Commentary</strong> for historical and Spirit of Prophecy notes.</li>
+          <li>Engage <strong>Elder Stephen AI</strong> for guided 8-step exegesis.</li>
+        </ol>
+      </section>
+
+      <section class="doc-card" id="sec-4">
+        <h2>4. Elder Stephen AI Mentor &amp; Audio Controls</h2>
+        <h3>Continuous 8-Step Exegesis Framework</h3>
+        <ol>
+          <li><strong>Welcome &amp; Tier Recognition</strong> — greets you by name and acknowledges your subscription tier.</li>
+          <li><strong>Introductory Remarks</strong> — objective exegesis vs. eisegesis.</li>
+          <li><strong>Contextual Identification</strong> — author, audience, genre, and historical setting.</li>
+          <li><strong>Word Study</strong> — Hebrew/Greek roots via Strong's Concordance.</li>
+          <li><strong>Interactive Check</strong> — extracting questions before advancing.</li>
+          <li><strong>SDA Commentary</strong> — 7-volume SDABC &amp; Spirit of Prophecy insights.</li>
+          <li><strong>Cross-References</strong> — comparing spiritual things with spiritual.</li>
+          <li><strong>Progression</strong> — seamless transition to the next verse or Teach It Mode.</li>
+        </ol>
+        <h3>Audio Continuity &amp; Click Controls</h3>
+        <ul>
+          <li><strong>Background Continuity:</strong> Navigating between tabs never stops Elder Stephen's audio.</li>
+          <li><strong>Single Click:</strong> Pauses or resumes audio at the exact interrupted point.</li>
+          <li><strong>Triple Click:</strong> Completely stops Elder Stephen's audio and ends the session.</li>
+          <li><strong>Live Voice Mode:</strong> Real-time voice tutoring plus cached Azure Speech TTS narration.</li>
+        </ul>
+      </section>
+
+      <section class="doc-card" id="sec-5">
+        <h2>5. Sabbath School Mode (Auto-Synced Weekly Quarterly)</h2>
+        <ul>
+          <li><strong>Full Calendar Sync (2026 &amp; 2027+):</strong> Changing the calendar date updates the <strong>7-day study text</strong>, <strong>memory verse</strong>, <strong>official quarterly/lesson cover image</strong>, and <strong>lesson-matched videos</strong> across all four channels.</li>
+          <li><strong>Strict Lesson-Number Matching:</strong> Prevents early next-week uploads from pairing with the wrong week's 7-day study text.</li>
+          <li><strong>Video Channels:</strong> Switch between <em>Featured – Claudio Carneiro</em>, <em>It Is Written</em>, <em>Hope Sabbath School</em>, <em>3ABN Panel</em>, and <em>EGW Notes</em> with daily timestamps, discussion questions, and AI quiz generation.</li>
+          <li><strong>Resources Tab:</strong>
+            <ul>
+              <li><strong>Adult Bible Study Guide (PDF)</strong> — opens the official Adventech lesson page for the active quarter/lesson (auto-scales into <code>2027+</code>).</li>
+              <li><strong>Teacher Exegetical Slides</strong> — opens official General Conference ABG Sabbath School teacher resources.</li>
+              <li><strong>Weekly Takeaway Notes (PDF)</strong> — generates a formatted printable summary PDF of the week's lesson and memory verse.</li>
+            </ul>
+          </li>
+        </ul>
+      </section>
+
+      <section class="doc-card" id="sec-6">
+        <h2>6. Notebook &amp; Cloud Capture Workspace</h2>
+        <p>Stores synced Sabbath School quick notes, Bible highlights, personal reflections, and Elder Stephen Prestige Mode commentaries in one organized, searchable workspace.</p>
+        <h3>Step 2 Workflow — Capture in Cloud</h3>
+        <ol>
+          <li>Open <strong>Sabbath School</strong> and jot down a <strong>Quick Note</strong> on any day's lesson.</li>
+          <li>Open <strong>Notebook</strong> (<code>/notebook</code>) to refine headings, add cross-references, and organize tags.</li>
+          <li>Chat with <strong>Elder Stephen</strong> inside the Notebook to synthesize takeaways.</li>
+        </ol>
+      </section>
+
+      <section class="doc-card" id="sec-7">
+        <h2>7. Active Recall Studio &amp; Spaced Repetition</h2>
+        <ul>
+          <li><strong>Spaced Repetition Queue:</strong> Prompts due verses right before memory fades.</li>
+          <li><strong>Recall Drills:</strong> Active Recall, Pre-Test, Interleaving, and the <strong>Scripture Pack</strong> game.</li>
+          <li><strong>Voice Reflection:</strong> Record a 30-second spoken summary for feedback.</li>
+          <li><strong>Memory Vault:</strong> Track mastered, learning, and due Scripture cards.</li>
+        </ul>
+        <h3>Step 3 Workflow — Timed Spaced Recall</h3>
+        <ol>
+          <li>Open <strong>Active Recall Studio</strong> and review your due queue.</li>
+          <li>Retrieve each verse from memory before revealing the answer.</li>
+          <li>Complete 2–3 reviews (including a round of <strong>Scripture Pack</strong>) so the scheduler sets optimal next intervals.</li>
+        </ol>
+      </section>
+
+      <section class="doc-card" id="sec-8">
+        <h2>8. Teach It Studio (5-Stage Discipleship &amp; Homiletics)</h2>
+        <ol>
+          <li><strong>Stage 1: Exegesis &amp; Original Context</strong></li>
+          <li><strong>Stage 2: The Cosmic Lens &amp; The Great Controversy</strong></li>
+          <li><strong>Stage 3: Doctrinal Connections &amp; 28 Fundamental Beliefs</strong></li>
+          <li><strong>Stage 4: Practical Life-Reforming Application</strong></li>
+          <li><strong>Stage 5: Graceful Evangelistic Invitation &amp; Appeal</strong></li>
+        </ol>
+        <p><strong>Step 4 Workflow:</strong> Open <strong>Teach It Studio</strong>, pick a topic (e.g., <em>Salvation</em>, <em>Sabbath</em>, <em>Sanctuary</em>), and walk through all 5 stages with Elder Stephen.</p>
+      </section>
+
+      <section class="doc-card" id="sec-9">
+        <h2>9. Study Tracks &amp; Structured Curriculum</h2>
+        <ul>
+          <li><strong>The 28 Fundamental Beliefs</strong> — full doctrinal mastery track.</li>
+          <li><strong>Sanctuary &amp; Three Angels' Messages</strong> — historicist prophecy (Daniel &amp; Revelation).</li>
+          <li><strong>Auto-Synced Sabbath School</strong> — weekly quarterly alignment.</li>
+        </ul>
+        <p>Every concept can be reviewed at three layered depths: <strong>Child Level</strong>, <strong>New Believer Level</strong>, and <strong>Mature Student Level</strong>.</p>
+      </section>
+
+      <section class="doc-card" id="sec-10">
+        <h2>10. Analytics, Memory Vault &amp; Profile Settings</h2>
+        <ul>
+          <li><strong>User Stats Page:</strong> Verses studied, recall accuracy, streaks, and peak active hours.</li>
+          <li><strong>Profile Settings:</strong> Display name, <strong>Daily Verse Goal</strong> (default <code>1</code>), subscription tier &amp; PayPal billing, and tour restart.</li>
+        </ul>
+      </section>
+
+      <section class="doc-card" id="sec-11">
+        <h2>11. Help Center, Support &amp; FAQs</h2>
+        <p>Visit <a href="/#/help" style="color: var(--gold-bright);">Help Center</a> for searchable FAQs across 7 categories (including Elder Stephen AI), support ticket submission, and the <strong>Contact the STBA Ministry</strong> email link.</p>
+      </section>
+
+      <section class="doc-card" id="sec-12">
+        <h2>12. Desktop App (PWA) &amp; Troubleshooting</h2>
+        <table>
+          <thead>
+            <tr><th>Symptom</th><th>Likely Cause</th><th>Fix</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>"Failed to fetch"</strong> on Word Study, AI, or Readings</td><td>Desktop app points to <code>localhost:3000</code> while the local server is stopped</td><td>Reinstall the app from your live <strong>Railway URL</strong>, or run <code>npm run dev</code> in Terminal.</td></tr>
+            <tr><td><strong>New Update Available</strong> banner</td><td>A newer production build was deployed</td><td>Click <strong>Reload</strong> on the centered update banner.</td></tr>
+            <tr><td><strong>Sabbath School video mismatch</strong> on past dates</td><td>Cached old week video before lesson-matched sync</td><td>Refresh the page—videos now sync dynamically by quarter &amp; lesson number.</td></tr>
+            <tr><td><strong>Audio muted on hover</strong></td><td>Browser autoplay policy requires one initial click</td><td>Click anywhere on the page or directly on the video/tool card once.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <footer>
+        Inspired by 2 Timothy 2:15 · 2 Timothy 2:2 · 1 Timothy 4:15–16 · Revelation 14:12<br />
+        Study To Be Approved™ — Complete User Manual &amp; Documentation
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    const searchInput = document.getElementById('doc-search');
+    const sections = Array.from(document.querySelectorAll('section.doc-card'));
+    const tocLinks = Array.from(document.querySelectorAll('#toc a'));
+
+    searchInput.addEventListener('input', () => {
+      const q = searchInput.value.trim().toLowerCase();
+      sections.forEach(sec => {
+        const match = !q || sec.textContent.toLowerCase().includes(q);
+        sec.style.display = match ? '' : 'none';
+      });
+      tocLinks.forEach(a => {
+        const target = document.querySelector(a.getAttribute('href'));
+        a.style.display = target && target.style.display !== 'none' ? '' : 'none';
+      });
+    });
+
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          tocLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + entry.target.id));
+        }
+      });
+    }, { rootMargin: '-20% 0px -65% 0px' });
+    sections.forEach(s => observer.observe(s));
+  </script>
+</body>
+</html>

@@ -879,22 +879,24 @@ ${contextSummary ? `Special Context: ${contextSummary}` : ""}`;
       );
       const resolvedLessonId = res.lessonId || globalStateStore.lessonId || "08";
       const dynamicLessonNum = `Lesson ${parseInt(String(resolvedLessonId), 10) || 8}`;
-      const updatedVideos = globalStateStore.weeklyVideos
-        ? {
-            featured: globalStateStore.weeklyVideos.featured
-              ? { ...globalStateStore.weeklyVideos.featured, lessonNumberText: dynamicLessonNum }
-              : undefined,
-            itiswritten: globalStateStore.weeklyVideos.itiswritten
-              ? { ...globalStateStore.weeklyVideos.itiswritten, lessonNumberText: dynamicLessonNum }
-              : undefined,
-            hope: globalStateStore.weeklyVideos.hope
-              ? { ...globalStateStore.weeklyVideos.hope, lessonNumberText: dynamicLessonNum }
-              : undefined,
-            threeABN: globalStateStore.weeklyVideos.threeABN
-              ? { ...globalStateStore.weeklyVideos.threeABN, lessonNumberText: dynamicLessonNum }
-              : undefined
-          }
-        : undefined;
+      const updatedVideos = res.videos
+        ? res.videos
+        : globalStateStore.weeklyVideos
+          ? {
+              featured: globalStateStore.weeklyVideos.featured
+                ? { ...globalStateStore.weeklyVideos.featured, lessonNumberText: dynamicLessonNum }
+                : undefined,
+              itiswritten: globalStateStore.weeklyVideos.itiswritten
+                ? { ...globalStateStore.weeklyVideos.itiswritten, lessonNumberText: dynamicLessonNum }
+                : undefined,
+              hope: globalStateStore.weeklyVideos.hope
+                ? { ...globalStateStore.weeklyVideos.hope, lessonNumberText: dynamicLessonNum }
+                : undefined,
+              threeABN: globalStateStore.weeklyVideos.threeABN
+                ? { ...globalStateStore.weeklyVideos.threeABN, lessonNumberText: dynamicLessonNum }
+                : undefined
+            }
+          : undefined;
 
       saveStateAndNotify({
         ...globalStateStore,
@@ -907,6 +909,7 @@ ${contextSummary ? `Special Context: ${contextSummary}` : ""}`;
         readForThisWeek: removeScriptureAbbreviationPeriods(res.read_for_this_weeks_study || res.readForThisWeek || globalStateStore.readForThisWeek || ""),
         dailyLessons: res.dailyLessons && res.dailyLessons.length === 7 ? res.dailyLessons : globalStateStore.dailyLessons,
         weeklyVideos: updatedVideos,
+        ...(res.egwVideo ? { egwDailyBreakdown: res.egwVideo } : {}),
         deckCards: res.deckCards || globalStateStore.deckCards
       });
       return res;

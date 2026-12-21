@@ -449,6 +449,169 @@ export function parseTimestampToSeconds(tsStr: string): number {
 }
 
 /**
+ * Searches YouTube for videos matching a specific quarterly + lesson number.
+ * Returns candidate videoId/title items parsed from ytInitialData.
+ */
+async function searchYouTubeVideos(query: string): Promise<Array<{ videoId: string; title: string; timeAgo: string }>> {
+  const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
+  try {
+    const res = await fetch(url, {
+      headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" }
+    });
+    if (!res.ok) return [];
+    const html = await res.text();
+    const startIdx = html.indexOf("var ytInitialData = {");
+    const altIdx = startIdx === -1 ? html.indexOf("ytInitialData = {") : startIdx;
+    if (altIdx === -1) return [];
+    const jsonStart = html.indexOf("{", altIdx);
+    const scriptEnd = html.indexOf(";</script>", jsonStart);
+    if (jsonStart === -1 || scriptEnd === -1) return [];
+    const data = JSON.parse(html.substring(jsonStart, scriptEnd));
+    const sections = data.contents?.twoColumnSearchResultsRenderer?.primaryContents?.sectionListRenderer?.contents || [];
+    const list: Array<{ videoId: string; title: string; timeAgo: string }> = [];
+    for (const sec of sections) {
+      const items = sec?.itemSectionRenderer?.contents || [];
+      for (const item of items) {
+        const vr = item?.videoRenderer;
+        if (vr && vr.videoId) {
+          const title = (vr.title?.runs || []).map((r: any) => r.text).join("").trim();
+          const timeAgo = vr.publishedTimeText?.simpleText || "";
+          if (title) list.push({ videoId: vr.videoId, title, timeAgo });
+        }
+      }
+    }
+    return list;
+  } catch (err) {
+    console.warn(`[Sabbath School Sync] YouTube search failed for "${query}":`, err);
+    return [];
+  }
+}
+
+const lessonVideosCache = new Map<string, { videos: WeeklySabbathSyncPayload["videos"]; egwVideo?: WeeklySabbathSyncPayload["egwVideo"]; cachedAt: number }>();
+
+/**
+ * Fetches lesson-matched YouTube videos for ANY selected yearQuarter (e.g. "2026-03")
+ * and lessonId (e.g. "06"), ensuring changing the calendar date updates all 4 video
+ * channels and EGW Notes to match the exact lesson instead of keeping the current week's videos.
+ */
+export async function fetchVideosForLesson(
+  yearQuarter: string,
+  lessonId: string,
+  lessonTitle: string
+): Promise<{ videos: WeeklySabbathSyncPayload["videos"]; egwVideo?: WeeklySabbathSyncPayload["egwVideo"] }> {
+  const paddedLesson = String(parseInt(String(lessonId || "1"), 10) || 1).padStart(2, "0");
+  const targetLessonNum = parseInt(paddedLesson, 10) || 1;
+  const cacheKey = `${yearQuarter}-${paddedLesson}`;
+
+  // If this matches the current synced week on disk, return the authoritative cached videos immediately
+  try {
+    const current = await executeSabbathSchoolSync(false);
+    if (
+      current &&
+      current.quarterId === yearQuarter &&
+      String(parseInt(String(current.lessonId || ""), 10)) === String(targetLessonNum) &&
+      current.videos?.featured?.videoId
+    ) {
+      return { videos: current.videos, egwVideo: current.egwVideo };
+    }
+  } catch (_e) {}
+
+  const cached = lessonVideosCache.get(cacheKey);
+  if (cached && Date.now() - cached.cachedAt < 6 * 60 * 60 * 1000) {
+    return { videos: cached.videos, egwVideo: cached.egwVideo };
+  }
+
+  const [yStr, qStr] = String(yearQuarter || "2026-04").split("-");
+  const qNum = parseInt(qStr || "4", 10) || 4;
+  const quarterLabel = `${yStr} Q${qNum}`;
+  const quarterRegex = new RegExp(`\\b${yStr}\\s*Q${qNum}\\b|\\bQ${qNum}\\s*${yStr}\\b`, "i");
+  const extractLessonNum = (title: string): number | null => {
+    const m = title.match(/\b(?:lesson|l)\s*#?\s*(\d{1,2})\b/i);
+    return m ? parseInt(m[1], 10) : null;
+  };
+  const pickBest = (
+    items: Array<{ videoId: string; title: string; timeAgo: string }>,
+    extraFilter?: (t: string) => boolean
+  ) => {
+    const filtered = extraFilter ? items.filter(i => extraFilter(i.title)) : items;
+    const exactBoth = filtered.find(i => extractLessonNum(i.title) === targetLessonNum && quarterRegex.test(i.title));
+    if (exactBoth) return exactBoth;
+    const exactLesson = filtered.find(i => extractLessonNum(i.title) === targetLessonNum);
+    if (exactLesson) return exactLesson;
+    return filtered.find(i => extractLessonNum(i.title) === null);
+  };
+
+  const [featuredHits, iiwHits, hopeHits, threeHits, egwHits] = await Promise.all([
+    searchYouTubeVideos(`Claudio Carneiro ${quarterLabel} Lesson ${targetLessonNum} ${lessonTitle}`),
+    searchYouTubeVideos(`It Is Written Sabbath School ${quarterLabel} Lesson ${targetLessonNum}`),
+    searchYouTubeVideos(`Hope Sabbath School ${quarterLabel} Lesson ${targetLessonNum}`),
+    searchYouTubeVideos(`3ABN Sabbath School Panel ${quarterLabel} Lesson ${targetLessonNum}`),
+    searchYouTubeVideos(`Claudio Carneiro EGW Notes ${quarterLabel} Lesson ${targetLessonNum}`)
+  ]);
+
+  const toItem = (
+    channelKey: WeeklyVideoItem["channelKey"],
+    channelName: string,
+    channelHandle: string,
+    hit: { videoId: string; title: string; timeAgo: string } | undefined,
+    fallbackTitle: string
+  ): WeeklyVideoItem => {
+    if (hit) {
+      return {
+        channelKey,
+        channelName,
+        channelHandle,
+        title: hit.title,
+        videoId: hit.videoId,
+        url: `https://www.youtube.com/watch?v=${hit.videoId}`,
+        embedUrl: `https://www.youtube-nocookie.com/embed/${hit.videoId}?autoplay=1&controls=1&enablejsapi=1`,
+        publishedText: hit.timeAgo || quarterLabel,
+        isCurrentWeek: true,
+        lessonNumberText: `Lesson ${targetLessonNum}`
+      };
+    }
+    return {
+      channelKey,
+      channelName,
+      channelHandle,
+      title: `${fallbackTitle} — ${quarterLabel} Lesson ${targetLessonNum}`,
+      videoId: "",
+      url: `https://www.youtube.com/results?search_query=${encodeURIComponent(`${fallbackTitle} ${quarterLabel} Lesson ${targetLessonNum} ${lessonTitle}`)}`,
+      embedUrl: "",
+      publishedText: "Search YouTube",
+      isCurrentWeek: false,
+      lessonNumberText: `Lesson ${targetLessonNum}`
+    };
+  };
+
+  const featuredHit = pickBest(featuredHits, t => !/egw notes/i.test(t));
+  const iiwHit = pickBest(iiwHits, t => /it is written|sabbath school|lesson/i.test(t));
+  const hopeHit = pickBest(hopeHits, t => /hope|sabbath school|lesson/i.test(t));
+  const threeHit = pickBest(threeHits, t => /3abn|panel|sabbath school/i.test(t));
+  const egwHit = pickBest(egwHits, t => /egw|ellen/i.test(t));
+
+  const videos: WeeklySabbathSyncPayload["videos"] = {
+    featured: toItem("featured", "Featured Video – Claudio Carneiro", "@ClaudioCarneiro", featuredHit, "Sabbath School"),
+    itiswritten: toItem("itiswritten", "It Is Written Sabbath School", "@itiswritten", iiwHit, "It Is Written Sabbath School"),
+    hope: toItem("hope", "Hope Sabbath School", "@HopeSabbathSchool", hopeHit, "Hope Sabbath School"),
+    threeABN: toItem("threeABN", "3ABN Sabbath School Panel", "@3ABNSabbathSchoolPanelOfficial", threeHit, "3ABN Sabbath School Panel")
+  };
+
+  const egwVideo = egwHit
+    ? {
+        title: egwHit.title,
+        videoId: egwHit.videoId,
+        url: `https://www.youtube.com/watch?v=${egwHit.videoId}`,
+        embedUrl: `https://www.youtube-nocookie.com/embed/${egwHit.videoId}?autoplay=1&controls=1&enablejsapi=1`,
+        dayTimestamps: {}
+      }
+    : undefined;
+
+  lessonVideosCache.set(cacheKey, { videos, egwVideo, cachedAt: Date.now() });
+  return { videos, egwVideo };
+}
+
+/**
  * Extracts video items from a YouTube channel page HTML.
  */
 async function fetchYouTubeChannelVideos(handle: string): Promise<Array<{ videoId: string; title: string; timeAgo: string }>> {
