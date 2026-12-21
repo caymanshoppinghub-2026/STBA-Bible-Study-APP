@@ -624,12 +624,6 @@ main {
   animation: dictation-gold-pulse 2.2s ease-in-out infinite;
 }
 
-/* Sabbath School Quarterly Cover Image Component - Vertical Padding Safeguard */
-#ssq-quarterly-book-cover {
-  padding-top: clamp(3.25rem, 8vw, 5rem) !important;
-  padding-bottom: clamp(3.25rem, 8vw, 5rem) !important;
-}
-
 /* Doctrine Navigator & Discipleship Vault Sacred Outline Mapper:
    Lato font family, regular (400) font weights throughout, zero italics, and high-contrast drawer inputs */
 #doctrine-navigator-root,

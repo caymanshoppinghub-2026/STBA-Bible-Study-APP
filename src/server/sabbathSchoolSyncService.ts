@@ -173,7 +173,7 @@ export const CANONICAL_BASELINE: SabbathSchoolSyncPayload = {
   startDate: "17/10/2026",
   endDate: "23/10/2026",
   lastSyncedAt: new Date().toISOString(),
-  nextScheduledSabbath: "2026-10-24T11:00:00-05:00",
+  nextScheduledSabbath: "2026-10-25T00:00:00-05:00",
   timezone: "America/Cayman",
   hasPendingRetries: false,
   pendingChannels: [],
@@ -1426,7 +1426,7 @@ export async function executeSabbathSchoolSync(forceRefresh = false): Promise<Sa
     startDate: scrapedLesson?.startDate || "17/10/2026",
     endDate: scrapedLesson?.endDate || "23/10/2026",
     lastSyncedAt: new Date().toISOString(),
-    nextScheduledSabbath: "2026-10-24T11:00:00-05:00",
+    nextScheduledSabbath: "2026-10-25T00:00:00-05:00",
     timezone: "America/Cayman",
     hasPendingRetries: pendingChannels.length > 0,
     pendingChannels,
@@ -1491,10 +1491,10 @@ export async function executeSabbathSchoolSync(forceRefresh = false): Promise<Sa
 }
 
 /**
- * Initializes background cron schedule for Sabbath 11:00 AM Cayman Islands time and 3-hour retries.
+ * Initializes background cron schedule for Saturday Midnight (Sunday 12:00 AM) Cayman Islands time and 3-hour retries.
  */
 export function initSabbathSchoolCronScheduler() {
-  console.log("[Sabbath School Scheduler] Initializing master automation scheduler (America/Cayman EST)...");
+  console.log("[Sabbath School Scheduler] Initializing master automation scheduler (Saturday Midnight / Sunday 12:00 AM America/Cayman EST)...");
 
   // Perform immediate initial synchronization on startup
   executeSabbathSchoolSync(false).catch(err => {
@@ -1513,11 +1513,12 @@ export function initSabbathSchoolCronScheduler() {
       const caymanDay = (now.getUTCDay() + (now.getUTCHours() < 5 ? -1 : 0) + 7) % 7;
       const caymanMinutes = now.getUTCMinutes();
 
-      // Check if Saturday (day 6) at 11:00 AM Cayman Islands time
-      if (caymanDay === 6 && caymanHours === 11 && caymanMinutes === 0) {
+      // Check if Saturday Midnight / Sunday 12:00 AM (day 0, 00:00) Cayman Islands time
+      // so the new week's Sabbath School lesson is fresh and ready for Sunday morning study
+      if (caymanDay === 0 && caymanHours === 0 && caymanMinutes === 0) {
         if (lastSabbathSyncDay !== now.getUTCDate()) {
           lastSabbathSyncDay = now.getUTCDate();
-          console.log("[Sabbath School Scheduler] Sabbath 11:00 AM Cayman Islands time reached. Triggering mandatory weekly sync!");
+          console.log("[Sabbath School Scheduler] Saturday Midnight (Sunday 12:00 AM) Cayman Islands time reached. Triggering mandatory weekly sync!");
           await executeSabbathSchoolSync(true);
         }
       }

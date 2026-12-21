@@ -315,8 +315,8 @@ export const UnifiedSabbathSchoolQuarterlyPanel: React.FC = () => {
       {/* Top subtle golden ambient border shimmer */}
       <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-transparent via-[#C9973A] to-transparent opacity-85" />
 
-      {/* Outer Card Padding */}
-      <div className="p-5 sm:p-7 md:p-8 lg:p-10 relative z-10">
+      {/* Outer Card Padding — tight top & bottom aligned cleanly with the cover art edges */}
+      <div className="px-4 sm:px-6 py-3 sm:py-4 relative z-10">
         
         {/* Toast Alert Notification */}
         <AnimatePresence>
@@ -363,30 +363,26 @@ export const UnifiedSabbathSchoolQuarterlyPanel: React.FC = () => {
         )}
 
         {/* ========================================================= */}
-        {/* TOP ROW: Title Box Far Left Over Image + Action Buttons   */}
+        {/* TOP ROW: Sabbath School Quarterly Badge + Action Buttons  */}
         {/* ========================================================= */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 mb-6">
-          
-          {/* Far-Left Extended Title Box (Non-wrapped, High Contrast in Light & Dark Mode) */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 mb-4">
           <div 
             id="ssq-title-badge"
-            className={`inline-flex items-center gap-2.5 px-4 py-2 rounded-full border shadow-sm whitespace-nowrap transition-colors ${
+            className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border shadow-sm whitespace-nowrap transition-colors ${
               isLight
                 ? "bg-amber-100/90 border-[#8C5209]/40 text-[#683D08] font-black shadow-[0_2px_8px_rgba(140,82,9,0.12)]"
                 : "bg-[#0E1B38] border-[#C9973A]/60 text-amber-300 font-black shadow-[0_2px_12px_rgba(201,151,58,0.15)]"
             }`}
           >
-            <BookOpen size={15} className={isLight ? "text-[#8C5209] shrink-0" : "text-[#C9973A] shrink-0"} />
-            <span className={`text-xs sm:text-[13px] font-mono font-black uppercase tracking-[0.16em] ${
+            <BookOpen size={14} className={isLight ? "text-[#8C5209] shrink-0" : "text-[#C9973A] shrink-0"} />
+            <span className={`text-[11px] sm:text-xs font-mono font-black uppercase tracking-[0.15em] ${
               isLight ? "text-[#5A3406]" : "text-[#F5E6C4]"
             }`}>
               SABBATH SCHOOL QUARTERLY
             </span>
           </div>
 
-          {/* Action Buttons Right Group: SSQ Videos, Share & Print sitting side-by-side */}
           <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap shrink-0">
-            {/* 1. SSQ Videos Button (Compact, audio wording removed) */}
             <button
               id="ssq-videos-btn"
               type="button"
@@ -396,7 +392,7 @@ export const UnifiedSabbathSchoolQuarterlyPanel: React.FC = () => {
                 setIsVideoPlayerOpen(true);
               }}
               title="Watch Sabbath School Quarterly Video Summaries & Ellen White Commentary"
-              className={`px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl border transition-all duration-200 flex items-center gap-1.5 cursor-pointer shadow-sm group shrink-0 ${
+              className={`px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-xl border transition-all duration-200 flex items-center gap-1.5 cursor-pointer shadow-sm group shrink-0 ${
                 isEgwAudioPlaying || isEgwVideoPlaying
                   ? "bg-amber-500 text-neutral-950 border-amber-400 ring-2 ring-amber-500/50 font-black"
                   : isLight
@@ -416,13 +412,12 @@ export const UnifiedSabbathSchoolQuarterlyPanel: React.FC = () => {
               </span>
             </button>
 
-            {/* 2. Share Button (Right next to SSQ Videos button) */}
             <button
               id="ssq-share-btn"
               type="button"
               onClick={() => setIsShareModalOpen(true)}
               title="Share Lesson with Sabbath School Class or Study Group"
-              className={`px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl border transition-all flex items-center gap-1.5 text-[11px] sm:text-xs font-mono font-bold cursor-pointer shadow-sm shrink-0 whitespace-nowrap ${
+              className={`px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-xl border transition-all flex items-center gap-1.5 text-[11px] sm:text-xs font-mono font-bold cursor-pointer shadow-sm shrink-0 whitespace-nowrap ${
                 isLight
                   ? "bg-[#FEF7EB] hover:bg-[#FDF0D9] text-[#783E0A] border-[#D9A04B]/60"
                   : "bg-[#16203B] hover:bg-[#1D2B4E] text-amber-300 border-[#C9973A]/40"
@@ -432,13 +427,12 @@ export const UnifiedSabbathSchoolQuarterlyPanel: React.FC = () => {
               <span>Share</span>
             </button>
 
-            {/* 3. Print Outline Button (Sitting directly next to Share button) */}
             <button
               id="ssq-print-btn"
               type="button"
               onClick={() => window.print()}
               title="Print Lesson Outline"
-              className={`p-1.5 px-2.5 sm:p-2 sm:px-2.5 rounded-xl border transition-all flex items-center justify-center cursor-pointer shadow-sm shrink-0 ${
+              className={`p-1.5 px-2.5 sm:p-1.5 sm:px-2.5 rounded-xl border transition-all flex items-center justify-center cursor-pointer shadow-sm shrink-0 ${
                 isLight
                   ? "bg-white hover:bg-stone-100 text-stone-800 border-stone-300"
                   : "bg-[#16203B] hover:bg-[#1D2B4E] text-stone-300 border-[#C9973A]/30"
@@ -452,7 +446,7 @@ export const UnifiedSabbathSchoolQuarterlyPanel: React.FC = () => {
         {/* ========================================================= */}
         {/* MAIN BODY GRID: Left Cover Art + Right Content Wrap       */}
         {/* ========================================================= */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-center">
           
           {/* ========================================================= */}
           {/* LEFT COLUMN: Official Quarterly Cover Presentation        */}
@@ -460,35 +454,25 @@ export const UnifiedSabbathSchoolQuarterlyPanel: React.FC = () => {
           <div className="lg:col-span-5 xl:col-span-4 flex justify-center items-center w-full">
             <div 
               id="ssq-quarterly-book-cover"
-              className={`relative group w-full max-w-[340px] sm:max-w-[380px] lg:max-w-[420px] flex items-center justify-center p-3 sm:p-4 rounded-2xl md:rounded-[26px] overflow-hidden border-2 transition-transform duration-300 hover:scale-[1.015] ${
-                isLight
-                  ? "bg-gradient-to-b from-[#FCF7ED] via-[#F4E9D8] to-[#ECE0CC] border-[#C9973A]/65 shadow-[0_16px_36px_rgba(140,82,9,0.14),0_0_24px_rgba(201,151,58,0.2)]"
-                  : "bg-gradient-to-b from-[#1E1017] via-[#0F172A] to-[#0A0F1D] border-[#C9973A]/60 shadow-[0_16px_36px_rgba(0,0,0,0.45),0_0_24px_rgba(201,151,58,0.25)]"
-              }`}
+              className="relative group w-full max-w-[320px] sm:max-w-[350px] lg:max-w-[375px] rounded-[20px] overflow-hidden border border-[#F3CF65]/50 shadow-[0_0_28px_rgba(243,207,101,0.22),0_18px_42px_rgba(0,0,0,0.55)] transition-all duration-300 hover:scale-[1.015] hover:border-[#F3CF65]/75 hover:shadow-[0_0_36px_rgba(243,207,101,0.32),0_22px_48px_rgba(0,0,0,0.6)]"
             >
-              {/* Outer decorative gold trim frame */}
-              <div className="relative w-full p-2 sm:p-2.5 rounded-xl md:rounded-[20px] bg-gradient-to-br from-[#EAD49E] via-[#C9973A] to-[#8C5209] shadow-[0_8px_24px_rgba(0,0,0,0.45),0_0_20px_rgba(201,151,58,0.35)] ring-1 ring-[#FFF0B8]/60">
-                {/* Inner perimeter trim border */}
-                <div className="relative rounded-lg md:rounded-[16px] border-2 border-[#1A1208]/80 overflow-hidden bg-black/40">
-                  {/* Official Seventh-day Adventist Adult Teachers Bible Study Guide Cover */}
-                  <img
-                    src={dynamicCoverImg || ssqCoverImg}
-                    alt={`Seventh-day Adventist Adult Bible Study Guide - ${displayQuarterlyName}`}
-                    className="w-full h-auto max-h-[560px] object-contain object-center select-none shadow-2xl transition-transform duration-300 group-hover:scale-[1.02] block"
-                    referrerPolicy="no-referrer"
-                    onError={() => { if (dynamicCoverImg) setDynamicCoverImg(""); }}
-                  />
-                  {/* Subtle inner gold edge glow */}
-                  <div className="absolute inset-0 pointer-events-none rounded-lg md:rounded-[16px] ring-1 ring-inset ring-[#C9973A]/50" />
-                </div>
-              </div>
+              {/* Official Seventh-day Adventist Adult Teachers Bible Study Guide Cover */}
+              <img
+                src={/gift\s+of\s+prophecy/i.test(displayQuarterlyName) ? ssqCoverImg : (dynamicCoverImg || ssqCoverImg)}
+                alt={`Seventh-day Adventist Adult Bible Study Guide - ${displayQuarterlyName}`}
+                className="w-full h-auto max-h-[540px] object-cover object-center select-none transition-transform duration-500 group-hover:scale-[1.02] block"
+                referrerPolicy="no-referrer"
+                onError={() => { if (dynamicCoverImg) setDynamicCoverImg(""); }}
+              />
+              {/* Delicate hairline inner gold sheen matching concept art */}
+              <div className="absolute inset-0 pointer-events-none rounded-[20px] ring-1 ring-inset ring-[#F3CF65]/30" />
             </div>
           </div>
 
           {/* ========================================================= */}
-          {/* RIGHT COLUMN: Wrap Content, Titles & Key Memory Verse    */}
+          {/* RIGHT COLUMN: Titles, Navigation & Key Memory Verse       */}
           {/* ========================================================= */}
-          <div className="lg:col-span-7 xl:col-span-8 flex flex-col justify-between space-y-4 sm:space-y-5">
+          <div className="lg:col-span-7 xl:col-span-8 flex flex-col justify-between space-y-3.5 sm:space-y-4">
             
             {/* Subtitle / Eyebrow Header: THIS QUARTER'S LESSON */}
             <div className="flex items-center gap-3">

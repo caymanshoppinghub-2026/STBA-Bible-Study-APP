@@ -9549,7 +9549,7 @@ app.post("/api/sabbath/auto-update", async (req, res) => {
   const result = await fetchSabbathSchoolLessonCore({ date: forceDate });
   return res.json({
     ...result,
-    scheduledNextSync: "Every Sabbath at 11:00 AM",
+    scheduledNextSync: "Every Saturday Midnight (Sunday 12:00 AM EST)",
     autoPulledAt: new Date().toISOString()
   });
 });
