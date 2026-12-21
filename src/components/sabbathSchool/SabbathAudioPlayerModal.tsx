@@ -60,17 +60,19 @@ export const SabbathAudioPlayerModal: React.FC<SabbathAudioPlayerModalProps> = (
   } = useSabbathSchoolStore();
 
   const isLight = readingTheme === "light";
-  const activeDay = dailyLessons[selectedDayIndex] || dailyLessons[0];
+  const safeDailyLessons = Array.isArray(dailyLessons) ? dailyLessons : [];
+  const safeEgwBreakdown = Array.isArray(egwDailyBreakdown) ? egwDailyBreakdown : [];
+  const activeDay = safeDailyLessons[selectedDayIndex] || safeDailyLessons[0];
   const dynamicLessonNumber = lessonId ? `Lesson ${parseInt(String(lessonId), 10) || lessonId}` : "Lesson 8";
-  const activeQuarterBadge = quarterlyTitle.match(/\(([^)]+)\)/)?.[1] || "2026 Q4";
+  const activeQuarterBadge = (quarterlyTitle || "").match(/\(([^)]+)\)/)?.[1] || "2026 Q4";
   const dynamicEgwTitle = egwVideo?.title || `EGW Notes (${activeQuarterBadge}) — ${dynamicLessonNumber}: ${lessonTitle}`;
   const dynamicEgwDays = EGW_NOTES_LESSON_8.days.map((day, idx) => {
-    const storeDay = dailyLessons[idx];
-    const breakdownTopic = egwDailyBreakdown[idx];
+    const storeDay = safeDailyLessons[idx];
+    const breakdownTopic = safeEgwBreakdown[idx];
     return {
       ...day,
       label: storeDay?.label ? `${storeDay.label}${storeDay.dateStr ? `, ${storeDay.dateStr}` : ""}` : day.label,
-      topic: storeDay?.title || breakdownTopic?.replace(/^[^:]+:\s*/, "") || day.topic,
+      topic: storeDay?.title || (typeof breakdownTopic === "string" ? breakdownTopic.replace(/^[^:]+:\s*/, "") : "") || day.topic,
       url: egwVideo?.baseUrl
         ? `${egwVideo.baseUrl}${day.startSeconds > 0 ? `&t=${day.startSeconds}s` : ""}`
         : day.url
