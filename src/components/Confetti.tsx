@@ -14,6 +14,7 @@ import {
   Quote,
   X
 } from "lucide-react";
+import { playApplauseCheerSound } from "../utils/audioFeedback";
 import elderStephenAvatar from "../assets/images/elder_steven_portrait_1788201900752.jpg";
 
 interface Particle {
@@ -89,6 +90,13 @@ export const Confetti: React.FC = () => {
     } else {
       setParticles([]);
     }
+  }, [activeConfetti]);
+
+  // Celebratory applause + cheering when the milestone modal opens; fades out on dismiss
+  useEffect(() => {
+    if (!activeConfetti?.active) return;
+    const stop = playApplauseCheerSound();
+    return () => stop();
   }, [activeConfetti]);
 
   if (!activeConfetti?.active) return null;

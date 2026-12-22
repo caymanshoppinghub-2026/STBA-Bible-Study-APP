@@ -661,14 +661,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </div>
                 <h3 className="text-xl font-serif font-bold text-red-400 tracking-tight">The Passive Recognition Loop</h3>
                 <p className="text-sm font-lato font-normal text-stone-300 leading-relaxed">
-                  Re-reading sentences, highlighting paragraphs, or reviewing summaries breeds false confidence. 
-                  Since the words look familiar, your mind triggers a visual recognition signal and tricks itself into assuming deep database retention. In reality, retrieval latency remains slow and drops sharply over time.
+                  Re-reading sentences, highlighting paragraphs, or reviewing summaries breeds false confidence. Because the text looks familiar, your mind mistakes recognition for true understanding, leading you to believe the material is memorized. In reality, your ability to freely recall those concepts remains weak and fades sharply over time.
                 </p>
               </div>
 
               <div className="border-t border-stone-800/80 pt-5 mt-6 relative z-10 flex items-center justify-between text-[11px] font-mono text-stone-400">
                 <span>RETENTION METHODOLOGY</span>
-                <span className="text-red-400 font-bold uppercase">0% Real Brain Consolidations</span>
+                <span className="text-red-400 font-bold uppercase">0% True Memory Formation</span>
               </div>
             </motion.div>
 
@@ -704,7 +703,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
               <div className="border-t border-stone-800 pt-5 mt-6 relative z-10 flex items-center justify-between text-[11px] font-mono text-stone-400">
                 <span>BIOLOGICAL OUTCOME</span>
-                <span className="text-[#2A9D8F] font-bold uppercase tracking-wider">9x Faster Sync Strength</span>
+                <span className="text-[#2A9D8F] font-bold uppercase tracking-wider">Lasting Memory Strength</span>
               </div>
             </motion.div>
 

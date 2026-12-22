@@ -333,3 +333,127 @@ export function playVaultSlideSound(mode: "hover" | "open" | "close" = "open"): 
     console.debug("Unable to play vault slide sound", e);
   }
 }
+
+/**
+ * Celebratory applause + crowd cheer for the Milestone Celebration modal.
+ * Fully synthesized (no audio assets): hundreds of short filtered noise bursts
+ * form the clapping, and a few vibrato voice glides form the "woo!" cheers.
+ * Returns a stop() function that fades the celebration out (e.g. on dismiss).
+ */
+export function playApplauseCheerSound(durationSec = 3.8): () => void {
+  const noop = () => {};
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return noop;
+
+    const now = ctx.currentTime;
+    const end = now + durationSec;
+
+    // Master bus with swell-in and fade-out so it never starts abruptly
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.001, now);
+    master.gain.linearRampToValueAtTime(0.55, now + 0.35);
+    master.gain.setValueAtTime(0.55, end - 1.2);
+    master.gain.exponentialRampToValueAtTime(0.001, end);
+    master.connect(ctx.destination);
+
+    // Shared white-noise buffer for every clap
+    const noiseLen = Math.floor(ctx.sampleRate * 0.12);
+    const noiseBuf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
+    const data = noiseBuf.getChannelData(0);
+    for (let i = 0; i < noiseLen; i++) data[i] = Math.random() * 2 - 1;
+
+    // 1. APPLAUSE: ~18 "people" clapping at their own tempo, density tapering at the end
+    const clappers = 18;
+    for (let p = 0; p < clappers; p++) {
+      const interval = 0.16 + Math.random() * 0.14; // each person's clap rate
+      const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+      const personBus = ctx.createGain();
+      personBus.gain.value = 0.35 + Math.random() * 0.4;
+      if (pan) {
+        pan.pan.value = Math.random() * 1.6 - 0.8;
+        personBus.connect(pan);
+        pan.connect(master);
+      } else {
+        personBus.connect(master);
+      }
+
+      let t = now + Math.random() * 0.4;
+      const personEnd = end - 0.2 - Math.random() * 0.9;
+      while (t < personEnd) {
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuf;
+        const bp = ctx.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.frequency.value = 900 + Math.random() * 1600; // hand-shape variation
+        bp.Q.value = 0.9 + Math.random() * 0.8;
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(0.001, t);
+        env.gain.linearRampToValueAtTime(1, t + 0.002);
+        env.gain.exponentialRampToValueAtTime(0.001, t + 0.05 + Math.random() * 0.04);
+        src.connect(bp);
+        bp.connect(env);
+        env.connect(personBus);
+        src.start(t);
+        src.stop(t + 0.12);
+        t += interval * (0.85 + Math.random() * 0.3);
+      }
+    }
+
+    // 2. CHEERS: a few voices sliding "woo!" with vibrato, through a vowel-like filter
+    const cheers = 5;
+    for (let c = 0; c < cheers; c++) {
+      const start = now + 0.15 + Math.random() * (durationSec * 0.55);
+      const len = 0.6 + Math.random() * 0.6;
+      const base = 260 + Math.random() * 220;
+
+      const osc = ctx.createOscillator();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(base, start);
+      osc.frequency.exponentialRampToValueAtTime(base * 1.9, start + len * 0.35);
+      osc.frequency.exponentialRampToValueAtTime(base * 1.4, start + len);
+
+      const vib = ctx.createOscillator();
+      const vibDepth = ctx.createGain();
+      vib.frequency.value = 5.5 + Math.random() * 2;
+      vibDepth.gain.value = base * 0.03;
+      vib.connect(vibDepth);
+      vibDepth.connect(osc.frequency);
+
+      const formant = ctx.createBiquadFilter();
+      formant.type = "bandpass";
+      formant.frequency.setValueAtTime(700, start); // "oo" opening toward "ah"
+      formant.frequency.linearRampToValueAtTime(1100, start + len);
+      formant.Q.value = 3;
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, start);
+      g.gain.linearRampToValueAtTime(0.09, start + 0.08);
+      g.gain.exponentialRampToValueAtTime(0.001, start + len);
+
+      osc.connect(formant);
+      formant.connect(g);
+      g.connect(master);
+      osc.start(start);
+      vib.start(start);
+      osc.stop(start + len + 0.05);
+      vib.stop(start + len + 0.05);
+    }
+
+    let stopped = false;
+    return () => {
+      if (stopped) return;
+      stopped = true;
+      try {
+        const t = ctx.currentTime;
+        master.gain.cancelScheduledValues(t);
+        master.gain.setValueAtTime(Math.max(master.gain.value, 0.001), t);
+        master.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+        setTimeout(() => master.disconnect(), 500);
+      } catch (e) {}
+    };
+  } catch (e) {
+    console.debug("Unable to play applause cheer sound", e);
+    return noop;
+  }
+}

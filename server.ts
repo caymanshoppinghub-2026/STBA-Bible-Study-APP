@@ -247,22 +247,27 @@ function cleanEnvValue(val: string | undefined): string {
   return val.trim().replace(/^['"]|['"]$/g, "").trim();
 }
 
-console.log("[DEBUG KEY] env key exists:", !!process.env.GEMINI_API_KEY, "length:", process.env.GEMINI_API_KEY?.length, "starts with:", process.env.GEMINI_API_KEY ? process.env.GEMINI_API_KEY.substring(0, 4) : "none");
-
-// Log sanitized SMTP environment variables immediately at server boot
+// Boot-time config check: report only whether values are set, never the values themselves.
 const startupSmtpHost = cleanEnvValue(process.env.SMTP_HOST);
 const startupSmtpPort = cleanEnvValue(process.env.SMTP_PORT);
 const startupSmtpUser = cleanEnvValue(process.env.SMTP_USER);
 const startupSmtpFrom = cleanEnvValue(process.env.SMTP_FROM);
 const startupSmtpPassSet = !!cleanEnvValue(process.env.SMTP_PASS);
 
-console.log("[SMTP BOOT DEBUG]", {
-  SMTP_HOST: startupSmtpHost ? startupSmtpHost : "undefined",
-  SMTP_PORT: startupSmtpPort ? startupSmtpPort : "undefined (default: 587)",
-  SMTP_USER: startupSmtpUser ? startupSmtpUser : "undefined",
-  SMTP_FROM: startupSmtpFrom ? startupSmtpFrom : "undefined",
-  SMTP_PASS_CONFIGURED: startupSmtpPassSet
+console.log("[BOOT CONFIG]", {
+  GEMINI_API_KEY: process.env.GEMINI_API_KEY ? "set" : "MISSING",
+  SMTP: startupSmtpHost && startupSmtpUser && startupSmtpPassSet ? "set" : "INCOMPLETE",
 });
+
+if (process.env.NODE_ENV !== "production") {
+  console.log("[SMTP BOOT DEBUG]", {
+    SMTP_HOST: startupSmtpHost || "undefined",
+    SMTP_PORT: startupSmtpPort || "undefined (default: 587)",
+    SMTP_USER: startupSmtpUser || "undefined",
+    SMTP_FROM: startupSmtpFrom || "undefined",
+    SMTP_PASS_CONFIGURED: startupSmtpPassSet,
+  });
+}
 
 
 const app = express();
