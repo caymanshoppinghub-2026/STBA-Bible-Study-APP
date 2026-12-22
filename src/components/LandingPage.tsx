@@ -697,7 +697,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </div>
                 <h3 className="text-xl font-serif font-bold text-[#DFC57B] tracking-tight">STBA Calibrated Active Recall</h3>
                 <p className="text-sm font-lato font-normal text-stone-300 leading-relaxed">
-                  Active verification reinforces learning through precise text-calibration checks, recall matching down to the syllable, and scheduled retrieval prompts timed before memory begins to fade. Each recall attempt signals that the gap matters, strengthening the neural pathway and supporting deeper retention.
+                  Active Scripture Recall reinforces your memory and learning through precise scripture alignment helping you recall scripture down to the syllable and scheduling retrieval reminders right before memory fades. Each test builds your confidence, strengthening neural pathways and supporting deeper Scripture retention.
                 </p>
               </div>
 
@@ -718,7 +718,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <span className="font-mono text-[9px] uppercase tracking-wider text-[#C9973A] font-bold">Metric Monitor</span>
                 <h4 className="font-serif text-lg font-bold text-stone-200">The Forgetting Curve</h4>
                 <p className="text-sm text-stone-300 font-lato font-normal leading-relaxed">
-                  This graph shows how active spaced retrieval reinforces recall at the point memory is most vulnerable to decline, helping strengthen long-term retention.
+                  This graph shows how active scripture recall protects what you learn. Our AI personalizes your study schedule, triggering active Scripture reviews right before memory fades to solidify long-term retention.
                 </p>
               </div>
 
@@ -867,7 +867,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               Interactive Storyboard Explorer
             </h2>
             <p className="text-sm font-lato font-normal text-stone-300 max-w-xl mx-auto leading-relaxed">
-              Step into the active cognitive framework. This is how Study To Be Approved™ cements scriptures inside long-term vault storage.
+              Step into the active cognitive framework. This is how STBA anchors Scripture directly in your mind for lasting recall.
             </p>
           </div>
 
@@ -901,7 +901,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     1. Capture what you study
                   </h3>
                   <p className="text-sm text-stone-300 font-lato font-normal leading-relaxed">
-                    Read text clean of distractions. Highlights or tags are saved securely to configure custom schemas.
+                    Read scripture without distractions. Highlight and tag your notes and save them directly to your personal Notebook Studio.
                   </p>
                 </div>
               </div>
@@ -927,7 +927,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     2. Return at the right time
                   </h3>
                   <p className="text-sm text-stone-300 font-lato font-normal leading-relaxed">
-                    Spaced intervals nudge your memory dynamically immediately before storage drops off.
+                    Active recall through spaced intervals builds mental strength, locking in Scripture before memory fades.
                   </p>
                 </div>
               </div>
@@ -976,10 +976,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </div>
                 <div className="space-y-1">
                   <h3 className={`font-serif text-base font-bold transition-colors ${narrativeStep === 3 ? "text-[#DFC57B]" : "text-stone-200 group-hover:text-[#DFC57B]"}`}>
-                    4. Sabbath School Backed
+                    4. Sabbath School Prepared
                   </h3>
                   <p className="text-sm text-stone-300 font-lato font-normal leading-relaxed">
-                    Secure study streaks and track group progress collaboratively in full church alignment.
+                    Collaborate with your Sabbath School class to master the lesson, bridging deep understanding into your daily life.
                   </p>
                 </div>
               </div>
@@ -1213,11 +1213,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
           </div>
 
-          {/* Micro-Interaction Scroll Navigation Helper Label */}
-          <div className="mt-8 flex justify-center text-xs font-mono text-stone-400 space-x-2">
-            <MousePointerClick className="w-4 h-4 text-[#C9973A] animate-pulse" />
-            <span>Interactive sandbox active above • Hover over individual cards to preview frames</span>
-          </div>
 
         </div>
       </section>
@@ -1244,7 +1239,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               Choose your path to mastery
             </motion.h2>
             <p className="text-sm font-lato font-normal text-stone-300 max-w-sm mx-auto leading-relaxed">
-              Every level offers complete intellectual devotion. Select your depth layer.
+              Each tier is tailored for your spiritual growth. Choose the tier designed for where the Spirit is leading you.
             </p>
 
             {/* Slide-in Yearly Toggle knob */}
@@ -1309,7 +1304,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
                 <div className="flex items-baseline space-x-1 border-b border-stone-800/80 pb-5">
                   <span className="text-5xl font-serif font-bold text-stone-100">$0</span>
-                  <span className="text-stone-500 text-xs font-mono">/ Month-to-month</span>
+                  <span className="text-stone-500 text-xs font-mono">/ Free Forever</span>
                 </div>
 
                 <div className="space-y-4">
@@ -1317,15 +1312,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <ul className="space-y-3 pb-3 text-sm font-lato text-stone-300">
                     <li className="flex items-start space-x-2.5">
                       <Check className="w-4 h-4 text-[#C9973A] shrink-0 mt-0.5" />
-                      <span>Standard active recall console limit</span>
+                      <span>Build foundational study habits now.</span>
                     </li>
                     <li className="flex items-start space-x-2.5">
                       <Check className="w-4 h-4 text-[#C9973A] shrink-0 mt-0.5" />
-                      <span>Introductory memory testing and feedback</span>
+                      <span>Test memory using active recall.</span>
                     </li>
                     <li className="flex items-start space-x-2.5">
                       <Check className="w-4 h-4 text-[#C9973A] shrink-0 mt-0.5" />
-                      <span>Local browser storage persistence only</span>
+                      <span>Unlock deeper spiritual understanding today.</span>
                     </li>
                   </ul>
                 </div>
@@ -1420,6 +1415,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     </li>
                     <li className="flex items-start space-x-2.5">
                       <Check className="w-4 h-4 text-[#2A9D8F] shrink-0 mt-0.5" />
+                      <span>Harness AI for personalized study.</span>
+                    </li>
+                    <li className="flex items-start space-x-2.5">
+                      <Check className="w-4 h-4 text-[#2A9D8F] shrink-0 mt-0.5" />
                       <span className="font-bold text-[#DFC57B]">First calendar month free trial</span>
                     </li>
                   </ul>
@@ -1506,11 +1505,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     </li>
                     <li className="flex items-start space-x-2.5">
                       <Check className="w-4 h-4 text-[#C9973A] shrink-0 mt-0.5" />
-                      <span>Leaderboards & customization managers</span>
+                      <span>Customize leadership and group tools.</span>
                     </li>
                     <li className="flex items-start space-x-2.5">
                       <Check className="w-4 h-4 text-[#C9973A] shrink-0 mt-0.5" />
-                      <span>Sabbath school collaborative group study</span>
+                      <span>Experience full AI study interaction.</span>
                     </li>
                   </ul>
                 </div>
@@ -1753,7 +1752,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </motion.h2>
 
           <p className="text-stone-300 font-lato font-normal text-sm max-w-xl mx-auto leading-relaxed">
-            Theological scripture decay ends today. Secure permanent memory structures inside your consciousness with empirical learning mechanics.
+            Bridge ancient Scripture exegesis with AI cognitive science and turn your daily reading into permanent scripture retention today.
           </p>
 
           <div className="pt-4">
