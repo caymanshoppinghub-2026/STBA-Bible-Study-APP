@@ -9,3 +9,4 @@ coverage/
 .aistudio/
 .vscode/
 .stba_azure_tts_usage.json
+.venv-whisper/

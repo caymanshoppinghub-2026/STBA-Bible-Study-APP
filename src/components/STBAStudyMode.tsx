@@ -1631,7 +1631,7 @@ export function STBAStudyMode() {
 
             <div className="flex-1 overflow-hidden relative">
               {/* Persistent Elder Stephen Commentary — Stays mounted across tab switches so live audio, WebSocket, and dynamic guidance never stop */}
-              <div className={`w-full h-full overflow-hidden ${activeRightTab === "stephen" ? "block" : "hidden"}`}>
+              <div className={`w-full h-full overflow-hidden stba-font-scaled ${activeRightTab === "stephen" ? "block" : "hidden"}`} style={{ ["--stba-body-font-size" as any]: `${bibleFontSize}px` }}>
                 <ElderStephenCommentary
                   report={report}
                   activeVerseIndex={activeVerseIndex}
@@ -1656,7 +1656,7 @@ export function STBAStudyMode() {
               </div>
 
               {/* Persistent Background-Synced Workspace Tools — stay mounted so SDA Commentary, CSMS Guide, Word Study, and Cross-Reference pre-sync in the background and open instantaneously without blank screens */}
-              <div className={`w-full h-full overflow-hidden ${activeRightTab === "csms" ? "block" : "hidden"}`}>
+              <div className={`w-full h-full overflow-hidden stba-font-scaled ${activeRightTab === "csms" ? "block" : "hidden"}`} style={{ ["--stba-body-font-size" as any]: `${bibleFontSize}px` }}>
                 <CSMSActiveRecall
                   report={report}
                   activeVerseIndex={activeVerseIndex}
@@ -1675,7 +1675,7 @@ export function STBAStudyMode() {
                 />
               </div>
 
-              <div className={`w-full h-full overflow-hidden ${activeRightTab === "word" ? "block" : "hidden"}`}>
+              <div className={`w-full h-full overflow-hidden stba-font-scaled ${activeRightTab === "word" ? "block" : "hidden"}`} style={{ ["--stba-body-font-size" as any]: `${bibleFontSize}px` }}>
                 <WordStudy
                   report={report}
                   customVerses={customVerses}
@@ -1695,7 +1695,7 @@ export function STBAStudyMode() {
                 />
               </div>
 
-              <div className={`w-full h-full overflow-hidden ${activeRightTab === "xref" ? "block" : "hidden"}`}>
+              <div className={`w-full h-full overflow-hidden stba-font-scaled ${activeRightTab === "xref" ? "block" : "hidden"}`} style={{ ["--stba-body-font-size" as any]: `${bibleFontSize}px` }}>
                 <CrossReferenceEngine
                   report={report}
                   customVerses={customVerses}
@@ -1787,6 +1787,7 @@ export function STBAStudyMode() {
                   )}
 
                   {activeRightTab === "syllabus" && (
+                    <div className="w-full h-full overflow-hidden stba-font-scaled" style={{ ["--stba-body-font-size" as any]: `${bibleFontSize}px` }}>
                     <SyllabusModeView
                       report={report}
                       activeVerseIndex={activeVerseIndex}
@@ -1807,6 +1808,7 @@ export function STBAStudyMode() {
                       theme={theme}
                       currentPassageRef={customReference || report?.reference || queryRef}
                     />
+                    </div>
                   )}
                 </motion.div>
               </AnimatePresence>

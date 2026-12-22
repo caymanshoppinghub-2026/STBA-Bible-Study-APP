@@ -2467,7 +2467,8 @@ async function generateContentWithFallback(aiClient: any, requestPayload: any): 
 
   const baseModels = [
     "gemini-3.8-flash",
-    "gemini-2.5-flash"
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite"
   ];
 
   const modelsToTry = [...baseModels];
@@ -2490,7 +2491,7 @@ async function generateContentWithFallback(aiClient: any, requestPayload: any): 
       console.log(`[Gemini Request] Attempting generateContent with model: ${model}...`);
       
       const baseTimeoutMs = typeof requestPayload.timeoutMs === "number" ? requestPayload.timeoutMs : 15000;
-      const timeoutMs = model === "gemini-3.8-flash" ? Math.min(baseTimeoutMs, 10000) : baseTimeoutMs;
+      const timeoutMs = baseTimeoutMs;
       const payload = {
         ...requestPayload,
         model: model,
@@ -14636,7 +14637,8 @@ app.post("/api/study/sdabc-commentary", async (req, res) => {
     };
 
     const fallbackResult = {
-      schemaVersion: 3,
+      schemaVersion: 4,
+      isFallback: true,
       reference: refString,
       volumeNumber: volNum,
       pageRange: `Vol. ${volNum}, pp. 240–265`,
@@ -14689,7 +14691,7 @@ app.post("/api/study/sdabc-commentary", async (req, res) => {
         appeal: `Invite a personal response: surrender to Christ's righteousness revealed in ${refString} and commit to living and sharing this truth today.`
       }
     };
-    sdabcServerCache.set(cacheKey, fallbackResult);
+    // Never cache fallback boilerplate so the next request gets real SDABC exegesis
     return res.json(fallbackResult);
   };
 
@@ -14707,7 +14709,7 @@ ${extractedEgw ? `Ellen G. White insights from writings: "${extractedEgw}"` : ""
 
 Strictly follow Seventh-day Adventist theology, Sola Scriptura, historicist prophecy, the Sanctuary doctrine, and the Great Controversy theme.
 CRITICAL OUTPUT RULES:
-1. Do NOT paste or repeat the KJV Scripture text word-for-word inside "commentaryText". "text" holds the KJV verse; "commentaryText" must be genuine, multi-sentence scholarly SDABC exegesis explaining what the verse means, why it was written, and how it connects to Scripture.
+1. NEVER write generic meta-descriptions ("this verse is read within its immediate grammatical flow", "A structured verse-by-verse exposition", or "examine key lexical roots in the Word Study tab"). You MUST deliver the ACTUAL substantive teaching of the 7-volume Seventh-day Adventist Bible Commentary for EVERY SINGLE verse: (a) "exegeticalSummary" must state the concrete exegetical thesis of this specific passage; (b) each verse's "originalLanguageInsight" must cite actual Hebrew/Aramaic/Greek words, transliteration, Strong's number, and grammatical nuance for THAT verse; (c) each verse's "commentaryText" must give genuine, verse-specific SDABC exposition (not repeating the KJV text and never repeating template wording across verses).
 2. Output a separate object inside "verses" for EVERY SINGLE verse in "${refString}" (never collapse a multi-verse range or chapter into a single verse entry).
 3. Format "historicalContext" as a rich, structured 7-volume SDABC historical introduction with numbered sections: 1. Title & Authorship, 2. Historical Setting & Date, 3. Original Audience & Purpose, and 4. Literary & Prophetic Theme (never a single sentence).
 4. In "egwComments", provide 3 to 5 Ellen G. White quotations: place DIRECT quotations commenting on the verse FIRST, then add relevant Spirit of Prophecy ALLUSIONS clearly labeled "(Ellen G. White Allusion)" in the source and noting "Ellen G. White alludes to this verse..." in the quote.
@@ -14755,7 +14757,7 @@ Return ONLY a valid JSON object matching this exact schema:
         responseMimeType: "application/json",
         temperature: 0.2
       },
-      timeoutMs: 18000
+      timeoutMs: 45000
     });
 
     const text = response.text?.trim();
@@ -14789,7 +14791,8 @@ Return ONLY a valid JSON object matching this exact schema:
         return true;
       });
     }
-    parsed.schemaVersion = 3;
+    parsed.schemaVersion = 4;
+    parsed.isFallback = false;
     sdabcServerCache.set(cacheKey, parsed);
     return res.json(parsed);
   } catch (err: any) {

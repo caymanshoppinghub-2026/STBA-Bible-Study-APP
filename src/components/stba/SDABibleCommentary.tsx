@@ -360,6 +360,22 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
   // Horizontal scroll refs for hover-triggered navigation
   const volumesScrollRef = useRef<HTMLDivElement>(null);
   const subtabsScrollRef = useRef<HTMLDivElement>(null);
+  const contentTopRef = useRef<HTMLDivElement>(null);
+
+  // Always reset the commentary scroll pane to the very top when switching sub-tabs
+  useEffect(() => {
+    const anchor = contentTopRef.current;
+    if (!anchor) return;
+    let parent = anchor.parentElement;
+    while (parent) {
+      const style = window.getComputedStyle(parent);
+      if (/(auto|scroll)/.test(style.overflowY)) {
+        parent.scrollTop = 0;
+        break;
+      }
+      parent = parent.parentElement;
+    }
+  }, [activeSubTab]);
 
   // Get current book metadata
   const currentBookMeta = BIBLE_METADATA.find(b => b.name.toLowerCase() === selectedBook.toLowerCase()) || BIBLE_METADATA[65];
@@ -643,7 +659,7 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
     // Bypass stale v1 cached entries so users immediately receive the upgraded multi-verse SDABC v2 commentary
     try {
       const cached: any = await stbaStorage.getCommentary(refStr);
-      const isFreshSchema = cached && cached.schemaVersion === 3 && Array.isArray(cached.verses) && cached.verses.length > 0;
+      const isFreshSchema = cached && cached.schemaVersion === 4 && !cached.isFallback && Array.isArray(cached.verses) && cached.verses.length > 0;
       if (isFreshSchema) {
         setCommentaryData(cached);
         setActiveVolumeTab(cached.volumeNumber || getVolumeForBook(parsed?.book || selectedBook).volNumber);
@@ -674,7 +690,9 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
           setCommentaryData(data);
           setActiveVolumeTab(data.volumeNumber || getVolumeForBook(parsed?.book || selectedBook).volNumber);
           setIsLoading(false);
-          stbaStorage.saveCommentary(refStr, data, data.volumeNumber || 7, parsed?.book || selectedBook, parsed?.chapter || selectedChapter).catch(() => {});
+          if (!(data as any).isFallback) {
+            stbaStorage.saveCommentary(refStr, data, data.volumeNumber || 7, parsed?.book || selectedBook, parsed?.chapter || selectedChapter).catch(() => {});
+          }
           if (targetVerse) scrollToVerse(targetVerse);
           return;
         }
@@ -1238,6 +1256,7 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
         theme={theme}
         className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-4 select-text"
       >
+        <div ref={contentTopRef} className="h-0 w-0 m-0 p-0" aria-hidden="true" />
         {/* Dynamic retrieval state notification */}
         {isLoading && (
           <div className="flex items-center gap-2.5 p-3 rounded-xl bg-amber-500/10 border border-[#C9973A]/40 text-[#C9973A] text-xs font-mono animate-pulse">

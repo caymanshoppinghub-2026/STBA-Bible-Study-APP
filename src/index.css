@@ -1090,3 +1090,20 @@ main {
 
 
 
+
+
+/* Unified readable font scaling synced from the left-pane Bible font slider
+   for CSMS Guide, Elder Stephen, Word Study, Cross-References, and Daily Sabbath Syllabus */
+.stba-font-scaled p,
+.stba-font-scaled li,
+.stba-font-scaled blockquote,
+.stba-font-scaled .prose {
+  font-size: var(--stba-body-font-size, 16px) !important;
+  line-height: 1.65 !important;
+}
+.stba-font-scaled h1,
+.stba-font-scaled h2,
+.stba-font-scaled h3,
+.stba-font-scaled h4 {
+  font-size: calc(var(--stba-body-font-size, 16px) * 1.15) !important;
+}

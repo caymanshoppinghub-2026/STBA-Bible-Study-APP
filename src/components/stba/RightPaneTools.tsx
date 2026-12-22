@@ -14,6 +14,7 @@ import { loadNotes, saveNotes, saveResponseAsNewNote, CATEGORY_META, loadCategor
 import { callElderStephen } from "../../lib/callElderStephen";
 import { formatProperElderSpacing, ensureElderStephenOutlineCompletion, extractFirstName } from "../../utils/elderSpacing";
 import { getParallelVerses, getFullChapterVerses, fetchChapterVersesAsync, ParallelVerse } from "./bibleData";
+import { getBookDramatizedAudio, loadBookTimestampIndex, findActiveVerseAtTime } from "../../data/kjvAudioCatalog";
 import { BIBLE_METADATA, parseScriptureLookup } from "./bibleMetadata";
 import {
   supabase,
@@ -5874,9 +5875,22 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
   // Verse refs for auto-scrolling
   const verseRefs = useRef<{ [key: number]: HTMLDivElement | null }>({});
   const currentUtteranceStartVerseRef = useRef<number>(parsedInitial.targetVerse || 1);
+  const r2BibleAudioRef = useRef<HTMLAudioElement | null>(null);
+  const r2SyncAnchorTimeRef = useRef<number>(0);
+  const r2SyncAnchorVerseIdxRef = useRef<number>(0);
+  const r2SyncTimerRef = useRef<number | null>(null);
+  const stopR2BibleAudio = () => {
+    if (r2SyncTimerRef.current !== null) {
+      window.clearInterval(r2SyncTimerRef.current);
+      r2SyncTimerRef.current = null;
+    }
+    if (r2BibleAudioRef.current) {
+      try { r2BibleAudioRef.current.pause(); } catch {}
+    }
+  };
 
   // Translation version selection (NKJV, KJV, ESV, NASB)
-  const [selectedVersion, setSelectedVersion] = useState<"NKJV" | "KJV" | "ESV" | "NASB">("NKJV");
+  const [selectedVersion, setSelectedVersion] = useState<"NKJV" | "KJV" | "ESV" | "NASB">("KJV");
 
   // Bible Reader Controls accordion state (default: collapsed false)
   const [isControlsOpen, setIsControlsOpen] = useState(false);
@@ -5960,14 +5974,7 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
       if (targetVerse) {
         setActiveVerseNumber(targetVerse);
         currentUtteranceStartVerseRef.current = targetVerse;
-        setTimeout(() => {
-          if (verseRefs.current[targetVerse]) {
-            verseRefs.current[targetVerse]?.scrollIntoView({
-              behavior: "smooth",
-              block: "center",
-            });
-          }
-        }, 100);
+        // Keep Bible Reader anchored at the very top when opened (no auto-scroll down to mid-chapter)
       }
     }
   }, [report]);
@@ -5975,6 +5982,7 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
   useEffect(() => {
     const loadedVerses = getFullChapterVerses(selectedChapter, report?.step1?.translations);
     setVerses(loadedVerses);
+    stopR2BibleAudio();
     setIsPaused(false);
     setIsPlaying(false);
 
@@ -5986,9 +5994,9 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
     });
   }, [selectedChapter]);
 
-  // Auto-scroll currently read or focused verse into view
+  // Auto-scroll currently read verse into view ONLY while actively playing (keeps Bible Reader at top on open)
   useEffect(() => {
-    if (activeVerseNumber && verseRefs.current[activeVerseNumber]) {
+    if (isPlaying && activeVerseNumber && verseRefs.current[activeVerseNumber]) {
       verseRefs.current[activeVerseNumber]?.scrollIntoView({
         behavior: "smooth",
         block: "center",
@@ -6060,6 +6068,16 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
     }
   }, [activeCharIndex, isPlaying, isCustom]);
 
+  // Keep R2 Dramatized KJV Audio synced with Bible Reader Controls (Narration Speed & Oral Volume)
+  useEffect(() => {
+    if (r2BibleAudioRef.current) {
+      r2BibleAudioRef.current.playbackRate = speed;
+      r2BibleAudioRef.current.volume = Math.max(0, Math.min(1, volume / 100));
+    }
+  }, [speed, volume]);
+
+  useEffect(() => () => stopR2BibleAudio(), []);
+
   // Handle Verse Click:
   // - 1st click: Starts narration from that verse onward using the selected AI Voice (Charon / Andrew US / etc.)
   // - 2nd click (same verse while actively playing): Pauses narration stream.
@@ -6076,6 +6094,11 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
 
     // Case 2: 2nd click on currently playing verse -> pause narration
     if (isPlaying && !isPaused) {
+      if (r2BibleAudioRef.current && !r2BibleAudioRef.current.paused) {
+        r2BibleAudioRef.current.pause();
+        setIsPaused(true);
+        return;
+      }
       pauseActiveGeminiSpeech();
       if (window.speechSynthesis && window.speechSynthesis.speaking) {
         try { window.speechSynthesis.pause(); } catch {}
@@ -6086,6 +6109,13 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
 
     // Case 3: 3rd click on paused verse -> resume narration
     if (isPlaying && isPaused) {
+      if (r2BibleAudioRef.current && r2BibleAudioRef.current.src && r2BibleAudioRef.current.paused) {
+        r2BibleAudioRef.current.playbackRate = speed;
+        r2BibleAudioRef.current.volume = Math.max(0, Math.min(1, volume / 100));
+        r2BibleAudioRef.current.play().catch(() => {});
+        setIsPaused(false);
+        return;
+      }
       const resumed = resumeActiveGeminiSpeech();
       if (!resumed && window.speechSynthesis && window.speechSynthesis.paused) {
         try { window.speechSynthesis.resume(); } catch {}
@@ -6115,11 +6145,102 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
     return () => clearTimeout(timer);
   }, [verses, activeVerseNumber, selectedVersion, isCustom, isPlaying]);
 
-  const startReadingFromVerse = (verseNum: number) => {
+  const startReadingFromVerse = async (verseNum: number) => {
     if (typeof window === "undefined") return;
 
     unlockGeminiSpeechAudio();
     stopActiveGeminiSpeech();
+    stopR2BibleAudio();
+    if (window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+    }
+    setIsPaused(false);
+
+    // 1. Check if this book has an exact JSON timestamp index for Cloudflare R2 Dramatized KJV Audio.
+    //    If present, seek to the exact verse start time and lock verse + word highlighting to [start, end].
+    //    If not yet indexed, fall through to the exact per-verse neural narrator so the user NEVER hears the wrong chapter.
+    const r2Info = getBookDramatizedAudio(selectedChapter);
+    if (r2Info && verses.length > 0) {
+      const chapterMatch = selectedChapter.match(/(\d+)\s*$/);
+      const chapterNum = chapterMatch ? Math.max(1, parseInt(chapterMatch[1], 10)) : 1;
+      const tsIndex = await loadBookTimestampIndex(r2Info.bookKey);
+      const chapterMap = tsIndex?.chapters?.[String(chapterNum)];
+      const verseSpan = chapterMap?.verses?.[String(verseNum)];
+
+      if (chapterMap && verseSpan && Number.isFinite(verseSpan.start)) {
+        if (!r2BibleAudioRef.current) {
+          r2BibleAudioRef.current = new Audio();
+          r2BibleAudioRef.current.preload = "metadata";
+        }
+        const audio = r2BibleAudioRef.current;
+        const startPlaybackAtExactTimestamp = () => {
+          try { audio.currentTime = verseSpan.start; } catch {}
+          audio.playbackRate = speed;
+          audio.volume = Math.max(0, Math.min(1, volume / 100));
+          setActiveVerseNumber(verseNum);
+          currentUtteranceStartVerseRef.current = verseNum;
+          setActiveVerseLocalCharIndex(0);
+          setIsPlaying(true);
+          setIsPaused(false);
+          audio.play().catch(() => {});
+
+          if (r2SyncTimerRef.current !== null) window.clearInterval(r2SyncTimerRef.current);
+          r2SyncTimerRef.current = window.setInterval(() => {
+            if (!audio || audio.paused || audio.ended) return;
+            // Stop cleanly at end of active chapter so audio stays scoped to what is on screen
+            if (chapterMap.end && audio.currentTime > chapterMap.end + 0.35) {
+              stopR2BibleAudio();
+              setIsPlaying(false);
+              setIsPaused(false);
+              setActiveVerseLocalCharIndex(null);
+              return;
+            }
+            const hit = findActiveVerseAtTime(chapterMap, audio.currentTime);
+            if (hit) {
+              const matchedVerse = verses.find((v) => v.verseNumber === hit.verseNumber);
+              const vText = (matchedVerse?.text.KJV || matchedVerse?.text.NKJV || "").trim();
+              let charPos = 0;
+              if (vText.length > 0) {
+                if (typeof hit.wordIndex === "number") {
+                  // Map exact Whisper word index to its exact character offset in the KJV verse text
+                  const wordMatches = [...vText.matchAll(/[A-Za-z0-9'’]+/g)];
+                  if (wordMatches.length > 0) {
+                    const clampedIdx = Math.max(0, Math.min(hit.wordIndex, wordMatches.length - 1));
+                    charPos = wordMatches[clampedIdx].index ?? 0;
+                  }
+                } else {
+                  charPos = Math.min(Math.floor(hit.progress * vText.length), vText.length - 1);
+                }
+              }
+              setActiveVerseNumber(hit.verseNumber);
+              setActiveVerseLocalCharIndex(charPos);
+            }
+          }, 50);
+        };
+        audio.onended = () => {
+          stopR2BibleAudio();
+          setIsPlaying(false);
+          setIsPaused(false);
+          setActiveVerseLocalCharIndex(null);
+        };
+        if (audio.src !== r2Info.url) {
+          audio.src = r2Info.url;
+          audio.onloadedmetadata = () => {
+            audio.onloadedmetadata = null;
+            startPlaybackAtExactTimestamp();
+          };
+          audio.load();
+        } else if (audio.readyState >= 1) {
+          startPlaybackAtExactTimestamp();
+        } else {
+          audio.onloadedmetadata = () => {
+            audio.onloadedmetadata = null;
+            startPlaybackAtExactTimestamp();
+          };
+        }
+        return;
+      }
+    }
     if (window.speechSynthesis) {
       window.speechSynthesis.cancel();
     }
@@ -6536,7 +6657,7 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
 
             {/* Translation picker pills */}
             <div className="flex items-center gap-1">
-              {(["NKJV", "KJV", "ESV", "NASB"] as const).map((v) => (
+              {(["KJV"] as const).map((v) => (
                 <button
                   key={v}
                   onClick={() => setSelectedVersion(v)}
