@@ -52,6 +52,7 @@ import {
   Headset,
   FileDown,
   Download,
+  Lock,
   ChevronDown,
   ChevronUp,
   Loader2
@@ -2755,19 +2756,48 @@ Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy
                             </button>
                           )}
 
-                          {/* Unified Download Dropdown (PDF / DOCS) */}
+                          {/* Unified Download Dropdown (PDF / DOCS) — Locked to Scholar+ tier */}
                           <div className="relative">
                             <button
                               type="button"
-                              onClick={() => setIsExegesisDownloadOpen((prev) => !prev)}
-                              className="min-h-[44px] sm:min-h-[38px] flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#06162c] hover:bg-[#0d3060] text-[#F3CF65] border border-[#DFC57B]/40 hover:border-[#F3CF65] font-mono text-xs font-semibold transition-all cursor-pointer active:scale-95 shadow-xs shrink-0"
-                              title="Download exegesis guide as PDF or DOCS"
+                              onClick={() => {
+                                if (userTier === "Beginner") {
+                                  openUpgradeModal(
+                                    "Scholar",
+                                    "Download Elder Stephen Exegesis Guides (PDF & DOCS)"
+                                  );
+                                  return;
+                                }
+                                setIsExegesisDownloadOpen((prev) => !prev);
+                              }}
+                              className={`min-h-[44px] sm:min-h-[38px] flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl font-mono text-xs font-semibold transition-all cursor-pointer active:scale-95 shadow-xs shrink-0 border ${
+                                userTier === "Beginner"
+                                  ? "bg-[#06162c]/80 hover:bg-[#0d3060] text-stone-400 hover:text-[#F3CF65] border-stone-600/50 hover:border-[#DFC57B]/60"
+                                  : "bg-[#06162c] hover:bg-[#0d3060] text-[#F3CF65] border-[#DFC57B]/40 hover:border-[#F3CF65]"
+                              }`}
+                              title={
+                                userTier === "Beginner"
+                                  ? "Scholar tier required — upgrade to download exegesis guides as PDF or DOCS"
+                                  : "Download exegesis guide as PDF or DOCS"
+                              }
                             >
-                              <Download className="w-3.5 h-3.5" />
-                              <span>Download</span>
-                              <ChevronDown className="w-3.5 h-3.5" />
+                              {userTier === "Beginner" ? (
+                                <>
+                                  <Lock className="w-3.5 h-3.5 text-[#DFC57B]" />
+                                  <span>Download</span>
+                                  <span className="ml-0.5 px-1.5 py-0.5 rounded bg-[#DFC57B]/15 border border-[#DFC57B]/40 text-[#F3CF65] text-[9px] font-bold uppercase tracking-wider">
+                                    Scholar
+                                  </span>
+                                </>
+                              ) : (
+                                <>
+                                  <Download className="w-3.5 h-3.5" />
+                                  <span>Download</span>
+                                  <ChevronDown className="w-3.5 h-3.5" />
+                                </>
+                              )}
                             </button>
-                            {isExegesisDownloadOpen && (
+                            {userTier !== "Beginner" && isExegesisDownloadOpen && (
                               <>
                                 <div
                                   className="fixed inset-0 z-40"

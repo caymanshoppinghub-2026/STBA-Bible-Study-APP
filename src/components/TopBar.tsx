@@ -284,32 +284,6 @@ export const TopBar: React.FC<TopBarProps> = ({
                 </div>
               </div>
 
-              {/* Live Section Updates Status Banner */}
-              <div className="mt-2 mb-1 px-2.5 py-1.5 bg-[#081a33] border border-[#0d3060] rounded-xl flex items-center justify-between gap-1 text-[10px] font-mono">
-                <div className="flex items-center gap-1.5 min-w-0 text-stone-300">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-                  <span className="truncate">Auto-Alerts: 28 FB • Sabbath School</span>
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => simulateLiveSectionUpdate("28-fundamentals")}
-                    title="Simulate a 28 Fundamentals live update notification"
-                    className="px-1.5 py-0.5 rounded bg-[#0d3060] hover:bg-[#134080] text-[#F3CF65] hover:text-white cursor-pointer font-bold"
-                  >
-                    + 28 FB
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => simulateLiveSectionUpdate("sabbath-school")}
-                    title="Simulate a Sabbath School lesson live update notification"
-                    className="px-1.5 py-0.5 rounded bg-[#0d3060] hover:bg-[#134080] text-[#F3CF65] hover:text-white cursor-pointer font-bold"
-                  >
-                    + SS Lesson
-                  </button>
-                </div>
-              </div>
-
               {/* Notifications List */}
               <div className="divide-y divide-[#0d3060]/70 max-h-80 overflow-y-auto my-2 space-y-1 pr-1">
                 {notifications.length === 0 ? (
@@ -342,7 +316,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                           {item.read ? (
                             <span
                               className="flex items-center gap-1 text-[10px] font-mono font-semibold text-emerald-400 bg-emerald-950/70 border border-emerald-500/40 px-1.5 py-0.5 rounded-full"
-                              title="Read • Retained for 7 days"
+                              title="Read • Auto-clears in 1 hour"
                             >
                               <Check className="w-3 h-3 text-emerald-400 stroke-[2.5]" />
                               <span>Read</span>
@@ -371,7 +345,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                         </span>
                         {item.read && (
                           <span className="text-[9px] font-mono text-stone-500">
-                            Visible for 7 days
+                            Auto-clears in 1 hour
                           </span>
                         )}
                       </div>
@@ -380,17 +354,8 @@ export const TopBar: React.FC<TopBarProps> = ({
                 )}
               </div>
 
-              {/* Popover Footer with Test Bell & Close */}
-              <div className="pt-2.5 border-t border-[#0d3060] flex justify-between items-center text-[11px] font-mono text-stone-400">
-                <button
-                  type="button"
-                  onClick={handleTriggerTestNotification}
-                  className="flex items-center gap-1 text-[10px] text-[#F3CF65] hover:underline cursor-pointer"
-                  title="Simulate a new incoming notification to test ringing sound and animation"
-                >
-                  <Volume2 className="w-3 h-3" />
-                  <span>Test Bell Chime</span>
-                </button>
+              {/* Popover Footer */}
+              <div className="pt-2.5 border-t border-[#0d3060] flex justify-end items-center text-[11px] font-mono text-stone-400">
                 <button
                   type="button"
                   onClick={() => setShowNotifications(false)}
@@ -463,41 +428,6 @@ export const TopBar: React.FC<TopBarProps> = ({
                   <span>Mark All Read</span>
                 </button>
 
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => simulateLiveSectionUpdate("28-fundamentals")}
-                    className="px-2 py-1.5 rounded-lg bg-[#0a2246] text-[#F3CF65] text-[11px] font-mono font-bold border border-[#0d3060] active:scale-95 cursor-pointer"
-                    title="Simulate 28 Fundamentals live update"
-                  >
-                    + 28 FB
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => simulateLiveSectionUpdate("sabbath-school")}
-                    className="px-2 py-1.5 rounded-lg bg-[#0a2246] text-[#F3CF65] text-[11px] font-mono font-bold border border-[#0d3060] active:scale-95 cursor-pointer"
-                    title="Simulate Sabbath School lesson live update"
-                  >
-                    + SS
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleTriggerTestNotification}
-                    className="flex items-center gap-1 p-2 rounded-lg bg-[#0a2246] text-stone-300 text-[11px] font-mono font-semibold border border-[#0d3060] active:scale-95 cursor-pointer"
-                    title="Test Bell Ringing Sound"
-                  >
-                    <Volume2 className="w-3.5 h-3.5 text-[#F3CF65]" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Mobile Live Section Update Indicator Bar */}
-              <div className="px-4 py-1.5 bg-[#061224] border-b border-[#0d3060]/70 flex items-center justify-between text-[10px] font-mono text-stone-300 shrink-0">
-                <span className="flex items-center gap-1 text-emerald-400 font-semibold">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  Live Section Updates: Monitoring Active
-                </span>
-                <span className="text-stone-400">28 FB • Sabbath School</span>
               </div>
 
               {/* Mobile Notification Full-Screen Feed */}
@@ -570,7 +500,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
               {/* Mobile Full Screen Footer */}
               <div className="p-4 pb-[max(16px,env(safe-area-inset-bottom,16px))] bg-[#0a2246] border-t border-[#0d3060] flex items-center justify-between text-xs font-mono text-stone-400 shrink-0 shadow-2xl">
-                <span className="text-[10px] text-stone-400">Read items retained 7 days</span>
+                <span className="text-[10px] text-stone-400">Read items auto-clear in 1 hour</span>
                 <button
                   type="button"
                   onClick={() => setShowNotifications(false)}
