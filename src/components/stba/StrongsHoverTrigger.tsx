@@ -29,11 +29,12 @@ function toBriefOneSentence(raw: string): string {
     .replace(/\u0000/g, ".")
     .trim();
 
-  let concise = firstClause;
-  if (concise.length > 135) {
-    const cut = concise.slice(0, 132);
+  // Extract the full main takeaway cleanly (up to ~280 chars without cutting off mid-thought)
+  let concise = clean;
+  if (concise.length > 280) {
+    const cut = concise.slice(0, 276);
     const lastSpace = cut.lastIndexOf(" ");
-    concise = `${(lastSpace > 60 ? cut.slice(0, lastSpace) : cut).replace(/[,;:\s]+$/, "")}…`;
+    concise = `${(lastSpace > 120 ? cut.slice(0, lastSpace) : cut).replace(/[,;:\s]+$/, "")}…`;
   }
 
   // Capitalize first letter cleanly if lowercase
@@ -114,7 +115,7 @@ export const StrongsHoverTrigger: React.FC<StrongsHoverTriggerProps> = ({
     const rect = el.getBoundingClientRect();
     const viewportW = window.innerWidth;
     const viewportH = window.innerHeight;
-    const cardWidth = Math.min(320, viewportW - 24);
+    const cardWidth = Math.min(368, viewportW - 24);
     const placeAbove = rect.bottom + 220 > viewportH && rect.top > 220;
     let left = rect.left + rect.width / 2 - cardWidth / 2;
     left = Math.max(12, Math.min(left, viewportW - cardWidth - 12));
@@ -231,7 +232,7 @@ export const StrongsHoverTrigger: React.FC<StrongsHoverTriggerProps> = ({
               position: "fixed",
               top: coords.top,
               left: coords.left,
-              width: "min(320px, calc(100vw - 24px))",
+              width: "min(368px, calc(100vw - 24px))",
               transform: coords.placeAbove ? "translateY(-100%)" : "none",
               zIndex: 99999,
             }}
@@ -272,21 +273,55 @@ export const StrongsHoverTrigger: React.FC<StrongsHoverTriggerProps> = ({
                 <span>Loading lexicon entry...</span>
               </div>
             ) : data ? (
-              <div className="space-y-2">
-                {(data.transliteration || data.pronunciation) && (
+              <div className="space-y-2.5">
+                {(data.lemma || data.transliteration || data.pronunciation) && (
                   <div className="flex items-baseline gap-2 flex-wrap">
-                    <span className="text-[11px] font-mono uppercase tracking-wider text-stone-400 font-semibold">
-                      Transliteration:
+                    {data.lemma && (
+                      <span className="text-lg font-serif font-bold text-white leading-none">
+                        {data.lemma}
+                      </span>
+                    )}
+                    {data.transliteration && (
+                      <span className="text-sm font-serif font-bold italic text-[#F3CF65]">
+                        {data.transliteration}
+                      </span>
+                    )}
+                    {data.pronunciation && data.pronunciation !== data.transliteration && (
+                      <span className="text-[11px] font-mono text-stone-400">
+                        ({data.pronunciation})
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                <div>
+                  <span className="block text-[10px] font-mono uppercase tracking-wider text-teal-300/90 font-bold mb-0.5">
+                    Main Takeaway
+                  </span>
+                  <p className="text-xs text-stone-100 leading-relaxed">
+                    {toBriefOneSentence(data.definition)}
+                  </p>
+                </div>
+
+                {data.kjvUsage && (
+                  <div className="pt-1.5 border-t border-white/10">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-amber-300/90 font-bold mr-1.5">
+                      KJV Translated As:
                     </span>
-                    <span className="text-base font-serif font-bold italic text-[#F3CF65]">
-                      {data.transliteration || data.pronunciation}
+                    <span className="text-[11px] text-stone-200 leading-snug">
+                      {data.kjvUsage.length > 140 ? `${data.kjvUsage.slice(0, 137).trim()}…` : data.kjvUsage}
                     </span>
                   </div>
                 )}
 
-                <p className="text-xs text-stone-200 leading-relaxed line-clamp-3">
-                  {toBriefOneSentence(data.definition)}
-                </p>
+                {data.derivation && (
+                  <div className="text-[11px] text-stone-400 leading-snug">
+                    <span className="font-mono uppercase text-[10px] tracking-wider text-stone-400 font-semibold mr-1">
+                      Root:
+                    </span>
+                    {data.derivation.length > 110 ? `${data.derivation.slice(0, 107).trim()}…` : data.derivation}
+                  </div>
+                )}
               </div>
             ) : (
               <p className="text-xs text-stone-300 leading-relaxed">

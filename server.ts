@@ -8626,8 +8626,9 @@ Read the FULL lesson content of today's lesson ("${dayTitle}" in "${lessonTitle}
    - Paragraph 2 (Core Spiritual Takeaways): Start with "Core Spiritual Takeaway:" and distill the deeper spiritual and practical lessons that explain how today's teaching transforms the believer's faith, character, and walk with Christ.
 2. "scriptureInsights": A JSON object mapping each scripture reference in [${refList.map((r) => `"${r}"`).join(", ")}] to a specific 1-to-2 sentence theological breakdown explaining its specific biblical content/relevance and clearly articulating HOW that text supports or illustrates the overarching theme of today's lesson ("${dayTitle}").
    CRITICAL:
-   - Never use generic filler like "Selected in X to illuminate how Y supports today's biblical teaching."
-   - Explain the actual biblical substance of each passage and its direct doctrinal connection to today's theme.
+   - NEVER use generic filler like "Selected in X..." or "demonstrates the hermeneutical principle that Scripture interprets Scripture, revealing how prophetic symbols and historical fulfillments converge..."
+   - Every single reference MUST have a unique, explicit explanation of WHY the lesson author quoted THAT specific passage and how it fits like a puzzle piece into today's exact lesson argument ("${dayTitle}").
+   - Use the EXACT reference keys provided in [${refList.map((r) => `"${r}"`).join(", ")}].
 
 Lesson Context:
 - Lesson Number: Day ${safeIdx + 1}
@@ -8656,7 +8657,7 @@ Return ONLY valid JSON matching:
           thinkingLevel: ThinkingLevel.LOW
         }
       },
-      timeoutMs: 25000
+      timeoutMs: 40000
     });
 
     const rawText = (response?.text || "").replace(/```json/gi, "").replace(/```/g, "").trim();

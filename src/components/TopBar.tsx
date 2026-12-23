@@ -250,10 +250,16 @@ export const TopBar: React.FC<TopBarProps> = ({
 
           {/* DESKTOP NOTIFICATION POPOVER */}
           {showNotifications && (
-            <div
-              id="topbar-notifications-dropdown"
-              className="hidden sm:block absolute right-0 top-12 w-88 sm:w-96 bg-[#0a2246] border border-[#E5B842]/40 rounded-2xl shadow-2xl p-4 z-50 animate-in fade-in zoom-in-95 duration-150 text-left font-sans backdrop-blur-xl"
-            >
+            <>
+              <div
+                className="hidden sm:block fixed inset-0 z-40"
+                onClick={() => setShowNotifications(false)}
+                aria-hidden="true"
+              />
+              <div
+                id="topbar-notifications-dropdown"
+                className="hidden sm:block absolute right-0 top-12 w-88 sm:w-96 bg-[#0a2246] border border-[#E5B842]/40 rounded-2xl shadow-2xl p-4 z-50 animate-in fade-in zoom-in-95 duration-150 text-left font-sans backdrop-blur-xl"
+              >
               <div className="flex items-center justify-between pb-3 border-b border-[#0d3060]">
                 <div className="flex items-center gap-2">
                   <Bell className="w-4 h-4 text-[#F3CF65]" />
@@ -365,6 +371,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 </button>
               </div>
             </div>
+            </>
           )}
 
           {/* MOBILE FULL-SCREEN NOTIFICATION CENTER OVERLAY (PORTAL TO BODY TO COMPLETELY COVER SCREEN) */}

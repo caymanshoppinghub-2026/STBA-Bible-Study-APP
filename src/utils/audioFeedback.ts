@@ -340,120 +340,84 @@ export function playVaultSlideSound(mode: "hover" | "open" | "close" = "open"): 
  * form the clapping, and a few vibrato voice glides form the "woo!" cheers.
  * Returns a stop() function that fades the celebration out (e.g. on dismiss).
  */
-export function playApplauseCheerSound(durationSec = 3.8): () => void {
+export function playApplauseCheerSound(): () => void {
   const noop = () => {};
+  if (typeof window === "undefined") return noop;
   try {
-    const ctx = getAudioContext();
-    if (!ctx) return noop;
-
-    const now = ctx.currentTime;
-    const end = now + durationSec;
-
-    // Master bus with swell-in and fade-out so it never starts abruptly
-    const master = ctx.createGain();
-    master.gain.setValueAtTime(0.001, now);
-    master.gain.linearRampToValueAtTime(0.55, now + 0.35);
-    master.gain.setValueAtTime(0.55, end - 1.2);
-    master.gain.exponentialRampToValueAtTime(0.001, end);
-    master.connect(ctx.destination);
-
-    // Shared white-noise buffer for every clap
-    const noiseLen = Math.floor(ctx.sampleRate * 0.12);
-    const noiseBuf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
-    const data = noiseBuf.getChannelData(0);
-    for (let i = 0; i < noiseLen; i++) data[i] = Math.random() * 2 - 1;
-
-    // 1. APPLAUSE: ~18 "people" clapping at their own tempo, density tapering at the end
-    const clappers = 18;
-    for (let p = 0; p < clappers; p++) {
-      const interval = 0.16 + Math.random() * 0.14; // each person's clap rate
-      const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-      const personBus = ctx.createGain();
-      personBus.gain.value = 0.35 + Math.random() * 0.4;
-      if (pan) {
-        pan.pan.value = Math.random() * 1.6 - 0.8;
-        personBus.connect(pan);
-        pan.connect(master);
-      } else {
-        personBus.connect(master);
-      }
-
-      let t = now + Math.random() * 0.4;
-      const personEnd = end - 0.2 - Math.random() * 0.9;
-      while (t < personEnd) {
-        const src = ctx.createBufferSource();
-        src.buffer = noiseBuf;
-        const bp = ctx.createBiquadFilter();
-        bp.type = "bandpass";
-        bp.frequency.value = 900 + Math.random() * 1600; // hand-shape variation
-        bp.Q.value = 0.9 + Math.random() * 0.8;
-        const env = ctx.createGain();
-        env.gain.setValueAtTime(0.001, t);
-        env.gain.linearRampToValueAtTime(1, t + 0.002);
-        env.gain.exponentialRampToValueAtTime(0.001, t + 0.05 + Math.random() * 0.04);
-        src.connect(bp);
-        bp.connect(env);
-        env.connect(personBus);
-        src.start(t);
-        src.stop(t + 0.12);
-        t += interval * (0.85 + Math.random() * 0.3);
-      }
+    const audio = new Audio("/audio/applause-cheer.mp3");
+    audio.volume = 0.85;
+    audio.currentTime = 0;
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.catch === "function") {
+      playPromise.catch(() => {});
     }
-
-    // 2. CHEERS: a few voices sliding "woo!" with vibrato, through a vowel-like filter
-    const cheers = 5;
-    for (let c = 0; c < cheers; c++) {
-      const start = now + 0.15 + Math.random() * (durationSec * 0.55);
-      const len = 0.6 + Math.random() * 0.6;
-      const base = 260 + Math.random() * 220;
-
-      const osc = ctx.createOscillator();
-      osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(base, start);
-      osc.frequency.exponentialRampToValueAtTime(base * 1.9, start + len * 0.35);
-      osc.frequency.exponentialRampToValueAtTime(base * 1.4, start + len);
-
-      const vib = ctx.createOscillator();
-      const vibDepth = ctx.createGain();
-      vib.frequency.value = 5.5 + Math.random() * 2;
-      vibDepth.gain.value = base * 0.03;
-      vib.connect(vibDepth);
-      vibDepth.connect(osc.frequency);
-
-      const formant = ctx.createBiquadFilter();
-      formant.type = "bandpass";
-      formant.frequency.setValueAtTime(700, start); // "oo" opening toward "ah"
-      formant.frequency.linearRampToValueAtTime(1100, start + len);
-      formant.Q.value = 3;
-
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.001, start);
-      g.gain.linearRampToValueAtTime(0.09, start + 0.08);
-      g.gain.exponentialRampToValueAtTime(0.001, start + len);
-
-      osc.connect(formant);
-      formant.connect(g);
-      g.connect(master);
-      osc.start(start);
-      vib.start(start);
-      osc.stop(start + len + 0.05);
-      vib.stop(start + len + 0.05);
-    }
-
-    let stopped = false;
     return () => {
-      if (stopped) return;
-      stopped = true;
       try {
-        const t = ctx.currentTime;
-        master.gain.cancelScheduledValues(t);
-        master.gain.setValueAtTime(Math.max(master.gain.value, 0.001), t);
-        master.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
-        setTimeout(() => master.disconnect(), 500);
-      } catch (e) {}
+        audio.pause();
+        audio.currentTime = 0;
+      } catch {}
     };
   } catch (e) {
     console.debug("Unable to play applause cheer sound", e);
     return noop;
+  }
+}
+
+/**
+ * Unique "Scripture Vaulted" signature sound:
+ * Crisp tactile vault-latch lock-in followed by a warm ascending golden bell triad (D5 -> F#5 -> A5 -> D6).
+ */
+export function playScriptureVaultSound(): void {
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // 1. Tactile vault-latch lock click (low-mid woody/metallic thump + crisp click)
+    const latchOsc = ctx.createOscillator();
+    const latchGain = ctx.createGain();
+    latchOsc.type = "triangle";
+    latchOsc.frequency.setValueAtTime(220, now);
+    latchOsc.frequency.exponentialRampToValueAtTime(95, now + 0.055);
+    latchGain.gain.setValueAtTime(0.001, now);
+    latchGain.gain.linearRampToValueAtTime(0.28, now + 0.006);
+    latchGain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+    latchOsc.connect(latchGain);
+    latchGain.connect(ctx.destination);
+    latchOsc.start(now);
+    latchOsc.stop(now + 0.08);
+
+    // 2. Ascending golden vault chime (D5, F#5, A5, D6) with crystalline harmonic overtone
+    const notes = [587.33, 739.99, 880.0, 1174.66];
+    notes.forEach((freq, idx) => {
+      const t = now + 0.065 + idx * 0.075;
+      const osc = ctx.createOscillator();
+      const over = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, t);
+      over.type = "triangle";
+      over.frequency.setValueAtTime(freq * 2, t);
+
+      const overGain = ctx.createGain();
+      overGain.gain.setValueAtTime(0.14, t);
+
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(idx === notes.length - 1 ? 0.22 : 0.16, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + (idx === notes.length - 1 ? 0.95 : 0.48));
+
+      osc.connect(gain);
+      over.connect(overGain);
+      overGain.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(t);
+      over.start(t);
+      osc.stop(t + 1.0);
+      over.stop(t + 1.0);
+    });
+  } catch (e) {
+    console.debug("Unable to play scripture vault sound", e);
   }
 }

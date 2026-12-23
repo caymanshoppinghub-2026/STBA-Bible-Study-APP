@@ -1,3 +1,4 @@
+import { playScriptureVaultSound } from "../utils/audioFeedback";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -2271,6 +2272,7 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
                           notifyJourneyStatsUpdated();
                         }
                         
+                        playScriptureVaultSound();
                         setLocalPopup({
                           title: "👑 SCRIPTURE VAULTED!",
                           message: `"${selectedScripture.reference}" has been stored into your local Memory Vault. Clean, verifiable retention has been successfully established for this passage.`,

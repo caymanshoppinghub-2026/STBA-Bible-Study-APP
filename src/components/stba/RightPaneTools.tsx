@@ -8041,33 +8041,17 @@ function buildSpecificScriptureInsight(
     }
   }
 
-  // Analyze surrounding theological themes without copying verbatim text or using generic boilerplate
-  const lowerCtx = `${dayTitle} ${lessonTitle} ${surroundingParagraph}`.toLowerCase();
-
-  if (lowerCtx.includes("idol") || lowerCtx.includes("1 corinthians 8") || lowerCtx.includes("1 corinthians 10")) {
-    return `In the context of "${dayTitle}," ${canonicalRef} illuminates the covenant call to flee every form of self-serving idolatry and exercise Christian liberty through self-sacrificing love that edifies the body of Christ and does all things to God's glory.`;
-  }
-  if (lowerCtx.includes("sanctuary") || lowerCtx.includes("high priest") || lowerCtx.includes("atonement")) {
-    return `Within today's study on "${dayTitle}," ${canonicalRef} reveals how the earthly sanctuary types find their antitypical fulfillment in Christ's heavenly high-priestly mediation and the pre-advent judgment.`;
-  }
-  if (lowerCtx.includes("sabbath") || lowerCtx.includes("commandment") || lowerCtx.includes("law")) {
-    return `In the context of "${dayTitle}," ${canonicalRef} underscores the harmony of law and grace—showing that covenant love written on the heart upholds God's eternal moral standard as a sign of creation and redemption.`;
-  }
-  if (lowerCtx.includes("prophecy") || lowerCtx.includes("prophetic") || lowerCtx.includes("interpret")) {
-    return `In the context of "${dayTitle}," ${canonicalRef} demonstrates the hermeneutical principle that Scripture interprets Scripture, revealing how prophetic symbols and historical fulfillments converge in Christ's redemptive mission.`;
-  }
-  if (lowerCtx.includes("covenant") || lowerCtx.includes("promise") || lowerCtx.includes("faith")) {
-    return `Within "${dayTitle}," ${canonicalRef} highlights the continuity of God's everlasting covenant of grace, showing how divine promises are realized through living faith and Spirit-empowered obedience.`;
-  }
-
+  // Extract the actual surrounding lesson context (never repeat generic boilerplate across verses)
   const cleanLesson = (dayTitle || lessonTitle || "today's study").trim();
-  const sentenceMatch = (surroundingParagraph || "").replace(/[#*`>]/g, "").match(/[^.!?]+[.!?]/);
-  const firstThought = sentenceMatch ? sentenceMatch[0].trim() : "";
-  if (firstThought && firstThought.length > 24 && !firstThought.toLowerCase().includes(canonicalRef.toLowerCase())) {
-    return `In "${cleanLesson}," ${canonicalRef} illuminates this biblical truth: ${firstThought.charAt(0).toLowerCase()}${firstThought.slice(1)}`;
+  const cleanPara = (surroundingParagraph || "").replace(/[#*`>]/g, "").replace(/\s+/g, " ").trim();
+  const sentences = cleanPara.match(/[^.!?]+[.!?]+/g) || [];
+  const usefulSentence = sentences
+    .map((s) => s.trim())
+    .find((s) => s.length >= 28 && !/^Read\s+[1-3]?\s*[A-Za-z]+\s+\d+/i.test(s) && !s.endsWith("?"));
+  if (usefulSentence) {
+    return `Quoted in "${cleanLesson}" to ground this point: ${usefulSentence}`;
   }
-
-  return `Within "${cleanLesson}," ${canonicalRef} reveals how God's Word guides believers in faith, prophetic discernment, and obedience to Christ.`;
+  return `Quoted in "${cleanLesson}" to support today's lesson study on ${canonicalRef}.`;
 }
 
 function extractDailyScriptureBreakdown(
@@ -8282,10 +8266,14 @@ export const SyllabusModeView: React.FC<ToolProps> = ({
     const aiInsights = aiSyllabusCache[cacheKey]?.scriptureInsights;
     if (!aiInsights) return baseScriptureBreakdown;
     return baseScriptureBreakdown.map((item) => {
-      const candidate =
-        aiInsights[item.reference] ||
-        aiInsights[item.reference.toLowerCase()] ||
-        "";
+      const targetNorm = normalizeLookupRefKey(item.reference);
+      const matchedKey = Object.keys(aiInsights).find(
+        (k) =>
+          k === item.reference ||
+          k.toLowerCase() === item.reference.toLowerCase() ||
+          normalizeLookupRefKey(k) === targetNorm
+      );
+      const candidate = (matchedKey ? aiInsights[matchedKey] : "") || "";
       const isValidAiInsight =
         typeof candidate === "string" &&
         candidate.trim().length >= 45 &&
@@ -8524,19 +8512,42 @@ export const SyllabusModeView: React.FC<ToolProps> = ({
             isLight ? "text-stone-800" : "text-stone-200"
           }`}
         >
-          {dailyNarrativeParagraphs.map((paragraph, pIdx) => (
-            <p
-              key={`daily-summary-paragraph-${pIdx}`}
-              style={{
-                fontFamily: "'Lato', sans-serif",
-                fontSize: "18px",
-                fontStyle: "normal"
-              }}
-              className="text-[18px] not-italic leading-relaxed"
-            >
-              <ScriptureLinkedText text={paragraph} onNavigateRef={handleLocateVerseInBible} />
-            </p>
-          ))}
+          {dailyNarrativeParagraphs.map((paragraph, pIdx) => {
+            const takeawayPrefix = "Core Spiritual Takeaway:";
+            const isTakeaway = paragraph.trim().startsWith(takeawayPrefix);
+            const bodyText = isTakeaway
+              ? paragraph.trim().slice(takeawayPrefix.length).trim()
+              : paragraph;
+            return (
+              <div key={`daily-summary-paragraph-${pIdx}`} className={isTakeaway ? "pt-2" : undefined}>
+                {isTakeaway && (
+                  <h4
+                    style={{
+                      fontFamily: "'Lato', sans-serif",
+                      fontSize: "18px",
+                      fontWeight: 700,
+                      fontStyle: "normal"
+                    }}
+                    className={`text-[18px] font-bold not-italic mb-1.5 ${
+                      isLight ? "text-stone-900" : "text-amber-300"
+                    }`}
+                  >
+                    Core Spiritual Takeaway
+                  </h4>
+                )}
+                <p
+                  style={{
+                    fontFamily: "'Lato', sans-serif",
+                    fontSize: "18px",
+                    fontStyle: "normal"
+                  }}
+                  className="text-[18px] not-italic leading-relaxed"
+                >
+                  <ScriptureLinkedText text={bodyText} onNavigateRef={handleLocateVerseInBible} />
+                </p>
+              </div>
+            );
+          })}
         </div>
       </section>
 

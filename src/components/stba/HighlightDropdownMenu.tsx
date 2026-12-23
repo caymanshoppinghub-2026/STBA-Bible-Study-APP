@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { Highlighter, Underline, Eraser, ChevronDown, ChevronRight, Copy, FileText, Sparkles, Check } from "lucide-react";
 import { HighlightItem } from "../../types/notebook";
 import {
@@ -143,14 +144,51 @@ export const TieredHighlightDropdown: React.FC<TieredHighlightDropdownProps> = (
   buttonLabel = "Mark"
 }) => {
   const [isOpen, setIsOpen] = useState(defaultOpen);
-  const [activeTier, setActiveTier] = useState<"highlight" | "underline" | "both">("both");
+  const [openSection, setOpenSection] = useState<"fills" | "lines" | null>(null);
+  const [coords, setCoords] = useState<{ top: number; left: number; flipUp: boolean }>({
+    top: 0,
+    left: 0,
+    flipUp: false
+  });
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+
+  const computeCoords = useCallback(() => {
+    const el = dropdownRef.current;
+    if (!el || typeof window === "undefined") return;
+    const rect = el.getBoundingClientRect();
+    const popoverWidth = Math.min(392, window.innerWidth - 24);
+    const estimatedHeight = openSection ? 168 : 112;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+    const flipUp = spaceBelow < estimatedHeight + 16 && spaceAbove > spaceBelow;
+    const rawLeft = rect.left + rect.width / 2 - popoverWidth / 2;
+    const left = Math.max(12, Math.min(rawLeft, window.innerWidth - popoverWidth - 12));
+    const top = flipUp ? Math.max(12, rect.top - 8) : Math.min(window.innerHeight - 12, rect.bottom + 8);
+    setCoords({ top, left, flipUp });
+  }, [openSection]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    computeCoords();
+    window.addEventListener("scroll", computeCoords, true);
+    window.addEventListener("resize", computeCoords);
+    return () => {
+      window.removeEventListener("scroll", computeCoords, true);
+      window.removeEventListener("resize", computeCoords);
+    };
+  }, [isOpen, computeCoords]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
+      const target = e.target as Node;
+      if (
+        dropdownRef.current?.contains(target) ||
+        popoverRef.current?.contains(target)
+      ) {
+        return;
       }
+      setIsOpen(false);
     };
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
@@ -164,7 +202,7 @@ export const TieredHighlightDropdown: React.FC<TieredHighlightDropdownProps> = (
         onMouseDown={(e) => e.preventDefault()}
         onClick={(e) => {
           e.stopPropagation();
-          setIsOpen(prev => !prev);
+          setIsOpen((prev) => !prev);
         }}
         className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-sans font-semibold transition-all cursor-pointer border ${
           isOpen
@@ -173,7 +211,7 @@ export const TieredHighlightDropdown: React.FC<TieredHighlightDropdownProps> = (
               ? "bg-[#18202C] hover:bg-[#232E3F] text-amber-400 border-[#2E3B4E]"
               : "bg-amber-50/80 hover:bg-amber-100 text-amber-900 border-amber-300"
         }`}
-        title="Open Tiered Highlight & Underline Menu"
+        title="Open Highlight & Underline Toolbar"
       >
         <Highlighter className="w-3.5 h-3.5 shrink-0" />
         {!compact && <span>{buttonLabel}</span>}
@@ -199,153 +237,173 @@ export const TieredHighlightDropdown: React.FC<TieredHighlightDropdownProps> = (
         <Eraser className="w-3.5 h-3.5" />
       </button>
 
-      {/* Tiered Dropdown Popover Menu */}
-      {isOpen && (
+      {/* Logos-style Horizontal Floating Popover with Smart Upward Flip */}
+      {isOpen && typeof document !== "undefined" && createPortal(
         <div
+          ref={popoverRef}
+          data-tool-floating-toolbar="true"
+          data-no-highlight="true"
           onMouseDown={(e) => e.preventDefault()}
           onClick={(e) => e.stopPropagation()}
-          className={`absolute left-0 top-full mt-1.5 z-50 w-60 rounded-xl border shadow-2xl p-2.5 select-none animate-in fade-in zoom-in-95 duration-150 ${
+          style={{
+            position: "fixed",
+            top: coords.top,
+            left: coords.left,
+            width: "min(392px, calc(100vw - 24px))",
+            transform: coords.flipUp ? "translateY(-100%)" : "none",
+            zIndex: 99999
+          }}
+          className={`rounded-xl border shadow-2xl p-2.5 select-none animate-in fade-in zoom-in-95 duration-150 backdrop-blur-xl ${
             theme === "dark"
-              ? "bg-[#151B24]/98 border-[#2C374B] text-gray-100 shadow-black/70"
+              ? "bg-[#151B24]/98 border-[#2C374B] text-gray-100 shadow-black/75"
               : "bg-white/98 border-[#E2D9C8] text-gray-800 shadow-stone-300/60"
           }`}
         >
-          {/* Tier Selector Tabs */}
-          <div className={`flex items-center gap-1 p-1 rounded-lg mb-2.5 border ${
-            theme === "dark" ? "bg-[#0D1117] border-[#212936]" : "bg-stone-100 border-stone-200"
+          {/* Row 1: Compact Horizontal Quick Swatches (Highlights + Underlines + Clear) */}
+          <div className="flex items-center justify-between gap-1.5">
+            <div className="flex items-center gap-1">
+              {FULL_HIGHLIGHT_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    onSelectColor(opt.value);
+                    setIsOpen(false);
+                  }}
+                  className="w-7 h-7 rounded-lg border border-black/20 dark:border-white/15 hover:scale-110 active:scale-95 transition-all cursor-pointer flex items-center justify-center shadow-xs"
+                  style={{ backgroundColor: opt.previewHex }}
+                  title={`${opt.label} Highlight`}
+                >
+                  <span className="text-[11px] font-serif font-bold text-gray-900">A</span>
+                </button>
+              ))}
+            </div>
+
+            <div className={`h-5 w-[1px] shrink-0 ${theme === "dark" ? "bg-[#2C374B]" : "bg-stone-200"}`} />
+
+            <div className="flex items-center gap-1">
+              {UNDERLINE_COLOR_OPTIONS.slice(0, 4).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    onSelectColor(opt.value);
+                    setIsOpen(false);
+                  }}
+                  className={`w-7 h-7 rounded-lg border hover:scale-110 active:scale-95 transition-all cursor-pointer flex flex-col items-center justify-center shadow-xs ${
+                    theme === "dark"
+                      ? "bg-[#1E2634] border-[#323F54] hover:border-amber-500/50"
+                      : "bg-stone-50 border-stone-300 hover:border-amber-500"
+                  }`}
+                  title={`${opt.label} Underline`}
+                >
+                  <span className={`text-[10px] font-serif font-bold leading-none ${theme === "dark" ? "text-gray-200" : "text-gray-800"}`}>
+                    A
+                  </span>
+                  <span className="w-4 h-[2.5px] rounded-full mt-0.5" style={{ backgroundColor: opt.previewHex }} />
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Row 2: Clean Pop-Down Section Toggles + Clear Action */}
+          <div className={`mt-2 pt-2 border-t flex items-center justify-between gap-1.5 text-[11px] font-mono ${
+            theme === "dark" ? "border-[#263042]" : "border-stone-200"
           }`}>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setOpenSection((s) => (s === "fills" ? null : "fills"))}
+                className={`px-2 py-1 rounded-md flex items-center gap-1 transition-colors cursor-pointer ${
+                  openSection === "fills"
+                    ? "bg-[#C9973A] text-white font-bold"
+                    : theme === "dark"
+                      ? "bg-[#1E2634] text-stone-300 hover:text-amber-300"
+                      : "bg-stone-100 text-stone-700 hover:text-amber-800"
+                }`}
+              >
+                <Highlighter className="w-3 h-3" />
+                <span>Highlights</span>
+                <ChevronDown className={`w-3 h-3 transition-transform ${openSection === "fills" ? "rotate-180" : ""}`} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setOpenSection((s) => (s === "lines" ? null : "lines"))}
+                className={`px-2 py-1 rounded-md flex items-center gap-1 transition-colors cursor-pointer ${
+                  openSection === "lines"
+                    ? "bg-[#C9973A] text-white font-bold"
+                    : theme === "dark"
+                      ? "bg-[#1E2634] text-stone-300 hover:text-amber-300"
+                      : "bg-stone-100 text-stone-700 hover:text-amber-800"
+                }`}
+              >
+                <Underline className="w-3 h-3" />
+                <span>Underlines</span>
+                <ChevronDown className={`w-3 h-3 transition-transform ${openSection === "lines" ? "rotate-180" : ""}`} />
+              </button>
+            </div>
+
             <button
               type="button"
-              onClick={() => setActiveTier("both")}
-              className={`flex-1 py-1 px-1.5 rounded-md text-[10px] font-mono uppercase tracking-wider font-bold transition-all cursor-pointer ${
-                activeTier === "both"
-                  ? "bg-[#C9973A] text-white shadow-2xs"
-                  : "text-gray-400 hover:text-gray-200"
+              onClick={() => {
+                onClear();
+                setIsOpen(false);
+              }}
+              className={`px-2 py-1 rounded-md flex items-center gap-1 transition-colors cursor-pointer ${
+                theme === "dark"
+                  ? "text-red-400 hover:bg-red-500/15"
+                  : "text-red-600 hover:bg-red-50"
               }`}
+              title="Clear Selection Marks"
             >
-              All Styles
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTier("highlight")}
-              className={`flex-1 py-1 px-1.5 rounded-md text-[10px] font-mono uppercase tracking-wider font-bold transition-all cursor-pointer flex items-center justify-center gap-1 ${
-                activeTier === "highlight"
-                  ? "bg-[#C9973A] text-white shadow-2xs"
-                  : "text-gray-400 hover:text-gray-200"
-              }`}
-            >
-              <Highlighter className="w-2.5 h-2.5" />
-              <span>Fill</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTier("underline")}
-              className={`flex-1 py-1 px-1.5 rounded-md text-[10px] font-mono uppercase tracking-wider font-bold transition-all cursor-pointer flex items-center justify-center gap-1 ${
-                activeTier === "underline"
-                  ? "bg-[#C9973A] text-white shadow-2xs"
-                  : "text-gray-400 hover:text-gray-200"
-              }`}
-            >
-              <Underline className="w-2.5 h-2.5" />
-              <span>Line</span>
+              <Eraser className="w-3 h-3" />
+              <span>Clear</span>
             </button>
           </div>
 
-          {/* TIER 1: FULL HIGHLIGHTS */}
-          {(activeTier === "both" || activeTier === "highlight") && (
-            <div className="mb-2.5">
-              <div className="flex items-center justify-between px-1 mb-1.5">
-                <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-[#C9973A] flex items-center gap-1">
-                  <Highlighter className="w-3 h-3" />
-                  <span>Full Highlights</span>
-                </span>
-                <span className="text-[9px] font-mono opacity-60">Background Fill</span>
-              </div>
-              <div className="flex items-center justify-between gap-1.5 px-1">
-                {FULL_HIGHLIGHT_OPTIONS.map(opt => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => {
-                      onSelectColor(opt.value);
-                      setIsOpen(false);
-                    }}
-                    className="group relative w-8 h-7 rounded-lg border border-black/20 dark:border-white/20 hover:scale-110 active:scale-95 transition-all cursor-pointer flex items-center justify-center shadow-xs"
-                    style={{ backgroundColor: opt.previewHex }}
-                    title={`${opt.label} Highlight`}
-                  >
-                    <span className="text-[10px] font-serif font-bold text-gray-900 opacity-75 group-hover:opacity-100">
-                      Aa
-                    </span>
-                  </button>
-                ))}
-              </div>
+          {/* Optional Pop-Down Named Swatch Palette */}
+          {openSection === "fills" && (
+            <div className="mt-2 pt-2 border-t border-white/10 grid grid-cols-5 gap-1.5">
+              {FULL_HIGHLIGHT_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    onSelectColor(opt.value);
+                    setIsOpen(false);
+                  }}
+                  className="py-1.5 px-1 rounded-lg border border-black/15 hover:scale-105 transition-transform cursor-pointer flex flex-col items-center gap-0.5"
+                  style={{ backgroundColor: opt.previewHex }}
+                >
+                  <span className="text-[10px] font-serif font-bold text-gray-900">Aa</span>
+                  <span className="text-[8px] font-mono text-gray-800 truncate max-w-full">{opt.label.split(" ")[1] || opt.label}</span>
+                </button>
+              ))}
             </div>
           )}
 
-          {/* Divider between tiers */}
-          {activeTier === "both" && (
-            <div className={`h-[1px] w-full my-2 ${theme === "dark" ? "bg-[#263042]" : "bg-stone-200"}`} />
-          )}
-
-          {/* TIER 2: COLORED UNDERLINES */}
-          {(activeTier === "both" || activeTier === "underline") && (
-            <div className="mb-2">
-              <div className="flex items-center justify-between px-1 mb-1.5">
-                <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-amber-400 flex items-center gap-1">
-                  <Underline className="w-3 h-3" />
-                  <span>Underlines</span>
-                </span>
-                <span className="text-[9px] font-mono opacity-60">Precision Line</span>
-              </div>
-              <div className="flex items-center justify-between gap-1.5 px-1">
-                {UNDERLINE_COLOR_OPTIONS.map(opt => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => {
-                      onSelectColor(opt.value);
-                      setIsOpen(false);
-                    }}
-                    className={`group relative w-8 h-7 rounded-lg border hover:scale-110 active:scale-95 transition-all cursor-pointer flex flex-col items-center justify-center shadow-xs ${
-                      theme === "dark"
-                        ? "bg-[#1E2634] border-[#323F54] hover:border-amber-500/50"
-                        : "bg-stone-50 border-stone-300 hover:border-amber-500"
-                    }`}
-                    title={`${opt.label} Underline`}
-                  >
-                    <span className={`text-[10px] font-serif font-bold leading-none ${
-                      theme === "dark" ? "text-gray-200" : "text-gray-800"
-                    }`}>
-                      U
-                    </span>
-                    <span
-                      className="w-5 h-[3px] rounded-full mt-0.5"
-                      style={{ backgroundColor: opt.previewHex }}
-                    />
-                  </button>
-                ))}
-              </div>
+          {openSection === "lines" && (
+            <div className="mt-2 pt-2 border-t border-white/10 grid grid-cols-5 gap-1.5">
+              {UNDERLINE_COLOR_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    onSelectColor(opt.value);
+                    setIsOpen(false);
+                  }}
+                  className={`py-1.5 px-1 rounded-lg border hover:scale-105 transition-transform cursor-pointer flex flex-col items-center gap-1 ${
+                    theme === "dark" ? "bg-[#1E2634] border-[#323F54]" : "bg-stone-50 border-stone-300"
+                  }`}
+                >
+                  <span className="w-6 h-[3px] rounded-full" style={{ backgroundColor: opt.previewHex }} />
+                  <span className="text-[8px] font-mono opacity-80 truncate max-w-full">{opt.label.split(" ")[1] || opt.label}</span>
+                </button>
+              ))}
             </div>
           )}
-
-          {/* Footer Clear Button */}
-          <button
-            type="button"
-            onClick={() => {
-              onClear();
-              setIsOpen(false);
-            }}
-            className={`w-full mt-1 py-1.5 px-2.5 rounded-lg text-[11px] font-mono font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer border ${
-              theme === "dark"
-                ? "bg-red-500/10 hover:bg-red-500/20 text-red-400 border-red-500/25"
-                : "bg-red-50 hover:bg-red-100 text-red-600 border-red-200"
-            }`}
-          >
-            <Eraser className="w-3 h-3" />
-            <span>Clear Selection Marks</span>
-          </button>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
@@ -570,15 +628,15 @@ export const ToolHighlightableWrapper: React.FC<ToolHighlightableWrapperProps> =
 
     const range = selection.getRangeAt(0);
     const rect = range.getBoundingClientRect();
-    const containerRect = containerRef.current?.getBoundingClientRect();
-
-    if (containerRect) {
-      setSelectionData({
-        text: selectedText,
-        x: rect.left - containerRect.left + rect.width / 2,
-        y: Math.max(8, rect.top - containerRect.top - 48)
-      });
-    }
+    const toolbarW = 240;
+    const clampedX = Math.max(12, Math.min(rect.left + rect.width / 2 - toolbarW / 2, window.innerWidth - toolbarW - 12));
+    // Place cleanly above selection; if too close to top, place below
+    const clampedY = rect.top > 72 ? rect.top - 52 : Math.min(window.innerHeight - 64, rect.bottom + 8);
+    setSelectionData({
+      text: selectedText,
+      x: clampedX,
+      y: clampedY
+    });
   };
 
   const clearSelection = () => {
@@ -656,15 +714,15 @@ export const ToolHighlightableWrapper: React.FC<ToolHighlightableWrapperProps> =
         {children}
       </div>
 
-      {/* Floating Tiered Highlight & Underline Popup */}
-      {selectionData && (
+      {/* Floating Highlight & Underline Popup (Viewport-clamped Portal) */}
+      {selectionData && typeof document !== "undefined" && createPortal(
         <div
           data-tool-floating-toolbar="true"
           data-no-highlight="true"
-          className="absolute z-50 flex items-center gap-1 p-1.5 shadow-2xl rounded-xl border text-xs select-none backdrop-blur-md animate-in fade-in zoom-in-95 duration-150"
+          className="fixed z-[99990] flex items-center gap-1 p-1.5 shadow-2xl rounded-xl border text-xs select-none backdrop-blur-md animate-in fade-in zoom-in-95 duration-150"
           style={{
-            left: `${Math.max(12, Math.min((containerRef.current?.clientWidth || 360) - 240, selectionData.x - 100))}px`,
-            top: `${Math.max(8, selectionData.y)}px`
+            left: `${selectionData.x}px`,
+            top: `${selectionData.y}px`
           }}
           onMouseDown={(e) => e.preventDefault()}
         >
@@ -708,7 +766,8 @@ export const ToolHighlightableWrapper: React.FC<ToolHighlightableWrapperProps> =
               </button>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
