@@ -2148,7 +2148,7 @@ const OutlineCard: React.FC<OutlineCardProps> = ({
                             Verbatim Proof
                           </span>
                         </div>
-                        <p className="font-sans text-xs text-stone-700 leading-relaxed">
+                        <p className="font-serif text-base sm:text-[17px] text-stone-800 leading-relaxed">
                           “{text}”
                         </p>
                       </div>
@@ -4078,7 +4078,7 @@ export const LessonDetailPage: React.FC = () => {
                         Sola Scriptura
                       </span>
                     </div>
-                    <p className="font-sans text-sm text-stone-800 leading-relaxed bg-[#FDFAF5]/30 p-3 rounded-lg border border-[#E8DDC6]/20">
+                    <p className="font-serif text-base sm:text-[17px] text-stone-900 leading-relaxed bg-[#FDFAF5]/30 p-3.5 rounded-lg border border-[#E8DDC6]/20">
                       “{ref.text}”
                     </p>
                     {ref.commentary && (

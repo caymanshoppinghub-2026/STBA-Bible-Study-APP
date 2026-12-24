@@ -1,3 +1,4 @@
+import { useRoutePrewarmer } from "./utils/routePrewarmer";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -66,6 +67,7 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
 
 function AnimatedRoutes() {
   const location = useLocation();
+  useRoutePrewarmer();
   const navigate = useNavigate();
   const { sabbathMode, toggleManualOverride } = useSabbathMode();
   const { user, setUser } = useApp();
