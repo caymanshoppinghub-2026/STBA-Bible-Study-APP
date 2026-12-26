@@ -1842,6 +1842,13 @@ app.post("/api/auth/register", async (req, res) => {
     if (config.configured) {
       try {
         smtpSuccess = await sendVerificationEmail(emailLower, userName, code);
+        auditLogs.unshift({
+          id: `log-${Date.now()}`,
+          timestamp: new Date().toISOString(),
+          action: "USER_REGISTERED",
+          details: `New disciple ${userName} (${emailLower}) registered; verification code ${code} ${smtpSuccess ? "delivered via SMTP" : "queued"}.`,
+          adminEmail: "jeremyobush@outlook.com"
+        });
       } catch {
         smtpSuccess = false;
       }
@@ -2142,11 +2149,12 @@ app.get("/api/admin/stats", (req, res) => {
       suspendedUsers,
       verificationRate,
       retentionRate,
-      recentSignups24h: users.filter((u) => Date.now() - new Date(u.createdAt).getTime() < 86400000).length,
-      tierBreakdown
+      recentSignups24h: users.filter((u) => Date.now() - new Date(u.createdAt || u.joinedAt || Date.now()).getTime() < 86400000).length,
+      tierBreakdown,
+      recentLogs: auditLogs.slice(0, 40)
     },
     smtpStatus: parseSmtpConfig(),
-    auditLogs: auditLogs.slice(0, 30)
+    auditLogs: auditLogs.slice(0, 40)
   });
 });
 
@@ -2250,7 +2258,7 @@ app.post("/api/admin/users/action", async (req, res) => {
     timestamp: new Date().toISOString(),
     action: `ADMIN_${(action || "ACTION").toUpperCase()}`,
     details: message,
-    adminEmail: "admin@stba.org"
+    adminEmail: "jeremyobush@outlook.com"
   });
 
   const updatedUsers = Array.from(registeredUsersMap.values()).map((u) => {

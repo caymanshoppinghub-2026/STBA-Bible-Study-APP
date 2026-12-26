@@ -230,6 +230,7 @@ export const AdminDashboard: React.FC = () => {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [globalSearch, setGlobalSearch] = useState("");
   const [chartRange, setChartRange] = useState<"week" | "month">("week");
+  const [showAdminNotifications, setShowAdminNotifications] = useState(false);
 
   // Data state
   const [isLoading, setIsLoading] = useState(false);
@@ -294,8 +295,13 @@ export const AdminDashboard: React.FC = () => {
         const sData = await safeParseResponseJson<any>(statsRes);
         if (sData?.stats) {
           setStats(sData.stats);
-          if (Array.isArray(sData.stats.recentLogs)) setAuditLogs(sData.stats.recentLogs);
         }
+        const incomingLogs = Array.isArray(sData?.auditLogs)
+          ? sData.auditLogs
+          : Array.isArray(sData?.stats?.recentLogs)
+          ? sData.stats.recentLogs
+          : [];
+        setAuditLogs(incomingLogs);
       }
 
       if (usersRes && usersRes.ok) {
@@ -387,6 +393,7 @@ export const AdminDashboard: React.FC = () => {
       const data = await safeParseResponseJson<any>(res);
       if (res.ok && data?.success) {
         flashNotice(data.message || `Updated ${email}.`);
+        apiFetch("/api/admin/stats").then((r) => (r.ok ? safeParseResponseJson<any>(r) : null)).then((sd) => { if (sd?.stats) setStats(sd.stats); if (Array.isArray(sd?.auditLogs)) setAuditLogs(sd.auditLogs); }).catch(() => {});
         if (Array.isArray(data.users) && data.users.length > 0) {
           setUsers(data.users);
           if (drawerUser && drawerUser.email.toLowerCase() === email.toLowerCase()) {
@@ -834,19 +841,99 @@ export const AdminDashboard: React.FC = () => {
                 <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-cyan-400" />
               )}
             </button>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowAdminNotifications((prev) => !prev)}
+                className="relative p-2 rounded-lg text-slate-300 hover:text-[#F3CF65] hover:bg-[#243656] cursor-pointer transition-colors"
+                title="Administrative Notifications"
+                aria-label="Administrative Notifications"
+              >
+                <Bell className="w-4 h-4" />
+                {(auditLogs.length > 0 || openTicketCount > 0) && (
+                  <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-400" />
+                )}
+              </button>
+
+              {showAdminNotifications && (
+                <>
+                  <div
+                    className="fixed inset-0 z-30"
+                    onClick={() => setShowAdminNotifications(false)}
+                    aria-hidden="true"
+                  />
+                  <div className="absolute right-0 top-11 z-40 w-80 sm:w-96 rounded-2xl bg-[#1B2A47] border border-[#2B3E63] shadow-2xl p-4 space-y-3">
+                    <div className="flex items-center justify-between border-b border-[#243656] pb-2">
+                      <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                        <Bell className="w-3.5 h-3.5 text-[#F3CF65]" />
+                        <span>Admin Activity Alerts</span>
+                      </span>
+                      <span className="text-[10px] font-mono text-emerald-400">
+                        {auditLogs.length} events • {openTicketCount} open tickets
+                      </span>
+                    </div>
+                    <div className="max-h-64 overflow-y-auto space-y-2 pr-1">
+                      {auditLogs.length === 0 ? (
+                        <div className="py-6 text-center text-xs text-slate-400">
+                          No recent admin notifications yet.
+                        </div>
+                      ) : (
+                        auditLogs.slice(0, 6).map((log) => (
+                          <div
+                            key={log.id}
+                            onClick={() => {
+                              setShowAdminNotifications(false);
+                              setActiveTab("logs");
+                            }}
+                            className="p-2.5 rounded-xl bg-[#11192B] hover:bg-[#15223B] border border-[#243656] cursor-pointer transition-colors"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10px] font-mono font-bold text-[#F3CF65]">{log.action}</span>
+                              <span className="text-[9px] font-mono text-slate-400">
+                                {new Date(log.timestamp).toLocaleTimeString()}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-300 mt-1 line-clamp-2">{log.details}</p>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                    <div className="pt-2 border-t border-[#243656] flex items-center justify-between text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowAdminNotifications(false);
+                          setActiveTab("tickets");
+                        }}
+                        className="text-sky-300 hover:underline font-semibold cursor-pointer"
+                      >
+                        View Tickets ({openTicketCount})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowAdminNotifications(false);
+                          setActiveTab("logs");
+                        }}
+                        className="text-[#F3CF65] hover:underline font-semibold cursor-pointer"
+                      >
+                        All Audit Logs →
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
             <button
               type="button"
-              onClick={() => setActiveTab("logs")}
-              className="relative p-2 rounded-lg text-slate-300 hover:text-[#F3CF65] hover:bg-[#243656] cursor-pointer transition-colors"
-              title="System Audit Logs"
+              onClick={() => navigate("/profile")}
+              className="hidden sm:flex items-center gap-2 pl-2 pr-2.5 py-1.5 rounded-xl border-l border-[#2B3E63] hover:bg-[#243656] cursor-pointer transition-colors"
+              title="Open Your Disciple Profile & Settings"
             >
-              <Bell className="w-4 h-4" />
-              <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-400" />
-            </button>
-            <div className="hidden sm:flex items-center gap-2 pl-2 border-l border-[#2B3E63]">
-              <span className="text-xs font-semibold text-slate-200">{user?.name || "Jeremy"}</span>
+              <span className="text-xs font-semibold text-slate-200 hover:text-[#F3CF65]">{user?.name || "Jeremy"}</span>
               <span className="w-2 h-2 rounded-full bg-emerald-400" />
-            </div>
+            </button>
           </div>
         </header>
 
