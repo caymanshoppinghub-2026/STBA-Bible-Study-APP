@@ -887,6 +887,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     thumbnail: string;
   } | null>(null);
   const [teachingViews, setTeachingViews] = useState<Record<string, number>>({});
+  const [adminContentConfig, setAdminContentConfig] = useState<any>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -924,6 +925,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
           if (!cancelled && vData?.views) setTeachingViews(vData.views);
         }
       } catch {}
+      try {
+        const cRes = await apiFetch("/api/admin/content-config");
+        if (cRes.ok) {
+          const cData = await safeParseResponseJson<any>(cRes);
+          if (!cancelled && cData?.config) setAdminContentConfig(cData.config);
+        }
+      } catch {}
     })();
     return () => { cancelled = true; };
   }, []);
@@ -948,19 +956,28 @@ export const Dashboard: React.FC<DashboardProps> = ({
         : "Weekly auto-synced Sabbath School lesson broadcast."
     };
 
+    const ft = adminContentConfig?.featuredTeaching || {};
+    const extractYtId = (rawUrl?: string) => {
+      if (!rawUrl) return "";
+      const m = String(rawUrl).match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|live\/|shorts\/))([A-Za-z0-9_-]{11})/);
+      return m ? m[1] : /^[A-Za-z0-9_-]{11}$/.test(String(rawUrl).trim()) ? String(rawUrl).trim() : "";
+    };
+    const ftYtId = extractYtId(ft.youtubeUrl);
+    const ftEmbed = ftYtId ? `https://www.youtube-nocookie.com/embed/${ftYtId}?autoplay=1&rel=0` : "";
+    const ftThumb = ft.thumbnailUrl || (ftYtId ? `https://img.youtube.com/vi/${ftYtId}/hqdefault.jpg` : FEATURED_COVENANT_IMAGE_URL);
     const latestUploadSlide = {
-      id: "featured-new-covenant",
+      id: ftYtId ? `featured-${ftYtId}` : "featured-new-covenant",
       badge: "Featured Teaching",
-      tag: "Latest Release",
-      title: "The New Covenant — God's Everlasting Promise",
-      subtitle: "Jeremiah 31:31–34 & Hebrews 8. Mon / Tue / Fri teaching slot ready.",
-      thumbnail: FEATURED_COVENANT_IMAGE_URL,
-      embedUrl: "",
+      tag: ftYtId ? "Live Teaching" : "Latest Release",
+      title: ft.title || "The New Covenant — God's Everlasting Promise",
+      subtitle: ft.subtitle || "Jeremiah 31:31–34 & Hebrews 8. Mon / Tue / Fri teaching slot ready.",
+      thumbnail: ftThumb,
+      embedUrl: ftEmbed,
       ctaLabel: "Watch Teaching",
-      isLivePlayable: false,
+      isLivePlayable: Boolean(ftEmbed),
       navTarget: "/stba",
       navLabel: "Open in Bible Study Mode →",
-      summary: "The New Covenant is not a change in God's moral law, but a change in the heart of the believer. By grace through faith, God writes His holy law on our hearts and minds through the Holy Spirit."
+      summary: ft.summary || "The New Covenant is not a change in God's moral law, but a change in the heart of the believer. By grace through faith, God writes His holy law on our hearts and minds through the Holy Spirit."
     };
 
     const topViewedCount = Math.max(0, ...Object.values(teachingViews).map((n) => Number(n) || 0));
@@ -988,7 +1005,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     };
 
     return [sabbathSlide, latestUploadSlide, mostViewedSlide];
-  }, [liveSabbathVideo, teachingViews]);
+  }, [liveSabbathVideo, teachingViews, adminContentConfig]);
 
   const activeFeaturedSlide = featuredSlides[featuredSlideIdx % featuredSlides.length] || featuredSlides[0];
 

@@ -2226,6 +2226,17 @@ app.post("/api/admin/users/action", async (req, res) => {
       user.tier = tier;
       message = `User ${emailLower} tier updated to '${tier}'.`;
     }
+  } else if (action === "save_notes") {
+    if (user) {
+      (user as any).adminNotes = String(req.body?.notes ?? "").trim();
+      message = `Updated admin notes for ${emailLower}.`;
+    }
+  } else if (action === "revoke_access") {
+    if (user) {
+      user.status = "suspended";
+      user.tier = "Beginner";
+      message = `Revoked access and suspended ${emailLower}.`;
+    }
   } else if (action === "delete_user") {
     registeredUsersMap.delete(emailLower);
     verificationCodes.delete(emailLower);
@@ -2277,6 +2288,155 @@ let lastCommentarySyncState: any = {
   downloadUrl:
     "https://ygsatsfcvodstgjhmths.supabase.co/storage/v1/object/sign/sda-commentary-imports/The%20Second%20Book%20of%20Moses%20Called%20EXODUS.docx?token=eyJraWQiOiIwMmM4NTcxNy02MWU4LTQ5MWMtOWUyNC1hMDNjZGYwOGNlZWQiLCJhbGciOiJIUzI1NiJ9.eyJ1cmwiOiJzZGEtY29tbWVudGFyeS1pbXBvcnRzL1RoZSBTZWNvbmQgQm9vayBvZiBNb3NlcyBDYWxsZWQgRVhPRFVTLmRvY3giLCJzY29wZSI6ImRvd25sb2FkIiwiaWF0IjoxNzkyMTY0Nzc1LCJleHAiOjE3OTQ3NTY3NzV9.GiQK2M7PSxgvNmIPFnEjFqs7_TJfggVIcfN23OVrwms"
 };
+
+// ==========================================
+// ADMIN SUPPORT TICKETS, CONTENT MANAGER & IMAGE UPLOADS
+// ==========================================
+const ADMIN_DATA_BASE = process.env.STBA_DATA_DIR || path.join(process.cwd(), "data");
+const ADMIN_UPLOADS_DIR = path.join(ADMIN_DATA_BASE, "uploads");
+const ADMIN_CONTENT_CONFIG_FILE = path.join(ADMIN_DATA_BASE, "stba_admin_content_config.json");
+const ADMIN_TICKET_STATUS_FILE = path.join(ADMIN_DATA_BASE, "stba_ticket_statuses.json");
+
+function readAdminContentConfig(): any {
+  const defaults = {
+    featuredTeaching: {
+      title: "The New Covenant — God's Everlasting Promise",
+      subtitle: "Jeremiah 31:31–34 & Hebrews 8. The law written in the heart by grace.",
+      youtubeUrl: "",
+      thumbnailUrl: "",
+      summary: "The New Covenant is not a change in God's moral law, but a change in the heart of the believer. By grace through faith, God writes His holy law on our hearts and minds through the Holy Spirit.",
+      updatedAt: ""
+    },
+    sabbathCoverUrl: "",
+    updatedAt: ""
+  };
+  try {
+    if (fs.existsSync(ADMIN_CONTENT_CONFIG_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(ADMIN_CONTENT_CONFIG_FILE, "utf8"));
+      return {
+        ...defaults,
+        ...parsed,
+        featuredTeaching: { ...defaults.featuredTeaching, ...(parsed?.featuredTeaching || {}) }
+      };
+    }
+  } catch {}
+  return defaults;
+}
+
+function readTicketStatusMap(): Record<string, string> {
+  try {
+    if (fs.existsSync(ADMIN_TICKET_STATUS_FILE)) {
+      return JSON.parse(fs.readFileSync(ADMIN_TICKET_STATUS_FILE, "utf8")) || {};
+    }
+  } catch {}
+  return {};
+}
+
+// Serve persistent admin-uploaded images cleanly
+app.get("/uploads/:filename", (req, res) => {
+  const safe = path.basename(String(req.params.filename || ""));
+  if (!safe || safe.includes("..")) return res.status(400).end();
+  const fullPath = path.join(ADMIN_UPLOADS_DIR, safe);
+  if (!fs.existsSync(fullPath)) return res.status(404).end();
+  res.setHeader("Cache-Control", "public, max-age=86400");
+  return res.sendFile(fullPath);
+});
+
+app.post("/api/admin/upload-image", (req, res) => {
+  try {
+    const { dataUrl, prefix = "admin" } = req.body || {};
+    const m = String(dataUrl || "").match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,(.+)$/i);
+    if (!m) {
+      return res.status(400).json({ ok: false, error: "Please upload a valid PNG, JPG, or WEBP image." });
+    }
+    const ext = m[1].toLowerCase() === "jpeg" ? "jpg" : m[1].toLowerCase();
+    const buf = Buffer.from(m[2], "base64");
+    if (buf.length > 8 * 1024 * 1024) {
+      return res.status(413).json({ ok: false, error: "Image must be smaller than 8 MB." });
+    }
+    fs.mkdirSync(ADMIN_UPLOADS_DIR, { recursive: true });
+    const safePrefix = String(prefix).replace(/[^a-z0-9_-]/gi, "").slice(0, 24) || "admin";
+    const filename = `${safePrefix}-${Date.now()}.${ext}`;
+    fs.writeFileSync(path.join(ADMIN_UPLOADS_DIR, filename), buf);
+    const url = `/uploads/${filename}`;
+    auditLogs.unshift({
+      id: `log-${Date.now()}`,
+      timestamp: new Date().toISOString(),
+      action: "ADMIN_IMAGE_UPLOADED",
+      details: `Uploaded custom image ${filename} (${Math.round(buf.length / 1024)} KB).`,
+      adminEmail: "jeremyobush@outlook.com"
+    });
+    return res.json({ ok: true, url, filename });
+  } catch (err: any) {
+    return res.status(500).json({ ok: false, error: err?.message || "Image upload failed." });
+  }
+});
+
+app.get("/api/admin/content-config", (_req, res) => {
+  return res.json({ ok: true, config: readAdminContentConfig() });
+});
+
+app.post("/api/admin/content-config", (req, res) => {
+  try {
+    const current = readAdminContentConfig();
+    const incoming = req.body || {};
+    const next = {
+      ...current,
+      ...(incoming.sabbathCoverUrl !== undefined ? { sabbathCoverUrl: String(incoming.sabbathCoverUrl || "").trim() } : {}),
+      featuredTeaching: {
+        ...current.featuredTeaching,
+        ...(incoming.featuredTeaching || {}),
+        updatedAt: new Date().toISOString()
+      },
+      updatedAt: new Date().toISOString()
+    };
+    fs.mkdirSync(path.dirname(ADMIN_CONTENT_CONFIG_FILE), { recursive: true });
+    fs.writeFileSync(ADMIN_CONTENT_CONFIG_FILE, JSON.stringify(next, null, 2));
+    auditLogs.unshift({
+      id: `log-${Date.now()}`,
+      timestamp: new Date().toISOString(),
+      action: "ADMIN_CONTENT_UPDATED",
+      details: `Updated Featured Teaching & Sabbath School cover configuration ("${next.featuredTeaching.title}").`,
+      adminEmail: "jeremyobush@outlook.com"
+    });
+    return res.json({ ok: true, config: next });
+  } catch (err: any) {
+    return res.status(500).json({ ok: false, error: err?.message || "Failed to save content configuration." });
+  }
+});
+
+app.get("/api/admin/tickets", (_req, res) => {
+  const statusMap = readTicketStatusMap();
+  const tickets = supportTicketsList.map((t: any) => ({
+    ...t,
+    status: statusMap[t.id] || t.status || "Open"
+  }));
+  return res.json({ ok: true, count: tickets.length, tickets });
+});
+
+app.post("/api/admin/tickets/:id/status", (req, res) => {
+  const id = String(req.params.id || "").trim();
+  const nextStatus = String(req.body?.status || "Open").trim();
+  if (!["Open", "In Progress", "Resolved"].includes(nextStatus)) {
+    return res.status(400).json({ ok: false, error: "Status must be Open, In Progress, or Resolved." });
+  }
+  const statusMap = readTicketStatusMap();
+  statusMap[id] = nextStatus;
+  try {
+    fs.mkdirSync(path.dirname(ADMIN_TICKET_STATUS_FILE), { recursive: true });
+    fs.writeFileSync(ADMIN_TICKET_STATUS_FILE, JSON.stringify(statusMap, null, 2));
+  } catch {}
+  const target = supportTicketsList.find((t: any) => t.id === id);
+  if (target) (target as any).status = nextStatus;
+  auditLogs.unshift({
+    id: `log-${Date.now()}`,
+    timestamp: new Date().toISOString(),
+    action: "ADMIN_TICKET_STATUS",
+    details: `Support ticket #${id} marked as ${nextStatus}.`,
+    adminEmail: "jeremyobush@outlook.com"
+  });
+  return res.json({ ok: true, id, status: nextStatus });
+});
 
 app.get("/api/admin/sync-status", (req, res) => {
   return res.json({
