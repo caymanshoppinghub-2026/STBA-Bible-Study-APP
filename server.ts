@@ -11929,11 +11929,9 @@ function prioritizeActiveFunctionalDefinition(params: {
       verseClauses[0] ||
       vText;
     const cleanClause = matchingClause.replace(/[;:,—.!?]+$/, "");
-    contextualRoleSummary = `Within the clause “${cleanClause},” this term functions actively to express “${primaryFunctionalSense.toLowerCase()}”${
-      rawKjv ? ` (rendered in the KJV as “${rawWord}”)` : ""
-    }, driving the passage's concrete theological action rather than serving as a passive or static label.`;
+    contextualRoleSummary = `In the clause “${cleanClause},” the KJV renders this ${rawWord ? `term as “${rawWord}”` : "root"} to convey ${primaryFunctionalSense.toLowerCase()}.`;
   } else {
-    contextualRoleSummary = `In biblical usage, this term functions actively to convey “${primaryFunctionalSense.toLowerCase()},” emphasizing dynamic covenant action and lived spiritual reality.`;
+    contextualRoleSummary = `In Scripture, this root conveys ${primaryFunctionalSense.toLowerCase()}.`;
   }
 
   return { primaryFunctionalSense, fullPrioritizedDef, contextualRoleSummary };
@@ -11991,22 +11989,23 @@ function buildPassageExegeticalInsight(params: {
   const parts: string[] = [];
   if (verseHit) {
     parts.push(
-      `In ${verseHit.refLabel} (“${verseHit.text}”), the ${langFull} term ${translit} (${lemma}, Strong's ${key}) prioritizes the active, functional definition “${primaryFunctionalSense}”.`
+      `In ${verseHit.refLabel} (“${verseHit.text}”), the ${langFull} term ${translit} (${lemma}, Strong's ${key}) means “${primaryFunctionalSense}”.`
     );
   } else {
     parts.push(
-      `The ${langFull} root ${translit} (${lemma}, Strong's ${key}) prioritizes the active, functional meaning “${primaryFunctionalSense}” as a purposeful doctrinal thread in God's Word.`
+      `The ${langFull} term ${translit} (${lemma}, Strong's ${key}) means “${primaryFunctionalSense}”.`
     );
   }
 
-  parts.push(contextualRoleSummary);
-  parts.push(sdabcInsight || bookInsight.theme);
-
-  if (parallelUses.length > 0) {
-    parts.push(`Parallel witnesses in Scripture reinforce this active function, such as ${parallelUses.join(" and ")}.`);
+  if (sdabcInsight) {
+    parts.push(sdabcInsight);
   }
-
-  parts.push(egwQuote || bookInsight.egw);
+  if (parallelUses.length > 0) {
+    parts.push(`Related KJV occurrences include ${parallelUses.join(" and ")}.`);
+  }
+  if (egwQuote) {
+    parts.push(egwQuote);
+  }
 
   return parts.filter(Boolean).join(" ");
 }
@@ -13517,25 +13516,28 @@ Select the candidate Strong's entry above (defaulting to ${offlineHit.primary.st
   ]
 }`;
 
-        // Strict 2.5s total race budget so Word Study responds crisply and NEVER stalls on a spinner
-        // when Gemini is slow or rate-limited.
+        // Generous 18s budget with LOW thinking so Gemini delivers rich, verse-specific exegetical insight
+        // (and caches the result for instant subsequent lookups) instead of dropping to generic offline text.
         const enrichPromise = generateContentWithFallback(aiClientForEnrich, {
           model: "gemini-3.8-flash",
           contents: [{ role: "user", parts: [{ text: enrichPrompt }] }],
           config: {
             responseMimeType: "application/json",
-            systemInstruction: "You are a Seventh-day Adventist Biblical Linguist and Exegetical Scholar. When analyzing any biblical passage, dynamically evaluate the original language lexicon—Hebrew, Aramaic, or Greek—and contextually select the Strong's lexical entry that most accurately aligns with the deeper theological meaning, incorporating insights from the Seventh-day Adventist Bible Dictionary for accuracy. Always prioritize the definition that captures the active, functional role of the term within its specific context. Output ONLY valid raw JSON with rich, scholarly plain prose and NO markdown asterisks (** or *).",
+            systemInstruction: "You are a Seventh-day Adventist Biblical Linguist and Exegetical Scholar. Analyze the specific word inside its exact biblical verse context. NEVER repeat the definition twice, NEVER use generic boilerplate like 'driving the passage's concrete theological action' or 'advances Scripture's unified testimony'. Give crisp, authentic, verse-specific scholarship grounded in the Seventh-day Adventist Bible Dictionary and Scripture. Output ONLY valid raw JSON in plain prose with NO markdown asterisks (** or *).",
             temperature: 0.2,
-            maxOutputTokens: 1600
+            maxOutputTokens: 1600,
+            thinkingConfig: {
+              thinkingLevel: ThinkingLevel.LOW
+            }
           },
-          timeoutMs: 2400
+          timeoutMs: 18000
         });
         const enrichResp = await Promise.race([
           enrichPromise,
-          new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500))
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 18500))
         ]);
         if (!enrichResp) {
-          console.warn(`[WordStudy] Enrichment exceeded 2.5s budget for ${offlineHit.primary.strongs}; returning instant offline Strong's entry immediately.`);
+          console.warn(`[WordStudy] Enrichment exceeded 18.5s budget for ${offlineHit.primary.strongs}; returning clean offline Strong's entry.`);
           return res.json(basePayload);
         }
 
