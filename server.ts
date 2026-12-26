@@ -247,6 +247,16 @@ function cleanEnvValue(val: string | undefined): string {
   return val.trim().replace(/^['"]|['"]$/g, "").trim();
 }
 
+function normalizeSupabaseBaseUrl(raw: string | undefined): string {
+  const cleaned = cleanEnvValue(raw);
+  if (!cleaned) return "";
+  try {
+    return new URL(cleaned).origin;
+  } catch {
+    return cleaned.replace(/\/(rest|auth|functions)\/v1\/?.*$/i, "").replace(/\/+$/, "");
+  }
+}
+
 // Boot-time config check: report only whether values are set, never the values themselves.
 const startupSmtpHost = cleanEnvValue(process.env.SMTP_HOST);
 const startupSmtpPort = cleanEnvValue(process.env.SMTP_PORT);
@@ -396,7 +406,7 @@ async function verifySupabaseBearerToken(token: string): Promise<string | null> 
   if (cached && cached.expiresAt > Date.now()) {
     return cached.userId;
   }
-  const supaUrl = (process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+  const supaUrl = normalizeSupabaseBaseUrl(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL);
   const supaKey = (
     process.env.VITE_SUPABASE_ANON_KEY ||
     process.env.SUPABASE_ANON_KEY ||
@@ -2129,7 +2139,11 @@ app.post("/api/admin/login", (req, res) => {
 const ADMIN_USER_NOTES_FILE = path.join(process.env.STBA_DATA_DIR || path.join(process.cwd(), "data"), "stba_admin_user_notes.json");
 
 function getSupabaseAdminCreds(): { url: string; serviceKey: string } | null {
-  const url = (cleanEnvValue(process.env.SUPABASE_URL) || cleanEnvValue(process.env.VITE_SUPABASE_URL) || "").replace(/\/+$/, "");
+  const url = normalizeSupabaseBaseUrl(
+    process.env.SUPABASE_URL ||
+    process.env.VITE_SUPABASE_URL ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL
+  );
   const serviceKey = cleanEnvValue(process.env.SUPABASE_SERVICE_ROLE_KEY) || "";
   if (!url || !serviceKey) return null;
   return { url, serviceKey };
@@ -2176,7 +2190,7 @@ async function getMergedAdminUsers(): Promise<{ source: "supabase" | "local"; us
           const appMeta = u.app_metadata || {};
           const liveCode = verificationCodes.get(email);
           const localRec = registeredUsersMap.get(email);
-          const emailVerified = Boolean(u.email_confirmed_at || u.confirmed_at || localRec?.emailVerified);
+          const emailVerified = Boolean(u.email_confirmed_at || u.confirmed_at || meta.emailVerified === true || localRec?.emailVerified);
           const bannedUntil = u.banned_until ? new Date(u.banned_until).getTime() : 0;
           const isSuspended = bannedUntil > Date.now();
           const rawTier = String(meta.tier || appMeta.tier || localRec?.tier || (email === "jeremyobush@outlook.com" || email === "ststsapprovedministry@gmail.com" ? "Leader" : "Beginner"));
@@ -2190,7 +2204,7 @@ async function getMergedAdminUsers(): Promise<{ source: "supabase" | "local"; us
             : "active";
           return {
             id: u.id,
-            name: String(meta.full_name || meta.name || meta.display_name || localRec?.name || (email ? email.split("@")[0] : "Disciple")),
+            name: String(meta.full_name || meta.name || meta.display_name || meta.user_name || meta.preferred_username || localRec?.name || (email ? email.split("@")[0] : "Disciple")),
             email,
             tier,
             status,
@@ -2210,7 +2224,8 @@ async function getMergedAdminUsers(): Promise<{ source: "supabase" | "local"; us
         mapped.sort((a, b) => new Date(b.joinedAt).getTime() - new Date(a.joinedAt).getTime());
         return { source: "supabase", users: mapped, rawSupabaseByEmail };
       } else {
-        console.warn(`[Admin Supabase Sync] HTTP ${resp.status} fetching /auth/v1/admin/users`);
+        const errBody = await resp.text().catch(() => "");
+        console.warn(`[Admin Supabase Sync] HTTP ${resp.status} fetching ${creds.url}/auth/v1/admin/users: ${errBody.slice(0, 200)}`);
       }
     } catch (err) {
       console.warn("[Admin Supabase Sync] Fetch error, falling back to local registry:", err);
