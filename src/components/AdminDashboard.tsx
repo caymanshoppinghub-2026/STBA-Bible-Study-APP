@@ -234,7 +234,7 @@ export const AdminDashboard: React.FC = () => {
 
   // Data state
   const [isLoading, setIsLoading] = useState(false);
-  const [users, setUsers] = useState<UserRecord[]>(FALLBACK_ADMIN_USERS);
+  const [users, setUsers] = useState<UserRecord[]>([]);
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [tickets, setTickets] = useState<SupportTicketItem[]>([]);
@@ -306,7 +306,7 @@ export const AdminDashboard: React.FC = () => {
 
       if (usersRes && usersRes.ok) {
         const uData = await safeParseResponseJson<any>(usersRes);
-        if (Array.isArray(uData?.users) && uData.users.length > 0) {
+        if (Array.isArray(uData?.users)) {
           setUsers(
             uData.users.map((u: any, idx: number) => ({
               ...u,

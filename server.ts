@@ -2123,12 +2123,122 @@ app.post("/api/admin/login", (req, res) => {
   return res.status(401).json({ error: "Invalid admin credentials. Default credentials: admin@stba.org / stbaAdmin2026!" });
 });
 
-// Admin Metrics & Stats Summary
-app.get("/api/admin/stats", (req, res) => {
-  const users = Array.from(registeredUsersMap.values());
+// ==========================================
+// LIVE SUPABASE AUTH ADMIN SYNC ENGINE
+// ==========================================
+const ADMIN_USER_NOTES_FILE = path.join(process.env.STBA_DATA_DIR || path.join(process.cwd(), "data"), "stba_admin_user_notes.json");
+
+function getSupabaseAdminCreds(): { url: string; serviceKey: string } | null {
+  const url = (cleanEnvValue(process.env.SUPABASE_URL) || cleanEnvValue(process.env.VITE_SUPABASE_URL) || "").replace(/\/+$/, "");
+  const serviceKey = cleanEnvValue(process.env.SUPABASE_SERVICE_ROLE_KEY) || "";
+  if (!url || !serviceKey) return null;
+  return { url, serviceKey };
+}
+
+function readAdminUserNotes(): Record<string, string> {
+  try {
+    if (fs.existsSync(ADMIN_USER_NOTES_FILE)) {
+      return JSON.parse(fs.readFileSync(ADMIN_USER_NOTES_FILE, "utf8")) || {};
+    }
+  } catch {}
+  return {};
+}
+
+function saveAdminUserNote(emailLower: string, note: string) {
+  const all = readAdminUserNotes();
+  all[emailLower] = note;
+  try {
+    fs.mkdirSync(path.dirname(ADMIN_USER_NOTES_FILE), { recursive: true });
+    fs.writeFileSync(ADMIN_USER_NOTES_FILE, JSON.stringify(all, null, 2));
+  } catch {}
+}
+
+async function getMergedAdminUsers(): Promise<{ source: "supabase" | "local"; users: any[]; rawSupabaseByEmail: Map<string, any> }> {
+  const notesMap = readAdminUserNotes();
+  const creds = getSupabaseAdminCreds();
+  const rawSupabaseByEmail = new Map<string, any>();
+
+  if (creds) {
+    try {
+      const resp = await fetch(`${creds.url}/auth/v1/admin/users?page=1&per_page=200`, {
+        headers: {
+          apikey: creds.serviceKey,
+          Authorization: `Bearer ${creds.serviceKey}`
+        }
+      });
+      if (resp.ok) {
+        const json: any = await resp.json();
+        const sbUsers: any[] = Array.isArray(json?.users) ? json.users : [];
+        const mapped = sbUsers.map((u: any) => {
+          const email = String(u.email || "").toLowerCase().trim();
+          if (email) rawSupabaseByEmail.set(email, u);
+          const meta = u.user_metadata || {};
+          const appMeta = u.app_metadata || {};
+          const liveCode = verificationCodes.get(email);
+          const localRec = registeredUsersMap.get(email);
+          const emailVerified = Boolean(u.email_confirmed_at || u.confirmed_at || localRec?.emailVerified);
+          const bannedUntil = u.banned_until ? new Date(u.banned_until).getTime() : 0;
+          const isSuspended = bannedUntil > Date.now();
+          const rawTier = String(meta.tier || appMeta.tier || localRec?.tier || (email === "jeremyobush@outlook.com" || email === "ststsapprovedministry@gmail.com" ? "Leader" : "Beginner"));
+          const tier = (rawTier === "Leader" || rawTier === "Scholar" || rawTier === "Beginner") ? rawTier : "Beginner";
+          const status = isSuspended
+            ? "suspended"
+            : !emailVerified
+            ? "pending_verification"
+            : meta.trial || meta.is_trial
+            ? "trial"
+            : "active";
+          return {
+            id: u.id,
+            name: String(meta.full_name || meta.name || meta.display_name || localRec?.name || (email ? email.split("@")[0] : "Disciple")),
+            email,
+            tier,
+            status,
+            emailVerified,
+            provider: String(appMeta.provider || "email"),
+            joinedAt: u.created_at || new Date().toISOString(),
+            createdAt: u.created_at || new Date().toISOString(),
+            lastActive: u.last_sign_in_at || u.updated_at || u.created_at || new Date().toISOString(),
+            verificationCode: liveCode?.code || localRec?.verificationCode,
+            codeExpires: liveCode?.expires || localRec?.codeExpires,
+            accessCode: meta.accessCode || liveCode?.code || `SB-${String(u.id || "").slice(0, 6).toUpperCase()}`,
+            studyProgress: typeof meta.studyProgress === "number" ? meta.studyProgress : 0,
+            adminNotes: notesMap[email] ?? meta.adminNotes ?? ""
+          };
+        });
+
+        mapped.sort((a, b) => new Date(b.joinedAt).getTime() - new Date(a.joinedAt).getTime());
+        return { source: "supabase", users: mapped, rawSupabaseByEmail };
+      } else {
+        console.warn(`[Admin Supabase Sync] HTTP ${resp.status} fetching /auth/v1/admin/users`);
+      }
+    } catch (err) {
+      console.warn("[Admin Supabase Sync] Fetch error, falling back to local registry:", err);
+    }
+  }
+
+  const localUsers = Array.from(registeredUsersMap.values()).map((u: any) => {
+    const email = String(u.email || "").toLowerCase().trim();
+    const liveCode = verificationCodes.get(email);
+    return {
+      ...u,
+      joinedAt: u.joinedAt || u.createdAt || new Date().toISOString(),
+      lastActive: u.lastActive || u.updatedAt || u.createdAt || new Date().toISOString(),
+      verificationCode: u.verificationCode || liveCode?.code,
+      codeExpires: u.codeExpires || liveCode?.expires,
+      adminNotes: notesMap[email] ?? u.adminNotes ?? ""
+    };
+  });
+  return { source: "local", users: localUsers, rawSupabaseByEmail };
+}
+
+// Admin Metrics & Stats Summary (Live Supabase Auth + Local Fallback)
+app.get("/api/admin/stats", async (req, res) => {
+  const { source, users } = await getMergedAdminUsers();
   const totalUsers = users.length;
   const activeUsers = users.filter((u) => u.status === "active" && u.emailVerified).length;
   const pendingUsers = users.filter((u) => u.status === "pending_verification" || !u.emailVerified).length;
+  const trialUsers = users.filter((u) => u.status === "trial").length;
   const suspendedUsers = users.filter((u) => u.status === "suspended").length;
 
   const tierBreakdown = {
@@ -2138,14 +2248,18 @@ app.get("/api/admin/stats", (req, res) => {
   };
 
   const verificationRate = totalUsers > 0 ? ((activeUsers / totalUsers) * 100).toFixed(1) + "%" : "100%";
-  const retentionRate = "95.4%";
+  const retentionRate = totalUsers > 0
+    ? ((users.filter((u) => u.status !== "suspended").length / totalUsers) * 100).toFixed(1) + "%"
+    : "100%";
 
   return res.json({
     success: true,
+    dataSource: source,
     stats: {
       totalUsers,
       activeUsers,
       pendingUsers,
+      trialUsers,
       suspendedUsers,
       verificationRate,
       retentionRate,
@@ -2158,97 +2272,113 @@ app.get("/api/admin/stats", (req, res) => {
   });
 });
 
-// Admin User List
-app.get("/api/admin/users", (req, res) => {
-  const users = Array.from(registeredUsersMap.values()).map((u) => {
-    const liveCode = verificationCodes.get(u.email);
-    return {
-      ...u,
-      verificationCode: u.verificationCode || liveCode?.code,
-      codeExpires: u.codeExpires || liveCode?.expires
-    };
-  });
-
+// Admin User List (Live Supabase Auth + Local Fallback)
+app.get("/api/admin/users", async (req, res) => {
+  const { source, users } = await getMergedAdminUsers();
   return res.json({
     success: true,
+    dataSource: source,
     count: users.length,
     users
   });
 });
 
-// Admin Actions (Manually verify, resend code, toggle status, change tier, delete)
+// Admin Actions (Syncs mutations directly to Supabase Auth Admin API + Local Registry)
 app.post("/api/admin/users/action", async (req, res) => {
-  const { action, email, tier, status } = req.body;
+  const { action, email, tier, status, notes } = req.body;
   if (!email) {
     return res.status(400).json({ error: "Target user email is required." });
   }
 
-  const emailLower = email.toLowerCase().trim();
-  const user = registeredUsersMap.get(emailLower);
+  const emailLower = String(email).toLowerCase().trim();
+  const creds = getSupabaseAdminCreds();
+  const { rawSupabaseByEmail } = await getMergedAdminUsers();
+  const sbUser = rawSupabaseByEmail.get(emailLower);
+  const localUser = registeredUsersMap.get(emailLower);
 
-  if (!user && action !== "delete") {
+  if (!sbUser && !localUser && action !== "delete_user") {
     return res.status(404).json({ error: `User with email ${emailLower} not found.` });
   }
+
+  const updateSupabaseUser = async (payload: Record<string, any>) => {
+    if (!creds || !sbUser?.id) return;
+    await fetch(`${creds.url}/auth/v1/admin/users/${sbUser.id}`, {
+      method: "PUT",
+      headers: {
+        apikey: creds.serviceKey,
+        Authorization: `Bearer ${creds.serviceKey}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(payload)
+    });
+  };
 
   let message = "";
 
   if (action === "manually_verify") {
-    if (user) {
-      user.emailVerified = true;
-      user.status = "active";
-      user.verificationCode = undefined;
-      verificationCodes.delete(emailLower);
-      message = `User ${emailLower} has been manually verified by Admin.`;
+    await updateSupabaseUser({ email_confirm: true, ban_duration: "none" });
+    if (localUser) {
+      localUser.emailVerified = true;
+      localUser.status = "active";
+      localUser.verificationCode = undefined;
     }
+    verificationCodes.delete(emailLower);
+    message = `User ${emailLower} has been manually verified${sbUser ? " in Supabase Auth" : ""}.`;
   } else if (action === "resend_code") {
     const newCode = Math.floor(100000 + Math.random() * 900000).toString();
     const expires = Date.now() + 15 * 60 * 1000;
-
-    verificationCodes.set(emailLower, {
-      code: newCode,
-      name: user?.name || "Scholar",
-      expires
-    });
-
-    if (user) {
-      user.verificationCode = newCode;
-      user.codeExpires = expires;
+    const displayName = sbUser?.user_metadata?.full_name || localUser?.name || "Scholar";
+    verificationCodes.set(emailLower, { code: newCode, name: displayName, expires });
+    if (localUser) {
+      localUser.verificationCode = newCode;
+      localUser.codeExpires = expires;
     }
-
     const smtpConfig = parseSmtpConfig();
     let sent = false;
     if (smtpConfig.configured) {
-      sent = await sendVerificationEmail(emailLower, user?.name || "Scholar", newCode);
+      sent = await sendVerificationEmail(emailLower, displayName, newCode);
     }
-
     message = sent
       ? `Fresh verification code ${newCode} emailed to ${emailLower} via SMTP.`
-      : `Generated fresh code ${newCode} for ${emailLower} (Sandbox fallback).`;
+      : `Generated fresh code ${newCode} for ${emailLower} (SMTP not configured).`;
   } else if (action === "toggle_status") {
-    if (user) {
-      user.status = status || (user.status === "suspended" ? "active" : "suspended");
-      message = `User ${emailLower} status updated to '${user.status}'.`;
-    }
+    const currentlySuspended = sbUser?.banned_until ? new Date(sbUser.banned_until).getTime() > Date.now() : localUser?.status === "suspended";
+    const nextStatus = status || (currentlySuspended ? "active" : "suspended");
+    await updateSupabaseUser({ ban_duration: nextStatus === "suspended" ? "876000h" : "none" });
+    if (localUser) localUser.status = nextStatus;
+    message = `User ${emailLower} status updated to '${nextStatus}'${sbUser ? " in Supabase Auth" : ""}.`;
   } else if (action === "change_tier") {
-    if (user && tier) {
-      user.tier = tier;
-      message = `User ${emailLower} tier updated to '${tier}'.`;
+    if (tier) {
+      await updateSupabaseUser({ user_metadata: { ...(sbUser?.user_metadata || {}), tier } });
+      if (localUser) localUser.tier = tier;
+      message = `User ${emailLower} tier updated to '${tier}'${sbUser ? " in Supabase Auth" : ""}.`;
     }
   } else if (action === "save_notes") {
-    if (user) {
-      (user as any).adminNotes = String(req.body?.notes ?? "").trim();
-      message = `Updated admin notes for ${emailLower}.`;
-    }
+    const cleanNotes = String(notes ?? "").trim();
+    saveAdminUserNote(emailLower, cleanNotes);
+    await updateSupabaseUser({ user_metadata: { ...(sbUser?.user_metadata || {}), adminNotes: cleanNotes } });
+    if (localUser) (localUser as any).adminNotes = cleanNotes;
+    message = `Updated admin notes for ${emailLower}.`;
   } else if (action === "revoke_access") {
-    if (user) {
-      user.status = "suspended";
-      user.tier = "Beginner";
-      message = `Revoked access and suspended ${emailLower}.`;
+    await updateSupabaseUser({ ban_duration: "876000h", user_metadata: { ...(sbUser?.user_metadata || {}), tier: "Beginner" } });
+    if (localUser) {
+      localUser.status = "suspended";
+      localUser.tier = "Beginner";
     }
+    message = `Revoked access and suspended ${emailLower}${sbUser ? " in Supabase Auth" : ""}.`;
   } else if (action === "delete_user") {
+    if (creds && sbUser?.id) {
+      await fetch(`${creds.url}/auth/v1/admin/users/${sbUser.id}`, {
+        method: "DELETE",
+        headers: {
+          apikey: creds.serviceKey,
+          Authorization: `Bearer ${creds.serviceKey}`
+        }
+      });
+    }
     registeredUsersMap.delete(emailLower);
     verificationCodes.delete(emailLower);
-    message = `User account ${emailLower} permanently removed from registry.`;
+    message = `User account ${emailLower} permanently removed${sbUser ? " from Supabase Auth" : ""}.`;
   } else {
     return res.status(400).json({ error: "Unsupported admin action." });
   }
@@ -2261,41 +2391,14 @@ app.post("/api/admin/users/action", async (req, res) => {
     adminEmail: "jeremyobush@outlook.com"
   });
 
-  const updatedUsers = Array.from(registeredUsersMap.values()).map((u) => {
-    const liveCode = verificationCodes.get(u.email);
-    return {
-      ...u,
-      verificationCode: u.verificationCode || liveCode?.code,
-      codeExpires: u.codeExpires || liveCode?.expires
-    };
-  });
-
+  const refreshed = await getMergedAdminUsers();
   return res.json({
     success: true,
+    dataSource: refreshed.source,
     message,
-    users: updatedUsers
+    users: refreshed.users
   });
 });
-
-// =========================================================================
-// SUPABASE STORAGE DATA SYNC ENGINE (sda-commentary-imports)
-// =========================================================================
-const SUPABASE_SDA_COMMENTARY_SIGNED_URL =
-  "https://ygsatsfcvodstgjhmths.supabase.co/storage/v1/object/sign/sda-commentary-imports/The%20Second%20Book%20of%20Moses%20Called%20EXODUS.docx?token=eyJraWQiOiIwMmM4NTcxNy02MWU4LTQ5MWMtOWUyNC1hMDNjZGYwOGNlZWQiLCJhbGciOiJIUzI1NiJ9.eyJ1cmwiOiJzZGEtY29tbWVudGFyeS1pbXBvcnRzL1RoZSBTZWNvbmQgQm9vayBvZiBNb3NlcyBDYWxsZWQgRVhPRFVTLmRvY3giLCJzY29wZSI6ImRvd25sb2FkIiwiaWF0IjoxNzkyMTY0Nzc1LCJleHAiOjE3OTQ3NTY3NzV9.GiQK2M7PSxgvNmIPFnEjFqs7_TJfggVIcfN23OVrwms";
-
-let lastCommentarySyncState: any = {
-  syncedAt: new Date().toISOString(),
-  bucket: "sda-commentary-imports",
-  fileName: "The Second Book of Moses Called EXODUS.docx",
-  fileSize: 491520,
-  fileSizeBytes: "480.0 KB",
-  status: "Synchronized",
-  volume: "Volume 1 (The Pentateuch: Exodus)",
-  overviewSnippet:
-    "The Second Book of Moses Called EXODUS. INTRODUCTION. 1. Title: Like each of the other four books of the Pentateuch, Exodus is designated by the Jews according to the first phrase of the Hebrew text, We’eleh shemoth, 'And these are the names.' The name Exodus is a compound of two Greek words meaning 'the way out' or 'the going out' (of the Israelites from Egypt)... 2. Authorship: Moses author of Pentateuch (Ex. 17:14; 24:4; 34:27; PP 245)... 3. Historical Setting: 18th Dynasty Egypt (Hatshepsut foster mother, Amenhotep II Pharaoh of Exodus)... 4. Theme: God's marvelous deliverance and covenant relation.",
-  downloadUrl:
-    "https://ygsatsfcvodstgjhmths.supabase.co/storage/v1/object/sign/sda-commentary-imports/The%20Second%20Book%20of%20Moses%20Called%20EXODUS.docx?token=eyJraWQiOiIwMmM4NTcxNy02MWU4LTQ5MWMtOWUyNC1hMDNjZGYwOGNlZWQiLCJhbGciOiJIUzI1NiJ9.eyJ1cmwiOiJzZGEtY29tbWVudGFyeS1pbXBvcnRzL1RoZSBTZWNvbmQgQm9vayBvZiBNb3NlcyBDYWxsZWQgRVhPRFVTLmRvY3giLCJzY29wZSI6ImRvd25sb2FkIiwiaWF0IjoxNzkyMTY0Nzc1LCJleHAiOjE3OTQ3NTY3NzV9.GiQK2M7PSxgvNmIPFnEjFqs7_TJfggVIcfN23OVrwms"
-};
 
 // ==========================================
 // ADMIN SUPPORT TICKETS, CONTENT MANAGER & IMAGE UPLOADS
