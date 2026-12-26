@@ -1311,7 +1311,7 @@ function parseSmtpConfig() {
 
   let port = parseInt(rawPort, 10);
   if (isNaN(port) || !port) {
-    port = detectedPort || 587;
+    port = detectedPort || (host.toLowerCase().includes("brevo.com") ? 2525 : 587);
   }
 
   // Handle Brevo SMTP Login ID requirement
@@ -1359,24 +1359,65 @@ const transporter = {
       to: toAddress,
     };
 
-    const isSecure = port === 465;
-    const t = nodemailer.createTransport({
-      host,
-      port,
-      secure: isSecure,
-      auth: {
-        user,
-        pass,
-      },
-      tls: {
-        rejectUnauthorized: false
-      },
-      connectionTimeout: 15000,
-      greetingTimeout: 15000,
-      socketTimeout: 20000,
-    });
+    // 1. Prefer Brevo HTTPS Transactional API (port 443 - never blocked by cloud firewalls) if BREVO_API_KEY is set
+    const brevoApiKey = cleanEnvValue(process.env.BREVO_API_KEY);
+    if (brevoApiKey) {
+      const fromMatch = fromAddress.match(/^(?:"?([^"<]+)"?\s*)?<([^>]+)>$/);
+      const senderName = fromMatch?.[1]?.trim() || "Study To Be Approved";
+      const senderEmail = fromMatch?.[2]?.trim() || fromAddress.replace(/[<>"]/g, "").trim();
+      const brevoResp = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: {
+          "api-key": brevoApiKey,
+          "Content-Type": "application/json",
+          "Accept": "application/json"
+        },
+        body: JSON.stringify({
+          sender: { name: senderName, email: senderEmail },
+          to: [{ email: toAddress }],
+          subject: options.subject || "Study To Be Approved",
+          htmlContent: options.html || `<p>${options.text || ""}</p>`,
+          textContent: options.text || undefined
+        })
+      });
+      if (brevoResp.ok) {
+        return await brevoResp.json().catch(() => ({ accepted: [toAddress], via: "brevo-https-api" }));
+      }
+      const errTxt = await brevoResp.text().catch(() => "");
+      console.warn(`[STBA Mail] Brevo HTTPS API returned ${brevoResp.status}: ${errTxt.slice(0, 180)} — falling back to SMTP.`);
+    }
 
-    return await t.sendMail(mailOptions);
+    // 2. For Brevo SMTP on cloud hosts (e.g. Railway), try port 2525 first (unblocked), then fallback to configured/587
+    const portsToTry: number[] = host.toLowerCase().includes("brevo.com")
+      ? Array.from(new Set([2525, port, 587]))
+      : [port];
+
+    let lastErr: any = null;
+    for (const tryPort of portsToTry) {
+      try {
+        const isSecure = tryPort === 465;
+        const t = nodemailer.createTransport({
+          host,
+          port: tryPort,
+          secure: isSecure,
+          auth: {
+            user,
+            pass,
+          },
+          tls: {
+            rejectUnauthorized: false
+          },
+          connectionTimeout: 8000,
+          greetingTimeout: 8000,
+          socketTimeout: 12000,
+        });
+        return await t.sendMail(mailOptions);
+      } catch (err: any) {
+        lastErr = err;
+        console.warn(`[STBA Mail] SMTP ${host}:${tryPort} failed (${err?.message || err})`);
+      }
+    }
+    throw lastErr || new Error("SMTP delivery failed across all attempted ports.");
   }
 };
 
