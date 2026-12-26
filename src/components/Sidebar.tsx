@@ -1,3 +1,4 @@
+import { isAdminEmail } from "../utils/adminAuth";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -20,6 +21,7 @@ import {
   Info,
   X,
   Settings,
+  Shield,
   Sparkles,
   ArrowRight,
   BookMarked,
@@ -321,6 +323,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </Link>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          {isAdminEmail(user?.email) && (
+            <Link
+              to="/admin"
+              onClick={onClose}
+              className="p-1.5 rounded-lg text-[#F3CF65] bg-[#DFC57B]/15 hover:bg-[#DFC57B]/25 border border-[#E5B842]/40 transition-colors"
+              title="STBA Administrator Console"
+              aria-label="STBA Administrator Console"
+              id="sidebar-admin-btn"
+            >
+              <Shield className="w-4 h-4" />
+            </Link>
+          )}
           <Link
             to="/profile"
             onClick={onClose}

@@ -831,31 +831,62 @@ async function scrapeOfficialLesson(targetDateStr?: string): Promise<{
     const qIndexRes = await fetch("https://sabbath-school.adventech.io/api/v2/en/quarterlies/index.json");
     if (!qIndexRes.ok) return null;
     const quarterlies = await qIndexRes.json();
-    const activeQuarter = quarterlies.find((q: any) => q.id === "2026-04") || quarterlies[0];
+    // Compute effective study date in America/Cayman (UTC-5), shifted back 1 day so the current week's
+    // lesson stays active through all of Sabbath (Saturday) and rolls over cleanly at Saturday Midnight / Sunday 12:00 AM EST.
+    const nowUtc = new Date();
+    const caymanNow = new Date(nowUtc.getTime() - 5 * 60 * 60 * 1000);
+    const effectiveStudyDate = new Date(Date.UTC(
+      caymanNow.getUTCFullYear(),
+      caymanNow.getUTCMonth(),
+      caymanNow.getUTCDate() - 1,
+      12, 0, 0
+    ));
+    const parseAdventechDate = (dStr?: string, endOfDay = false): Date | null => {
+      if (!dStr) return null;
+      const parts = String(dStr).split("/").map(Number);
+      if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return null;
+      const [dd, mm, yyyy] = parts;
+      return endOfDay
+        ? new Date(Date.UTC(yyyy, mm - 1, dd, 23, 59, 59))
+        : new Date(Date.UTC(yyyy, mm - 1, dd, 0, 0, 0));
+    };
+
+    const adultQuarterlies = (Array.isArray(quarterlies) ? quarterlies : []).filter((q: any) =>
+      /^\d{4}-0[1-4]$/.test(String(q?.id || ""))
+    );
+    const activeQuarter =
+      adultQuarterlies.find((q: any) => {
+        const st = parseAdventechDate(q.start_date, false);
+        const en = parseAdventechDate(q.end_date, true);
+        return Boolean(st && en && effectiveStudyDate >= st && effectiveStudyDate <= en);
+      }) ||
+      adultQuarterlies[0] ||
+      quarterlies[0];
     if (!activeQuarter) return null;
 
     const quarterRes = await fetch(`https://sabbath-school.adventech.io/api/v2/en/quarterlies/${activeQuarter.id}/index.json`);
     if (!quarterRes.ok) return null;
     const quarterData = await quarterRes.json();
 
-    // Determine current lesson by date or default to Lesson 04
+    // Determine active lesson strictly by effectiveStudyDate (never hardcoded to Lesson 04)
     const lessons = quarterData.lessons || [];
-    let currentLesson = lessons[3]; // 04: New Testament Prophets
-    const today = new Date();
+    let currentLesson: any = null;
     for (const l of lessons) {
-      if (l.start_date && l.end_date) {
-        const [sDay, sMon, sYr] = l.start_date.split("/").map(Number);
-        const [eDay, eMon, eYr] = l.end_date.split("/").map(Number);
-        const start = new Date(sYr, sMon - 1, sDay);
-        const end = new Date(eYr, eMon - 1, eDay, 23, 59, 59);
-        if (today >= start && today <= end) {
-          currentLesson = l;
-          break;
-        }
+      const st = parseAdventechDate(l.start_date, false);
+      const en = parseAdventechDate(l.end_date, true);
+      if (st && en && effectiveStudyDate >= st && effectiveStudyDate <= en) {
+        currentLesson = l;
+        break;
       }
     }
-
-    if (!currentLesson) currentLesson = lessons[0];
+    if (!currentLesson && lessons.length > 0) {
+      // If between quarters, pick the most recent lesson whose start_date <= effectiveStudyDate
+      const past = lessons.filter((l: any) => {
+        const st = parseAdventechDate(l.start_date, false);
+        return st && st <= effectiveStudyDate;
+      });
+      currentLesson = past.length > 0 ? past[past.length - 1] : lessons[0];
+    }
 
     const lessonRes = await fetch(`https://sabbath-school.adventech.io/api/v2/en/quarterlies/${activeQuarter.id}/lessons/${currentLesson.id}/index.json`);
     if (!lessonRes.ok) return null;

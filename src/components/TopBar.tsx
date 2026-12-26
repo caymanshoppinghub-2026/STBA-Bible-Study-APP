@@ -1,3 +1,4 @@
+import { isAdminEmail } from "../utils/adminAuth";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -520,6 +521,19 @@ export const TopBar: React.FC<TopBarProps> = ({
             document.body
           )}
         </div>
+
+        {/* ADMIN CONSOLE QUICK LINK (VISIBLE ONLY TO AUTHORIZED ADMIN ACCOUNTS) */}
+        {isAdminEmail(user?.email) && (
+          <Link
+            to="/admin"
+            id="topbar-admin-btn"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#DFC57B]/15 hover:bg-[#DFC57B]/25 text-[#F3CF65] border border-[#E5B842]/50 hover:border-[#F3CF65] text-[11px] font-mono font-bold uppercase tracking-wider transition-all shadow-xs active:scale-95 shrink-0"
+            title="Open STBA Administrator Console"
+          >
+            <Shield className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden sm:inline">Admin</span>
+          </Link>
+        )}
 
         {/* PROFILE PICTURE USER AVATAR */}
         <Link

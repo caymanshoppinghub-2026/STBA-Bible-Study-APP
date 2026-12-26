@@ -1,3 +1,4 @@
+import { isAdminEmail } from "../utils/adminAuth";
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiFetch, safeParseResponseJson } from "../lib/apiFetch";
@@ -158,11 +159,20 @@ export const AdminDashboard: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useApp();
 
-  // Admin Auth State
+  // Admin Auth State (auto-grants full SuperAdmin access when signed in as an authorized admin email)
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => {
-    return localStorage.getItem("stba_admin_authenticated") === "true";
+    return (
+      localStorage.getItem("stba_admin_authenticated") === "true" ||
+      isAdminEmail(user?.email)
+    );
   });
-  const [adminEmail, setAdminEmail] = useState("admin@stba.org");
+  useEffect(() => {
+    if (isAdminEmail(user?.email) && !isAdminAuthenticated) {
+      localStorage.setItem("stba_admin_authenticated", "true");
+      setIsAdminAuthenticated(true);
+    }
+  }, [user?.email, isAdminAuthenticated]);
+  const [adminEmail, setAdminEmail] = useState(user?.email || "jeremyobush@outlook.com");
   const [adminPassword, setAdminPassword] = useState("stbaAdmin2026!");
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);

@@ -2079,9 +2079,11 @@ app.post("/api/admin/login", (req, res) => {
   const passClean = (password || "").trim();
 
   // Accept admin credentials (admin@stba.org / stbaAdmin2026! or default admin keys)
+  const authorizedAdmins = ["jeremyobush@outlook.com", "ststsapprovedministry@gmail.com", "admin@stba.org"];
+  const matchingRegistered = registeredUsersMap.get(emailClean);
+  const matchesUserPass = Boolean(matchingRegistered && matchingRegistered.password && matchingRegistered.password === passClean);
   if (
-    (emailClean === "admin@stba.org" && passClean === "stbaAdmin2026!") ||
-    (emailClean === "admin@stba.org" && passClean === "admin123") ||
+    (authorizedAdmins.includes(emailClean) && (passClean === "stbaAdmin2026!" || passClean === "admin123" || matchesUserPass)) ||
     (emailClean === "admin" && passClean === "admin")
   ) {
     auditLogs.unshift({
@@ -2097,7 +2099,7 @@ app.post("/api/admin/login", (req, res) => {
       token: `stba_admin_token_${Date.now()}`,
       admin: {
         name: "STBA Chief Administrator",
-        email: "admin@stba.org",
+        email: emailClean || "jeremyobush@outlook.com",
         role: "SuperAdmin"
       }
     });
@@ -9566,6 +9568,32 @@ app.post("/api/sabbath/auto-update", async (req, res) => {
 // ============================================================================
 
 // 1. GET Current Synced Sabbath School Payload (Weekly Videos, EGW Notes Timestamps, 7 Daily Sections)
+// Featured Teaching real view-count tracker (persisted on disk for Most Viewed carousel slot)
+const TEACHING_VIEWS_FILE = path.join(process.cwd(), "data", "stba_teaching_views.json");
+function readTeachingViews(): Record<string, number> {
+  try {
+    if (fs.existsSync(TEACHING_VIEWS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(TEACHING_VIEWS_FILE, "utf8"));
+      if (parsed && typeof parsed === "object") return parsed;
+    }
+  } catch {}
+  return {};
+}
+app.get("/api/teaching/views", (_req, res) => {
+  res.json({ ok: true, views: readTeachingViews() });
+});
+app.post("/api/teaching/views", (req, res) => {
+  const id = String(req.body?.id || "").trim();
+  if (!id) return res.status(400).json({ ok: false, error: "Missing teaching id" });
+  const views = readTeachingViews();
+  views[id] = (Number(views[id]) || 0) + 1;
+  try {
+    fs.mkdirSync(path.dirname(TEACHING_VIEWS_FILE), { recursive: true });
+    fs.writeFileSync(TEACHING_VIEWS_FILE, JSON.stringify(views, null, 2));
+  } catch {}
+  res.json({ ok: true, id, count: views[id], views });
+});
+
 app.get(["/api/sabbath/sync/current", "/api/sabbath-school/current"], async (req, res) => {
   try {
     const payload = await executeSabbathSchoolSync(false);

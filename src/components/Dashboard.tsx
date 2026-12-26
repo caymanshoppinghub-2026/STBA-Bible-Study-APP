@@ -18,7 +18,9 @@ import {
   RotateCcw,
   Sparkles,
   ArrowRight,
+  ChevronLeft,
   ChevronRight,
+  Eye,
   Brain,
   GraduationCap,
   Calendar,
@@ -873,6 +875,147 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   // Modals state
   const [showFeaturedVideoModal, setShowFeaturedVideoModal] = useState(false);
+  const [featuredSlideIdx, setFeaturedSlideIdx] = useState(0);
+  const [isFeaturedHovered, setIsFeaturedHovered] = useState(false);
+  const [liveSabbathVideo, setLiveSabbathVideo] = useState<{
+    id: string;
+    title: string;
+    channelName: string;
+    lessonTitle: string;
+    videoId: string;
+    embedUrl: string;
+    thumbnail: string;
+  } | null>(null);
+  const [teachingViews, setTeachingViews] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await apiFetch("/api/sabbath/sync/current");
+        if (res.ok) {
+          const data = await safeParseResponseJson<any>(res);
+          const vidsObj = data?.videos || {};
+          const candidates = [
+            vidsObj.featured,
+            vidsObj.itiswritten,
+            vidsObj.hope,
+            vidsObj.threeABN,
+            data?.egwVideo
+          ].filter((v: any) => v && v.videoId);
+          if (!cancelled && candidates.length > 0) {
+            const pick = candidates[Math.floor(Math.random() * candidates.length)];
+            setLiveSabbathVideo({
+              id: `sabbath-${pick.videoId}`,
+              title: pick.title || data?.lessonTitle || "Weekly Sabbath School Lesson",
+              channelName: pick.channelName || "Sabbath School Channel",
+              lessonTitle: data?.lessonTitle || "Current Weekly Lesson",
+              videoId: pick.videoId,
+              embedUrl: `https://www.youtube-nocookie.com/embed/${pick.videoId}?autoplay=1&rel=0`,
+              thumbnail: `https://img.youtube.com/vi/${pick.videoId}/hqdefault.jpg`
+            });
+          }
+        }
+      } catch {}
+      try {
+        const vRes = await apiFetch("/api/teaching/views");
+        if (vRes.ok) {
+          const vData = await safeParseResponseJson<any>(vRes);
+          if (!cancelled && vData?.views) setTeachingViews(vData.views);
+        }
+      } catch {}
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  const featuredSlides = React.useMemo(() => {
+    const sabbathSlide = {
+      id: liveSabbathVideo?.id || "sabbath-weekly",
+      badge: "Latest Sabbath School",
+      tag: liveSabbathVideo?.channelName || "Auto-Synced Weekly",
+      title: liveSabbathVideo?.title || "Weekly Sabbath School Study",
+      subtitle: liveSabbathVideo
+        ? `${liveSabbathVideo.lessonTitle} • Live channel broadcast`
+        : "Auto-synced from EGW Notes, It Is Written, Hope TV & 3ABN.",
+      thumbnail: liveSabbathVideo?.thumbnail || FEATURED_COVENANT_IMAGE_URL,
+      embedUrl: liveSabbathVideo?.embedUrl || "",
+      ctaLabel: "Watch Sabbath School",
+      isLivePlayable: Boolean(liveSabbathVideo?.embedUrl),
+      navTarget: "/sabbath-school",
+      navLabel: "Open Sabbath School Hub →",
+      summary: liveSabbathVideo
+        ? `Current weekly Sabbath School broadcast from ${liveSabbathVideo.channelName} covering "${liveSabbathVideo.lessonTitle}".`
+        : "Weekly auto-synced Sabbath School lesson broadcast."
+    };
+
+    const latestUploadSlide = {
+      id: "featured-new-covenant",
+      badge: "Featured Teaching",
+      tag: "Latest Release",
+      title: "The New Covenant — God's Everlasting Promise",
+      subtitle: "Jeremiah 31:31–34 & Hebrews 8. Mon / Tue / Fri teaching slot ready.",
+      thumbnail: FEATURED_COVENANT_IMAGE_URL,
+      embedUrl: "",
+      ctaLabel: "Watch Teaching",
+      isLivePlayable: false,
+      navTarget: "/stba",
+      navLabel: "Open in Bible Study Mode →",
+      summary: "The New Covenant is not a change in God's moral law, but a change in the heart of the believer. By grace through faith, God writes His holy law on our hearts and minds through the Holy Spirit."
+    };
+
+    const topViewedCount = Math.max(0, ...Object.values(teachingViews).map((n) => Number(n) || 0));
+    const mostViewedSlide = {
+      id: "most-viewed-teaching",
+      badge: "Most Viewed Teaching",
+      tag: topViewedCount > 0 ? `${topViewedCount} Views` : "Trending Preview",
+      title: liveSabbathVideo && (teachingViews[liveSabbathVideo.id] || 0) >= topViewedCount && topViewedCount > 0
+        ? liveSabbathVideo.title
+        : "Three Angels' Messages — End-Time Calling",
+      subtitle: topViewedCount > 0
+        ? "Top watched study across the STBA community this week."
+        : "Automatically updates with the community's most watched teaching.",
+      thumbnail: liveSabbathVideo && (teachingViews[liveSabbathVideo.id] || 0) >= topViewedCount && topViewedCount > 0
+        ? liveSabbathVideo.thumbnail
+        : FEATURED_COVENANT_IMAGE_URL,
+      embedUrl: liveSabbathVideo && (teachingViews[liveSabbathVideo.id] || 0) >= topViewedCount && topViewedCount > 0
+        ? liveSabbathVideo.embedUrl
+        : "",
+      ctaLabel: "Watch Most Viewed",
+      isLivePlayable: Boolean(liveSabbathVideo && (teachingViews[liveSabbathVideo.id] || 0) >= topViewedCount && topViewedCount > 0),
+      navTarget: "/stba?ref=Revelation%2014%3A6-12",
+      navLabel: "Study Revelation 14 →",
+      summary: "Tracks real community views across your teachings and automatically highlights the top-watched session here."
+    };
+
+    return [sabbathSlide, latestUploadSlide, mostViewedSlide];
+  }, [liveSabbathVideo, teachingViews]);
+
+  const activeFeaturedSlide = featuredSlides[featuredSlideIdx % featuredSlides.length] || featuredSlides[0];
+
+  const handleOpenFeaturedSlide = () => {
+    setShowFeaturedVideoModal(true);
+    const slideId = activeFeaturedSlide?.id;
+    if (slideId) {
+      apiFetch("/api/teaching/views", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: slideId })
+      })
+        .then((r) => (r.ok ? safeParseResponseJson<any>(r) : null))
+        .then((d) => {
+          if (d?.views) setTeachingViews(d.views);
+        })
+        .catch(() => {});
+    }
+  };
+
+  useEffect(() => {
+    if (isFeaturedHovered || showFeaturedVideoModal) return;
+    const timer = window.setInterval(() => {
+      setFeaturedSlideIdx((prev) => (prev + 1) % 3);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [isFeaturedHovered, showFeaturedVideoModal]);
   const [showFaqModal, setShowFaqModal] = useState(false);
   const [showZoomModal, setShowZoomModal] = useState(false);
   const [showTicketModal, setShowTicketModal] = useState(false);
@@ -1688,31 +1831,60 @@ Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy
             </div>
           </div>
 
-          {/* RIGHT: FEATURED TEACHING HIGHLIGHT CARD */}
+          {/* RIGHT: FEATURED TEACHING 3-SLIDE AUTO-ROTATING CAROUSEL */}
           <div className="lg:col-span-4 w-full flex justify-center lg:justify-end">
             <div
               id="featured-teaching-card"
-              className="p-4 sm:p-5 rounded-2xl bg-[#040C1A]/90 border border-[#DFC57B]/40 hover:border-[#F3CF65]/80 transition-all duration-300 shadow-[0_8px_30px_rgba(0,0,0,0.5)] space-y-3.5 relative group/card backdrop-blur-md w-full max-w-sm"
+              onMouseEnter={() => setIsFeaturedHovered(true)}
+              onMouseLeave={() => setIsFeaturedHovered(false)}
+              className="p-4 sm:p-5 rounded-2xl bg-[#040C1A]/90 border border-[#DFC57B]/40 hover:border-[#F3CF65]/80 transition-all duration-300 shadow-[0_8px_30px_rgba(0,0,0,0.5)] space-y-3 relative group/card backdrop-blur-md w-full max-w-sm"
             >
-              {/* Card Tag */}
-              <div className="flex items-center justify-between">
-                <span className="text-[10.5px] font-mono font-black uppercase tracking-widest text-[#DFC57B] flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[#DFC57B]" />
-                  <span>Featured Teaching</span>
+              {/* Card Tag & Slide Controls */}
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10.5px] font-mono font-black uppercase tracking-widest text-[#DFC57B] flex items-center gap-1.5 truncate">
+                  {activeFeaturedSlide.badge === "Most Viewed Teaching" ? (
+                    <Flame className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  ) : (
+                    <Sparkles className="w-3.5 h-3.5 text-[#DFC57B] shrink-0" />
+                  )}
+                  <span className="truncate">{activeFeaturedSlide.badge}</span>
                 </span>
-                <span className="text-[10px] font-mono text-stone-400">Weekly Release</span>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setFeaturedSlideIdx((prev) => (prev + 2) % 3)}
+                    aria-label="Previous teaching"
+                    className="p-1 rounded-md bg-[#0a1c38] hover:bg-[#133261] text-stone-300 hover:text-[#F3CF65] border border-[#DFC57B]/25 cursor-pointer transition-colors"
+                  >
+                    <ChevronLeft className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFeaturedSlideIdx((prev) => (prev + 1) % 3)}
+                    aria-label="Next teaching"
+                    className="p-1 rounded-md bg-[#0a1c38] hover:bg-[#133261] text-stone-300 hover:text-[#F3CF65] border border-[#DFC57B]/25 cursor-pointer transition-colors"
+                  >
+                    <ChevronRight className="w-3 h-3" />
+                  </button>
+                </div>
               </div>
 
-              {/* Video/Bible Thumbnail with Play Button */}
+              {/* Video Thumbnail with Play Button & Channel Tag */}
               <div
-                onClick={() => setShowFeaturedVideoModal(true)}
+                onClick={handleOpenFeaturedSlide}
                 className="relative h-32 sm:h-36 rounded-xl overflow-hidden cursor-pointer group/thumb shadow-inner border border-[#DFC57B]/25"
               >
                 <img
-                  src={FEATURED_COVENANT_IMAGE_URL}
-                  alt="The New Covenant Biblical Teaching"
+                  src={activeFeaturedSlide.thumbnail}
+                  alt={activeFeaturedSlide.title}
                   className="w-full h-full object-cover transition-transform duration-500 group-hover/thumb:scale-105"
                 />
+                <div className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-[#06162c]/85 border border-[#DFC57B]/40 text-[9.5px] font-mono font-bold text-[#F3CF65] flex items-center gap-1 backdrop-blur-xs">
+                  {activeFeaturedSlide.isLivePlayable && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  )}
+                  <span className="truncate max-w-[180px]">{activeFeaturedSlide.tag}</span>
+                </div>
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex items-center justify-center">
                   <div className="w-11 h-11 rounded-full bg-gradient-to-tr from-[#E5B842] to-[#F3CF65] text-[#06162c] flex items-center justify-center shadow-lg transform group-hover/thumb:scale-110 transition-transform">
                     <Play className="w-4.5 h-4.5 fill-current ml-0.5" />
@@ -1720,23 +1892,41 @@ Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy
                 </div>
               </div>
 
-              {/* Title & Action CTA */}
-              <div className="space-y-1">
-                <h3 className="font-serif font-bold text-sm sm:text-base text-white group-hover/card:text-[#F3CF65] transition-colors leading-snug">
-                  The New Covenant — God's Everlasting Promise
+              {/* Title & Subtitle */}
+              <div className="space-y-1 min-h-[46px]">
+                <h3 className="font-serif font-bold text-sm sm:text-base text-white group-hover/card:text-[#F3CF65] transition-colors leading-snug line-clamp-1">
+                  {activeFeaturedSlide.title}
                 </h3>
                 <p className="text-[11px] text-stone-300 font-sans line-clamp-1">
-                  Jeremiah 31:31–34 & Hebrews 8. The law written in the heart by grace.
+                  {activeFeaturedSlide.subtitle}
                 </p>
               </div>
 
-              <button
-                onClick={() => setShowFeaturedVideoModal(true)}
-                className="w-full py-2.5 px-4 rounded-xl gold-metallic-btn font-mono font-bold text-xs uppercase tracking-wider transition-all shadow-md active:scale-95 cursor-pointer flex items-center justify-center gap-2"
-              >
-                <span>Watch Teaching</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
+              {/* Action CTA + 3-Slide Dot Indicators */}
+              <div className="space-y-2">
+                <button
+                  onClick={handleOpenFeaturedSlide}
+                  className="w-full py-2.5 px-4 rounded-xl gold-metallic-btn font-mono font-bold text-xs uppercase tracking-wider transition-all shadow-md active:scale-95 cursor-pointer flex items-center justify-center gap-2"
+                >
+                  <span>{activeFeaturedSlide.ctaLabel}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+                <div className="flex items-center justify-center gap-1.5 pt-0.5">
+                  {featuredSlides.map((s, idx) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setFeaturedSlideIdx(idx)}
+                      aria-label={`Show ${s.badge}`}
+                      className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                        idx === featuredSlideIdx % featuredSlides.length
+                          ? "w-6 bg-[#F3CF65]"
+                          : "w-1.5 bg-stone-600 hover:bg-stone-400"
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -2502,48 +2692,65 @@ Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy
               exit={{ opacity: 0, scale: 0.95 }}
               className="w-full max-w-2xl glass-card border border-[#E5B842]/50 rounded-3xl p-6 shadow-2xl space-y-4 text-left sheen-overlay"
             >
-              <div className="flex items-center justify-between border-b border-[#0d3060] pb-3">
-                <div className="flex items-center gap-2">
-                  <Play className="w-5 h-5 text-[#F3CF65] fill-current" />
-                  <h3 className="font-serif font-bold text-lg text-white">
-                    The New Covenant — God's Everlasting Promise
-                  </h3>
+              <div className="flex items-center justify-between border-b border-[#0d3060] pb-3 gap-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Play className="w-5 h-5 text-[#F3CF65] fill-current shrink-0" />
+                  <div className="min-w-0">
+                    <span className="block text-[10px] font-mono uppercase tracking-wider text-[#DFC57B]">
+                      {activeFeaturedSlide.badge} • {activeFeaturedSlide.tag}
+                    </span>
+                    <h3 className="font-serif font-bold text-base sm:text-lg text-white truncate">
+                      {activeFeaturedSlide.title}
+                    </h3>
+                  </div>
                 </div>
                 <button
                   onClick={() => setShowFeaturedVideoModal(false)}
-                  className="p-1 rounded-lg text-stone-400 hover:text-white cursor-pointer"
+                  className="p-1 rounded-lg text-stone-400 hover:text-white cursor-pointer shrink-0"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              {/* Video Player Frame */}
+              {/* Video Player Frame (Live YouTube Embed or Teaching Preview) */}
               <div className="relative aspect-video rounded-2xl overflow-hidden border border-[#0d3060] bg-black">
-                <img
-                  src={FEATURED_COVENANT_IMAGE_URL}
-                  alt="Video thumbnail"
-                  className="w-full h-full object-cover opacity-70"
-                />
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6 space-y-3 bg-gradient-to-t from-black/90 via-black/40 to-transparent">
-                  <div className="w-14 h-14 rounded-full bg-gradient-to-tr from-[#E5B842] to-[#F3CF65] text-[#06162c] flex items-center justify-center shadow-2xl">
-                    <Play className="w-6 h-6 fill-current ml-0.5" />
-                  </div>
-                  <p className="font-serif text-sm text-stone-200 max-w-md">
-                    “Behold, the days come, saith the Lord, that I will make a new covenant with the
-                    house of Israel...” — Jeremiah 31:31
-                  </p>
-                </div>
+                {activeFeaturedSlide.embedUrl ? (
+                  <iframe
+                    src={activeFeaturedSlide.embedUrl}
+                    title={activeFeaturedSlide.title}
+                    className="w-full h-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowFullScreen
+                  />
+                ) : (
+                  <>
+                    <img
+                      src={activeFeaturedSlide.thumbnail}
+                      alt={activeFeaturedSlide.title}
+                      className="w-full h-full object-cover opacity-70"
+                    />
+                    <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6 space-y-3 bg-gradient-to-t from-black/90 via-black/40 to-transparent">
+                      <div className="w-14 h-14 rounded-full bg-gradient-to-tr from-[#E5B842] to-[#F3CF65] text-[#06162c] flex items-center justify-center shadow-2xl">
+                        <Play className="w-6 h-6 fill-current ml-0.5" />
+                      </div>
+                      <p className="font-serif text-sm text-stone-200 max-w-md">
+                        {activeFeaturedSlide.subtitle}
+                      </p>
+                      <span className="text-[10px] font-mono uppercase tracking-widest px-3 py-1 rounded-full bg-[#06162c]/90 border border-[#DFC57B]/40 text-[#F3CF65]">
+                        Ready for Uploaded Video Broadcast
+                      </span>
+                    </div>
+                  </>
+                )}
               </div>
 
               {/* Study Summary & Launch Exegesis */}
               <div className="p-3.5 bg-[#06162c]/80 border border-[#0d3060] rounded-xl space-y-2">
                 <span className="text-[10px] font-mono text-[#F3CF65] font-bold uppercase tracking-wider block">
-                  Exegesis Highlights
+                  Study Highlights
                 </span>
                 <p className="text-xs text-stone-300 font-sans leading-relaxed">
-                  The New Covenant is not a change in God's moral law, but a change in the heart of
-                  the believer. By grace through faith, God writes His holy law on our hearts and
-                  minds through the Holy Spirit.
+                  {activeFeaturedSlide.summary}
                 </p>
               </div>
 
@@ -2557,11 +2764,11 @@ Scripture interprets Scripture under the guidance of the Holy Spirit (*2 Timothy
                 <button
                   onClick={() => {
                     setShowFeaturedVideoModal(false);
-                    navigate("/stba");
+                    navigate(activeFeaturedSlide.navTarget);
                   }}
                   className="px-4 py-2 rounded-xl gold-metallic-btn text-xs font-mono font-bold uppercase tracking-wider cursor-pointer"
                 >
-                  Open in Bible Study Mode →
+                  {activeFeaturedSlide.navLabel}
                 </button>
               </div>
             </motion.div>
