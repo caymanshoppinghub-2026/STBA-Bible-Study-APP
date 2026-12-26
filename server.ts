@@ -2283,6 +2283,100 @@ app.get("/api/admin/users", async (req, res) => {
   });
 });
 
+// Admin Direct User Creation (creates account directly in Supabase Auth + Local Registry)
+app.post("/api/admin/users/create", async (req, res) => {
+  const { name, email, password, tier = "Beginner", autoVerify = true } = req.body || {};
+  const emailLower = String(email || "").toLowerCase().trim();
+  const cleanName = String(name || "").trim() || (emailLower.split("@")[0] || "Disciple");
+  const cleanPass = String(password || "").trim();
+  const validTier = (tier === "Leader" || tier === "Scholar" || tier === "Beginner") ? tier : "Beginner";
+
+  if (!emailLower || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailLower)) {
+    return res.status(400).json({ error: "Please enter a valid email address." });
+  }
+  if (cleanPass.length < 6) {
+    return res.status(400).json({ error: "Password must be at least 6 characters." });
+  }
+
+  const creds = getSupabaseAdminCreds();
+  let createdInSupabase = false;
+  let sbId = `usr-${Date.now()}`;
+
+  if (creds) {
+    try {
+      const resp = await fetch(`${creds.url}/auth/v1/admin/users`, {
+        method: "POST",
+        headers: {
+          apikey: creds.serviceKey,
+          Authorization: `Bearer ${creds.serviceKey}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          email: emailLower,
+          password: cleanPass,
+          email_confirm: Boolean(autoVerify),
+          user_metadata: {
+            full_name: cleanName,
+            name: cleanName,
+            tier: validTier
+          }
+        })
+      });
+      const json: any = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        return res.status(resp.status).json({
+          error: json?.msg || json?.message || json?.error_description || "Supabase could not create this user."
+        });
+      }
+      createdInSupabase = true;
+      if (json?.id) sbId = json.id;
+    } catch (err: any) {
+      return res.status(500).json({ error: err?.message || "Failed contacting Supabase Auth Admin API." });
+    }
+  }
+
+  const nowIso = new Date().toISOString();
+  let code: string | undefined;
+  if (!autoVerify) {
+    code = Math.floor(100000 + Math.random() * 900000).toString();
+    verificationCodes.set(emailLower, { code, name: cleanName, expires: Date.now() + 15 * 60 * 1000 });
+    const smtpConfig = parseSmtpConfig();
+    if (smtpConfig.configured) {
+      await sendVerificationEmail(emailLower, cleanName, code).catch(() => false);
+    }
+  }
+
+  registeredUsersMap.set(emailLower, {
+    id: sbId,
+    name: cleanName,
+    email: emailLower,
+    password: cleanPass,
+    tier: validTier as any,
+    status: autoVerify ? "active" : "pending_verification",
+    emailVerified: Boolean(autoVerify),
+    verificationCode: code,
+    createdAt: nowIso,
+    lastActive: nowIso
+  } as any);
+
+  const msg = `Created disciple ${cleanName} (${emailLower}, ${validTier})${createdInSupabase ? " in Supabase Auth" : ""}${autoVerify ? " — verified" : " — verification emailed"}.`;
+  auditLogs.unshift({
+    id: `log-${Date.now()}`,
+    timestamp: nowIso,
+    action: "ADMIN_USER_CREATED",
+    details: msg,
+    adminEmail: "jeremyobush@outlook.com"
+  });
+
+  const refreshed = await getMergedAdminUsers();
+  return res.json({
+    success: true,
+    createdInSupabase,
+    message: msg,
+    users: refreshed.users
+  });
+});
+
 // Admin Actions (Syncs mutations directly to Supabase Auth Admin API + Local Registry)
 app.post("/api/admin/users/action", async (req, res) => {
   const { action, email, tier, status, notes } = req.body;

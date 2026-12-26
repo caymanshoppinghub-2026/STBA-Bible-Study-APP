@@ -247,6 +247,41 @@ export const AdminDashboard: React.FC = () => {
   const [drawerUser, setDrawerUser] = useState<UserRecord | null>(null);
   const [drawerNotes, setDrawerNotes] = useState("");
   const [savingNotes, setSavingNotes] = useState(false);
+  const [showAddUserModal, setShowAddUserModal] = useState(false);
+  const [newUserForm, setNewUserForm] = useState({
+    name: "",
+    email: "",
+    password: "",
+    tier: "Beginner" as "Beginner" | "Scholar" | "Leader",
+    autoVerify: true
+  });
+  const [creatingUser, setCreatingUser] = useState(false);
+
+  const handleCreateUserSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreatingUser(true);
+    try {
+      const res = await apiFetch("/api/admin/users/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(newUserForm)
+      });
+      const data = await safeParseResponseJson<any>(res);
+      if (res.ok && data?.success) {
+        if (Array.isArray(data.users)) setUsers(data.users);
+        flashNotice(data.message || `Added ${newUserForm.email}.`);
+        setShowAddUserModal(false);
+        setNewUserForm({ name: "", email: "", password: "", tier: "Beginner", autoVerify: true });
+        fetchAdminData();
+      } else {
+        flashNotice(data?.error || "Could not create account.", true);
+      }
+    } catch {
+      flashNotice("Network error while creating user.", true);
+    } finally {
+      setCreatingUser(false);
+    }
+  };
 
   // Tickets filter
   const [ticketFilter, setTicketFilter] = useState<"All" | "Open" | "In Progress" | "Resolved">("All");
@@ -1236,15 +1271,25 @@ export const AdminDashboard: React.FC = () => {
                   ))}
                 </div>
 
-                <div className="relative w-full lg:w-72">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={userSearch}
-                    onChange={(e) => setUserSearch(e.target.value)}
-                    placeholder="Filter by name or email..."
-                    className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#11192B] border border-[#2B3E63] text-xs text-white placeholder:text-slate-500 focus:border-[#F3CF65] outline-none"
-                  />
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto">
+                  <div className="relative w-full sm:w-64">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={userSearch}
+                      onChange={(e) => setUserSearch(e.target.value)}
+                      placeholder="Filter by name or email..."
+                      className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#11192B] border border-[#2B3E63] text-xs text-white placeholder:text-slate-500 focus:border-[#F3CF65] outline-none"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddUserModal(true)}
+                    className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#C9973A] to-[#F3CF65] text-[#11192B] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer hover:brightness-110 transition-all shrink-0"
+                  >
+                    <Users className="w-3.5 h-3.5" />
+                    <span>+ Add Disciple</span>
+                  </button>
                 </div>
               </div>
 
@@ -1855,6 +1900,115 @@ export const AdminDashboard: React.FC = () => {
           )}
         </main>
       </div>
+
+      {/* ================================================================= */}
+      {/* ADD DISCIPLE DIRECT SIGN-UP MODAL                                 */}
+      {/* ================================================================= */}
+      {showAddUserModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-black/65 backdrop-blur-xs"
+            onClick={() => setShowAddUserModal(false)}
+          />
+          <div className="relative z-10 w-full max-w-md rounded-2xl bg-[#1B2A47] border border-[#2B3E63] p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-[#243656] pb-3">
+              <div>
+                <h2 className="text-base font-bold text-white">Sign Up New Disciple</h2>
+                <p className="text-xs text-slate-400">Creates account directly in Supabase Auth</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddUserModal(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#243656] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateUserSubmit} className="space-y-3.5">
+              <div>
+                <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">Full Name</label>
+                <input
+                  type="text"
+                  required
+                  value={newUserForm.name}
+                  onChange={(e) => setNewUserForm((f) => ({ ...f, name: e.target.value }))}
+                  placeholder="e.g. Daniel Andrews"
+                  className="w-full px-3.5 py-2 rounded-xl bg-[#11192B] border border-[#2B3E63] text-xs text-white focus:border-[#F3CF65] outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">Email Address</label>
+                <input
+                  type="email"
+                  required
+                  value={newUserForm.email}
+                  onChange={(e) => setNewUserForm((f) => ({ ...f, email: e.target.value }))}
+                  placeholder="disciple@example.com"
+                  className="w-full px-3.5 py-2 rounded-xl bg-[#11192B] border border-[#2B3E63] text-xs text-white focus:border-[#F3CF65] outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">Temporary Password (min 6 chars)</label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={newUserForm.password}
+                  onChange={(e) => setNewUserForm((f) => ({ ...f, password: e.target.value }))}
+                  placeholder="••••••••"
+                  className="w-full px-3.5 py-2 rounded-xl bg-[#11192B] border border-[#2B3E63] text-xs text-white focus:border-[#F3CF65] outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">Subscription Tier</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(["Beginner", "Scholar", "Leader"] as const).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setNewUserForm((f) => ({ ...f, tier: t }))}
+                      className={`py-2 rounded-xl text-xs font-bold cursor-pointer border transition-all ${
+                        newUserForm.tier === t
+                          ? "bg-[#F3CF65] text-[#11192B] border-[#F3CF65]"
+                          : "bg-[#11192B] text-slate-300 border-[#2B3E63] hover:text-white"
+                      }`}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer pt-1">
+                <input
+                  type="checkbox"
+                  checked={newUserForm.autoVerify}
+                  onChange={(e) => setNewUserForm((f) => ({ ...f, autoVerify: e.target.checked }))}
+                  className="accent-[#F3CF65]"
+                />
+                <span>Verify email immediately (unchecked sends 6-digit SMTP code)</span>
+              </label>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddUserModal(false)}
+                  className="px-4 py-2 rounded-xl bg-[#11192B] text-slate-300 text-xs font-semibold border border-[#2B3E63] cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={creatingUser}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#C9973A] to-[#F3CF65] text-[#11192B] text-xs font-bold cursor-pointer hover:brightness-110"
+                >
+                  {creatingUser ? "Creating..." : "Create Account"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* ================================================================= */}
       {/* SLIDE-OVER USER DETAIL DRAWER                                     */}
