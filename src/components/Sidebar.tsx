@@ -80,6 +80,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const supportLinks = [
     {
+      label: "Help Center",
+      icon: Info,
+      action: () => {
+        navigate("/help");
+        onClose?.();
+      }
+    },
+    {
       label: "Support",
       icon: Headphones,
       action: () => {
@@ -100,14 +108,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: Ticket,
       action: () => {
         navigate("/help#ticket");
-        onClose?.();
-      }
-    },
-    {
-      label: "Help Center",
-      icon: Info,
-      action: () => {
-        navigate("/help");
         onClose?.();
       }
     }
