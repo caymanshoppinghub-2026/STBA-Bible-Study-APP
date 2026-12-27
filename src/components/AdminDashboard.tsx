@@ -320,15 +320,83 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
+  const [unreadEvelynCount, setUnreadEvelynCount] = useState(0);
+  const lastEvelynUpdateRef = useRef<string | null>(null);
+
+  const playAdminPingChime = useCallback(() => {
+    try {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(880, now);
+      osc.frequency.exponentialRampToValueAtTime(1174.66, now + 0.14);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.14, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.36);
+      setTimeout(() => ctx.close().catch(() => {}), 450);
+    } catch {}
+  }, []);
+
+  // Live 3-second real-time polling for Sister Evelyn chats + instant ping & admin alert on new message
   useEffect(() => {
     if (!isAdminAuthenticated) return;
-    apiFetch("/api/admin/evelyn-chats")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((eData) => {
-        if (Array.isArray(eData?.chats)) setEvelynChats(eData.chats);
-      })
-      .catch(() => {});
-  }, [isAdminAuthenticated, activeTab, ticketFilter]);
+    let mounted = true;
+
+    const pollEvelynChats = async () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      try {
+        const res = await apiFetch("/api/admin/evelyn-chats");
+        if (!res.ok || !mounted) return;
+        const eData = await res.json().catch(() => null);
+        if (!mounted || !Array.isArray(eData?.chats)) return;
+        const chats = eData.chats;
+        setEvelynChats(chats);
+
+        const newest = chats[0];
+        const newestKey = newest ? `${newest.id}:${newest.updatedAt}:${newest.messages?.length || 0}` : null;
+        if (lastEvelynUpdateRef.current === null) {
+          lastEvelynUpdateRef.current = newestKey || "";
+        } else if (newestKey && newestKey !== lastEvelynUpdateRef.current) {
+          lastEvelynUpdateRef.current = newestKey;
+          playAdminPingChime();
+          flashNotice(`Live Sister Evelyn chat from ${newest.userName} (${newest.userEmail})`);
+          if (!(activeTab === "tickets" && ticketFilter === "Evelyn")) {
+            setUnreadEvelynCount((c) => c + 1);
+          }
+          // Also refresh audit logs so the top-right Activity Bell reflects the live chat immediately
+          apiFetch("/api/admin/stats")
+            .then((r) => (r.ok ? r.json() : null))
+            .then((sData) => {
+              if (!mounted) return;
+              if (Array.isArray(sData?.auditLogs)) setAuditLogs(sData.auditLogs);
+              else if (Array.isArray(sData?.stats?.recentLogs)) setAuditLogs(sData.stats.recentLogs);
+            })
+            .catch(() => {});
+        }
+      } catch {}
+    };
+
+    pollEvelynChats();
+    const timer = window.setInterval(pollEvelynChats, 3000);
+    return () => {
+      mounted = false;
+      window.clearInterval(timer);
+    };
+  }, [isAdminAuthenticated, activeTab, ticketFilter, playAdminPingChime]);
+
+  useEffect(() => {
+    if (activeTab === "tickets" && ticketFilter === "Evelyn" && unreadEvelynCount > 0) {
+      setUnreadEvelynCount(0);
+    }
+  }, [activeTab, ticketFilter, unreadEvelynCount]);
 
   // Content & Sync state
   const [contentConfig, setContentConfig] = useState<ContentConfigState>({
@@ -1554,7 +1622,15 @@ export const AdminDashboard: React.FC = () => {
                         : "bg-[#11192B] text-sky-300 hover:text-white border border-sky-500/40"
                     }`}
                   >
-                    Sister Evelyn Chats ({evelynChats.length})
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                      <span>Sister Evelyn Chats ({evelynChats.length})</span>
+                      {unreadEvelynCount > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-none">
+                          +{unreadEvelynCount}
+                        </span>
+                      )}
+                    </span>
                   </button>
                 </div>
                 <span className="text-[11px] font-mono text-slate-400">

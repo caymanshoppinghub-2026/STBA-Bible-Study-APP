@@ -30,6 +30,7 @@ import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import { TourOverlay } from "./TourOverlay";
 import { FirstTimeModuleCoach } from "./FirstTimeModuleCoach";
+import { AdminLiveAlertWatcher } from "./AdminLiveAlertWatcher";
 import { FloatingQuickNote } from "./notebook/FloatingQuickNote";
 import { useSabbathMode } from "../context/SabbathMode";
 import { useApp } from "../context/AppContext";
@@ -676,6 +677,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
         {/* GUIDED ONBOARDING SYSTEM TOUR */}
         <TourOverlay />
         <FirstTimeModuleCoach />
+        <AdminLiveAlertWatcher />
       </div>
     </div>
   );
