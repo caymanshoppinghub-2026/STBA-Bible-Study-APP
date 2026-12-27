@@ -321,14 +321,14 @@ export const AdminDashboard: React.FC = () => {
   };
 
   useEffect(() => {
-    if (!isAuthenticated) return;
+    if (!isAdminAuthenticated) return;
     apiFetch("/api/admin/evelyn-chats")
       .then((r) => (r.ok ? r.json() : null))
       .then((eData) => {
         if (Array.isArray(eData?.chats)) setEvelynChats(eData.chats);
       })
       .catch(() => {});
-  }, [isAuthenticated, activeTab, ticketFilter]);
+  }, [isAdminAuthenticated, activeTab, ticketFilter]);
 
   // Content & Sync state
   const [contentConfig, setContentConfig] = useState<ContentConfigState>({

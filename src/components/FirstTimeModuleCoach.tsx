@@ -1,13 +1,16 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 
 interface CoachStep {
   title: string;
   desc: string;
-  pointer: string;
-  dir: "up" | "right" | "down" | "left";
-  posClass: string;
+  /** CSS selector for the exact target button on screen; omit only for edge-gesture steps */
+  selector?: string;
+  /** Special right-edge swipe indicator (mobileOnly) */
+  edgeSwipeRight?: boolean;
+  mobileOnly?: boolean;
+  desktopOnly?: boolean;
 }
 
 interface ModuleGuideConfig {
@@ -23,31 +26,31 @@ const MODULE_GUIDES: Record<string, ModuleGuideConfig> = {
     steps: [
       {
         title: "Switch Bible & Tools View",
-        desc: "Tap Bible View, Tools View, or the workspace dropdown above to jump straight between Scripture and your study tools.",
-        pointer: "👆",
-        dir: "up",
-        posClass: "top-[104px] left-1/2 -translate-x-1/2",
+        desc: "Tap Bible View or Tools View where the hand is pointing to switch cleanly between Scripture and your study tools.",
+        selector: '[aria-label="Interface View Mode Toggle"]',
+        mobileOnly: true,
+      },
+      {
+        title: "Bible, Tools & Split View",
+        desc: "Use these buttons where the hand is pointing to toggle between full Bible View, Tools View, or side-by-side Split View.",
+        selector: '[aria-label="Interface View Mode Toggle"]',
+        desktopOnly: true,
       },
       {
         title: "Slide From the Right Edge",
-        desc: "Swipe left from the right side of the screen to glide through CSMS Guide, Elder Stephen, Word Study, Cross-References, and Commentary.",
-        pointer: "👉",
-        dir: "right",
-        posClass: "top-1/2 -translate-y-1/2 right-3",
+        desc: "Swipe left from the right edge of your phone screen to glide smoothly through CSMS Guide, Elder Stephen, Word Study, Cross-References, and Commentary.",
+        edgeSwipeRight: true,
+        mobileOnly: true,
       },
       {
         title: "Theme Lighting",
-        desc: "Tap the Day/Night lighting icon in the top bar anytime to switch reading contrast for comfortable study.",
-        pointer: "👆",
-        dir: "up",
-        posClass: "top-[72px] right-3",
+        desc: "Tap this lighting button to toggle between Day and Night study themes anytime.",
+        selector: '[title="Toggle theme visual modes"]',
       },
       {
         title: "Quick Notes",
-        desc: "Tap the floating Quick Note button at the bottom-right to capture insights straight into your study Notebook.",
-        pointer: "👇",
-        dir: "down",
-        posClass: "bottom-24 right-4",
+        desc: "Tap the Quick Note button where the hand is pointing to capture reflections and save verses straight to your Notebook.",
+        selector: "#floating-quick-note-trigger",
       },
     ],
   },
@@ -56,25 +59,14 @@ const MODULE_GUIDES: Record<string, ModuleGuideConfig> = {
     label: "Doctrine Navigator",
     steps: [
       {
-        title: "Choose a Doctrinal Pillar",
-        desc: "Browse the 28 Fundamental Beliefs, Sanctuary, Sabbath, and Three Angels' Messages using the selector above.",
-        pointer: "👆",
-        dir: "up",
-        posClass: "top-[96px] left-1/2 -translate-x-1/2",
+        title: "Navigation & Pillars",
+        desc: "Use the menu or doctrinal cards to explore the 28 Fundamental Beliefs, Sanctuary, Sabbath, and Three Angels' Messages.",
+        selector: "#stba-sidebar-toggle-btn",
       },
       {
-        title: "Explore Scripture Connections",
-        desc: "Tap any doctrinal card or scripture node to inspect proof texts, prophetic links, and Adventist hermeneutics.",
-        pointer: "👇",
-        dir: "down",
-        posClass: "top-1/2 -translate-y-1/2 left-1/2 -translate-x-1/2",
-      },
-      {
-        title: "Quick Notes & Deeper Study",
-        desc: "Save your doctrinal takeaways via Quick Notes or launch any passage directly into Bible Study Mode.",
-        pointer: "👇",
-        dir: "down",
-        posClass: "bottom-24 right-4",
+        title: "Quick Notes",
+        desc: "Tap Quick Notes anytime to capture doctrinal insights and proof texts straight into your Notebook.",
+        selector: "#floating-quick-note-trigger",
       },
     ],
   },
@@ -83,25 +75,14 @@ const MODULE_GUIDES: Record<string, ModuleGuideConfig> = {
     label: "Active Recall Trainer",
     steps: [
       {
-        title: "Select Your Memory Passage",
-        desc: "Pick a verse or track passage at the top to begin active scripture retrieval.",
-        pointer: "👆",
-        dir: "up",
-        posClass: "top-[96px] left-1/2 -translate-x-1/2",
+        title: "Navigation & Study Controls",
+        desc: "Retrieve each passage from memory before peeking, then vault mastered verses into your Memory Vault.",
+        selector: "#stba-sidebar-toggle-btn",
       },
       {
-        title: "Retrieve Before Peeking",
-        desc: "Type or speak the verse from memory to break the fluency illusion and strengthen long-term retention.",
-        pointer: "👇",
-        dir: "down",
-        posClass: "top-1/2 -translate-y-1/2 left-1/2 -translate-x-1/2",
-      },
-      {
-        title: "Vault Your Mastered Verses",
-        desc: "Once recalled accurately, tap Vault Scripture to lock it into your spaced-repetition Memory Vault.",
-        pointer: "👇",
-        dir: "down",
-        posClass: "bottom-24 left-1/2 -translate-x-1/2",
+        title: "Quick Notes",
+        desc: "Tap Quick Notes anytime to save memory cues and reflections into your Notebook.",
+        selector: "#floating-quick-note-trigger",
       },
     ],
   },
@@ -110,25 +91,14 @@ const MODULE_GUIDES: Record<string, ModuleGuideConfig> = {
     label: "Teach-It Studio",
     steps: [
       {
-        title: "5-Stage Lesson Progression",
-        desc: "Move step-by-step from Exegesis and Cosmic Lens through Doctrine, Practical Application, and Evangelistic Appeal.",
-        pointer: "👆",
-        dir: "up",
-        posClass: "top-[96px] left-1/2 -translate-x-1/2",
+        title: "5-Stage Lesson Studio",
+        desc: "Move step-by-step from Exegesis and Cosmic Lens through Doctrine, Application, and Evangelistic Appeal.",
+        selector: "#stba-sidebar-toggle-btn",
       },
       {
-        title: "Practice & Adapt Your Message",
-        desc: "Use the stage controls below to rehearse teaching clearly for Children, New Believers, or Mature Students.",
-        pointer: "👇",
-        dir: "down",
-        posClass: "top-1/2 -translate-y-1/2 left-1/2 -translate-x-1/2",
-      },
-      {
-        title: "Save Outlines to Notebook",
-        desc: "Capture your finished teaching outlines and illustrations directly into your Notebook anytime.",
-        pointer: "👇",
-        dir: "down",
-        posClass: "bottom-24 right-4",
+        title: "Quick Notes",
+        desc: "Save your finished teaching outlines and illustrations straight to your Notebook.",
+        selector: "#floating-quick-note-trigger",
       },
     ],
   },
@@ -137,25 +107,14 @@ const MODULE_GUIDES: Record<string, ModuleGuideConfig> = {
     label: "Sabbath School",
     steps: [
       {
-        title: "Daily Lesson Tabs",
-        desc: "Switch between Sabbath through Friday readings above—automatically synchronized with this week's quarterly lesson.",
-        pointer: "👆",
-        dir: "up",
-        posClass: "top-[96px] left-1/2 -translate-x-1/2",
+        title: "Weekly Synchronized Lesson",
+        desc: "Switch through Sabbath-to-Friday readings, watch the weekly video, and tap any scripture for contextual breakdowns.",
+        selector: "#stba-sidebar-toggle-btn",
       },
       {
-        title: "Watch & Listen Together",
-        desc: "Play the synced weekly Sabbath School video or listen to the daily lesson narrator right inside the page.",
-        pointer: "👇",
-        dir: "down",
-        posClass: "top-1/2 -translate-y-1/2 left-1/2 -translate-x-1/2",
-      },
-      {
-        title: "Contextual Scripture Breakdown",
-        desc: "Tap any quoted scripture to read the verse and see exactly why it connects to today's lesson.",
-        pointer: "👇",
-        dir: "down",
-        posClass: "bottom-24 left-1/2 -translate-x-1/2",
+        title: "Quick Notes",
+        desc: "Capture Sabbath School insights and discussion points directly into your Notebook.",
+        selector: "#floating-quick-note-trigger",
       },
     ],
   },
@@ -164,25 +123,9 @@ const MODULE_GUIDES: Record<string, ModuleGuideConfig> = {
     label: "Theological Notebook",
     steps: [
       {
-        title: "Organize & Filter Notes",
-        desc: "Create new notes or filter by Exegesis, Sermon, Doctrine, and Personal Reflections at the top.",
-        pointer: "👆",
-        dir: "up",
-        posClass: "top-[96px] left-1/2 -translate-x-1/2",
-      },
-      {
-        title: "Highlight & Link Scripture",
-        desc: "Select any phrase to highlight with Logos-style colors or tap scripture references to inspect them instantly.",
-        pointer: "👇",
-        dir: "down",
-        posClass: "top-1/2 -translate-y-1/2 left-1/2 -translate-x-1/2",
-      },
-      {
-        title: "Private Cloud-Synced Vault",
-        desc: "Every note saves automatically so your study insights stay ready across mobile and desktop.",
-        pointer: "👇",
-        dir: "down",
-        posClass: "bottom-24 left-1/2 -translate-x-1/2",
+        title: "Organize & Highlight Notes",
+        desc: "Filter notes by category, select text for Logos-style highlighting, and click scripture references to inspect verses.",
+        selector: "#stba-sidebar-toggle-btn",
       },
     ],
   },
@@ -197,11 +140,42 @@ function resolveGuide(pathname: string): ModuleGuideConfig | null {
   return null;
 }
 
+function getVisibleTargetRect(selector?: string): { el: HTMLElement; rect: DOMRect } | null {
+  if (!selector || typeof document === "undefined") return null;
+  const nodes = Array.from(document.querySelectorAll<HTMLElement>(selector));
+  for (const el of nodes) {
+    const rect = el.getBoundingClientRect();
+    if (rect.width > 4 && rect.height > 4 && rect.bottom > 0 && rect.right > 0) {
+      return { el, rect };
+    }
+  }
+  return null;
+}
+
 export const FirstTimeModuleCoach: React.FC = () => {
   const { pathname } = useLocation();
   const guide = resolveGuide(pathname);
   const [visible, setVisible] = useState(false);
   const [stepIdx, setStepIdx] = useState(0);
+  const [isMobileScreen, setIsMobileScreen] = useState<boolean>(() =>
+    typeof window !== "undefined" ? window.innerWidth < 1024 : false
+  );
+  const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
+
+  useEffect(() => {
+    const onResize = () => setIsMobileScreen(window.innerWidth < 1024);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  const deviceSteps: CoachStep[] = React.useMemo(() => {
+    if (!guide) return [];
+    return guide.steps.filter((s) => {
+      if (s.mobileOnly && !isMobileScreen) return false;
+      if (s.desktopOnly && isMobileScreen) return false;
+      return true;
+    });
+  }, [guide, isMobileScreen]);
 
   useEffect(() => {
     if (!guide || typeof window === "undefined") {
@@ -209,13 +183,12 @@ export const FirstTimeModuleCoach: React.FC = () => {
       return;
     }
     try {
-      // Do not overlap with the full-screen Dashboard Welcome Tour if it is currently active
       const activeTourStage = localStorage.getItem("stba_onboarding_stage");
       if (activeTourStage && activeTourStage !== "idle") {
         setVisible(false);
         return;
       }
-      const seen = localStorage.getItem(`stba_module_coach_seen_v1:${guide.key}`) === "true";
+      const seen = localStorage.getItem(`stba_module_coach_seen_v2:${guide.key}`) === "true";
       if (!seen) {
         setStepIdx(0);
         setVisible(true);
@@ -227,89 +200,177 @@ export const FirstTimeModuleCoach: React.FC = () => {
     }
   }, [guide?.key]);
 
-  if (!guide || !visible) return null;
-
-  const cur = guide.steps[Math.min(stepIdx, guide.steps.length - 1)];
-  const isLast = stepIdx >= guide.steps.length - 1;
-
-  const markSeen = () => {
+  const markSeen = useCallback(() => {
     setVisible(false);
+    if (!guide) return;
     try {
-      localStorage.setItem(`stba_module_coach_seen_v1:${guide.key}`, "true");
+      localStorage.setItem(`stba_module_coach_seen_v2:${guide.key}`, "true");
     } catch {}
-  };
+  }, [guide]);
 
-  const advanceStep = () => {
-    if (isLast) {
+  const advanceStep = useCallback(() => {
+    if (stepIdx >= deviceSteps.length - 1) {
       markSeen();
     } else {
       setStepIdx((n) => n + 1);
     }
-  };
+  }, [stepIdx, deviceSteps.length, markSeen]);
 
-  const pointerAnim =
-    cur.dir === "right"
-      ? { x: [0, 6, 0] }
-      : cur.dir === "left"
-      ? { x: [0, -6, 0] }
-      : cur.dir === "down"
-      ? { y: [0, 5, 0] }
-      : { y: [0, -5, 0] };
+  const cur = deviceSteps[Math.min(stepIdx, Math.max(0, deviceSteps.length - 1))];
+
+  // Measure exact target button coordinates & bind click-on-target advancement
+  useEffect(() => {
+    if (!visible || !cur) {
+      setTargetRect(null);
+      return;
+    }
+    if (cur.edgeSwipeRight) {
+      setTargetRect(null);
+      return;
+    }
+
+    let boundEl: HTMLElement | null = null;
+    const onTargetClick = () => {
+      window.setTimeout(() => advanceStep(), 120);
+    };
+
+    const syncRect = () => {
+      const found = getVisibleTargetRect(cur.selector);
+      if (found) {
+        setTargetRect(found.rect);
+        if (boundEl !== found.el) {
+          if (boundEl) boundEl.removeEventListener("click", onTargetClick, true);
+          boundEl = found.el;
+          boundEl.addEventListener("click", onTargetClick, true);
+        }
+      } else {
+        setTargetRect(null);
+      }
+    };
+
+    // Wait one frame for route DOM to settle, then track on resize/scroll
+    const raf = window.requestAnimationFrame(syncRect);
+    const timer = window.setTimeout(syncRect, 250);
+    window.addEventListener("resize", syncRect);
+    window.addEventListener("scroll", syncRect, true);
+
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+      window.removeEventListener("resize", syncRect);
+      window.removeEventListener("scroll", syncRect, true);
+      if (boundEl) boundEl.removeEventListener("click", onTargetClick, true);
+    };
+  }, [visible, cur, advanceStep]);
+
+  if (!guide || !visible || !cur) return null;
+
+  const isLast = stepIdx >= deviceSteps.length - 1;
+
+  // Decide whether the detached hand points UP from below the button or DOWN from above it
+  const pointerBelowTarget = targetRect ? targetRect.top < window.innerHeight * 0.65 : true;
+  const handLeft = targetRect
+    ? Math.max(24, Math.min(window.innerWidth - 48, targetRect.left + targetRect.width / 2 - 20))
+    : window.innerWidth / 2 - 20;
+  const handTop = targetRect
+    ? pointerBelowTarget
+      ? Math.min(window.innerHeight - 54, targetRect.bottom + 8)
+      : Math.max(12, targetRect.top - 52)
+    : 120;
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[900] pointer-events-none">
-        <motion.div
-          key={`coach-${guide.key}-${stepIdx}`}
-          initial={{ opacity: 0, y: 8, scale: 0.96 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -8, scale: 0.96 }}
-          transition={{ duration: 0.2 }}
-          onClick={advanceStep}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") advanceStep();
-          }}
-          className={`pointer-events-auto fixed ${cur.posClass} w-[290px] max-w-[92vw] rounded-2xl bg-[#0B1221]/95 backdrop-blur-md border border-[#C9973A]/75 text-[#F4EFE6] p-3.5 shadow-2xl cursor-pointer`}
-        >
-          <div className="flex items-start gap-2.5">
-            <motion.span
-              animate={pointerAnim}
-              transition={{ repeat: Infinity, duration: 1.25, ease: "easeInOut" }}
-              className="text-lg leading-none mt-0.5 shrink-0 select-none"
+      <div className="fixed inset-0 z-[920] pointer-events-none">
+        {/* 1. PIXEL-CALIBRATED SPOTLIGHT RING + DETACHED LARGE POINTING HAND AT TARGET BUTTON */}
+        {targetRect && !cur.edgeSwipeRight && (
+          <>
+            <motion.div
+              key={`ring-${guide.key}-${stepIdx}`}
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: [0.65, 1, 0.65], scale: [1, 1.05, 1] }}
+              transition={{ repeat: Infinity, duration: 1.5, ease: "easeInOut" }}
+              style={{
+                left: targetRect.left - 5,
+                top: targetRect.top - 5,
+                width: targetRect.width + 10,
+                height: targetRect.height + 10,
+              }}
+              className="fixed rounded-xl border-2 border-[#F3CF65] shadow-[0_0_24px_rgba(243,207,101,0.75)] pointer-events-none"
+            />
+            <motion.div
+              key={`hand-${guide.key}-${stepIdx}`}
+              initial={{ opacity: 0, scale: 0.85 }}
+              animate={{
+                opacity: 1,
+                scale: 1,
+                y: pointerBelowTarget ? [0, -8, 0] : [0, 8, 0],
+              }}
+              transition={{
+                opacity: { duration: 0.2 },
+                y: { repeat: Infinity, duration: 1.1, ease: "easeInOut" },
+              }}
+              style={{ left: handLeft, top: handTop }}
+              className="fixed text-4xl leading-none select-none drop-shadow-[0_6px_14px_rgba(0,0,0,0.85)] pointer-events-none"
               aria-hidden="true"
             >
-              {cur.pointer}
-            </motion.span>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-[#C9973A] font-semibold">
-                  {guide.label}
-                </span>
-                <span className="text-[10px] font-mono text-slate-400">
-                  {stepIdx + 1}/{guide.steps.length}
-                </span>
-              </div>
-              <div className="text-xs font-bold text-[#F3CF65] mt-0.5">{cur.title}</div>
-              <p className="text-[11px] text-slate-200 leading-relaxed mt-1">{cur.desc}</p>
-            </div>
-          </div>
-          <div
-            className="flex items-center justify-between gap-2 mt-3 pt-2 border-t border-white/10"
-            onClick={(e) => e.stopPropagation()}
+              {pointerBelowTarget ? "👆" : "👇"}
+            </motion.div>
+          </>
+        )}
+
+        {/* 2. MOBILE-ONLY RIGHT-EDGE SWIPE DETACHED LARGE HAND */}
+        {cur.edgeSwipeRight && isMobileScreen && (
+          <motion.div
+            key={`edge-hand-${stepIdx}`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1, x: [0, -28, 0] }}
+            transition={{
+              opacity: { duration: 0.2 },
+              x: { repeat: Infinity, duration: 1.4, ease: "easeInOut" },
+            }}
+            className="fixed top-1/2 -translate-y-1/2 right-3 text-4xl leading-none select-none drop-shadow-[0_6px_14px_rgba(0,0,0,0.85)] pointer-events-none"
+            aria-hidden="true"
           >
+            👈
+          </motion.div>
+        )}
+
+        {/* 3. CLEAN CENTERED EXPLANATION MODAL */}
+        <motion.div
+          key={`modal-${guide.key}-${stepIdx}`}
+          initial={{ opacity: 0, scale: 0.94 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.94 }}
+          transition={{ duration: 0.2 }}
+          className="pointer-events-auto fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[310px] max-w-[90vw] rounded-2xl bg-[#0B1221]/95 backdrop-blur-md border border-[#C9973A]/80 text-[#F4EFE6] p-4 shadow-2xl"
+        >
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <span className="text-[10px] font-mono uppercase tracking-widest text-[#C9973A] font-bold">
+              {guide.label}
+            </span>
+            <span className="text-[10px] font-mono text-slate-400">
+              {stepIdx + 1} / {deviceSteps.length}
+            </span>
+          </div>
+          <h4 className="text-sm font-bold text-[#F3CF65]">{cur.title}</h4>
+          <p className="text-xs text-slate-200 leading-relaxed mt-1.5">{cur.desc}</p>
+          <p className="text-[10px] text-slate-400 mt-2">
+            {targetRect && !cur.edgeSwipeRight
+              ? "Tap the highlighted button or click Got It to continue."
+              : "Click Got It to continue."}
+          </p>
+          <div className="flex items-center justify-between gap-2 mt-3 pt-2.5 border-t border-white/10">
             <button
               type="button"
               onClick={markSeen}
-              className="text-[11px] text-slate-400 hover:text-white px-2 py-1 rounded-md cursor-pointer"
+              className="text-xs text-slate-400 hover:text-white px-2 py-1 rounded-md cursor-pointer"
             >
-              Skip
+              Skip Tour
             </button>
             <button
               type="button"
               onClick={advanceStep}
-              className="px-3 py-1 rounded-lg bg-[#C9973A] hover:bg-[#d8a542] text-[#0B1221] font-bold text-[11px] cursor-pointer"
+              className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#C9973A] to-[#F3CF65] text-[#0B1221] font-bold text-xs cursor-pointer hover:brightness-110 transition-all"
             >
               {isLast ? "Got It ✓" : "Got It → Next"}
             </button>
