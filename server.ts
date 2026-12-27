@@ -1421,6 +1421,47 @@ const transporter = {
   }
 };
 
+function extractFullName(rawName?: string, fallback: string = "Scholar"): string {
+  const cleaned = String(rawName || "").trim().replace(/\s+/g, " ");
+  return cleaned || fallback;
+}
+
+function extractFirstName(rawName?: string, fallback: string = "Friend"): string {
+  const full = extractFullName(rawName, "");
+  if (!full) return fallback;
+  return full.split(/\s+/)[0] || fallback;
+}
+
+const WELCOME_SENT_FILE = path.join(process.env.STBA_DATA_DIR || path.join(process.cwd(), "data"), "stba_welcome_emails_sent.json");
+const pendingWelcomeTimers = new Set<string>();
+
+function readWelcomeSentMap(): Record<string, string> {
+  try {
+    if (fs.existsSync(WELCOME_SENT_FILE)) {
+      return JSON.parse(fs.readFileSync(WELCOME_SENT_FILE, "utf8")) || {};
+    }
+  } catch {}
+  return {};
+}
+
+function getWelcomeEmailSentAt(emailLower: string): string | null {
+  const localRec: any = registeredUsersMap.get(emailLower);
+  if (localRec?.welcome_email_sent_at) return String(localRec.welcome_email_sent_at);
+  const diskMap = readWelcomeSentMap();
+  return diskMap[emailLower] || null;
+}
+
+function markWelcomeEmailSentAt(emailLower: string, isoTs: string): void {
+  const localRec: any = registeredUsersMap.get(emailLower);
+  if (localRec) localRec.welcome_email_sent_at = isoTs;
+  try {
+    const diskMap = readWelcomeSentMap();
+    diskMap[emailLower] = isoTs;
+    fs.mkdirSync(path.dirname(WELCOME_SENT_FILE), { recursive: true });
+    fs.writeFileSync(WELCOME_SENT_FILE, JSON.stringify(diskMap, null, 2));
+  } catch {}
+}
+
 async function sendVerificationEmail(email: string, name: string, code: string, options?: { isResend?: boolean }): Promise<boolean> {
   const config = parseSmtpConfig();
   if (!config.configured) {
@@ -1429,9 +1470,9 @@ async function sendVerificationEmail(email: string, name: string, code: string, 
   }
 
   const lowerHost = config.host.toLowerCase();
-  const isLocalHost = 
-    lowerHost === "127.0.0.1" || 
-    lowerHost === "localhost" || 
+  const isLocalHost =
+    lowerHost === "127.0.0.1" ||
+    lowerHost === "localhost" ||
     lowerHost === "::1";
 
   if (isLocalHost) {
@@ -1439,38 +1480,42 @@ async function sendVerificationEmail(email: string, name: string, code: string, 
     return true;
   }
 
+  const isResend = Boolean(options?.isResend);
+  const fullName = extractFullName(name, "Scholar");
+  const firstName = extractFirstName(name, "Friend");
+  const greetingLine = isResend ? `Hi <strong>${firstName}</strong>,` : `Dear <strong>${fullName}</strong>,`;
+
   try {
-    console.log(`[STBA Verification] Sending email via SMTP host ${config.host}:${config.port}`);
+    console.log(`[STBA Verification] Sending ${isResend ? "resend" : "initial"} verification email to ${email}`);
     const htmlContent = `
-      <div style="font-family: 'Inter', system-ui, sans-serif; background-color: #F5F2EB; padding: 40px 20px; text-align: left; color: #1A1A1A;">
-        <div style="max-width: 600px; margin: 0 auto; background: #FDFAF5; border: 1px solid #E8E4DA; border-radius: 12px; padding: 32px; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
-          <h2 style="font-family: 'Playfair Display', Georgia, serif; font-size: 24px; color: #1C2333; margin-top: 0; border-bottom: 2px solid #C9973A; padding-bottom: 12px; font-weight: normal;">
-            Study To Be Approved (STBA)
+      <div style="font-family: 'Inter', system-ui, sans-serif; background-color: #0F131D; padding: 40px 20px; text-align: left; color: #E8E4DA;">
+        <div style="max-width: 600px; margin: 0 auto; background: #181E2C; border: 1px solid #2D374D; border-radius: 12px; padding: 32px; box-shadow: 0 8px 24px rgba(0,0,0,0.4);">
+          <h2 style="font-family: 'Playfair Display', Georgia, serif; font-size: 24px; color: #FDFAF5; margin-top: 0; border-bottom: 2px solid #C9973A; padding-bottom: 12px; font-weight: 600;">
+            ${isResend ? "New Verification Code — STBA Ministry" : "Study To Be Approved (STBA)"}
           </h2>
-          <p style="font-size: 15px; line-height: 1.7; color: #1A1A1A; margin-top: 20px;">
-            Dear <strong>${name}</strong>,
+          <p style="font-size: 15px; line-height: 1.7; color: #FDFAF5; margin-top: 20px;">
+            ${greetingLine}
           </p>
-          <p style="font-size: 15px; line-height: 1.7; color: #6B6B6B;">
-            ${options?.isResend
-              ? "A <strong>new verification code</strong> has been issued for your <strong>Study To Be Approved</strong> account to confirm or restore your access. Please enter the code below (this replaces any previous code)."
-              : "Thank you for registering with <strong>Study To Be Approved</strong>. To eliminate the fluency illusion, anchor your bible study statistics, and unlock your scripture memory tracks, please verify your academic profile."}
+          <p style="font-size: 15px; line-height: 1.7; color: #C5CEE0;">
+            ${isResend
+              ? "A <strong>new verification code</strong> has been issued for your <strong>Study To Be Approved™ (STBA)</strong> account to confirm or restore your access. Please enter the code below (this supersedes any previous code)."
+              : "Thank you for registering with <strong>Study To Be Approved™ (STBA)</strong>. To eliminate the fluency illusion, anchor your Bible study statistics, and unlock your scripture memory tracks, please verify your profile using the code below."}
           </p>
           <div style="text-align: center; margin: 32px 0;">
-            <div style="display: inline-block; background-color: #1C2333; color: #FDFAF5; font-family: 'JetBrains Mono', monospace; font-size: 32px; font-weight: bold; letter-spacing: 0.15em; padding: 16px 36px; border-radius: 8px; border: 1px solid #C9973A; box-shadow: 0 4px 6px rgba(0,0,0,0.15);">
-               ${code}
+            <div style="display: inline-block; background-color: #121722; color: #FDFAF5; font-family: 'JetBrains Mono', monospace; font-size: 32px; font-weight: bold; letter-spacing: 0.15em; padding: 16px 36px; border-radius: 8px; border: 1px solid #C9973A; box-shadow: 0 4px 6px rgba(0,0,0,0.25);">
+              ${code}
             </div>
             <p style="font-size: 11px; font-family: 'Inter', sans-serif; color: #C9973A; font-weight: bold; text-transform: uppercase; letter-spacing: 0.08em; margin-top: 8px; margin-bottom: 0;">
               This code will expire in 15 minutes
             </p>
           </div>
-          <p style="font-size: 13px; line-height: 1.6; color: #6B6B6B; background-color: rgba(201, 151, 58, 0.05); border-left: 3px solid #C9973A; padding: 12px; border-radius: 4px;">
-            <strong>Theological Note:</strong> "Study to shew thyself approved unto God, a workman that needeth not to be ashamed, rightly dividing the word of truth." — 2 Timothy 2:15
+          <p style="font-size: 13px; line-height: 1.6; color: #A0AEC0; background-color: rgba(201, 151, 58, 0.08); border-left: 3px solid #C9973A; padding: 12px; border-radius: 4px;">
+            <strong style="color: #C9973A;">Theological Note:</strong> "Study to shew thyself approved unto God, a workman that needeth not to be ashamed, rightly dividing the word of truth." — 2 Timothy 2:15
           </p>
-          <hr style="border: 0; border-top: 1px solid #E8E4DA; margin: 24px 0;" />
-          <p style="font-size: 11px; line-height: 1.5; color: #8A8A8A; margin-bottom: 0;">
-            If you did not initiate this request, you can safely ignore this email.
-            <br />
-            &copy; 2026 Study To Be Approved. Powered by Berean Reformed Systems.
+          <hr style="border: 0; border-top: 1px solid #2D374D; margin: 24px 0;" />
+          <p style="font-size: 11px; line-height: 1.5; color: #718096; margin-bottom: 0;">
+            If you did not initiate this request, you can safely ignore this email.<br />
+            &copy; 2026 Study To Be Approved™ (STBA) Ministry.
           </p>
         </div>
       </div>
@@ -1478,96 +1523,277 @@ async function sendVerificationEmail(email: string, name: string, code: string, 
 
     await transporter.sendMail({
       to: email,
-      subject: options?.isResend
+      subject: isResend
         ? `[STBA] New Verification Code - ${code}`
         : `[STBA] Verify Your Scripture Study Profile - Code ${code}`,
-      text: options?.isResend
-        ? `Hello ${name}, here is your new Study To Be Approved verification code: ${code}. This code expires in 15 minutes and replaces any previous code.`
-        : `Hello ${name}, your Study To Be Approved verification code is ${code}. Verify your profile to unlock secure stats logging.`,
+      text: isResend
+        ? `Hi ${firstName}, here is your new Study To Be Approved verification code: ${code}. This code expires in 15 minutes and supersedes any previous code.`
+        : `Dear ${fullName}, thank you for registering with Study To Be Approved. Your 6-digit verification code is ${code}. This code expires in 15 minutes.`,
       html: htmlContent,
     });
 
-    console.log(`[STBA Verification] Profile authorization sent to ${email}`);
+    console.log(`[STBA Verification] ${isResend ? "Resend" : "Initial"} verification email sent to ${email}`);
     return true;
   } catch (error: any) {
-    console.log(`[STBA Verification] SMTP dispatch unavailable or IP restricted (${error?.message || error}); sandbox verification code mode active.`);
+    console.log(`[STBA Verification] Mail dispatch unavailable (${error?.message || error}); sandbox verification code mode active.`);
     return false;
   }
+}
+
+async function sendPasswordResetEmail(email: string, name: string, resetLinkOrCode: string): Promise<boolean> {
+  const config = parseSmtpConfig();
+  if (!config.configured) return false;
+  const firstName = extractFirstName(name, "Friend");
+  try {
+    const htmlContent = `
+      <div style="font-family: 'Inter', system-ui, sans-serif; background-color: #0F131D; padding: 40px 20px; color: #E8E4DA;">
+        <div style="max-width: 600px; margin: 0 auto; background: #181E2C; border: 1px solid #2D374D; border-radius: 12px; padding: 32px;">
+          <h2 style="font-family: 'Playfair Display', Georgia, serif; font-size: 24px; color: #FDFAF5; margin-top: 0; border-bottom: 2px solid #C9973A; padding-bottom: 12px;">
+            Password Reset — STBA Ministry
+          </h2>
+          <p style="font-size: 15px; line-height: 1.7; color: #FDFAF5;">Hi <strong>${firstName}</strong>,</p>
+          <p style="font-size: 15px; line-height: 1.7; color: #C5CEE0;">
+            We received a request to reset the password for your Study To Be Approved™ (STBA) Ministry account. Use the secure code or link below to complete your reset:
+          </p>
+          <div style="text-align: center; margin: 24px 0; padding: 14px; background: #121722; border: 1px solid #C9973A; border-radius: 8px; font-family: monospace; color: #FDFAF5; font-size: 18px;">
+            ${resetLinkOrCode}
+          </div>
+          <p style="font-size: 13px; color: #A0AEC0;">Grace and peace,<br />The STBA Ministry Team</p>
+        </div>
+      </div>
+    `;
+    await transporter.sendMail({
+      to: email,
+      subject: `Reset Your STBA Ministry Password, ${firstName}`,
+      text: `Hi ${firstName}, use this link or code to reset your STBA Ministry password: ${resetLinkOrCode}
+
+Grace and peace,
+The STBA Ministry Team`,
+      html: htmlContent,
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function buildTierWelcomeTemplate(firstName: string, tier?: string): { subject: string; text: string; html: string; tierLabel: "Beginner" | "Scholar" | "Leader" } {
+  const norm = String(tier || "Beginner").trim().toLowerCase();
+  const tierLabel: "Beginner" | "Scholar" | "Leader" =
+    norm === "leader" ? "Leader" : norm === "scholar" ? "Scholar" : "Beginner";
+
+  let subject = "";
+  let intro = "";
+  let listIntro = "";
+  let bullets: Array<{ title: string; body: string }> = [];
+  let ctaLine = "";
+  let signOff = "";
+
+  if (tierLabel === "Leader") {
+    subject = `Welcome, ${firstName} — Full STBA Ministry Ecosystem Access Unlocked`;
+    intro = "Thank you for stepping into the Leader tier with Study To Be Approved™ (STBA) Ministry! Your leadership helps others move from reading Scripture to hiding it deep in their hearts.";
+    listIntro = "You now have full access to the STBA ecosystem:";
+    bullets = [
+      { title: "Advanced Active Recall Mastery", body: "Master complex themes, chapters, and study guides with precision." },
+      { title: "Sabbath School & Group Study Readiness", body: "Lead discussions and lessons with clarity and recall confidence." },
+      { title: "Complete Fluency Insights", body: "Monitor retention benchmarks to sharpen your teaching preparation." },
+      { title: "Priority Ecosystem Access", body: "Every tool, update, and fortified study journal synced securely." },
+    ];
+    ctaLine = "Sign in to launch your Leader workspace and prepare for your next study or teaching session.";
+    signOff = "With gratitude,";
+  } else if (tierLabel === "Scholar") {
+    subject = `${firstName}, Your STBA Scholar Ecosystem Is Ready`;
+    intro = "Welcome to the Scholar tier at Study To Be Approved™ (STBA) Ministry! You are equipped to go deeper in active recall mastery and turn passing study into permanent retention.";
+    listIntro = "Your expanded ecosystem access includes:";
+    bullets = [
+      { title: "Full Interval Engine & Vault Solidification", body: "Beat the forgetting curve across entire passages and books." },
+      { title: "Sabbath School Study Mode", body: "Deepen comprehension and participate with confidence." },
+      { title: "Fluency Insights", body: "Track retention patterns and strengthen weak recall points." },
+      { title: "Cross-Device Sync & Offline Caching", body: "Fast, reliable study wherever you are." },
+    ];
+    ctaLine = "Open your dashboard to review your study plan and begin solidifying your vault.";
+    signOff = "Blessings,";
+  } else {
+    subject = `Welcome to STBA, ${firstName} — Your Scripture Recall Journey Begins`;
+    intro = "Welcome to Study To Be Approved™ (STBA) Ministry! You have taken an intentional step beyond simply reading Scripture—into understanding and retaining God's Word for life.";
+    listIntro = "With your Beginner tier access, your STBA ecosystem is ready to guide you from your very first session:";
+    bullets = [
+      { title: "STBA Structured Recall", body: "Lock foundational verses into memory with clarity." },
+      { title: "Spaced Intervals Pulse", body: "Receive timed review prompts right before memory fades." },
+      { title: "Private Study Vault", body: "Your journals and progress stay protected with Sacred Security." },
+    ];
+    ctaLine = "Sign in to start your first recall session and build a lasting daily rhythm.";
+    signOff = "Grace and peace,";
+  }
+
+  const bulletsHtml = bullets
+    .map((b) => `<li style="margin-bottom: 8px;"><strong style="color: #FDFAF5;">${b.title}:</strong> ${b.body}</li>`)
+    .join("");
+  const bulletsText = bullets.map((b) => `- ${b.title}: ${b.body}`).join("\n");
+
+  const text = `Hi ${firstName},\n\n${intro}\n\n${listIntro}\n${bulletsText}\n\n${ctaLine}\n\n${signOff}\nThe STBA Ministry Team`;
+
+  const html = `
+    <div style="font-family: 'Inter', system-ui, -apple-system, sans-serif; background-color: #0F131D; padding: 40px 20px; text-align: left; color: #E8E4DA;">
+      <div style="max-width: 600px; margin: 0 auto; background: #181E2C; border: 1px solid #2D374D; border-radius: 12px; padding: 36px; box-shadow: 0 8px 24px rgba(0,0,0,0.4);">
+        <div style="text-align: center; margin-bottom: 24px;">
+          <h1 style="font-family: 'Playfair Display', Georgia, serif; font-size: 26px; color: #FDFAF5; margin: 0 0 8px 0; font-weight: 700;">
+            Study To Be Approved™ (STBA)
+          </h1>
+          <p style="font-size: 12px; color: #C9973A; text-transform: uppercase; letter-spacing: 0.15em; font-weight: 600; margin: 0;">
+            ${tierLabel} Tier &bull; Cognitive Scripture Mastery &amp; Discipleship
+          </p>
+        </div>
+
+        <div style="border-top: 1px solid #2D374D; margin-bottom: 24px;"></div>
+
+        <p style="font-size: 16px; line-height: 1.6; color: #FDFAF5; margin-top: 0;">
+          Hi <strong>${firstName}</strong>,
+        </p>
+
+        <p style="font-size: 15px; line-height: 1.7; color: #C5CEE0;">
+          ${intro}
+        </p>
+
+        <div style="background-color: #121722; border: 1px solid #2D374D; border-left: 4px solid #C9973A; padding: 20px; border-radius: 8px; margin: 24px 0;">
+          <p style="font-size: 14px; font-weight: 600; color: #C9973A; margin: 0 0 12px 0;">
+            ${listIntro}
+          </p>
+          <ul style="margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.7; color: #C5CEE0;">
+            ${bulletsHtml}
+          </ul>
+        </div>
+
+        <p style="font-size: 15px; line-height: 1.7; color: #E8E4DA;">
+          ${ctaLine}
+        </p>
+
+        <div style="text-align: center; margin: 28px 0;">
+          <a href="https://stbaministry.com/signin" style="display: inline-block; background-color: #C9973A; color: #11192B; text-decoration: none; font-weight: 700; font-size: 14px; padding: 12px 28px; border-radius: 8px;">
+            Open STBA Ministry Workspace
+          </a>
+        </div>
+
+        <p style="font-size: 15px; line-height: 1.7; color: #FDFAF5; margin-bottom: 0;">
+          ${signOff}<br />
+          <strong>The STBA Ministry Team</strong>
+        </p>
+
+        <div style="border-top: 1px solid #2D374D; margin: 28px 0 16px 0;"></div>
+
+        <p style="font-size: 12px; line-height: 1.5; color: #718096; margin-bottom: 0; text-align: center;">
+          &copy; 2026 Study To Be Approved™ (STBA) Ministry &bull; <a href="https://stbaministry.com" style="color: #C9973A; text-decoration: none;">stbaministry.com</a>
+        </p>
+      </div>
+    </div>
+  `;
+
+  return { subject, text, html, tierLabel };
 }
 
 async function sendWelcomeEmail(email: string, name: string, tier?: string): Promise<boolean> {
   const config = parseSmtpConfig();
   if (!config.configured) {
-    console.log("[STBA SMTP INFO] Cannot send welcome email: SMTP credentials are not configured.");
+    console.log("[STBA SMTP INFO] Cannot send welcome email: mail credentials are not configured.");
     return false;
   }
 
-  const tierFormatted = tier ? (tier.charAt(0).toUpperCase() + tier.slice(1)) : "Scholar";
+  const firstName = extractFirstName(name, "Friend");
+  const tpl = buildTierWelcomeTemplate(firstName, tier);
 
   try {
-    console.log(`[STBA Welcome Email] Dispatching welcome email to ${email} via SMTP host ${config.host}:${config.port}`);
-    const htmlContent = `
-      <div style="font-family: 'Inter', system-ui, -apple-system, sans-serif; background-color: #0F131D; padding: 40px 20px; text-align: left; color: #E8E4DA;">
-        <div style="max-width: 600px; margin: 0 auto; background: #181E2C; border: 1px solid #2D374D; border-radius: 12px; padding: 36px; box-shadow: 0 8px 24px rgba(0,0,0,0.4);">
-          
-          <div style="text-align: center; margin-bottom: 28px;">
-            <h1 style="font-family: 'Playfair Display', Georgia, serif; font-size: 26px; color: #FDFAF5; margin: 0 0 8px 0; font-weight: 700; letter-spacing: -0.01em;">
-              Study To Be Approved (STBA)
-            </h1>
-            <p style="font-size: 12px; color: #C9973A; text-transform: uppercase; letter-spacing: 0.15em; font-weight: 600; margin: 0;">
-              Cognitive Scripture Mastery & Doctrinal Discipleship
-            </p>
-          </div>
-
-          <div style="border-top: 1px solid #2D374D; margin-bottom: 28px;"></div>
-
-          <p style="font-size: 16px; line-height: 1.6; color: #FDFAF5; margin-top: 0;">
-            Welcome to the Ministry, <strong>${name}</strong>!
-          </p>
-
-          <p style="font-size: 15px; line-height: 1.7; color: #C5CEE0;">
-            Your registration for the <strong style="color: #C9973A;">${tierFormatted} Tier</strong> with <strong>Study To Be Approved</strong> is officially complete. We are honored to accompany you on your journey toward biblical fluency and SDA doctrinal mastery.
-          </p>
-
-          <div style="background-color: #121722; border: 1px solid #2D374D; border-left: 4px solid #C9973A; padding: 20px; border-radius: 8px; margin: 28px 0;">
-            <h3 style="font-family: 'Playfair Display', Georgia, serif; font-size: 16px; color: #C9973A; margin: 0 0 10px 0;">
-              What to Expect in Your STBA Experience:
-            </h3>
-            <ul style="margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.8; color: #E8E4DA;">
-              <li><strong>Active Recall & Spaced Repetition:</strong> Overcome the fluency illusion through systematic scripture retrieval.</li>
-              <li><strong>SDA Doctrinal Mastery:</strong> Deep dive into the 28 Fundamental Beliefs, Sanctuary, Sabbath, and Three Angels' Messages.</li>
-              <li><strong>Cognitive Scripture Methods:</strong> 5 distinct study modes — Recall, Explain, Teach It, STBA, and Syllabus.</li>
-            </ul>
-          </div>
-
-          <p style="font-size: 14px; line-height: 1.6; color: #A0AEC0; background-color: rgba(201, 151, 58, 0.08); border: 1px solid rgba(201, 151, 58, 0.2); padding: 16px; border-radius: 6px;">
-            <strong style="color: #C9973A;">Guiding Scripture:</strong><br />
-            <em>"Study to shew thyself approved unto God, a workman that needeth not to be ashamed, rightly dividing the word of truth."</em> — 2 Timothy 2:15
-          </p>
-
-          <div style="border-top: 1px solid #2D374D; margin: 32px 0 20px 0;"></div>
-
-          <p style="font-size: 12px; line-height: 1.5; color: #718096; margin-bottom: 0; text-align: center;">
-            &copy; 2026 Study To Be Approved. Powered by Berean Reformed Systems.<br />
-            You received this email because you created an STBA Scripture Mastery account.
-          </p>
-        </div>
-      </div>
-    `;
-
+    console.log(`[STBA Welcome Email] Dispatching ${tpl.tierLabel} welcome email to ${email}`);
     await transporter.sendMail({
       to: email,
-      subject: `[STBA] Welcome to Study To Be Approved, ${name}!`,
-      text: `Welcome ${name}! Your registration for the ${tierFormatted} Tier with Study To Be Approved is complete. Visit your portal to start your Scripture mastery journey!`,
-      html: htmlContent,
+      subject: tpl.subject,
+      text: tpl.text,
+      html: tpl.html,
     });
-
-    console.log(`[STBA Welcome Email] Welcome email successfully sent to ${email}`);
+    console.log(`[STBA Welcome Email] ${tpl.tierLabel} welcome email sent to ${email}`);
     return true;
   } catch (error: any) {
-    console.log(`[STBA Welcome Email] SMTP delivery unavailable or IP restricted (${error?.message || error}); welcome notification logged.`);
+    console.log(`[STBA Welcome Email] Delivery unavailable (${error?.message || error}); welcome notification logged.`);
     return false;
   }
+}
+
+/**
+ * Post-Verification Automation Workflow:
+ * - Waits 15,000 ms after profile verification success
+ * - Enforces idempotency via welcome_email_sent_at (disk + memory + Supabase metadata)
+ * - Routes to Beginner, Scholar, or Leader template using {{first_name}}
+ * - Records WELCOME_EMAIL_SENT in Admin Audit Logs
+ */
+function schedulePostVerificationWelcomeEmail(email: string, name: string, tier?: string): void {
+  const emailLower = String(email || "").toLowerCase().trim();
+  if (!emailLower) return;
+  if (getWelcomeEmailSentAt(emailLower) || pendingWelcomeTimers.has(emailLower)) {
+    return;
+  }
+  pendingWelcomeTimers.add(emailLower);
+
+  const firstName = extractFirstName(name, "Friend");
+  const tierNorm = String(tier || "Beginner").trim();
+  console.log(`[STBA Automation] Scheduled post-verification ${tierNorm} welcome email for ${emailLower} in 15,000 ms.`);
+
+  setTimeout(async () => {
+    try {
+      // Re-check idempotency right before sending
+      if (getWelcomeEmailSentAt(emailLower)) return;
+
+      // Also check Supabase user_metadata.welcome_email_sent_at if available
+      const creds = getSupabaseAdminCreds();
+      let sbUserId: string | null = null;
+      let sbUserMeta: Record<string, any> = {};
+      if (creds) {
+        try {
+          const { rawSupabaseByEmail } = await getMergedAdminUsers();
+          const sbUser = rawSupabaseByEmail.get(emailLower);
+          if (sbUser) {
+            sbUserId = sbUser.id;
+            sbUserMeta = sbUser.user_metadata || {};
+            if (sbUserMeta.welcome_email_sent_at) {
+              markWelcomeEmailSentAt(emailLower, String(sbUserMeta.welcome_email_sent_at));
+              return;
+            }
+          }
+        } catch {}
+      }
+
+      const sent = await sendWelcomeEmail(emailLower, name, tierNorm);
+      if (sent) {
+        const sentAt = new Date().toISOString();
+        markWelcomeEmailSentAt(emailLower, sentAt);
+
+        if (creds && sbUserId) {
+          await fetch(`${creds.url}/auth/v1/admin/users/${sbUserId}`, {
+            method: "PUT",
+            headers: {
+              apikey: creds.serviceKey,
+              Authorization: `Bearer ${creds.serviceKey}`,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              user_metadata: {
+                ...sbUserMeta,
+                welcome_email_sent_at: sentAt
+              }
+            })
+          }).catch(() => {});
+        }
+
+        auditLogs.unshift({
+          id: `log-${Date.now()}`,
+          timestamp: sentAt,
+          action: "WELCOME_EMAIL_SENT",
+          details: `Post-verification ${tierNorm} welcome email delivered to ${firstName} (${emailLower}) after 15s delay.`,
+          adminEmail: "system@stba.org"
+        });
+      }
+    } finally {
+      pendingWelcomeTimers.delete(emailLower);
+    }
+  }, 15000);
 }
 
 async function sendSupportTicketEmail(ticket: SupportTicket): Promise<{ success: boolean; emailSent: boolean; adminRecipient: string; deliveryError?: string; message: string }> {
@@ -1692,6 +1918,16 @@ ${ticket.message}
     });
 
     console.log(`[STBA Support Ticket] Dispatched support ticket #${ticket.id} to ${adminRecipient}`);
+    // Send personalized {{first_name}} contact inquiry confirmation to the user
+    if (isValidEmail(ticket.email) && ticket.email.toLowerCase() !== adminRecipient.toLowerCase()) {
+      const contactFirstName = extractFirstName(ticket.name, "Friend");
+      transporter.sendMail({
+        to: ticket.email,
+        subject: `We Received Your Inquiry (#${ticket.id}), ${contactFirstName}`,
+        text: `Hi ${contactFirstName},\n\nThank you for reaching out to Study To Be Approved™ (STBA) Ministry. We have received your message regarding "${ticket.subject}" (Ticket #${ticket.id}) and our ministry team will respond shortly.\n\nGrace and peace,\nThe STBA Ministry Team`,
+        html: `<div style="font-family: 'Inter', system-ui, sans-serif; background-color: #0F131D; padding: 32px 20px; color: #E8E4DA;"><div style="max-width: 600px; margin: 0 auto; background: #181E2C; border: 1px solid #2D374D; border-radius: 12px; padding: 28px;"><h2 style="font-family: 'Playfair Display', Georgia, serif; color: #FDFAF5; margin-top: 0; border-bottom: 2px solid #C9973A; padding-bottom: 10px;">Study To Be Approved™ Ministry Support</h2><p style="color: #FDFAF5; font-size: 15px;">Hi <strong>${contactFirstName}</strong>,</p><p style="color: #C5CEE0; font-size: 14px; line-height: 1.7;">Thank you for contacting Study To Be Approved™ (STBA) Ministry. We received your inquiry regarding <strong>${ticket.subject}</strong> (Ticket <strong>#${ticket.id}</strong>) and will reply shortly.</p><p style="color: #FDFAF5; font-size: 14px; margin-bottom: 0;">Grace and peace,<br /><strong>The STBA Ministry Team</strong></p></div></div>`
+      }).catch(() => {});
+    }
     return {
       success: true,
       emailSent: true,
@@ -1891,8 +2127,7 @@ app.post("/api/auth/register", async (req, res) => {
       adminEmail: "system@stba.org"
     });
 
-    // Attempt async email dispatches (Welcome + Code)
-    sendWelcomeEmail(emailLower, userName, userTier).catch(() => {});
+    // Initial sign-up ONLY sends the verification code email (tier Welcome email triggers 15s after verification)
 
     const config = parseSmtpConfig();
     let smtpSuccess = false;
@@ -1966,7 +2201,7 @@ app.post("/api/auth/send-code", async (req, res) => {
     if (config.configured) {
       let sent = false;
       try {
-        sent = await sendVerificationEmail(emailLower, scholarName, code);
+        sent = await sendVerificationEmail(emailLower, scholarName, code, { isResend: true });
       } catch {
         sent = false;
       }
@@ -2053,6 +2288,13 @@ app.post("/api/auth/verify-email", (req, res) => {
         details: `User ${emailLower} verified their email successfully.`,
         adminEmail: "system@stba.org"
       });
+
+      // Trigger post-verification 15s tiered welcome email automation (idempotent via welcome_email_sent_at)
+      schedulePostVerificationWelcomeEmail(
+        emailLower,
+        userRecord?.name || record?.name || "Friend",
+        userRecord?.tier || "Beginner"
+      );
 
       return res.status(200).json({
         success: true,
@@ -2421,6 +2663,9 @@ app.post("/api/admin/users/create", async (req, res) => {
     lastActive: nowIso
   } as any);
 
+  if (autoVerify) {
+    schedulePostVerificationWelcomeEmail(emailLower, cleanName, validTier);
+  }
   const msg = `Created disciple ${cleanName} (${emailLower}, ${validTier})${createdInSupabase ? " in Supabase Auth" : ""}${autoVerify ? " — verified" : " — verification emailed"}.`;
   auditLogs.unshift({
     id: `log-${Date.now()}`,
@@ -2480,12 +2725,17 @@ app.post("/api/admin/users/action", async (req, res) => {
     }
     verificationCodes.delete(emailLower);
     message = `User ${emailLower} has been manually verified${sbUser ? " in Supabase Auth" : ""}.`;
+    schedulePostVerificationWelcomeEmail(
+      emailLower,
+      sbUser?.user_metadata?.full_name || sbUser?.user_metadata?.name || localUser?.name || "Friend",
+      sbUser?.user_metadata?.tier || localUser?.tier || "Beginner"
+    );
   } else if (action === "resend_code") {
     const existingCodeRec = verificationCodes.get(emailLower);
     const recentlySent = existingCodeRec && existingCodeRec.expires > (Date.now() + 14.9 * 60 * 1000);
     const newCode = recentlySent ? existingCodeRec.code : Math.floor(100000 + Math.random() * 900000).toString();
     const expires = Date.now() + 15 * 60 * 1000;
-    const displayName = sbUser?.user_metadata?.full_name || localUser?.name || "Scholar";
+    const displayName = sbUser?.user_metadata?.full_name || sbUser?.user_metadata?.name || sbUser?.user_metadata?.display_name || localUser?.name || emailLower.split("@")[0] || "Friend";
     verificationCodes.set(emailLower, { code: newCode, name: displayName, expires });
     if (localUser) {
       localUser.verificationCode = newCode;
