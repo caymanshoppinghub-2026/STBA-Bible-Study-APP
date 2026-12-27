@@ -353,6 +353,7 @@ export const AdminDashboard: React.FC = () => {
     const pollEvelynChats = async () => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       try {
+        apiFetch("/api/admin/presence/heartbeat", { method: "POST" }).catch(() => {});
         const res = await apiFetch("/api/admin/evelyn-chats");
         if (!res.ok || !mounted) return;
         const eData = await res.json().catch(() => null);
