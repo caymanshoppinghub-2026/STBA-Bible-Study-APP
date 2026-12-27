@@ -501,17 +501,26 @@ export const SignUpPage: React.FC = () => {
     setIsVerifyingCode(true);
 
     try {
-      const res = await apiFetch("/api/auth/verify-email", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Accept": "application/json"
-        },
-        body: JSON.stringify({
-          email: email.trim(),
-          code: verificationCodeInput.trim()
-        })
-      });
+      const verifyCtrl = new AbortController();
+      const verifyTimer = window.setTimeout(() => verifyCtrl.abort(), 12000);
+      let res: Response;
+      try {
+        res = await apiFetch("/api/auth/verify-email", {
+          method: "POST",
+          attachAuthToken: false,
+          signal: verifyCtrl.signal,
+          headers: {
+            "Content-Type": "application/json",
+            "Accept": "application/json"
+          },
+          body: JSON.stringify({
+            email: email.trim(),
+            code: verificationCodeInput.trim()
+          })
+        });
+      } finally {
+        window.clearTimeout(verifyTimer);
+      }
 
       const contentType = (res.headers.get("content-type") || "").toLowerCase();
       if (isAuthRedirectResponse(res) || contentType.includes("text/html")) {
@@ -539,22 +548,30 @@ export const SignUpPage: React.FC = () => {
       let authUserId: string | null = null;
       let resolvedCreatedAt = new Date().toISOString();
       try {
-        const { data: authData, error: authErr } = await supabase.auth.signUp({
-          email: email.trim(),
-          password: password,
-          options: {
-            data: {
-              name: fullName.trim(),
-              role: (selectedTier === "leader" ? "Pastor" : "STBAScholar"),
-              isSda: true,
-              firstTrack: "fundamental-beliefs",
-              tier: tierCapitalized,
-              stba_user_tier: tierCapitalized,
-              emailVerified: true,
-              createdAt: resolvedCreatedAt
+        const withAuthTimeout = <T,>(p: Promise<T>, fallback: T, ms = 6000): Promise<T> =>
+          Promise.race([p, new Promise<T>((resolve) => window.setTimeout(() => resolve(fallback), ms))]);
+
+        const { data: authData, error: authErr } = await withAuthTimeout(
+          supabase.auth.signUp({
+            email: email.trim(),
+            password: password,
+            options: {
+              data: {
+                full_name: fullName.trim(),
+                name: fullName.trim(),
+                role: (selectedTier === "leader" ? "Pastor" : "STBAScholar"),
+                isSda: true,
+                firstTrack: "fundamental-beliefs",
+                tier: tierCapitalized,
+                stba_user_tier: tierCapitalized,
+                emailVerified: true,
+                createdAt: resolvedCreatedAt
+              }
             }
-          }
-        });
+          }),
+          { data: { user: null, session: null } as any, error: null as any },
+          6000
+        );
         if (authData?.user) {
           authUserId = authData.user.id;
           resolvedCreatedAt =
@@ -563,10 +580,14 @@ export const SignUpPage: React.FC = () => {
             authData.user.created_at ||
             resolvedCreatedAt;
         } else if (authErr) {
-          const { data: signInData } = await supabase.auth.signInWithPassword({
-            email: email.trim(),
-            password: password
-          });
+          const { data: signInData } = await withAuthTimeout(
+            supabase.auth.signInWithPassword({
+              email: email.trim(),
+              password: password
+            }),
+            { data: { user: null, session: null } as any, error: null as any },
+            5000
+          );
           if (signInData?.user) {
             authUserId = signInData.user.id;
             resolvedCreatedAt =
@@ -622,9 +643,9 @@ export const SignUpPage: React.FC = () => {
       initFreshDevotionalCycle(registeredUser.email);
       setUser(registeredUser);
 
-      // Initialize baseline live records in Supabase
+      // Initialize baseline live records in Supabase in background so navigation never hangs on mobile
       if (authUserId) {
-        await ensureInitialUserTrackProgress(authUserId, "fundamental-beliefs");
+        ensureInitialUserTrackProgress(authUserId, "fundamental-beliefs").catch(() => {});
       }
 
       // Proactively pre-warm Elder Stephen's personalized Charon welcome audio so the AI guided tour

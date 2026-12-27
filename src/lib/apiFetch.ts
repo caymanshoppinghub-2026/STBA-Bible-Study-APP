@@ -138,7 +138,13 @@ async function getBearerAccessToken(): Promise<string | null> {
   }
 
   try {
-    const { data: { session } } = await supabase.auth.getSession();
+    const sessResult = await Promise.race([
+      supabase.auth.getSession(),
+      new Promise<{ data: { session: null } }>((resolve) =>
+        setTimeout(() => resolve({ data: { session: null } }), 1500)
+      ),
+    ]);
+    const session = sessResult?.data?.session;
     if (session?.access_token) {
       return String(session.access_token).trim();
     }
