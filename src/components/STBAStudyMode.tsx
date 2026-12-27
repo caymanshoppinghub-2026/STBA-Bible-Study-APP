@@ -179,9 +179,10 @@ export function STBAStudyMode() {
       target?.closest("input, textarea, select, [contenteditable='true'], .no-swipe, .overflow-x-auto")
     );
     const touch = e.touches[0];
-    setMobileSwipeTransitioning(false);
-    setMobileSwipeOffsetX(0);
-    setMobileSwipePreviewLabel(null);
+    // Avoid triggering React re-renders on every touchstart (prevents iOS/mobile scroll-up jank)
+    if (mobileSwipeTransitioning) setMobileSwipeTransitioning(false);
+    if (mobileSwipeOffsetX !== 0) setMobileSwipeOffsetX(0);
+    if (mobileSwipePreviewLabel !== null) setMobileSwipePreviewLabel(null);
     mobileSwipeTouchRef.current = {
       x: touch.clientX,
       y: touch.clientY,
@@ -1480,7 +1481,7 @@ export function STBAStudyMode() {
 
       {/* 4. MAIN STAGE LAYOUT */}
       <main
-        className="flex-1 w-full flex flex-col md:flex-row overflow-hidden relative overscroll-x-none touch-pan-y"
+        className="flex-1 min-h-0 w-full flex flex-col md:flex-row overflow-hidden relative overscroll-x-none touch-pan-y"
         onTouchStart={handleMobileSwipeStart}
         onTouchMove={handleMobileSwipeMove}
         onTouchEnd={handleMobileSwipeEnd}
@@ -1502,7 +1503,7 @@ export function STBAStudyMode() {
         )}
 
         <div
-          className="flex-1 w-full h-full flex flex-col md:flex-row overflow-hidden relative"
+          className="flex-1 min-h-0 w-full h-full flex flex-col md:flex-row overflow-hidden relative"
           style={
             isMobile && (mobileSwipeOffsetX !== 0 || mobileSwipeTransitioning)
               ? {
@@ -1526,7 +1527,7 @@ export function STBAStudyMode() {
                   ? { height: "45%" } 
                   : { width: `${leftPaneWidth}%` }
             } 
-            className={`w-full flex flex-col overflow-hidden border-none ${
+            className={`w-full min-h-0 flex-1 flex flex-col overflow-hidden border-none ${
               viewMode === "bible" ? "h-full" : "md:h-full"
             }`}
           >
@@ -1627,7 +1628,7 @@ export function STBAStudyMode() {
                   ? { height: "55%" } 
                   : { width: `${100 - leftPaneWidth}%` }
             } 
-            className={`w-full flex flex-col overflow-hidden select-none transition-all duration-150 border-none ${
+            className={`w-full min-h-0 flex-1 flex flex-col overflow-hidden select-none transition-all duration-150 border-none ${
               viewMode === "tools" ? "h-full" : "md:h-full"
             } ${
               theme === "dark" ? "bg-[#161B22]" : "bg-[#FCFAF7]"
@@ -1648,7 +1649,7 @@ export function STBAStudyMode() {
 
             {/* Topic Search Active information block removed from UI per user specification while preserving all underlying activeTopicSearch logic and background synthesis */}
 
-            <div className="flex-1 overflow-hidden relative">
+            <div className="flex-1 min-h-0 overflow-hidden relative">
               {/* Persistent Elder Stephen Commentary — Stays mounted across tab switches so live audio, WebSocket, and dynamic guidance never stop */}
               <div className={`w-full h-full overflow-hidden stba-font-scaled ${activeRightTab === "stephen" ? "block" : "hidden"}`} style={{ ["--stba-body-font-size" as any]: `${bibleFontSize}px` }}>
                 <ElderStephenCommentary

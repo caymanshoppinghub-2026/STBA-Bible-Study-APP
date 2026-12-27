@@ -1127,3 +1127,17 @@ main {
     -webkit-tap-highlight-color: transparent;
   }
 }
+
+
+/* STBA Mobile Scroll-Up Protection */
+@media (max-width: 1023px) {
+  html, body {
+    overscroll-behavior-y: none;
+  }
+  .overflow-y-auto,
+  .overflow-auto {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    touch-action: pan-y;
+  }
+}

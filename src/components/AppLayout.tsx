@@ -266,7 +266,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
   return (
     <div
       className={`flex text-white text-left transition-colors duration-700 bg-[#06162c] ${
-        isImmersive ? "h-screen max-h-screen overflow-hidden w-full" : "min-h-screen"
+        isImmersive ? "h-[100dvh] max-h-[100dvh] overflow-hidden w-full" : "min-h-[100dvh]"
       }`}
       id="stba-overall-app-layout"
     >
