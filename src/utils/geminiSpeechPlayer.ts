@@ -312,7 +312,7 @@ async function fetchGeminiChunkBase64(
     const runFetch = async (): Promise<FetchedAudioChunk | null> => {
       const requestNarrate = async (useVerbatimEdge: boolean, overrideVoice?: string, strictFlag = strictMicrosoftNatural): Promise<FetchedAudioChunk | null> => {
         const controller = new AbortController();
-        const timeoutMs = strictFlag || verbatimReadAloud ? 22000 : isFirstChunk ? 14000 : 18000;
+        const timeoutMs = isFirstChunk ? 6500 : (strictFlag || verbatimReadAloud ? 14000 : 12000);
         const timerId = setTimeout(() => controller.abort(), timeoutMs);
         try {
           const response = await apiFetch("/api/study/narrate", {
@@ -363,7 +363,7 @@ async function fetchGeminiChunkBase64(
       }
 
       // Retry transient chunk failures with progressive backoff so long chapters/commentaries never stop mid-reading
-      const retryDelays = [400, 900, 1600];
+      const retryDelays = isFirstChunk ? [250] : [400, 900];
       for (let attempt = 0; attempt < retryDelays.length; attempt++) {
         await new Promise((r) => setTimeout(r, retryDelays[attempt]));
         const retryResult = await requestNarrate(
@@ -399,13 +399,13 @@ export function prefetchGeminiSpeech(
   const chunks = splitTextIntoSpeechChunks(rawText);
   if (chunks.length === 0) return;
   const voice = options.voice || "Andrew";
-  fetchGeminiChunkBase64(
-    chunks[0],
-    voice,
-    options.verbatimReadAloud ?? true,
-    true,
-    Boolean(options.strictMicrosoftNatural)
-  ).catch(() => {});
+  const verbatim = options.verbatimReadAloud ?? true;
+  const strict = Boolean(options.strictMicrosoftNatural);
+  // Pre-warm chunks 0 and 1 immediately so clicking Listen starts in <1s with zero gap
+  fetchGeminiChunkBase64(chunks[0], voice, verbatim, true, strict).catch(() => {});
+  if (chunks.length > 1) {
+    fetchGeminiChunkBase64(chunks[1], voice, verbatim, false, strict).catch(() => {});
+  }
 }
 
 // Instant Decoded AudioBuffer cache for short Biblical name pronunciations (0ms replay)

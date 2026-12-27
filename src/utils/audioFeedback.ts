@@ -28,6 +28,58 @@ function getAudioContext(): AudioContext | null {
   }
 }
 
+let cachedApplauseBuffer: AudioBuffer | null = null;
+let applauseFetchPromise: Promise<AudioBuffer | null> | null = null;
+
+function preloadApplauseBuffer(ctx: AudioContext): Promise<AudioBuffer | null> {
+  if (cachedApplauseBuffer) return Promise.resolve(cachedApplauseBuffer);
+  if (applauseFetchPromise) return applauseFetchPromise;
+  applauseFetchPromise = fetch("/audio/applause-cheer.mp3")
+    .then((res) => (res.ok ? res.arrayBuffer() : null))
+    .then((buf) => {
+      if (!buf) return null;
+      return new Promise<AudioBuffer | null>((resolve) => {
+        try {
+          const decoded = ctx.decodeAudioData(
+            buf.slice(0),
+            (audioBuf) => {
+              cachedApplauseBuffer = audioBuf;
+              resolve(audioBuf);
+            },
+            () => resolve(null)
+          );
+          if (decoded && typeof (decoded as Promise<AudioBuffer>).then === "function") {
+            (decoded as Promise<AudioBuffer>)
+              .then((audioBuf) => {
+                cachedApplauseBuffer = audioBuf;
+                resolve(audioBuf);
+              })
+              .catch(() => resolve(null));
+          }
+        } catch {
+          resolve(null);
+        }
+      });
+    })
+    .catch(() => null);
+  return applauseFetchPromise;
+}
+
+if (typeof window !== "undefined") {
+  const unlockMobileAudio = () => {
+    const ctx = getAudioContext();
+    if (ctx) {
+      if (ctx.state === "suspended") {
+        ctx.resume().catch(() => {});
+      }
+      preloadApplauseBuffer(ctx).catch(() => {});
+    }
+  };
+  window.addEventListener("touchstart", unlockMobileAudio, { once: true, passive: true });
+  window.addEventListener("pointerdown", unlockMobileAudio, { once: true, passive: true });
+  window.addEventListener("click", unlockMobileAudio, { once: true, passive: true });
+}
+
 /**
  * Subtle gentle reminder ping sound when the Recall pop-up appears
  */
@@ -343,20 +395,84 @@ export function playVaultSlideSound(mode: "hover" | "open" | "close" = "open"): 
 export function playApplauseCheerSound(): () => void {
   const noop = () => {};
   if (typeof window === "undefined") return noop;
+
+  let stopped = false;
+  let activeSource: AudioBufferSourceNode | null = null;
+  let fallbackAudio: HTMLAudioElement | null = null;
+
+  const stop = () => {
+    stopped = true;
+    try {
+      if (activeSource) {
+        activeSource.stop();
+        activeSource.disconnect();
+        activeSource = null;
+      }
+    } catch {}
+    try {
+      if (fallbackAudio) {
+        fallbackAudio.pause();
+        fallbackAudio.currentTime = 0;
+        fallbackAudio = null;
+      }
+    } catch {}
+  };
+
+  const playFallbackHtmlAudio = () => {
+    if (stopped) return;
+    try {
+      const audio = new Audio("/audio/applause-cheer.mp3");
+      (audio as any).playsInline = true;
+      audio.setAttribute("playsinline", "true");
+      audio.volume = 0.85;
+      audio.currentTime = 0;
+      fallbackAudio = audio;
+      const p = audio.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(() => {});
+      }
+    } catch {}
+  };
+
   try {
-    const audio = new Audio("/audio/applause-cheer.mp3");
-    audio.volume = 0.85;
-    audio.currentTime = 0;
-    const playPromise = audio.play();
-    if (playPromise && typeof playPromise.catch === "function") {
-      playPromise.catch(() => {});
+    const ctx = getAudioContext();
+    if (ctx) {
+      if (ctx.state === "suspended") {
+        ctx.resume().catch(() => {});
+      }
+      const startBuffer = (buffer: AudioBuffer) => {
+        if (stopped) return;
+        try {
+          const source = ctx.createBufferSource();
+          const gain = ctx.createGain();
+          source.buffer = buffer;
+          gain.gain.setValueAtTime(0.85, ctx.currentTime);
+          source.connect(gain);
+          gain.connect(ctx.destination);
+          activeSource = source;
+          source.start(0);
+        } catch {
+          playFallbackHtmlAudio();
+        }
+      };
+
+      if (cachedApplauseBuffer) {
+        startBuffer(cachedApplauseBuffer);
+      } else {
+        preloadApplauseBuffer(ctx).then((buf) => {
+          if (stopped) return;
+          if (buf) {
+            startBuffer(buf);
+          } else {
+            playFallbackHtmlAudio();
+          }
+        });
+      }
+      return stop;
     }
-    return () => {
-      try {
-        audio.pause();
-        audio.currentTime = 0;
-      } catch {}
-    };
+
+    playFallbackHtmlAudio();
+    return stop;
   } catch (e) {
     console.debug("Unable to play applause cheer sound", e);
     return noop;
