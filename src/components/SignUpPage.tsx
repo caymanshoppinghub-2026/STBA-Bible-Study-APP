@@ -1716,7 +1716,7 @@ export const SignUpPage: React.FC = () => {
               </button>
             </div>
 
-            <div className="p-5 overflow-y-auto space-y-4 text-sm text-stone-200 leading-relaxed">
+            <div className="p-5 overflow-y-auto space-y-4 text-base sm:text-[17px] text-stone-100 leading-relaxed">
               {activeLegalModal === "terms" ? (
                 <>
                   <p><strong className="text-[#DFC57B]">1. Acceptance of Terms:</strong> By creating an account or using Study To Be Approved™ (StudyToBeApproved.com), you agree to these Terms &amp; Conditions and our Privacy Policy.</p>

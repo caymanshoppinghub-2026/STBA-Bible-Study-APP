@@ -323,7 +323,7 @@ export const Footer: React.FC = () => {
               </div>
  
               {/* Body Content containing the exact requested short paragraph */}
-              <div className="space-y-4 text-xs sm:text-sm text-stone-700 leading-relaxed font-lato pr-1">
+              <div className="space-y-4 text-[15px] sm:text-base text-stone-800 leading-relaxed font-lato pr-1">
                 <p className="font-medium font-lato">
                   {modalTitle === "AI Security" ? (
                     "Study To Be Approved™ protects every AI study session with layered server-side security. All AI and neural voice API keys are isolated strictly on our backend servers—never exposed to the browser. Every Elder Stephen session enforces Sola Scriptura doctrinal guardrails, server-side rate limiting, Supabase JWT verification, prompt-injection screening, and bounded rolling session memory so your studies stay private, safe, and fast."
@@ -352,7 +352,7 @@ export const Footer: React.FC = () => {
                     <h5 className="font-mono text-[10px] font-extrabold tracking-wider uppercase text-[#DFC57B]">
                       {modalTitle === "AI Security" ? "LAYERED AI & INFRASTRUCTURE PROTECTION" : modalTitle === "Terms & Conditions" ? "Purpose of the Platform" : modalTitle === "About Us" ? "Every Feature" : modalTitle === "Our Mission" ? "We Exist" : modalTitle === "Our Vision" ? "Futuristic AI technology" : "ENC-LEVEL ZERO EXPOSURE"}
                     </h5>
-                    <p className="text-[11px] text-stone-300 leading-normal font-lato">
+                    <p className="text-sm text-stone-200 leading-relaxed font-lato">
                       {modalTitle === "AI Security" ? (
                         "Protected by TLS 1.3 encryption, Supabase Row-Level Security (RLS), per-user rate limiting, input/prompt-injection screening, and automated monthly TTS quota safeguards."
                       ) : modalTitle === "Terms & Conditions" ? (
