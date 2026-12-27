@@ -562,29 +562,31 @@ export const HelpCenterPage: React.FC = () => {
       {/* 1. TOP BREADCRUMB & CONTEXT HEADER */}
       {/* ========================================================================= */}
       <div className="bg-[#06162c] text-stone-200 border-b border-[#E5B842]/20 py-3 px-4 sm:px-6">
-        <div className="max-w-7xl mx-auto flex items-center justify-between text-xs">
-          <div className="flex items-center gap-2 text-stone-400">
-            <Link to="/dashboard" className="hover:text-[#DFC57B] transition-colors">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 text-stone-400 min-w-0">
+            <Link to="/dashboard" className="hover:text-[#DFC57B] transition-colors font-medium shrink-0">
               Home
             </Link>
-            <ChevronRight className="w-3.5 h-3.5" />
-            <span className="text-[#DFC57B] font-semibold">Help Center & Support Hub</span>
-            <ChevronRight className="w-3.5 h-3.5" />
+            <ChevronRight className="hidden sm:block w-3.5 h-3.5 shrink-0" />
+            <span className="hidden sm:inline text-[#DFC57B] font-semibold shrink-0">Help Center &amp; Support Hub</span>
+            <ChevronRight className="w-3.5 h-3.5 shrink-0" />
             <a
               href="/docs/index.html"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-stone-200 hover:text-[#DFC57B] transition-colors font-semibold"
+              className="text-stone-200 hover:text-[#DFC57B] transition-colors font-semibold shrink-0"
             >
-              Documentation Hub
+              <span className="sm:hidden">DOC Hub</span>
+              <span className="hidden sm:inline">Documentation Hub</span>
             </a>
           </div>
 
-          <div className="flex items-center gap-4 text-[11px] font-mono text-stone-300">
-            <span className="hidden sm:inline">Official STBA Discipleship Assistance</span>
-            <span className="text-emerald-400 flex items-center gap-1 font-semibold">
+          <div className="flex items-center gap-3 sm:gap-4 text-[11px] font-mono text-stone-300 shrink-0">
+            <span className="hidden md:inline">Official STBA Discipleship Assistance</span>
+            <span className="text-emerald-400 flex items-center gap-1.5 font-semibold whitespace-nowrap">
               <span className="w-2 h-2 rounded-full bg-emerald-400" />
-              Support Desk Online
+              <span className="sm:hidden">Online</span>
+              <span className="hidden sm:inline">Support Desk Online</span>
             </span>
           </div>
         </div>
