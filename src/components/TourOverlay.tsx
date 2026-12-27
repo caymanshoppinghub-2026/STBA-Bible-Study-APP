@@ -58,15 +58,8 @@ interface ConfettiParticle {
 // NOTE: welcome_modal, cluster-ai-mentor, and study_tracks_conclusion greet the user by first name,
 // so they are intentionally omitted here and dynamically synthesized in the exact same Charon voice.
 const TOUR_AUDIO_VERSION = "charon_perfect_master_v5";
-const TOUR_AUDIO_MAP: Record<string, string> = {
-  "cluster-study-modes": `/audio/tour/cluster_study_modes.wav?v=${TOUR_AUDIO_VERSION}`,
-  "cluster-navigation-drawer": `/audio/tour/cluster_navigation.wav?v=${TOUR_AUDIO_VERSION}`,
-  "cluster-profile-transition": `/audio/tour/cluster_profile_transition.wav?v=${TOUR_AUDIO_VERSION}`,
-  "profile-avatar-pause": `/audio/tour/profile_avatar.wav?v=${TOUR_AUDIO_VERSION}`,
-  "profile-scribal-journal": `/audio/tour/profile_journal.wav?v=${TOUR_AUDIO_VERSION}`,
-  "profile-mastery-analytics": `/audio/tour/profile_analytics.wav?v=${TOUR_AUDIO_VERSION}`,
-  "profile-exit-to-dashboard": `/audio/tour/profile_exit.wav?v=${TOUR_AUDIO_VERSION}`
-};
+// Unified Live Gemini Charon Voice across ALL tour steps (no mixed pre-recorded .wav files)
+const TOUR_AUDIO_MAP: Record<string, string> = {};
 
 // Module-level audio singleton to prevent any concurrent audio playback across component mounts/unmounts
 let globalTourAudioInstance: HTMLAudioElement | null = null;

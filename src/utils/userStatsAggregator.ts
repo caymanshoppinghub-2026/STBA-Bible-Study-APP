@@ -1,3 +1,4 @@
+import { getDevotionalCycleState } from "./devotionalCycleTracker";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -211,9 +212,11 @@ export function aggregateUserStats(
   });
 
   const totalVersesStudied = distinctStudiedVerses.size;
-  const currentStreakDays = Math.max(gridSummary.currentStreak, weekHeatmap.completedCount > 0 ? 1 : 0);
-  const longestStreakDays = Math.max(gridSummary.longestStreak, currentStreakDays);
-  const totalStudySessions = Math.max(recentSessions.length, gridSummary.activeDaysCount);
+  // Strictly enforce 24-hour logout + re-login devotional cycle for streaks & daily habit tracking
+  const devotionalCycle = getDevotionalCycleState(user?.email);
+  const currentStreakDays = devotionalCycle.currentStreak;
+  const longestStreakDays = devotionalCycle.longestStreak;
+  const totalStudySessions = recentSessions.length;
 
   // 2. MEMORY VAULT & VERSES
   let vaultedCount = 0;
@@ -245,7 +248,16 @@ export function aggregateUserStats(
       persistedStrongsLookups = Math.max(0, parseInt(rawLexCount, 10) || 0);
     }
   } catch (e) {}
-  const totalTranslationsCompared = totalVersesStudied > 0 ? 4 : 0;
+  let totalTranslationsCompared = 0;
+  try {
+    const rawTrans = typeof localStorage !== "undefined" ? localStorage.getItem("stba_translations_examined_v1") : null;
+    if (rawTrans) {
+      const parsed = JSON.parse(rawTrans);
+      if (Array.isArray(parsed)) {
+        totalTranslationsCompared = Math.min(4, new Set(parsed.filter(Boolean)).size);
+      }
+    }
+  } catch (e) {}
   const totalStrongLexiconLookups = persistedStrongsLookups;
 
   // 4. NOTEBOOK & REFLECTIONS (Strictly synced from Supabase stba_study_notes into stba_notebook_notes_v2)
@@ -678,10 +690,31 @@ export function aggregateUserStats(
       categoryLabel: "Habits & Streaks",
       description: "Completed your first active scripture memory and exegesis study session.",
       requirement: "Complete 1 full study session in STBA mode.",
-      current: totalStudySessions >= 1 ? 1 : 0,
+      current: (() => {
+        let completedStba = 0;
+        try {
+          completedStba = parseInt(typeof localStorage !== "undefined" ? (localStorage.getItem("stba_stba_completed_sessions_v1") || "0") : "0", 10) || 0;
+        } catch {}
+        const stbaSessions = recentSessions.filter((s) => s.modeKey === "bible-study" && (Number(s.durationMinutes) || 0) >= 2).length;
+        return (completedStba >= 1 || stbaSessions >= 1) ? 1 : 0;
+      })(),
       target: 1,
-      earned: totalStudySessions >= 1,
-      earnedDate: totalStudySessions >= 1 ? "Earned on Day 1" : undefined,
+      earned: (() => {
+        let completedStba = 0;
+        try {
+          completedStba = parseInt(typeof localStorage !== "undefined" ? (localStorage.getItem("stba_stba_completed_sessions_v1") || "0") : "0", 10) || 0;
+        } catch {}
+        const stbaSessions = recentSessions.filter((s) => s.modeKey === "bible-study" && (Number(s.durationMinutes) || 0) >= 2).length;
+        return completedStba >= 1 || stbaSessions >= 1;
+      })(),
+      earnedDate: (() => {
+        let completedStba = 0;
+        try {
+          completedStba = parseInt(typeof localStorage !== "undefined" ? (localStorage.getItem("stba_stba_completed_sessions_v1") || "0") : "0", 10) || 0;
+        } catch {}
+        const stbaSessions = recentSessions.filter((s) => s.modeKey === "bible-study" && (Number(s.durationMinutes) || 0) >= 2).length;
+        return (completedStba >= 1 || stbaSessions >= 1) ? "Completed" : undefined;
+      })(),
       iconName: "Sparkles",
       colorScheme: {
         bg: "bg-amber-50",

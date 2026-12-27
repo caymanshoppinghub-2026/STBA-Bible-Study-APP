@@ -1,3 +1,4 @@
+import { getDevotionalCycleState } from "../utils/devotionalCycleTracker";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -161,11 +162,7 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
     });
   }, [authCreatedAt, user?.createdAt]);
 
-  const studyStreak = (() => {
-    const saved = localStorage.getItem("stba_study_streak_count_v2");
-    if (saved) return Math.max(0, parseInt(saved, 10));
-    return 0;
-  })();
+  const studyStreak = getDevotionalCycleState(user?.email).currentStreak;
 
   const totalCompletedVerses = completedVerseIds ? completedVerseIds.length : 0;
   const chaptersCompleted = totalCompletedVerses >= 12 ? Math.floor(totalCompletedVerses / 12) : 0;

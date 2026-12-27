@@ -1,3 +1,4 @@
+import { recordDevotionalLogin } from "../utils/devotionalCycleTracker";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -128,6 +129,7 @@ export const SignInPage: React.FC = () => {
         createdAt: registrationTimestamp
       };
 
+      recordDevotionalLogin(activeUser.email);
       setUser(activeUser);
 
       // 3. Hydrate full DB profile & baseline track records in the background so login NEVER stalls

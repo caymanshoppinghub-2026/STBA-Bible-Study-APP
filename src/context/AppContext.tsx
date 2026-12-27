@@ -1,3 +1,4 @@
+import { recordDevotionalLogout, clearLocalStudyTelemetryForAccountSwitch } from "../utils/devotionalCycleTracker";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -520,6 +521,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const trackStatsAllowed = !!(user && user.emailVerified);
 
   const logOut = () => {
+    recordDevotionalLogout(user?.email);
+    clearLocalStudyTelemetryForAccountSwitch();
     setUser(null);
     setUserTierState("Beginner");
     setCompletedVerseIds([]);

@@ -5375,6 +5375,58 @@ app.get("/api/study/verse-of-the-day", (req, res) => {
   });
 });
 
+  // Instant 1ms Full KJV Chapter Endpoint (Backed by 31,102-verse kjv_full.json.gz across all 66 books / 1,189 chapters)
+  app.get("/api/bible/kjv-chapter", (req, res) => {
+    const rawRef = String(req.query.ref || "").trim();
+    const rawBook = String(req.query.book || "").trim();
+    const rawChapter = String(req.query.chapter || "").trim();
+
+    let bookQuery = rawBook;
+    let chapterNum = parseInt(rawChapter, 10);
+
+    if (rawRef) {
+      const m = rawRef.match(/^((?:[1-3]\s*)?[A-Za-z][A-Za-z\s]+?)\s+(\d+)(?::\d+(?:-\d+)?)?$/);
+      if (m) {
+        bookQuery = m[1].trim();
+        chapterNum = parseInt(m[2], 10);
+      }
+    }
+
+    if (!bookQuery || !Number.isFinite(chapterNum) || chapterNum < 1) {
+      return res.status(400).json({ success: false, error: "Valid book/ref and chapter number are required." });
+    }
+
+    const normBook = (b: string) => {
+      const s = b.toLowerCase().replace(/[^a-z0-9]/g, "");
+      if (s === "psalm" || s === "psalms" || s === "psa") return "psalms";
+      if (s === "songofsongs" || s === "songofsolomon" || s === "sos" || s === "canticles") return "songofsolomon";
+      return s;
+    };
+
+    const targetNorm = normBook(bookQuery);
+    const corpus = loadKjvFullCorpus();
+    const verses = corpus
+      .filter((v) => v.chapter === chapterNum && normBook(v.book) === targetNorm)
+      .sort((a, b) => a.verseNumber - b.verseNumber)
+      .map((v) => ({
+        verseNumber: v.verseNumber,
+        reference: v.reference,
+        text: v.text
+      }));
+
+    if (verses.length === 0) {
+      return res.status(404).json({ success: false, error: `Chapter not found for ${bookQuery} ${chapterNum}.` });
+    }
+
+    return res.json({
+      success: true,
+      book: corpus.find((v) => normBook(v.book) === targetNorm)?.book || bookQuery,
+      chapter: chapterNum,
+      count: verses.length,
+      verses
+    });
+  });
+
   // Instant 1ms KJV Quick-Verse Lookup Endpoint (Backed by 31,102-verse kjv_full.json.gz corpus)
   // Used by STBA Workspace Logos Hover Pop-Up & Power Lookup Chain Reference View
   app.post("/api/study/quick-verse", (req, res) => {

@@ -1,3 +1,4 @@
+import { initFreshDevotionalCycle } from "../utils/devotionalCycleTracker";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -618,6 +619,7 @@ export const SignUpPage: React.FC = () => {
         createdAt: resolvedCreatedAt
       };
 
+      initFreshDevotionalCycle(registeredUser.email);
       setUser(registeredUser);
 
       // Initialize baseline live records in Supabase
