@@ -10,6 +10,7 @@ interface AdminAlertToast {
   id: string;
   title: string;
   body: string;
+  targetUrl: string;
 }
 
 export const AdminLiveAlertWatcher: React.FC = () => {
@@ -43,15 +44,15 @@ export const AdminLiveAlertWatcher: React.FC = () => {
     } catch {}
   };
 
-  const notifyAdmin = (title: string, body: string) => {
+  const notifyAdmin = (title: string, body: string, targetUrl: string = "/admin") => {
     playPing();
-    setToast({ id: `${Date.now()}`, title, body });
+    setToast({ id: `${Date.now()}`, title, body, targetUrl });
     try {
       addNotification(
         {
           title,
           description: body,
-          link: "/admin",
+          link: targetUrl,
           linkText: "Open Admin Console",
           category: "system",
         },
@@ -64,7 +65,7 @@ export const AdminLiveAlertWatcher: React.FC = () => {
           const n = new Notification(title, { body, icon: "/pwa-192x192.png?v=stba-seal-adaptive-2026" });
           n.onclick = () => {
             window.focus();
-            navigate("/admin");
+            navigate(targetUrl);
           };
         }
       }
@@ -120,7 +121,8 @@ export const AdminLiveAlertWatcher: React.FC = () => {
             lastEvelynKeyRef.current = key;
             notifyAdmin(
               "Sister Evelyn Live Chat",
-              `${newest.userName} (${newest.userEmail}) is chatting with Sister Evelyn.`
+              `${newest.userName} (${newest.userEmail}) is chatting with Sister Evelyn.`,
+              "/admin?tab=tickets&filter=Evelyn"
             );
           }
         }
@@ -134,7 +136,8 @@ export const AdminLiveAlertWatcher: React.FC = () => {
             lastTicketIdRef.current = tId;
             notifyAdmin(
               `New Support Ticket #${newestTix.id}`,
-              `${newestTix.name}: ${newestTix.subject}`
+              `${newestTix.name}: ${newestTix.subject}`,
+              "/admin?tab=tickets&filter=Open"
             );
           }
         }
@@ -174,7 +177,7 @@ export const AdminLiveAlertWatcher: React.FC = () => {
             type="button"
             onClick={() => {
               setToast(null);
-              navigate("/admin");
+              navigate(targetUrl);
             }}
             className="mt-2 px-3 py-1 rounded-lg bg-[#C9973A] hover:bg-[#d8a542] text-[#0B1221] font-bold text-[11px] cursor-pointer"
           >

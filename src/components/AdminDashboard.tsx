@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Shield,
@@ -226,7 +226,14 @@ export const AdminDashboard: React.FC = () => {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   // Navigation & Layout
-  const [activeTab, setActiveTab] = useState<AdminTab>("analytics");
+  const [activeTab, setActiveTab] = useState<AdminTab>(() => {
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const t = sp.get("tab") as AdminTab | null;
+      if (t && ["analytics", "users", "tickets", "content", "codes", "logs"].includes(t)) return t;
+    } catch {}
+    return "analytics";
+  });
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [globalSearch, setGlobalSearch] = useState("");
   const [chartRange, setChartRange] = useState<"week" | "month">("week");
@@ -284,7 +291,16 @@ export const AdminDashboard: React.FC = () => {
   };
 
   // Tickets filter
-  const [ticketFilter, setTicketFilter] = useState<"All" | "Open" | "In Progress" | "Resolved" | "Evelyn">("All");
+  const [ticketFilter, setTicketFilter] = useState<"All" | "Open" | "In Progress" | "Resolved" | "Evelyn">(() => {
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const f = sp.get("filter");
+      if (f && ["All", "Open", "In Progress", "Resolved", "Evelyn"].includes(f)) {
+        return f as "All" | "Open" | "In Progress" | "Resolved" | "Evelyn";
+      }
+    } catch {}
+    return "All";
+  });
   const [evelynChats, setEvelynChats] = useState<Array<{
     id: string;
     userName: string;
