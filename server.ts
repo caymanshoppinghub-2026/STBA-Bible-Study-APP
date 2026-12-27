@@ -2643,7 +2643,7 @@ app.get("/api/admin/stats", async (req, res) => {
   const totalUsers = users.length;
   const activeUsers = users.filter((u) => u.status === "active" && u.emailVerified).length;
   const pendingUsers = users.filter((u) => u.status === "pending_verification" || !u.emailVerified).length;
-  const trialUsers = users.filter((u) => u.status === "trial").length;
+  const trialUsers = users.filter((u) => u.status === "trial" || (u.tier === "Beginner" && u.status !== "suspended")).length;
   const suspendedUsers = users.filter((u) => u.status === "suspended").length;
 
   const tierBreakdown = {

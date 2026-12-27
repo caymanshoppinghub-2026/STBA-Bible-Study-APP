@@ -654,7 +654,14 @@ export const AdminDashboard: React.FC = () => {
   const effectiveSearch = (userSearch || globalSearch).trim().toLowerCase();
   const filteredUsers = useMemo(() => {
     return users.filter((u) => {
-      const matchesStatus = statusFilter === "all" || u.status === statusFilter;
+      const matchesStatus =
+        statusFilter === "all"
+          ? true
+          : statusFilter === "trial"
+          ? u.status === "trial" || (u.tier === "Beginner" && u.status !== "suspended")
+          : statusFilter === "active"
+          ? u.status === "active" || (u.status === "trial" && u.emailVerified)
+          : u.status === statusFilter;
       const matchesQuery =
         !effectiveSearch ||
         u.name.toLowerCase().includes(effectiveSearch) ||
