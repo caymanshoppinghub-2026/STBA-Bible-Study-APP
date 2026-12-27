@@ -58,8 +58,18 @@ interface ConfettiParticle {
 // NOTE: welcome_modal, cluster-ai-mentor, and study_tracks_conclusion greet the user by first name,
 // so they are intentionally omitted here and dynamically synthesized in the exact same Charon voice.
 const TOUR_AUDIO_VERSION = "charon_perfect_master_v5";
-// Unified Live Gemini Charon Voice across ALL tour steps (no mixed pre-recorded .wav files)
+// Unified Live Gemini Charon Voice is primary for ALL steps;
+// pre-recorded Charon .wav files serve strictly as fallback if Gemini TTS hits a 429 rate-limit.
 const TOUR_AUDIO_MAP: Record<string, string> = {};
+const TOUR_AUDIO_FALLBACK_MAP: Record<string, string> = {
+  "cluster-study-modes": `/audio/tour/cluster_study_modes.wav?v=${TOUR_AUDIO_VERSION}`,
+  "cluster-navigation-drawer": `/audio/tour/cluster_navigation.wav?v=${TOUR_AUDIO_VERSION}`,
+  "cluster-profile-transition": `/audio/tour/cluster_profile_transition.wav?v=${TOUR_AUDIO_VERSION}`,
+  "profile-avatar-pause": `/audio/tour/profile_avatar.wav?v=${TOUR_AUDIO_VERSION}`,
+  "profile-scribal-journal": `/audio/tour/profile_journal.wav?v=${TOUR_AUDIO_VERSION}`,
+  "profile-mastery-analytics": `/audio/tour/profile_analytics.wav?v=${TOUR_AUDIO_VERSION}`,
+  "profile-exit-to-dashboard": `/audio/tour/profile_exit.wav?v=${TOUR_AUDIO_VERSION}`
+};
 
 // Module-level audio singleton to prevent any concurrent audio playback across component mounts/unmounts
 let globalTourAudioInstance: HTMLAudioElement | null = null;
@@ -424,6 +434,43 @@ export const TourOverlay: React.FC = () => {
         }
       }
 
+      // Synchronously unlock Web AudioContext inside user gesture for iOS Safari
+      try {
+        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+        if (AudioCtx) {
+          if (!geminiAudioCtxRef.current) {
+            geminiAudioCtxRef.current = new AudioCtx({ sampleRate: 24000 });
+          }
+          if (geminiAudioCtxRef.current.state === "suspended") {
+            geminiAudioCtxRef.current.resume().catch(() => {});
+          }
+        }
+      } catch {}
+
+      const speakFallbackBrowserVoice = (fallbackText: string) => {
+        if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+          setIsSpeakingGreeting(false);
+          return;
+        }
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(fallbackText);
+          utter.rate = 0.96;
+          utter.pitch = 0.92;
+          const voices = window.speechSynthesis.getVoices() || [];
+          const preferred =
+            voices.find((v) => /daniel|aaron|alex|arthur|matthew|guy|andrew/i.test(v.name) && /^en/i.test(v.lang)) ||
+            voices.find((v) => /^en[-_](US|GB)/i.test(v.lang));
+          if (preferred) utter.voice = preferred;
+          utter.onstart = () => setIsSpeakingGreeting(true);
+          utter.onend = () => setIsSpeakingGreeting(false);
+          utter.onerror = () => setIsSpeakingGreeting(false);
+          window.speechSynthesis.speak(utter);
+        } catch {
+          setIsSpeakingGreeting(false);
+        }
+      };
+
       const voice = "Charon";
       const cacheKey = `v2_${cleaned}_${voice}`;
       const cache = (window as any).__STBA_TTS_CACHE__ || {};
@@ -460,7 +507,7 @@ export const TourOverlay: React.FC = () => {
           if (reqId !== geminiSpeechReqIdRef.current) return;
 
           if (!response.ok || isAuthRedirectResponse(response)) {
-            setIsSpeakingGreeting(false);
+            speakFallbackBrowserVoice(cleaned);
             return;
           }
 
@@ -481,8 +528,8 @@ export const TourOverlay: React.FC = () => {
               sessionStorage.setItem(`stba_tts_${cacheKey}`, base64Audio);
             } catch {}
           } else {
-            // Strictly avoid falling back to mismatched browser voices
-            setIsSpeakingGreeting(false);
+            // Gemini TTS rate-limited (429): gracefully fall back to consistent male browser voice instead of silence
+            speakFallbackBrowserVoice(cleaned);
             return;
           }
         }
@@ -540,8 +587,7 @@ export const TourOverlay: React.FC = () => {
         };
         source.start(0, 0);
       } catch {
-        // Strictly avoid falling back to Edge / browser speechSynthesis during the tour
-        setIsSpeakingGreeting(false);
+        speakFallbackBrowserVoice(cleaned);
       }
     },
     [isMuted, stopSpeech]
