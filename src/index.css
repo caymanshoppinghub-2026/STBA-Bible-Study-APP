@@ -1141,3 +1141,14 @@ main {
     touch-action: pan-y;
   }
 }
+
+/* Native-app root viewport lock on mobile: prevents iOS/Edge from sliding the entire app shell */
+html.stba-app-shell-locked,
+body.stba-app-shell-locked {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100dvh !important;
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}

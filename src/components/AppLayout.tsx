@@ -263,10 +263,26 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
     { label: "Profile", path: "/profile", icon: User }
   ];
 
+  // Lock root html/body scroll on mobile inside the app shell so only inner panes scroll smoothly (native-app feel)
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    if (isMobile) {
+      document.documentElement.classList.add("stba-app-shell-locked");
+      document.body.classList.add("stba-app-shell-locked");
+    } else {
+      document.documentElement.classList.remove("stba-app-shell-locked");
+      document.body.classList.remove("stba-app-shell-locked");
+    }
+    return () => {
+      document.documentElement.classList.remove("stba-app-shell-locked");
+      document.body.classList.remove("stba-app-shell-locked");
+    };
+  }, [isMobile]);
+
   return (
     <div
       className={`flex text-white text-left transition-colors duration-700 bg-[#06162c] ${
-        isImmersive ? "h-[100dvh] max-h-[100dvh] overflow-hidden w-full" : "min-h-[100dvh]"
+        isImmersive || isMobile ? "fixed inset-0 h-[100dvh] max-h-[100dvh] overflow-hidden w-full" : "min-h-[100dvh]"
       }`}
       id="stba-overall-app-layout"
     >
@@ -306,7 +322,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
       </AnimatePresence>
 
       {/* CORE WORKSPACE VIEW */}
-      <div className={`flex-1 flex flex-col min-w-0 bg-[#06162c] ${isImmersive ? "h-full max-h-full overflow-hidden" : ""}`} id="stba-content-workspace">
+      <div className={`flex-1 flex flex-col min-w-0 min-h-0 bg-[#06162c] ${isImmersive || isMobile ? "h-full max-h-full overflow-hidden" : ""}`} id="stba-content-workspace">
         {/* PENDING VERIFICATION ALERT BANNER */}
         {user && !user.emailVerified && (
           <div className="bg-[#1C2333] border-b border-[#C9973A]/30 text-stone-200 px-5 py-3.5 text-xs font-sans flex flex-wrap md:flex-nowrap items-center justify-between gap-4 z-40 animate-fade-in shrink-0 shadow-lg relative overflow-hidden">
@@ -391,8 +407,13 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
         {/* PAGE CONTENT CONTAINER (PADDED AND CENTERED) */}
         <main
           className={`flex-1 transition-all duration-300 ease-in-out min-h-0 ${
-            isImmersive ? "p-0 h-full flex flex-col overflow-hidden" : isMobile ? (isBottomBarVisible ? "p-2 pb-16" : "p-2 pb-6") : "p-4 sm:p-6 lg:p-8"
+            isImmersive
+              ? "p-0 h-full flex flex-col overflow-hidden"
+              : isMobile
+                ? `overflow-y-auto overscroll-y-contain touch-pan-y ${isBottomBarVisible ? "p-2 pb-20" : "p-2 pb-10"}`
+                : "p-4 sm:p-6 lg:p-8"
           }`}
+          style={!isImmersive && isMobile ? { WebkitOverflowScrolling: "touch" } : undefined}
           id="stba-app-main-pane"
         >
           {/* Centered container keeping margins within clean bounds */}
