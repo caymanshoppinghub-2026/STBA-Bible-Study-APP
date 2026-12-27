@@ -2421,6 +2421,23 @@ ${formattedNotes}
     setTimeout(() => setCopiedToast(""), 1800);
   };
 
+  // Pre-warm TTS audio for the latest Elder Stephen Study Summary so clicking Listen starts in 1-2s
+  useEffect(() => {
+    if (!Array.isArray(messages) || messages.length === 0) return;
+    const latest = messages[messages.length - 1];
+    if (!latest || latest.role === "user" || !latest.text || latest.text.length < 20) return;
+    const parsed = latest.text
+      .replace(/\*\*|###|##|\*/g, "")
+      .replace(/[\[\]]/g, "")
+      .trim();
+    if (!parsed) return;
+    prefetchGeminiSpeech(parsed, {
+      voice: "Andrew",
+      verbatimReadAloud: true,
+      strictMicrosoftNatural: true,
+    });
+  }, [messages]);
+
   // 🔊 Text-To-Speech (TTS) Logic — Strict Microsoft Neural Andrew with Listen/Pause toggle & Stop
   const handleSpeak = (text: string, idx: number) => {
     unlockGeminiSpeechAudio();
@@ -5964,6 +5981,8 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
 
   // Load full chapter verses
   const [verses, setVerses] = useState<ParallelVerse[]>([]);
+  const versesRef = useRef<ParallelVerse[]>([]);
+  useEffect(() => { versesRef.current = verses; }, [verses]);
 
   // Update selectedChapter and target verse when report changes
   useEffect(() => {
@@ -6197,7 +6216,7 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
             }
             const hit = findActiveVerseAtTime(chapterMap, audio.currentTime);
             if (hit) {
-              const matchedVerse = verses.find((v) => v.verseNumber === hit.verseNumber);
+              const matchedVerse = (versesRef.current.length > 0 ? versesRef.current : verses).find((v) => v.verseNumber === hit.verseNumber);
               const vText = (matchedVerse?.text.KJV || matchedVerse?.text.NKJV || "").trim();
               let charPos = 0;
               if (vText.length > 0) {
