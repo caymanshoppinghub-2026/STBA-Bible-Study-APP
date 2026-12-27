@@ -66,22 +66,7 @@ export function STBAStudyMode() {
     return saved === "true";
   });
   const isCompactViewport = () => typeof window !== "undefined" && window.innerWidth < 1024;
-  const [showMobileWorkspaceHint, setShowMobileWorkspaceHint] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    try {
-      return window.innerWidth < 1024 && localStorage.getItem("stba_mobile_workspace_hint_seen_v1") !== "true";
-    } catch {
-      return false;
-    }
-  });
-  const [mobileHintStep, setMobileHintStep] = useState<number>(0);
 
-  const dismissMobileWorkspaceHint = () => {
-    setShowMobileWorkspaceHint(false);
-    try {
-      localStorage.setItem("stba_mobile_workspace_hint_seen_v1", "true");
-    } catch {}
-  };
 
   const [viewMode, setViewModeState] = useState<ViewMode>(() => {
     const mobileScreen = isCompactViewport();
@@ -120,7 +105,6 @@ export function STBAStudyMode() {
   }, [viewMode]);
 
   const handleTabClick = (tabKey: any) => {
-    if (showMobileWorkspaceHint) dismissMobileWorkspaceHint();
     setActiveRightTab(tabKey);
     if (viewMode === "bible") {
       setViewMode(isCompactViewport() ? "tools" : "split");
@@ -1853,100 +1837,6 @@ export function STBAStudyMode() {
         )}
         </div>
       </main>
-
-      {/* Non-Intrusive First-Time Mobile STBA Workspace Walkthrough (4 Quick Steps) */}
-      <AnimatePresence>
-        {showMobileWorkspaceHint && isMobile && (() => {
-          const steps = [
-            {
-              title: "Switch Bible & Tools View",
-              desc: "Tap Bible View, Tools View, or the workspace dropdown above to jump straight between Scripture and your study tools.",
-              pointer: "👆",
-              dir: "up" as const,
-              posClass: "top-[104px] left-1/2 -translate-x-1/2",
-            },
-            {
-              title: "Slide From the Right Edge",
-              desc: "Swipe left from the right side of the screen to glide smoothly through CSMS Guide, Elder Stephen, Word Study, and Commentary.",
-              pointer: "👉",
-              dir: "right" as const,
-              posClass: "top-1/2 -translate-y-1/2 right-3",
-            },
-            {
-              title: "Theme Lighting",
-              desc: "Tap the sun/moon lighting button in the top bar anytime to switch between Day and Night study lighting.",
-              pointer: "👆",
-              dir: "up" as const,
-              posClass: "top-[72px] right-3",
-            },
-            {
-              title: "Quick Notes",
-              desc: "Tap Quick Notes in your workspace bar to jot down reflections and save verses straight to your Notebook.",
-              pointer: "👆",
-              dir: "up" as const,
-              posClass: "top-[104px] right-3",
-            },
-          ];
-          const cur = steps[Math.min(mobileHintStep, steps.length - 1)];
-          const isLast = mobileHintStep >= steps.length - 1;
-          return (
-            <div className="fixed inset-0 z-[900] pointer-events-none lg:hidden">
-              <motion.div
-                key={`mobile-hint-${mobileHintStep}`}
-                initial={{ opacity: 0, y: 10, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -8, scale: 0.96 }}
-                transition={{ duration: 0.22 }}
-                className={`pointer-events-auto fixed ${cur.posClass} w-[280px] max-w-[90vw] rounded-2xl bg-[#0B1221]/95 backdrop-blur-md border border-[#C9973A]/75 text-[#F4EFE6] p-3.5 shadow-2xl`}
-              >
-                <div className="flex items-start gap-2.5">
-                  <motion.span
-                    animate={cur.dir === "right" ? { x: [0, 6, 0] } : { y: [0, -5, 0] }}
-                    transition={{ repeat: Infinity, duration: 1.25, ease: "easeInOut" }}
-                    className="text-lg leading-none mt-0.5 shrink-0 select-none"
-                    aria-hidden="true"
-                  >
-                    {cur.pointer}
-                  </motion.span>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-[#F3CF65]">{cur.title}</span>
-                      <span className="text-[10px] font-mono text-slate-400">
-                        {mobileHintStep + 1}/{steps.length}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-200 leading-relaxed mt-1">
-                      {cur.desc}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between gap-2 mt-3 pt-2 border-t border-white/10">
-                  <button
-                    type="button"
-                    onClick={dismissMobileWorkspaceHint}
-                    className="text-[11px] text-slate-400 hover:text-white px-2 py-1 rounded-md cursor-pointer"
-                  >
-                    Skip
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (isLast) {
-                        dismissMobileWorkspaceHint();
-                      } else {
-                        setMobileHintStep((n) => n + 1);
-                      }
-                    }}
-                    className="px-3 py-1 rounded-lg bg-[#C9973A] hover:bg-[#d8a542] text-[#0B1221] font-bold text-[11px] cursor-pointer"
-                  >
-                    {isLast ? "Got It" : "Next →"}
-                  </button>
-                </div>
-              </motion.div>
-            </div>
-          );
-        })()}
-      </AnimatePresence>
 
       {/* Storage and Cross-Panel Synchronization Modal */}
       <StorageManagerModal 
