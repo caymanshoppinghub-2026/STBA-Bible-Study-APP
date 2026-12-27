@@ -1421,7 +1421,7 @@ const transporter = {
   }
 };
 
-async function sendVerificationEmail(email: string, name: string, code: string): Promise<boolean> {
+async function sendVerificationEmail(email: string, name: string, code: string, options?: { isResend?: boolean }): Promise<boolean> {
   const config = parseSmtpConfig();
   if (!config.configured) {
     console.log("[STBA SMTP INFO] SMTP credentials are not fully configured in your environment secrets.");
@@ -1451,7 +1451,9 @@ async function sendVerificationEmail(email: string, name: string, code: string):
             Dear <strong>${name}</strong>,
           </p>
           <p style="font-size: 15px; line-height: 1.7; color: #6B6B6B;">
-            Thank you for registering with <strong>Study To Be Approved</strong>. To eliminate the fluency illusion, anchor your bible study statistics, and unlock your scripture memory tracks, please verify your academic profile.
+            ${options?.isResend
+              ? "A <strong>new verification code</strong> has been issued for your <strong>Study To Be Approved</strong> account to confirm or restore your access. Please enter the code below (this replaces any previous code)."
+              : "Thank you for registering with <strong>Study To Be Approved</strong>. To eliminate the fluency illusion, anchor your bible study statistics, and unlock your scripture memory tracks, please verify your academic profile."}
           </p>
           <div style="text-align: center; margin: 32px 0;">
             <div style="display: inline-block; background-color: #1C2333; color: #FDFAF5; font-family: 'JetBrains Mono', monospace; font-size: 32px; font-weight: bold; letter-spacing: 0.15em; padding: 16px 36px; border-radius: 8px; border: 1px solid #C9973A; box-shadow: 0 4px 6px rgba(0,0,0,0.15);">
@@ -1476,8 +1478,12 @@ async function sendVerificationEmail(email: string, name: string, code: string):
 
     await transporter.sendMail({
       to: email,
-      subject: `[STBA] Verify Your Scripture Study Profile - Code ${code}`,
-      text: `Hello ${name}, your Study To Be Approved verification code is ${code}. Verify your profile to unlock secure stats logging.`,
+      subject: options?.isResend
+        ? `[STBA] New Verification Code - ${code}`
+        : `[STBA] Verify Your Scripture Study Profile - Code ${code}`,
+      text: options?.isResend
+        ? `Hello ${name}, here is your new Study To Be Approved verification code: ${code}. This code expires in 15 minutes and replaces any previous code.`
+        : `Hello ${name}, your Study To Be Approved verification code is ${code}. Verify your profile to unlock secure stats logging.`,
       html: htmlContent,
     });
 
@@ -2475,7 +2481,9 @@ app.post("/api/admin/users/action", async (req, res) => {
     verificationCodes.delete(emailLower);
     message = `User ${emailLower} has been manually verified${sbUser ? " in Supabase Auth" : ""}.`;
   } else if (action === "resend_code") {
-    const newCode = Math.floor(100000 + Math.random() * 900000).toString();
+    const existingCodeRec = verificationCodes.get(emailLower);
+    const recentlySent = existingCodeRec && existingCodeRec.expires > (Date.now() + 14.9 * 60 * 1000);
+    const newCode = recentlySent ? existingCodeRec.code : Math.floor(100000 + Math.random() * 900000).toString();
     const expires = Date.now() + 15 * 60 * 1000;
     const displayName = sbUser?.user_metadata?.full_name || localUser?.name || "Scholar";
     verificationCodes.set(emailLower, { code: newCode, name: displayName, expires });
@@ -2485,12 +2493,14 @@ app.post("/api/admin/users/action", async (req, res) => {
     }
     const smtpConfig = parseSmtpConfig();
     let sent = false;
-    if (smtpConfig.configured) {
-      sent = await sendVerificationEmail(emailLower, displayName, newCode);
+    if (smtpConfig.configured && !recentlySent) {
+      sent = await sendVerificationEmail(emailLower, displayName, newCode, { isResend: true });
+    } else if (recentlySent) {
+      sent = true;
     }
     message = sent
-      ? `Fresh verification code ${newCode} emailed to ${emailLower} via SMTP.`
-      : `Generated fresh code ${newCode} for ${emailLower} (SMTP not configured).`;
+      ? `New verification code ${newCode} sent to ${emailLower}.`
+      : `Generated fresh code ${newCode} for ${emailLower} (email delivery unavailable).`;
   } else if (action === "toggle_status") {
     const currentlySuspended = sbUser?.banned_until ? new Date(sbUser.banned_until).getTime() > Date.now() : localUser?.status === "suspended";
     const nextStatus = status || (currentlySuspended ? "active" : "suspended");
