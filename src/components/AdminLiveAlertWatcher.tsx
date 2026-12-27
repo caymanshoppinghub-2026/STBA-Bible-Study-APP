@@ -71,6 +71,31 @@ export const AdminLiveAlertWatcher: React.FC = () => {
     } catch {}
   };
 
+  // Broadcast live Admin Online presence heartbeat while signed in as admin
+  useEffect(() => {
+    if (!isAdmin) return;
+    const pingPresence = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      apiFetch("/api/admin/presence/heartbeat", { method: "POST" }).catch(() => {});
+    };
+    const markOffline = () => {
+      try {
+        if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
+          navigator.sendBeacon("/api/admin/presence/offline");
+        }
+      } catch {}
+    };
+    pingPresence();
+    const hbTimer = window.setInterval(pingPresence, 20000);
+    window.addEventListener("beforeunload", markOffline);
+    document.addEventListener("visibilitychange", pingPresence);
+    return () => {
+      window.clearInterval(hbTimer);
+      window.removeEventListener("beforeunload", markOffline);
+      document.removeEventListener("visibilitychange", pingPresence);
+    };
+  }, [isAdmin]);
+
   useEffect(() => {
     if (!isAdmin) return;
     // Skip duplicate polling when already inside /admin (AdminDashboard has its own 3s live stream)

@@ -218,6 +218,27 @@ export const HelpCenterPage: React.FC = () => {
   // Search & FAQ state
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [adminOnline, setAdminOnline] = useState<boolean>(false);
+
+  useEffect(() => {
+    let mounted = true;
+    const checkPresence = async () => {
+      try {
+        const res = await apiFetch("/api/admin/presence", { attachAuthToken: false });
+        if (!mounted || !res.ok) return;
+        const data = await res.json().catch(() => null);
+        if (mounted && data && typeof data.online === "boolean") {
+          setAdminOnline(data.online);
+        }
+      } catch {}
+    };
+    checkPresence();
+    const timer = window.setInterval(checkPresence, 15000);
+    return () => {
+      mounted = false;
+      window.clearInterval(timer);
+    };
+  }, []);
   const [expandedFaqId, setExpandedFaqId] = useState<string | null>("recall-1");
   const [faqFeedback, setFaqFeedback] = useState<Record<string, "yes" | "no">>({});
 
@@ -583,10 +604,20 @@ export const HelpCenterPage: React.FC = () => {
 
           <div className="flex items-center gap-3 sm:gap-4 text-[11px] font-mono text-stone-300 shrink-0">
             <span className="hidden md:inline">Official STBA Discipleship Assistance</span>
-            <span className="text-emerald-400 flex items-center gap-1.5 font-semibold whitespace-nowrap">
-              <span className="w-2 h-2 rounded-full bg-emerald-400" />
-              <span className="sm:hidden">Online</span>
-              <span className="hidden sm:inline">Support Desk Online</span>
+            <span
+              className={`flex items-center gap-1.5 font-semibold whitespace-nowrap transition-colors ${
+                adminOnline ? "text-emerald-400" : "text-slate-500 opacity-75"
+              }`}
+              title={adminOnline ? "STBA Admin is currently online" : "STBA Admin is currently offline — leave a ticket or chat with Sister Evelyn"}
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  adminOnline
+                    ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)]"
+                    : "bg-slate-500"
+                }`}
+              />
+              <span>Admin Online</span>
             </span>
           </div>
         </div>

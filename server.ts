@@ -2059,6 +2059,24 @@ function logEvelynInteraction(userName: string, userEmail: string, userText: str
   });
 }
 
+// Live Admin Online Presence Tracking (heartbeat within 45s = online)
+let lastAdminPresenceHeartbeatAt = 0;
+
+app.post("/api/admin/presence/heartbeat", (_req, res) => {
+  lastAdminPresenceHeartbeatAt = Date.now();
+  res.json({ ok: true, online: true, lastSeenAt: lastAdminPresenceHeartbeatAt });
+});
+
+app.post("/api/admin/presence/offline", (_req, res) => {
+  lastAdminPresenceHeartbeatAt = 0;
+  res.json({ ok: true, online: false, lastSeenAt: 0 });
+});
+
+app.get("/api/admin/presence", (_req, res) => {
+  const online = lastAdminPresenceHeartbeatAt > 0 && (Date.now() - lastAdminPresenceHeartbeatAt) < 45000;
+  res.json({ ok: true, online, lastSeenAt: lastAdminPresenceHeartbeatAt });
+});
+
 app.get("/api/admin/evelyn-chats", (_req, res) => {
   const chats = readEvelynChats();
   return res.json({ success: true, count: chats.length, chats });
