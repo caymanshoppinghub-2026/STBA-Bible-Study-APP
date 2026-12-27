@@ -59,30 +59,30 @@ const MODULE_GUIDES: Record<string, ModuleGuideConfig> = {
     label: "Doctrine Navigator",
     steps: [
       {
-        title: "Navigation & Pillars",
-        desc: "Use the menu or doctrinal cards to explore the 28 Fundamental Beliefs, Sanctuary, Sabbath, and Three Angels' Messages.",
+        title: "Doctrinal Pillars & Navigation",
+        desc: "Explore the 28 Fundamental Beliefs, Sanctuary, Sabbath, and Three Angels' Messages across organized study cards.",
         selector: "#stba-sidebar-toggle-btn",
-      },
-      {
-        title: "Quick Notes",
-        desc: "Tap Quick Notes anytime to capture doctrinal insights and proof texts straight into your Notebook.",
-        selector: "#floating-quick-note-trigger",
       },
     ],
   },
   "/recall": {
     key: "recall",
-    label: "Active Recall Trainer",
+    label: "Active Recall Studio",
     steps: [
       {
-        title: "Navigation & Study Controls",
-        desc: "Retrieve each passage from memory before peeking, then vault mastered verses into your Memory Vault.",
-        selector: "#stba-sidebar-toggle-btn",
+        title: "Workspace Tools",
+        desc: "Tap any workspace tool like Verbatim Recall to test your memory step by step, or scroll across the bar for Scripture Game Pack, 30-Day Track, Visual Memory Grid, and Ask the Scholar.",
+        selector: "#tab-recall-recall",
       },
       {
-        title: "Quick Notes",
-        desc: "Tap Quick Notes anytime to save memory cues and reflections into your Notebook.",
-        selector: "#floating-quick-note-trigger",
+        title: "7-Day Retention Chart",
+        desc: "This chart automatically logs your daily retention scores across the week so you can see your scripture mastery grow over time.",
+        selector: "#recall-retention-chart-card",
+      },
+      {
+        title: "Stacked Scriptures & Spaced Repetition",
+        desc: "Even though this space starts blank for first-time users, every scripture you activate for memorization will appear stacked right here on its spaced-repetition schedule.",
+        selector: "#due-items-queue-list",
       },
     ],
   },
@@ -95,11 +95,6 @@ const MODULE_GUIDES: Record<string, ModuleGuideConfig> = {
         desc: "Move step-by-step from Exegesis and Cosmic Lens through Doctrine, Application, and Evangelistic Appeal.",
         selector: "#stba-sidebar-toggle-btn",
       },
-      {
-        title: "Quick Notes",
-        desc: "Save your finished teaching outlines and illustrations straight to your Notebook.",
-        selector: "#floating-quick-note-trigger",
-      },
     ],
   },
   "/sabbath-school": {
@@ -110,11 +105,6 @@ const MODULE_GUIDES: Record<string, ModuleGuideConfig> = {
         title: "Weekly Synchronized Lesson",
         desc: "Switch through Sabbath-to-Friday readings, watch the weekly video, and tap any scripture for contextual breakdowns.",
         selector: "#stba-sidebar-toggle-btn",
-      },
-      {
-        title: "Quick Notes",
-        desc: "Capture Sabbath School insights and discussion points directly into your Notebook.",
-        selector: "#floating-quick-note-trigger",
       },
     ],
   },

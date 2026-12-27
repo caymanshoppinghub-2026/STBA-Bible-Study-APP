@@ -939,7 +939,7 @@ export const SpacedRepetition: React.FC<SpacedRepetitionProps> = ({ onSelectRevi
         <div className="space-y-6">
           
           {/* VISUAL RECALL PROGRESS BAR CHART */}
-          <div className="bg-[#1C2333] text-white p-5 rounded-2xl border border-stone-800 shadow-sm flex flex-col justify-between min-h-[300px]">
+          <div id="recall-retention-chart-card" className="bg-[#1C2333] text-white p-5 rounded-2xl border border-stone-800 shadow-sm flex flex-col justify-between min-h-[300px]">
             <header className="text-left">
               <span className="text-[9px] font-mono uppercase text-[#C9973A] font-bold tracking-widest block">
                 Activity Logs
