@@ -284,7 +284,51 @@ export const AdminDashboard: React.FC = () => {
   };
 
   // Tickets filter
-  const [ticketFilter, setTicketFilter] = useState<"All" | "Open" | "In Progress" | "Resolved">("All");
+  const [ticketFilter, setTicketFilter] = useState<"All" | "Open" | "In Progress" | "Resolved" | "Evelyn">("All");
+  const [evelynChats, setEvelynChats] = useState<Array<{
+    id: string;
+    userName: string;
+    userEmail: string;
+    startedAt: string;
+    updatedAt: string;
+    messages: Array<{ sender: "user" | "evelyn"; text: string; timestamp: string }>;
+  }>>([]);
+
+  const handleDeleteEvelynChat = async (threadId: string) => {
+    try {
+      const res = await apiFetch(`/api/admin/evelyn-chats/${encodeURIComponent(threadId)}`, { method: "DELETE" });
+      const data = await safeParseResponseJson<any>(res);
+      if (res.ok && data?.success) {
+        setEvelynChats(Array.isArray(data.chats) ? data.chats : []);
+        flashNotice("Deleted from Admin view (user's chat history is untouched).");
+      }
+    } catch {
+      flashNotice("Could not delete chat transcript.", true);
+    }
+  };
+
+  const handleClearAllEvelynChats = async () => {
+    try {
+      const res = await apiFetch("/api/admin/evelyn-chats", { method: "DELETE" });
+      const data = await safeParseResponseJson<any>(res);
+      if (res.ok && data?.success) {
+        setEvelynChats([]);
+        flashNotice("Cleared all Sister Evelyn transcripts from Admin view.");
+      }
+    } catch {
+      flashNotice("Could not clear chat transcripts.", true);
+    }
+  };
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    apiFetch("/api/admin/evelyn-chats")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((eData) => {
+        if (Array.isArray(eData?.chats)) setEvelynChats(eData.chats);
+      })
+      .catch(() => {});
+  }, [isAuthenticated, activeTab, ticketFilter]);
 
   // Content & Sync state
   const [contentConfig, setContentConfig] = useState<ContentConfigState>({
@@ -1494,13 +1538,95 @@ export const AdminDashboard: React.FC = () => {
                       {st}
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    onClick={() => setTicketFilter("Evelyn")}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                      ticketFilter === "Evelyn"
+                        ? "bg-[#F3CF65] text-[#11192B] font-bold"
+                        : "bg-[#11192B] text-sky-300 hover:text-white border border-sky-500/40"
+                    }`}
+                  >
+                    Sister Evelyn Chats ({evelynChats.length})
+                  </button>
                 </div>
                 <span className="text-[11px] font-mono text-slate-400">
                   Routing destination: <strong className="text-[#F3CF65]">STSTSApprovedMinistry@gmail.com</strong>
                 </span>
               </div>
 
-              {filteredTickets.length === 0 ? (
+              {ticketFilter === "Evelyn" ? (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#15223B] border border-[#243656] px-4 py-2.5 text-xs">
+                    <span className="text-slate-300">
+                      Live transcripts of user conversations with <strong className="text-[#F3CF65]">Sister Evelyn</strong>. Deleting here only removes them from your Admin view—user chat history is unaffected.
+                    </span>
+                    {evelynChats.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleClearAllEvelynChats}
+                        className="px-3 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 text-[11px] font-semibold cursor-pointer shrink-0"
+                      >
+                        Clear All (Admin Only)
+                      </button>
+                    )}
+                  </div>
+                  {evelynChats.length === 0 ? (
+                    <div className="rounded-2xl bg-[#1B2A47] border border-[#243656] p-12 text-center space-y-2">
+                      <Inbox className="w-10 h-10 text-slate-500 mx-auto" />
+                      <div className="text-sm font-semibold text-white">No Sister Evelyn Chats Recorded Yet</div>
+                      <p className="text-xs text-slate-400">
+                        As soon as a user chats with Sister Evelyn on the Help &amp; Support page, the full conversation appears here in real time.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {evelynChats.map((thread) => (
+                        <div
+                          key={thread.id}
+                          className="rounded-2xl bg-[#1B2A47] border border-[#243656] p-5 space-y-3"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#243656] pb-3">
+                            <div>
+                              <div className="text-sm font-bold text-white">{thread.userName}</div>
+                              <div className="text-[11px] font-mono text-slate-400">
+                                {thread.userEmail} • Updated {new Date(thread.updatedAt).toLocaleString()} • {thread.messages.length} messages
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteEvelynChat(thread.id)}
+                              className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 text-[11px] font-semibold cursor-pointer"
+                            >
+                              Delete (Admin View)
+                            </button>
+                          </div>
+                          <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                            {thread.messages.map((m, idx) => (
+                              <div
+                                key={idx}
+                                className={`rounded-xl px-3.5 py-2.5 text-xs leading-relaxed border ${
+                                  m.sender === "user"
+                                    ? "bg-[#11192B] border-[#2B3E63] text-slate-100"
+                                    : "bg-[#152440] border-[#C9973A]/35 text-slate-200"
+                                }`}
+                              >
+                                <div className="flex items-center justify-between text-[10px] font-mono mb-1">
+                                  <span className={m.sender === "user" ? "text-sky-300 font-bold" : "text-[#F3CF65] font-bold"}>
+                                    {m.sender === "user" ? thread.userName : "Sister Evelyn"}
+                                  </span>
+                                  <span className="text-slate-500">{new Date(m.timestamp).toLocaleTimeString()}</span>
+                                </div>
+                                <div>{m.text}</div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : filteredTickets.length === 0 ? (
                 <div className="rounded-2xl bg-[#1B2A47] border border-[#243656] p-12 text-center space-y-2">
                   <Inbox className="w-10 h-10 text-slate-500 mx-auto" />
                   <div className="text-sm font-semibold text-white">Inbox All Clear</div>

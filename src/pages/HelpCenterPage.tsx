@@ -453,7 +453,8 @@ export const HelpCenterPage: React.FC = () => {
         body: JSON.stringify({
           message: text,
           history: nextHistory.slice(-6),
-          userName: user?.name || ticketName || "Berean Student"
+          userName: user?.name || ticketName || "Berean Student",
+          userEmail: user?.email || ticketEmail || ""
         })
       });
       if (response.ok) {

@@ -1977,9 +1977,108 @@ app.post("/api/support/ticket", async (req, res) => {
   });
 });
 
+// ==========================================
+// SISTER EVELYN LIVE CHAT TRANSCRIPT LOG (ADMIN VIEW ONLY)
+// ==========================================
+interface EvelynChatMessage {
+  sender: "user" | "evelyn";
+  text: string;
+  timestamp: string;
+}
+
+interface EvelynChatThread {
+  id: string;
+  userName: string;
+  userEmail: string;
+  startedAt: string;
+  updatedAt: string;
+  messages: EvelynChatMessage[];
+}
+
+const EVELYN_CHATS_FILE = path.join(process.env.STBA_DATA_DIR || path.join(process.cwd(), "data"), "stba_evelyn_chats.json");
+
+function readEvelynChats(): EvelynChatThread[] {
+  try {
+    if (fs.existsSync(EVELYN_CHATS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(EVELYN_CHATS_FILE, "utf8"));
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {}
+  return [];
+}
+
+function writeEvelynChats(threads: EvelynChatThread[]): void {
+  try {
+    fs.mkdirSync(path.dirname(EVELYN_CHATS_FILE), { recursive: true });
+    fs.writeFileSync(EVELYN_CHATS_FILE, JSON.stringify(threads.slice(0, 100), null, 2));
+  } catch {}
+}
+
+function logEvelynInteraction(userName: string, userEmail: string, userText: string, replyText: string): void {
+  const now = new Date().toISOString();
+  const cleanName = String(userName || "Berean Student").trim() || "Berean Student";
+  const cleanEmail = String(userEmail || "").trim().toLowerCase() || "guest@stba.local";
+  const threads = readEvelynChats();
+  const threadKey = `evelyn-${cleanEmail}`;
+  let thread = threads.find((t) => t.id === threadKey);
+  if (!thread) {
+    thread = {
+      id: threadKey,
+      userName: cleanName,
+      userEmail: cleanEmail,
+      startedAt: now,
+      updatedAt: now,
+      messages: [],
+    };
+    threads.unshift(thread);
+  } else {
+    thread.userName = cleanName;
+    thread.updatedAt = now;
+    // Move active thread to top
+    const idx = threads.indexOf(thread);
+    if (idx > 0) {
+      threads.splice(idx, 1);
+      threads.unshift(thread);
+    }
+  }
+  thread.messages.push(
+    { sender: "user", text: userText, timestamp: now },
+    { sender: "evelyn", text: replyText, timestamp: now }
+  );
+  if (thread.messages.length > 60) {
+    thread.messages = thread.messages.slice(-60);
+  }
+  writeEvelynChats(threads);
+
+  auditLogs.unshift({
+    id: `log-${Date.now()}`,
+    timestamp: now,
+    action: "SISTER_EVELYN_CHAT",
+    details: `Sister Evelyn assisted ${cleanName} (${cleanEmail}): "${userText.slice(0, 90)}"`,
+    adminEmail: "system@stba.org",
+  });
+}
+
+app.get("/api/admin/evelyn-chats", (_req, res) => {
+  const chats = readEvelynChats();
+  return res.json({ success: true, count: chats.length, chats });
+});
+
+app.delete("/api/admin/evelyn-chats/:id", (req, res) => {
+  const targetId = decodeURIComponent(String(req.params.id || ""));
+  const threads = readEvelynChats().filter((t) => t.id !== targetId);
+  writeEvelynChats(threads);
+  return res.json({ success: true, count: threads.length, chats: threads, message: "Removed chat transcript from Admin view." });
+});
+
+app.delete("/api/admin/evelyn-chats", (_req, res) => {
+  writeEvelynChats([]);
+  return res.json({ success: true, count: 0, chats: [], message: "Cleared all Sister Evelyn transcripts from Admin view." });
+});
+
 // Live Support Chat Endpoint (Sister Evelyn)
 app.post("/api/support/chat", async (req, res) => {
-  const { message, history = [], userName = "Berean Student" } = req.body || {};
+  const { message, history = [], userName = "Berean Student", userEmail = "" } = req.body || {};
   const userText = String(message || "").trim();
   if (!userText) {
     return res.status(400).json({ error: "Message is required." });
@@ -2001,6 +2100,7 @@ app.post("/api/support/chat", async (req, res) => {
     } else {
       reply = `Hi ${userName}! Live AI quota is temporarily at its daily limit (${reason}), so I'm answering in quick-help mode. Feel free to ask about Sabbath School, Daily Syllabus, Active Recall, Elder Stephen Voice, or submit a Support Ticket right next to this chat for direct email follow-up.`;
     }
+    logEvelynInteraction(userName, userEmail, userText, reply);
     return res.json({ reply, fallbackUsed: true });
   };
 
@@ -2036,6 +2136,7 @@ App knowledge:
     if (!reply) {
       return buildSmartSupportFallback("empty response");
     }
+    logEvelynInteraction(userName, userEmail, userText, reply);
     return res.json({ reply, fallbackUsed: false });
   } catch (err: any) {
     return buildSmartSupportFallback(err?.status === 429 || String(err?.message || "").includes("429") ? "daily Gemini quota reached" : "temporary connection issue");
