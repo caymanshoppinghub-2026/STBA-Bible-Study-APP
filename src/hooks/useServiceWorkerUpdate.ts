@@ -84,12 +84,16 @@ export function useServiceWorkerUpdate(): ServiceWorkerUpdateState {
         if (!isMounted) return;
 
         if (serverVersion !== clientVersion) {
-          setLiveVersionHash(serverVersion);
-          if (candidateWorker) {
-            setWaitingWorker(candidateWorker);
-          } else if (registrationRef?.waiting) {
-            setWaitingWorker(registrationRef.waiting);
+          // Silently activate the updated service worker in the background WITHOUT interrupting
+          // the user's active Bible study or forcing a disruptive mid-session page reload.
+          // The updated bundle applies seamlessly on their next natural navigation / session start.
+          const workerToActivate = candidateWorker || registrationRef?.waiting || null;
+          if (workerToActivate) {
+            try {
+              workerToActivate.postMessage({ type: "SKIP_WAITING" });
+            } catch {}
           }
+          setLiveVersionHash(serverVersion);
         } else {
           // Live production hash still matches the running client: keep banner hidden
           setLiveVersionHash(null);
@@ -210,7 +214,8 @@ export function useServiceWorkerUpdate(): ServiceWorkerUpdateState {
   }, [liveVersionHash]);
 
   return {
-    updateAvailable: Boolean(liveVersionHash) && liveVersionHash !== dismissedVersion,
+    // Silent background updates: never pop up a blocking modal or reset active study state
+    updateAvailable: false,
     isReloading,
     reloadApp,
     dismiss,
