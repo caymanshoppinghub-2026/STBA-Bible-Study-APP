@@ -4,6 +4,7 @@ import { Bell, X } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { isAdminEmail } from "../utils/adminAuth";
 import { apiFetch } from "../lib/apiFetch";
+import { addNotification } from "../utils/notificationsManager";
 
 interface AdminAlertToast {
   id: string;
@@ -46,9 +47,21 @@ export const AdminLiveAlertWatcher: React.FC = () => {
     playPing();
     setToast({ id: `${Date.now()}`, title, body });
     try {
+      addNotification(
+        {
+          title,
+          description: body,
+          link: "/admin",
+          linkText: "Open Admin Console",
+          category: "system",
+        },
+        { playSound: false }
+      );
+    } catch {}
+    try {
       if (typeof window !== "undefined" && "Notification" in window) {
         if (Notification.permission === "granted") {
-          const n = new Notification(title, { body, icon: "/pwa-192x192.png?v=stba-seal-2026" });
+          const n = new Notification(title, { body, icon: "/pwa-192x192.png?v=stba-seal-adaptive-2026" });
           n.onclick = () => {
             window.focus();
             navigate("/admin");
