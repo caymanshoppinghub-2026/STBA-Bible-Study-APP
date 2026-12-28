@@ -300,16 +300,24 @@ const SculptedChevron: React.FC<{
     >
       <defs>
         <linearGradient id={`vcChev-${direction}-${size}-${isDark ? "d" : "l"}`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor={isDark ? "#FCE8B2" : "#FFFDF9"} />
-          <stop offset="48%" stopColor={isDark ? "#D4AF37" : "#E9D4BB"} />
-          <stop offset="100%" stopColor={isDark ? "#8A6A1E" : "#C49D78"} />
+          <stop offset="0%" stopColor={isDark ? "#FFF2CC" : "#FFFDFB"} />
+          <stop offset="42%" stopColor={isDark ? "#DEC068" : "#F0DDD0"} />
+          <stop offset="78%" stopColor={isDark ? "#B0892E" : "#D6B7A4"} />
+          <stop offset="100%" stopColor={isDark ? "#7C5E18" : "#BA9580"} />
         </linearGradient>
       </defs>
       <path
-        d="M28 8 C29.6 8 30.8 9.9 29.6 11.4 L19.2 22 L29.6 32.6 C30.8 34.1 29.6 36 28 36 C27 36 26.1 35.5 25.3 34.7 L13.4 23.8 C12.2 22.8 12.2 21.2 13.4 20.2 L25.3 9.3 C26.1 8.5 27 8 28 8 Z"
+        d="M28 7.5 C29.8 7.5 31 9.6 29.7 11.2 L19.1 22 L29.7 32.8 C31 34.4 29.8 36.5 28 36.5 C26.9 36.5 26 36 25.2 35.2 L13.1 24 C11.9 22.9 11.9 21.1 13.1 20 L25.2 8.8 C26 8 26.9 7.5 28 7.5 Z"
         fill={`url(#vcChev-${direction}-${size}-${isDark ? "d" : "l"})`}
-        stroke={isDark ? "rgba(255,244,214,0.45)" : "rgba(255,255,255,0.9)"}
-        strokeWidth="1.2"
+        stroke={isDark ? "rgba(255,246,220,0.65)" : "rgba(255,255,255,0.95)"}
+        strokeWidth="1.4"
+      />
+      <path
+        d="M27.2 10.2 L15.8 21.2 C15.2 21.7 15.2 22.3 15.8 22.8"
+        stroke={isDark ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.92)"}
+        strokeWidth="1.3"
+        strokeLinecap="round"
+        fill="none"
       />
     </svg>
   );
@@ -812,17 +820,29 @@ export const VoiceReflection: React.FC = () => {
       className="w-full rounded-3xl p-2 sm:p-4 transition-colors duration-500 select-none"
       style={{ backgroundColor: isDark ? "#091428" : "#EDE7DA" }}
     >
-      {/* Warm Sunlit Parchment / Deep Navy Stage */}
+      {/* Sunlit Vintage Parchment / Deep Navy Crystal Stage matching the Reference Image */}
       <div
         className="w-full min-h-[78vh] rounded-2xl px-4 py-6 sm:px-8 sm:py-8 flex flex-col items-center justify-between transition-colors duration-500 relative overflow-hidden"
         style={{
-          backgroundColor: isDark ? "#0F1F3D" : "#F2EBDC",
+          backgroundColor: isDark ? "#0F1F3D" : "#EAE0CB",
           backgroundImage: isDark
-            ? "radial-gradient(circle at 22% 14%, rgba(26, 107, 114, 0.24), transparent 52%), radial-gradient(circle at 78% 82%, rgba(184, 149, 42, 0.16), transparent 50%)"
-            : "radial-gradient(circle at 18% 12%, rgba(255, 244, 214, 0.85), transparent 46%), radial-gradient(circle at 50% 48%, rgba(255, 250, 238, 0.55), transparent 58%), radial-gradient(circle at 86% 88%, rgba(212, 196, 168, 0.5), transparent 52%)",
-          color: isDark ? "#F7F3EC" : "#231C16"
+            ? "radial-gradient(circle at 20% 10%, rgba(26, 107, 114, 0.28), transparent 52%), radial-gradient(circle at 80% 85%, rgba(184, 149, 42, 0.18), transparent 50%)"
+            : "radial-gradient(circle at 18% 6%, rgba(255, 248, 228, 0.96) 0%, rgba(250, 238, 212, 0.55) 34%, transparent 62%), radial-gradient(circle at 50% 52%, rgba(255, 250, 238, 0.42) 0%, transparent 56%), radial-gradient(circle at 88% 90%, rgba(196, 178, 146, 0.48) 0%, transparent 54%)",
+          color: isDark ? "#F7F3EC" : "#261E18"
         }}
       >
+        {/* Subtle Organic Parchment Paper Grain Texture (Light Mode) */}
+        {!isDark && (
+          <div
+            className="pointer-events-none absolute inset-0 opacity-[0.14] mix-blend-multiply"
+            style={{
+              backgroundImage:
+                "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)' opacity='0.65'/%3E%3C/svg%3E\")",
+              backgroundRepeat: "repeat",
+              backgroundSize: "240px 240px"
+            }}
+          />
+        )}
         {/* Top Bar: 7 Centered Scriptures + Right-Side Day/Night Moon Toggle */}
         <div className="w-full max-w-5xl flex items-center justify-between gap-3 z-10">
           <div className="hidden sm:block w-9 shrink-0" aria-hidden="true" />
@@ -873,7 +893,7 @@ export const VoiceReflection: React.FC = () => {
           <button
             type="button"
             onClick={() => jumpToFace(verticalFace === "top" ? RING_FACES[ringIdx] : "top")}
-            className="mb-8 flex flex-col items-center gap-1 cursor-pointer transition-transform duration-200 hover:scale-110 active:scale-95 z-10 group"
+            className="mb-10 flex flex-col items-center gap-1 cursor-pointer transition-transform duration-200 hover:scale-110 active:scale-95 z-10 group"
             aria-label="Rotate cube to top Application face"
           >
             <span
@@ -957,17 +977,17 @@ export const VoiceReflection: React.FC = () => {
                   </motion.div>
                 </AnimatePresence>
               ) : (
-                /* OUTER CAMERA: straight-on, tilted slightly down (-12deg) so you see the frosted top face cleanly */
+                /* OUTER CAMERA: straight-on, tilted slightly down (-14deg) so you see the luminous translucent crystal top rim */
                 <div
                   style={{
                     width: `${faceSize}px`,
                     height: `${faceSize}px`,
                     transformStyle: "preserve-3d",
-                    transform: verticalFace === "none" ? "rotateX(-12deg)" : "rotateX(0deg)",
+                    transform: verticalFace === "none" ? "rotateX(-14deg)" : "rotateX(0deg)",
                     transition: "transform 350ms cubic-bezier(0.22, 1, 0.36, 1)"
                   }}
                 >
-                  {/* INNER 6-SIDED FLASHCARD CUBE */}
+                  {/* INNER 6-SIDED TRANSLUCENT CRYSTAL GLASS CUBE */}
                   <motion.div
                     animate={{
                       rotateX: cubeRotateX,
@@ -999,35 +1019,43 @@ export const VoiceReflection: React.FC = () => {
                           className="absolute inset-0 p-6 overflow-hidden"
                           style={{
                             transform: wall.transform,
-                            backfaceVisibility: "hidden",
-                            WebkitBackfaceVisibility: "hidden",
-                            borderRadius: "8px",
+                            backfaceVisibility: isTopCap ? "visible" : "hidden",
+                            WebkitBackfaceVisibility: isTopCap ? "visible" : "hidden",
+                            borderRadius: "4px",
                             background: isTopCap
                               ? isDark
-                                ? "linear-gradient(180deg, rgba(46, 86, 146, 0.72) 0%, rgba(24, 50, 92, 0.62) 100%)"
-                                : "linear-gradient(180deg, rgba(255, 254, 250, 0.94) 0%, rgba(242, 228, 214, 0.80) 100%)"
+                                ? "linear-gradient(180deg, rgba(64, 108, 174, 0.34) 0%, rgba(28, 56, 102, 0.24) 100%)"
+                                : "linear-gradient(180deg, rgba(246, 240, 248, 0.42) 0%, rgba(255, 248, 236, 0.28) 55%, rgba(232, 214, 216, 0.36) 100%)"
                               : isDark
-                                ? "linear-gradient(150deg, rgba(26, 52, 96, 0.88) 0%, rgba(15, 31, 61, 0.82) 100%)"
-                                : "linear-gradient(155deg, rgba(255, 252, 248, 0.88) 0%, rgba(244, 232, 224, 0.80) 58%, rgba(232, 214, 206, 0.78) 100%)",
-                            backdropFilter: "blur(8px)",
-                            WebkitBackdropFilter: "blur(8px)",
+                                ? "linear-gradient(155deg, rgba(32, 62, 112, 0.80) 0%, rgba(18, 38, 74, 0.72) 55%, rgba(15, 31, 61, 0.78) 100%)"
+                                : "linear-gradient(155deg, rgba(248, 244, 250, 0.74) 0%, rgba(238, 228, 234, 0.62) 48%, rgba(245, 226, 214, 0.70) 100%)",
+                            backdropFilter: isTopCap ? "blur(3px)" : "blur(10px)",
+                            WebkitBackdropFilter: isTopCap ? "blur(3px)" : "blur(10px)",
                             border: isDark
-                              ? "1.5px solid rgba(243, 207, 101, 0.55)"
-                              : isTopCap
-                                ? "1.5px solid rgba(255, 255, 255, 0.95)"
-                                : "1.5px solid rgba(212, 180, 166, 0.85)",
+                              ? "2px solid rgba(243, 207, 101, 0.58)"
+                              : "2px solid rgba(206, 178, 190, 0.78)",
                             boxShadow: isDark
-                              ? "inset 0 1.5px 0 rgba(255,255,255,0.22), inset 0 0 24px rgba(243,207,101,0.14), 0 0 20px rgba(26,107,114,0.22)"
-                              : "inset 0 2px 2px rgba(255,255,255,0.95), inset 0 0 24px rgba(255,236,214,0.45), 0 0 18px rgba(226,192,158,0.36)"
+                              ? "inset 0 0 0 1px rgba(255,255,255,0.24), inset 0 -16px 28px rgba(243,207,101,0.16), 0 0 24px rgba(26,107,114,0.28)"
+                              : "inset 0 0 0 1.2px rgba(255,255,255,0.92), inset 0 -18px 30px rgba(255,232,204,0.62), inset 0 14px 24px rgba(232,222,240,0.42), 0 0 26px rgba(255,222,188,0.52)"
                           }}
                         >
-                          {/* Frosted Glass Diagonal Specular Sheen */}
+                          {/* Pearlescent Iridescent Glass Rim & Sunlit Bottom Edge Bloom */}
                           <div
                             className="pointer-events-none absolute inset-0"
                             style={{
                               background: isDark
-                                ? "linear-gradient(135deg, rgba(255,255,255,0.14) 0%, transparent 42%, rgba(243,207,101,0.08) 100%)"
-                                : "linear-gradient(135deg, rgba(255,255,255,0.75) 0%, transparent 44%, rgba(210,174,152,0.16) 100%)"
+                                ? "linear-gradient(135deg, rgba(255,255,255,0.18) 0%, transparent 38%, rgba(243,207,101,0.12) 100%)"
+                                : "linear-gradient(135deg, rgba(255,255,255,0.78) 0%, rgba(235,222,242,0.18) 32%, transparent 56%, rgba(255,224,186,0.42) 100%)"
+                            }}
+                          />
+
+                          {/* Luminous Warm Bottom Edge Specular Line */}
+                          <div
+                            className="pointer-events-none absolute bottom-0 left-2 right-2 h-[2px] rounded-full"
+                            style={{
+                              background: isDark
+                                ? "linear-gradient(90deg, transparent, rgba(243,207,101,0.75), transparent)"
+                                : "linear-gradient(90deg, transparent, rgba(255,248,232,0.98), transparent)"
                             }}
                           />
 
@@ -1072,7 +1100,7 @@ export const VoiceReflection: React.FC = () => {
           <button
             type="button"
             onClick={() => jumpToFace(verticalFace === "bottom" ? RING_FACES[ringIdx] : "bottom")}
-            className="mt-8 flex flex-col items-center gap-1 cursor-pointer transition-transform duration-200 hover:scale-110 active:scale-95 z-10 group"
+            className="mt-14 sm:mt-16 flex flex-col items-center gap-1 cursor-pointer transition-transform duration-200 hover:scale-110 active:scale-95 z-10 group"
             aria-label="Rotate cube to bottom Context & Exegesis face"
           >
             <SculptedChevron direction="down" size="sm" isDark={isDark} />
@@ -1135,7 +1163,7 @@ export const VoiceReflection: React.FC = () => {
         )}
 
         {/* Bottom Primary CTA (Sleek, Slightly Smaller) + Clean 6-Sided Face Pills */}
-        <div className="w-full max-w-2xl flex flex-col items-center gap-4 pt-3 z-10">
+        <div className="w-full max-w-2xl flex flex-col items-center gap-4 pt-6 z-10">
           <div className="flex flex-wrap items-center justify-center gap-3.5">
             <button
               type="button"
