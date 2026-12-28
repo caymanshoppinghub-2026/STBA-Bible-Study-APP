@@ -12,7 +12,6 @@ import {
   VolumeX,
   Sun,
   Moon,
-  RotateCcw,
   CheckCircle2,
   Play,
   Square
@@ -242,15 +241,6 @@ const CUBE_PASSAGES: CubePassage[] = [
 ];
 
 const RING_FACES: ("front" | "right" | "back" | "left")[] = ["front", "right", "back", "left"];
-
-const ALL_FACE_PILLS: { id: CubeFaceId; label: string; accent: string }[] = [
-  { id: "front", label: "Reference", accent: "#B8952A" },
-  { id: "right", label: "Scripture", accent: "#1A6B72" },
-  { id: "back", label: "Fill in the Blank", accent: "#B8952A" },
-  { id: "left", label: "Ellen White", accent: "#B8952A" },
-  { id: "top", label: "Application", accent: "#1A6B72" },
-  { id: "bottom", label: "Context & Exegesis", accent: "#1A6B72" }
-];
 
 function computeVoiceAlignment(spoken: string, targetText: string, keywords: string[]) {
   const clean = (s: string) =>
@@ -883,7 +873,7 @@ export const VoiceReflection: React.FC = () => {
           <button
             type="button"
             onClick={() => jumpToFace(verticalFace === "top" ? RING_FACES[ringIdx] : "top")}
-            className="mb-5 flex flex-col items-center gap-0.5 cursor-pointer transition-transform duration-200 hover:scale-110 active:scale-95 z-10 group"
+            className="mb-8 flex flex-col items-center gap-1 cursor-pointer transition-transform duration-200 hover:scale-110 active:scale-95 z-10 group"
             aria-label="Rotate cube to top Application face"
           >
             <span
@@ -898,7 +888,7 @@ export const VoiceReflection: React.FC = () => {
             <SculptedChevron direction="up" size="sm" isDark={isDark} />
           </button>
 
-          <div className="w-full flex items-center justify-center gap-4 sm:gap-16 relative">
+          <div className="w-full flex items-center justify-center gap-8 sm:gap-14 relative">
             {/* Left Sculpted Pearlescent Chevron */}
             <button
               type="button"
@@ -918,7 +908,7 @@ export const VoiceReflection: React.FC = () => {
                 dragStartRef.current = null;
                 setDragOffsetX(0);
               }}
-              className="relative flex items-center justify-center touch-pan-y cursor-grab active:cursor-grabbing my-5"
+              className="relative flex items-center justify-center touch-pan-y cursor-grab active:cursor-grabbing"
               style={{
                 width: `${faceSize}px`,
                 height: `${faceSize}px`,
@@ -1082,7 +1072,7 @@ export const VoiceReflection: React.FC = () => {
           <button
             type="button"
             onClick={() => jumpToFace(verticalFace === "bottom" ? RING_FACES[ringIdx] : "bottom")}
-            className="mt-10 flex flex-col items-center gap-0.5 cursor-pointer transition-transform duration-200 hover:scale-110 active:scale-95 z-10 group"
+            className="mt-8 flex flex-col items-center gap-1 cursor-pointer transition-transform duration-200 hover:scale-110 active:scale-95 z-10 group"
             aria-label="Rotate cube to bottom Context & Exegesis face"
           >
             <SculptedChevron direction="down" size="sm" isDark={isDark} />
@@ -1213,47 +1203,6 @@ export const VoiceReflection: React.FC = () => {
                     ? "Fill in Blanks · Stop"
                     : "Memory Drill Start"}
               </span>
-            </button>
-          </div>
-
-          {/* Clean 6-Sided Flashcard Switcher (no 5/8/12 timer clutter) */}
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-[10px] font-mono">
-            {ALL_FACE_PILLS.map((pill) => (
-              <button
-                key={pill.id}
-                type="button"
-                onClick={() => jumpToFace(pill.id)}
-                className={`px-2.5 py-1 rounded-full cursor-pointer transition-all border ${
-                  activeFace === pill.id
-                    ? "font-bold text-white shadow-xs"
-                    : isDark
-                      ? "border-white/12 text-white/60 hover:text-white"
-                      : "border-[#C6A77D]/45 text-[#231C16]/70 hover:text-[#231C16] bg-white/55"
-                }`}
-                style={
-                  activeFace === pill.id
-                    ? { backgroundColor: pill.accent, borderColor: pill.accent }
-                    : undefined
-                }
-              >
-                {pill.label}
-              </button>
-            ))}
-
-            <button
-              type="button"
-              onClick={() => {
-                setDrillTimerPhase("idle");
-                setDrillSecondsLeft(5);
-                setVoiceStage("idle");
-                jumpToFace("front");
-                setTranscript("");
-              }}
-              className="p-1.5 rounded-full opacity-65 hover:opacity-100 cursor-pointer"
-              title="Reset cube to Reference face"
-              aria-label="Reset cube to Reference face"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
