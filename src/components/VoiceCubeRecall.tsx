@@ -801,7 +801,7 @@ export const VoiceCubeRecall: React.FC = () => {
     }
 
     try {
-      setVoiceStage("reference");
+      setVoiceStage(activeFace === "back" ? "verbatim" : "reference");
       const rec = new SpeechRecognitionClass();
       rec.continuous = true;
       rec.interimResults = true;
@@ -1015,36 +1015,15 @@ export const VoiceCubeRecall: React.FC = () => {
             })}
           </div>
 
-          <div className="flex items-center justify-center gap-2 pt-1">
-            <button
-              type="button"
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleToggleVoiceRecall();
-              }}
-              className={`relative z-30 pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-mono font-semibold cursor-pointer transition-all border ${
-                isListening
-                  ? "bg-rose-500/20 text-rose-400 border-rose-400/60"
-                  : isDark
-                    ? "bg-white/10 text-[#F3CF65] border-[#F3CF65]/40 hover:bg-white/15"
-                    : "bg-white/80 text-[#0F1F3D] border-[#B8952A]/50 hover:bg-white"
-              }`}
-            >
-              {isListening ? <MicOff className="w-3.5 h-3.5 animate-pulse" /> : <Mic className="w-3.5 h-3.5" />}
-              <span>
-                {retryWordIdx !== null
-                  ? `Re-say "${verseWords[retryWordIdx]}"`
-                  : isTranscribingFallback
-                    ? "Checking..."
-                    : isListening
-                      ? "Listening..."
-                      : gradedResult === "needsRetry"
-                        ? "Tap red word to retry"
-                        : "Speak"}
-              </span>
-            </button>
-          </div>
+          {(retryWordIdx !== null || isTranscribingFallback || gradedResult === "needsRetry") && (
+            <p className="text-[10px] font-mono opacity-80 pt-1">
+              {retryWordIdx !== null
+                ? `Re-say "${verseWords[retryWordIdx]}"`
+                : isTranscribingFallback
+                  ? "Checking..."
+                  : "Tap any red word to retry"}
+            </p>
+          )}
         </div>
       );
     }
