@@ -14,7 +14,6 @@ import {
   Moon,
   RotateCcw,
   CheckCircle2,
-  Timer,
   Play,
   Square
 } from "lucide-react";
@@ -878,51 +877,6 @@ export const VoiceReflection: React.FC = () => {
           </button>
         </div>
 
-        {/* Right-Side Startable Sequential Timer Control (cleanly below top bar on right) */}
-        <div className="w-full max-w-5xl flex justify-end pt-3 z-10">
-          <div
-            className={`inline-flex items-center gap-2.5 px-3.5 py-2 rounded-2xl border backdrop-blur-md transition-all ${
-              isDark
-                ? "bg-white/8 border-[#B8952A]/35 text-[#F7F3EC]"
-                : "bg-white/80 border-[#C6A77D]/55 text-[#231C16] shadow-xs"
-            }`}
-          >
-            <Timer
-              className={`w-4 h-4 shrink-0 ${
-                drillTimerPhase === "reading" ? "text-[#1A6B72] animate-pulse" : "text-[#B8952A]"
-              }`}
-            />
-            <span className="text-xs sm:text-sm font-medium whitespace-nowrap">
-              {drillTimerPhase === "reading"
-                ? `Memorize: ${drillSecondsLeft}s`
-                : drillTimerPhase === "fillBlank"
-                  ? "Fill in the Blanks"
-                  : "Memory Drill"}
-            </span>
-            <button
-              type="button"
-              onClick={handleToggleDrillTimer}
-              className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold cursor-pointer transition-all ${
-                drillTimerPhase !== "idle"
-                  ? "bg-rose-600 text-white hover:bg-rose-700"
-                  : "bg-[#1A6B72] text-white hover:bg-[#14555B]"
-              }`}
-            >
-              {drillTimerPhase !== "idle" ? (
-                <>
-                  <Square className="w-3 h-3" />
-                  <span>Stop</span>
-                </>
-              ) : (
-                <>
-                  <Play className="w-3 h-3" />
-                  <span>Start</span>
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-
         {/* Center Straight-On Slightly-Tilted Frosted Glass Cube Stage with 4-Way Navigation */}
         <div className="w-full max-w-4xl flex-1 flex flex-col items-center justify-center py-2 relative">
           {/* Top Directional Trigger: Application */}
@@ -1192,16 +1146,7 @@ export const VoiceReflection: React.FC = () => {
 
         {/* Bottom Primary CTA (Sleek, Slightly Smaller) + Clean 6-Sided Face Pills */}
         <div className="w-full max-w-2xl flex flex-col items-center gap-4 pt-3 z-10">
-          <div className="flex items-center justify-center gap-5">
-            <button
-              type="button"
-              onClick={turnPrev}
-              className="p-1.5 cursor-pointer transition-transform hover:scale-115 active:scale-95"
-              aria-label="Previous face"
-            >
-              <SculptedChevron direction="left" size="sm" isDark={isDark} />
-            </button>
-
+          <div className="flex flex-wrap items-center justify-center gap-3.5">
             <button
               type="button"
               onClick={handleToggleVoiceRecall}
@@ -1235,11 +1180,39 @@ export const VoiceReflection: React.FC = () => {
 
             <button
               type="button"
-              onClick={turnNext}
-              className="p-1.5 cursor-pointer transition-transform hover:scale-115 active:scale-95"
-              aria-label="Next face"
+              onClick={handleToggleDrillTimer}
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full font-serif font-semibold text-sm tracking-wide cursor-pointer transition-all hover:scale-[1.03] active:scale-[0.98]"
+              style={{
+                background: drillTimerPhase !== "idle"
+                  ? "linear-gradient(180deg, #1E7B83 0%, #14555B 100%)"
+                  : isDark
+                    ? "linear-gradient(180deg, #1B3360 0%, #0F1F3D 100%)"
+                    : "linear-gradient(180deg, #FBF4E4 0%, #EBDCBE 55%, #DEC89F 100%)",
+                color: drillTimerPhase !== "idle" ? "#FFFFFF" : isDark ? "#F3CF65" : "#2B2118",
+                border: drillTimerPhase !== "idle"
+                  ? "1.5px solid #4FD1C5"
+                  : isDark
+                    ? "1.5px solid #B8952A"
+                    : "1.5px solid rgba(255, 250, 238, 0.92)",
+                boxShadow: drillTimerPhase !== "idle"
+                  ? "inset 0 1px 0 rgba(255,255,255,0.22), 0 0 0 3px rgba(26,107,114,0.24), 0 10px 24px rgba(15,31,61,0.34)"
+                  : isDark
+                    ? "inset 0 1px 0 rgba(255,255,255,0.22), 0 10px 24px rgba(0,0,0,0.42), 0 0 16px rgba(184,149,42,0.22)"
+                    : "inset 0 2px 3px rgba(255,255,255,0.92), inset 0 -2px 4px rgba(168,136,88,0.26), 0 8px 20px rgba(118,88,46,0.22)"
+              }}
             >
-              <SculptedChevron direction="right" size="sm" isDark={isDark} />
+              {drillTimerPhase !== "idle" ? (
+                <Square className="w-3.5 h-3.5 text-white" />
+              ) : (
+                <Play className="w-3.5 h-3.5" style={{ color: isDark ? "#F3CF65" : "#3B2B1C" }} />
+              )}
+              <span>
+                {drillTimerPhase === "reading"
+                  ? `Memorize (${drillSecondsLeft}s) · Stop`
+                  : drillTimerPhase === "fillBlank"
+                    ? "Fill in Blanks · Stop"
+                    : "Memory Drill Start"}
+              </span>
             </button>
           </div>
 
