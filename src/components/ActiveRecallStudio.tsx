@@ -194,7 +194,7 @@ export const ActiveRecallStudio: React.FC = () => {
     { id: "spaced" as const, label: "Spaced Repetition", icon: Calendar, desc: "Due reviews log" },
     { id: "interleave" as const, label: "Interleaved Study", icon: Layers, desc: "Mix active curricula" },
     { id: "walk" as const, label: "Walk & Talk", icon: Mic, desc: "On-the-go verbal check" },
-    { id: "reflection" as const, label: "Voice Reflection", icon: Sparkles, desc: "Oral exegesis feedback" },
+    { id: "reflection" as const, label: "Voice Cube Recall", icon: Sparkles, desc: "3D Scripture prism & hands-free voice recall" },
     { id: "scholar" as const, label: "Ask the Scholar", icon: MessageSquare, desc: "SDA context Q&A with audible exegesis" }
   ];
 
