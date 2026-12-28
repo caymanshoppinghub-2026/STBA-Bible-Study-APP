@@ -371,10 +371,10 @@ export const VoiceCubeRecall: React.FC = () => {
 
   // Responsive prism size
   const [faceSize, setFaceSize] = useState<number>(() =>
-    typeof window !== "undefined" && window.innerWidth < 520 ? 228 : 310
+    typeof window !== "undefined" && window.innerWidth < 520 ? 248 : 326
   );
   useEffect(() => {
-    const onResize = () => setFaceSize(window.innerWidth < 520 ? 228 : 310);
+    const onResize = () => setFaceSize(window.innerWidth < 520 ? 248 : 326);
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
@@ -1128,7 +1128,7 @@ export const VoiceCubeRecall: React.FC = () => {
       )}
 
       <div
-        className="w-full min-h-[82vh] px-2 py-4 sm:px-8 sm:py-6 flex flex-col items-center justify-between transition-colors duration-500 relative z-10 bg-transparent select-none overflow-x-clip"
+        className="w-full min-h-[calc(100dvh-148px)] sm:min-h-[82vh] px-2 pt-1 pb-3 sm:px-8 sm:py-6 flex flex-col items-center justify-start sm:justify-between transition-colors duration-500 relative z-10 bg-transparent select-none overflow-x-clip"
         style={{
           color: isDark ? "#F7F3EC" : "#261E18"
         }}
@@ -1151,12 +1151,12 @@ export const VoiceCubeRecall: React.FC = () => {
         </div>
 
         {/* Center Straight-On Slightly-Tilted Frosted Glass Cube Stage with 4-Way Navigation */}
-        <div className="w-full max-w-4xl flex-1 flex flex-col items-center justify-center py-2 relative">
+        <div className="w-full max-w-4xl flex-1 flex flex-col items-center justify-center py-0 sm:py-2 -mt-2 sm:mt-0 relative">
           {/* Top Directional Trigger: Application */}
           <button
             type="button"
             onClick={() => jumpToFace(verticalFace === "top" ? RING_FACES[ringIdx] : "top")}
-            className="mb-10 flex flex-col items-center gap-1 cursor-pointer transition-transform duration-200 hover:scale-110 active:scale-95 z-10 group"
+            className="mb-6 sm:mb-10 flex flex-col items-center gap-1 cursor-pointer transition-transform duration-200 hover:scale-110 active:scale-95 z-10 group"
             aria-label="Rotate cube to top Application face"
           >
             <span
@@ -1171,7 +1171,7 @@ export const VoiceCubeRecall: React.FC = () => {
             <SculptedChevron direction="up" size="sm" isDark={isDark} />
           </button>
 
-          <div className="w-full flex items-center justify-center gap-2.5 sm:gap-14 relative">
+          <div className="w-full flex items-center justify-center gap-1.5 sm:gap-14 relative">
             {/* Left Sculpted Pearlescent Chevron */}
             <button
               type="button"
@@ -1279,7 +1279,7 @@ export const VoiceCubeRecall: React.FC = () => {
                       return (
                         <div
                           key={wall.id}
-                          className="absolute inset-0 p-3.5 sm:p-6 overflow-hidden"
+                          className="absolute inset-0 p-4 sm:p-6 overflow-hidden"
                           style={{
                             transform: wall.transform,
                             pointerEvents: isPrimary ? "auto" : "none",
@@ -1406,7 +1406,7 @@ export const VoiceCubeRecall: React.FC = () => {
           <button
             type="button"
             onClick={() => jumpToFace(verticalFace === "bottom" ? RING_FACES[ringIdx] : "bottom")}
-            className={`${activeFace === "right" ? "mt-5" : "mt-14 sm:mt-16"} flex flex-col items-center gap-1 cursor-pointer transition-transform duration-200 hover:scale-110 active:scale-95 z-10 group`}
+            className={`${activeFace === "right" ? "mt-4" : "mt-10 sm:mt-16"} flex flex-col items-center gap-1 cursor-pointer transition-transform duration-200 hover:scale-110 active:scale-95 z-10 group`}
             aria-label="Rotate cube to bottom Context & Exegesis face"
           >
             <SculptedChevron direction="down" size="sm" isDark={isDark} />
@@ -1423,12 +1423,12 @@ export const VoiceCubeRecall: React.FC = () => {
         </div>
 
         {/* Bottom Primary CTA (Sleek, Slightly Smaller) + Clean 6-Sided Face Pills */}
-        <div className="w-full max-w-2xl flex flex-col items-center gap-4 pt-6 z-10">
-          <div className="flex flex-wrap items-center justify-center gap-3.5">
+        <div className="w-full max-w-2xl flex flex-col items-center gap-3 pt-4 sm:pt-6 z-10">
+          <div className="flex flex-nowrap items-center justify-center gap-2 sm:gap-3.5 w-full">
             <button
               type="button"
               onClick={handleToggleVoiceRecall}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full font-serif font-semibold text-sm tracking-wide cursor-pointer transition-all hover:scale-[1.03] active:scale-[0.98]"
+              className="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3.5 sm:px-6 py-2 sm:py-2.5 rounded-full font-serif font-semibold text-[11.5px] sm:text-sm tracking-wide whitespace-nowrap cursor-pointer transition-all hover:scale-[1.03] active:scale-[0.98]"
               style={{
                 background: isListening
                   ? "linear-gradient(180deg, #1A2F5A 0%, #0F1F3D 100%)"
@@ -1459,7 +1459,7 @@ export const VoiceCubeRecall: React.FC = () => {
             <button
               type="button"
               onClick={handleToggleDrillTimer}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full font-serif font-semibold text-sm tracking-wide cursor-pointer transition-all hover:scale-[1.03] active:scale-[0.98]"
+              className="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3.5 sm:px-6 py-2 sm:py-2.5 rounded-full font-serif font-semibold text-[11.5px] sm:text-sm tracking-wide whitespace-nowrap cursor-pointer transition-all hover:scale-[1.03] active:scale-[0.98]"
               style={{
                 background: drillTimerPhase !== "idle"
                   ? "linear-gradient(180deg, #1E7B83 0%, #14555B 100%)"
