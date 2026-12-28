@@ -1151,12 +1151,12 @@ export const VoiceCubeRecall: React.FC = () => {
         </div>
 
         {/* Center Straight-On Slightly-Tilted Frosted Glass Cube Stage with 4-Way Navigation */}
-        <div className="w-full max-w-4xl flex-1 flex flex-col items-center justify-center py-0 sm:py-2 -mt-2 sm:mt-0 relative">
+        <div className="w-full max-w-4xl flex-1 flex flex-col items-center justify-center py-0 sm:py-0 -mt-2 sm:-mt-6 relative">
           {/* Top Directional Trigger: Application */}
           <button
             type="button"
             onClick={() => jumpToFace(verticalFace === "top" ? RING_FACES[ringIdx] : "top")}
-            className="mb-6 sm:mb-10 flex flex-col items-center gap-1 cursor-pointer transition-transform duration-200 hover:scale-110 active:scale-95 z-10 group"
+            className="mb-6 sm:mb-12 flex flex-col items-center gap-1 cursor-pointer transition-transform duration-200 hover:scale-110 active:scale-95 z-10 group"
             aria-label="Rotate cube to top Application face"
           >
             <span
@@ -1423,8 +1423,8 @@ export const VoiceCubeRecall: React.FC = () => {
         </div>
 
         {/* Bottom Primary CTA (Sleek, Slightly Smaller) + Clean 6-Sided Face Pills */}
-        <div className="w-full max-w-2xl flex flex-col items-center gap-3 pt-4 sm:pt-6 z-10">
-          <div className="flex flex-nowrap items-center justify-center gap-2 sm:gap-3.5 w-full">
+        <div className="w-full max-w-2xl flex flex-col items-center gap-3 pt-4 sm:pt-8 z-10">
+          <div className="flex flex-nowrap items-center justify-center gap-2 sm:gap-8 w-full">
             <button
               type="button"
               onClick={handleToggleVoiceRecall}
