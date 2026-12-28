@@ -33,7 +33,7 @@ import { RecallSession } from "./RecallSession";
 import { SpacedRepetition, recordSpacedRepetitionReview } from "./SpacedRepetition";
 import { Interleaving } from "./Interleaving";
 import { WalkAndTalk } from "./WalkAndTalk";
-import { VoiceReflection } from "./VoiceReflection";
+import { VoiceCubeRecall } from "./VoiceCubeRecall";
 import { AskTheScholar } from "./AskTheScholar";
 
 // Import new memory enhancement modules
@@ -613,7 +613,7 @@ export const ActiveRecallStudio: React.FC = () => {
 
           {activeTab === "reflection" && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-              <VoiceReflection />
+              <VoiceCubeRecall />
             </motion.div>
           )}
 

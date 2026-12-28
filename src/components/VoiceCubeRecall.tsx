@@ -284,11 +284,12 @@ const SculptedChevron: React.FC<{
         : direction === "up"
           ? 90
           : -90;
-  const dim = size === "lg" ? 48 : 28;
+  const dim = size === "lg" ? 44 : 26;
   return (
     <svg
       width={dim}
       height={dim}
+      className={size === "lg" ? "w-9 h-9 sm:w-12 sm:h-12" : "w-6 h-6 sm:w-7 sm:h-7"}
       viewBox="0 0 44 44"
       fill="none"
       style={{
@@ -323,12 +324,12 @@ const SculptedChevron: React.FC<{
   );
 };
 
-export const VoiceReflection: React.FC = () => {
+export const VoiceCubeRecall: React.FC = () => {
   const { playCubeTurn, playVoiceStart, playVoiceStop, triggerHaptic } = useCardSoundEffects();
 
   const [passageIdx, setPassageIdx] = useState(0);
   const passage = CUBE_PASSAGES[passageIdx];
-  const [stageTheme, setStageTheme] = useState<"light" | "dark">("light");
+  const [stageTheme, setStageTheme] = useState<"light" | "dark">("dark");
 
   // Horizontal turntable (0=Reference, 1=Scripture, 2=Fill in the Blank, 3=Ellen White)
   // Top = Application, Bottom = Context & Exegesis
@@ -360,10 +361,10 @@ export const VoiceReflection: React.FC = () => {
 
   // Responsive prism size
   const [faceSize, setFaceSize] = useState<number>(() =>
-    typeof window !== "undefined" && window.innerWidth < 520 ? 256 : 310
+    typeof window !== "undefined" && window.innerWidth < 520 ? 228 : 310
   );
   useEffect(() => {
-    const onResize = () => setFaceSize(window.innerWidth < 520 ? 256 : 310);
+    const onResize = () => setFaceSize(window.innerWidth < 520 ? 228 : 310);
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
@@ -817,20 +818,17 @@ export const VoiceReflection: React.FC = () => {
 
   return (
     <div
-      className="w-full rounded-3xl p-2 sm:p-4 transition-colors duration-500 select-none"
-      style={{ backgroundColor: isDark ? "#091428" : "#EDE7DA" }}
+      className={`min-h-[82vh] px-2 py-4 sm:px-8 sm:py-6 flex flex-col items-center justify-between transition-colors duration-500 relative select-none overflow-x-clip ${
+        isDark ? "w-full bg-transparent" : "-mx-4 sm:-mx-8 px-4 sm:px-8"
+      }`}
+      style={{
+        backgroundColor: isDark ? "transparent" : "#EAE0CB",
+        backgroundImage: isDark
+          ? "none"
+          : "radial-gradient(circle at 18% 6%, rgba(255, 248, 228, 0.96) 0%, rgba(250, 238, 212, 0.55) 34%, transparent 62%), radial-gradient(circle at 50% 52%, rgba(255, 250, 238, 0.42) 0%, transparent 56%), radial-gradient(circle at 88% 90%, rgba(196, 178, 146, 0.48) 0%, transparent 54%)",
+        color: isDark ? "#F7F3EC" : "#261E18"
+      }}
     >
-      {/* Sunlit Vintage Parchment / Deep Navy Crystal Stage matching the Reference Image */}
-      <div
-        className="w-full min-h-[78vh] rounded-2xl px-4 py-6 sm:px-8 sm:py-8 flex flex-col items-center justify-between transition-colors duration-500 relative overflow-hidden"
-        style={{
-          backgroundColor: isDark ? "#0F1F3D" : "#EAE0CB",
-          backgroundImage: isDark
-            ? "radial-gradient(circle at 20% 10%, rgba(26, 107, 114, 0.28), transparent 52%), radial-gradient(circle at 80% 85%, rgba(184, 149, 42, 0.18), transparent 50%)"
-            : "radial-gradient(circle at 18% 6%, rgba(255, 248, 228, 0.96) 0%, rgba(250, 238, 212, 0.55) 34%, transparent 62%), radial-gradient(circle at 50% 52%, rgba(255, 250, 238, 0.42) 0%, transparent 56%), radial-gradient(circle at 88% 90%, rgba(196, 178, 146, 0.48) 0%, transparent 54%)",
-          color: isDark ? "#F7F3EC" : "#261E18"
-        }}
-      >
         {/* Subtle Organic Parchment Paper Grain Texture (Light Mode) */}
         {!isDark && (
           <div
@@ -908,7 +906,7 @@ export const VoiceReflection: React.FC = () => {
             <SculptedChevron direction="up" size="sm" isDark={isDark} />
           </button>
 
-          <div className="w-full flex items-center justify-center gap-8 sm:gap-14 relative">
+          <div className="w-full flex items-center justify-center gap-2.5 sm:gap-14 relative">
             {/* Left Sculpted Pearlescent Chevron */}
             <button
               type="button"
@@ -1234,10 +1232,8 @@ export const VoiceReflection: React.FC = () => {
             </button>
           </div>
         </div>
-      </div>
     </div>
   );
 };
 
-export const VoiceCubeRecall = VoiceReflection;
-export default VoiceReflection;
+export default VoiceCubeRecall;
