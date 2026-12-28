@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { RefreshCw, Sparkles, X } from "lucide-react";
 import { useServiceWorkerUpdate } from "../hooks/useServiceWorkerUpdate";
 
@@ -23,12 +24,15 @@ export const AppUpdateBanner: React.FC = () => {
 
   if (!updateAvailable) return null;
 
-  return (
+  const modalNode = (
     <div
-      role="status"
+      role="dialog"
+      aria-modal="true"
       aria-live="polite"
       aria-label="New app update available"
-      className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-[#020816]/45 backdrop-blur-[2px] pointer-events-auto"
+      onClick={dismiss}
+      style={{ transform: "translateZ(2000px)", WebkitTransform: "translateZ(2000px)" }}
+      className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-[#020816]/55 backdrop-blur-[2px] pointer-events-auto touch-manipulation"
     >
       <style>{`
         @keyframes stbaUpdateShimmer {
@@ -64,8 +68,8 @@ export const AppUpdateBanner: React.FC = () => {
       `}</style>
 
       <div
-        key={`card-${shimmerTick}`}
-        className="stba-update-glow-pulse relative w-full max-w-sm rounded-2xl bg-[#0B1221]/95 backdrop-blur-md border border-[#C9973A]/60 text-[#F4EFE6] p-5 overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+        className="stba-update-glow-pulse relative w-full max-w-sm rounded-2xl bg-[#0B1221]/95 backdrop-blur-md border border-[#C9973A]/60 text-[#F4EFE6] p-5 overflow-hidden shadow-2xl"
       >
         {/* Periodic 25s gold shimmer sweep */}
         <div
@@ -88,7 +92,7 @@ export const AppUpdateBanner: React.FC = () => {
                 type="button"
                 onClick={dismiss}
                 aria-label="Dismiss update notification"
-                className="p-1 -mr-1 -mt-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                className="p-2 -mr-2 -mt-2 min-w-[38px] min-h-[38px] flex items-center justify-center rounded-lg text-slate-300 hover:text-white hover:bg-white/15 active:scale-95 transition-all cursor-pointer touch-manipulation"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -103,7 +107,7 @@ export const AppUpdateBanner: React.FC = () => {
                 type="button"
                 onClick={reloadApp}
                 disabled={isReloading}
-                className="relative overflow-hidden inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#C9973A] hover:bg-[#d8a542] disabled:opacity-60 text-[#070B14] font-bold text-xs transition-colors cursor-pointer shadow-md"
+                className="relative overflow-hidden inline-flex items-center justify-center gap-1.5 px-5 py-2.5 min-h-[40px] rounded-lg bg-[#C9973A] hover:bg-[#d8a542] active:scale-95 disabled:opacity-60 text-[#070B14] font-bold text-xs transition-all cursor-pointer shadow-md touch-manipulation"
               >
                 <span
                   key={`btn-sweep-${shimmerTick}`}
@@ -116,7 +120,7 @@ export const AppUpdateBanner: React.FC = () => {
               <button
                 type="button"
                 onClick={dismiss}
-                className="px-3.5 py-2 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                className="px-4 py-2.5 min-h-[40px] rounded-lg text-xs text-slate-300 hover:text-white hover:bg-white/15 active:scale-95 transition-all cursor-pointer touch-manipulation"
               >
                 Later
               </button>
@@ -126,4 +130,7 @@ export const AppUpdateBanner: React.FC = () => {
       </div>
     </div>
   );
+
+  if (typeof document === "undefined") return modalNode;
+  return createPortal(modalNode, document.body);
 };
