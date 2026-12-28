@@ -272,11 +272,18 @@ function matchesSpokenReference(spoken: string, passage: CubePassage): boolean {
 
 /** Sculpted pearlescent glass chevron matching the concept art */
 const SculptedChevron: React.FC<{
-  direction: "left" | "right";
+  direction: "left" | "right" | "up" | "down";
   size?: "lg" | "sm";
   isDark: boolean;
 }> = ({ direction, size = "lg", isDark }) => {
-  const rot = direction === "left" ? 0 : 180;
+  const rot =
+    direction === "left"
+      ? 0
+      : direction === "right"
+        ? 180
+        : direction === "up"
+          ? 90
+          : -90;
   const dim = size === "lg" ? 48 : 28;
   return (
     <svg
@@ -862,8 +869,28 @@ export const VoiceReflection: React.FC = () => {
           </button>
         </div>
 
-        {/* Center Straight-On Slightly-Tilted Frosted Glass Cube Stage */}
-        <div className="w-full max-w-4xl flex-1 flex items-center justify-center gap-4 sm:gap-16 py-8 relative">
+        {/* Center Straight-On Slightly-Tilted Frosted Glass Cube Stage with 4-Way Navigation */}
+        <div className="w-full max-w-4xl flex-1 flex flex-col items-center justify-center py-4 relative">
+          {/* Top Directional Trigger — spaced cleanly above the cube */}
+          <button
+            type="button"
+            onClick={() => jumpToFace(verticalFace === "top" ? RING_FACES[ringIdx] : "top")}
+            className="mb-5 flex flex-col items-center gap-0.5 cursor-pointer transition-transform duration-200 hover:scale-110 active:scale-95 z-10 group"
+            aria-label="Rotate cube to top Blank Slate / Voice face"
+          >
+            <span
+              className={`text-[10px] font-mono uppercase tracking-widest font-semibold transition-opacity ${
+                verticalFace === "top"
+                  ? "opacity-100 text-[#1A6B72]"
+                  : "opacity-65 group-hover:opacity-100"
+              }`}
+            >
+              Audio &amp; Listen
+            </span>
+            <SculptedChevron direction="up" size="sm" isDark={isDark} />
+          </button>
+
+          <div className="w-full flex items-center justify-center gap-4 sm:gap-16 relative">
           {/* Left Sculpted Pearlescent Chevron */}
           <button
             type="button"
@@ -1040,6 +1067,26 @@ export const VoiceReflection: React.FC = () => {
             aria-label="Rotate cube right"
           >
             <SculptedChevron direction="right" size="lg" isDark={isDark} />
+          </button>
+          </div>
+
+          {/* Bottom Directional Trigger — spaced cleanly between the cube and Voice Cube Recall CTA */}
+          <button
+            type="button"
+            onClick={() => jumpToFace(verticalFace === "bottom" ? RING_FACES[ringIdx] : "bottom")}
+            className="mt-7 flex flex-col items-center gap-0.5 cursor-pointer transition-transform duration-200 hover:scale-110 active:scale-95 z-10 group"
+            aria-label="Rotate cube to bottom Context & Exegesis face"
+          >
+            <SculptedChevron direction="down" size="sm" isDark={isDark} />
+            <span
+              className={`text-[10px] font-mono uppercase tracking-widest font-semibold transition-opacity ${
+                verticalFace === "bottom"
+                  ? "opacity-100 text-[#B8952A]"
+                  : "opacity-65 group-hover:opacity-100"
+              }`}
+            >
+              Context &amp; Exegesis
+            </span>
           </button>
         </div>
 
