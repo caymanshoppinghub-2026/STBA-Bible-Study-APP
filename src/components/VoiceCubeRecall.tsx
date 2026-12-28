@@ -24,6 +24,7 @@ import {
   unlockGeminiSpeechAudio
 } from "../utils/geminiSpeechPlayer";
 import { stitchDictatedFragments, recombineFragmentedTranscript } from "../utils/dictationBuffer";
+import { apiFetch } from "../lib/apiFetch";
 
 type CubeFaceId = "front" | "right" | "back" | "left" | "bottom" | "top";
 
@@ -397,7 +398,11 @@ export const VoiceCubeRecall: React.FC = () => {
   const [isSpeakingTts, setIsSpeakingTts] = useState(false);
   const [transcript, setTranscript] = useState("");
   const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [isTranscribingFallback, setIsTranscribingFallback] = useState(false);
   const recognitionRef = useRef<any>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const recordedChunksRef = useRef<Blob[]>([]);
 
   const alignment = useMemo(
     () => computeVoiceAlignment(transcript, passage.kjvText, passage.keywords),
@@ -508,7 +513,7 @@ export const VoiceCubeRecall: React.FC = () => {
   }, [turnNext, turnPrev, jumpToFace, verticalFace, ringIdx]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement)?.tagName === "INPUT") return;
+    if ((e.target as HTMLElement)?.closest?.("button, input, textarea, select")) return;
     dragStartRef.current = { x: e.clientX, time: performance.now() };
     triggerHaptic(8);
   };
@@ -533,11 +538,14 @@ export const VoiceCubeRecall: React.FC = () => {
     }
   };
 
-  // Instantaneous crystal-clear playback using pre-warmed JennyNeural TTS buffer
+  // Instantaneous crystal-clear playback using pre-warmed JennyNeural TTS buffer (with instant SpeechSynthesis fallback)
   const handleToggleTts = useCallback(() => {
     unlockGeminiSpeechAudio();
     if (isSpeakingTts) {
       stopActiveGeminiSpeech();
+      try {
+        window.speechSynthesis?.cancel();
+      } catch {}
       setIsSpeakingTts(false);
       return;
     }
@@ -556,9 +564,83 @@ export const VoiceCubeRecall: React.FC = () => {
       verbatimReadAloud: true,
       rate: 0.96,
       onEnd: () => setIsSpeakingTts(false),
-      onError: () => setIsSpeakingTts(false)
+      onError: () => {
+        try {
+          if (typeof window !== "undefined" && "speechSynthesis" in window) {
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(textToRead);
+            utter.rate = 0.96;
+            utter.onend = () => setIsSpeakingTts(false);
+            utter.onerror = () => setIsSpeakingTts(false);
+            window.speechSynthesis.speak(utter);
+            return;
+          }
+        } catch {}
+        setIsSpeakingTts(false);
+      }
     });
   }, [activeFace, isSpeakingTts, passage]);
+
+  const startServerAudioRecorder = useCallback(async () => {
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setVoiceError("Microphone access is not available in this browser.");
+        setIsListening(false);
+        return;
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+      recordedChunksRef.current = [];
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : MediaRecorder.isTypeSupported("audio/webm")
+          ? "audio/webm"
+          : "audio/mp4";
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) recordedChunksRef.current.push(ev.data);
+      };
+      recorder.onstop = async () => {
+        try {
+          mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
+          mediaStreamRef.current = null;
+          const blob = new Blob(recordedChunksRef.current, { type: mimeType || "audio/webm" });
+          if (blob.size < 400) return;
+          setIsTranscribingFallback(true);
+          const base64 = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(String(reader.result || ""));
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+          });
+          const res = await apiFetch("/api/recall/transcribe", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ audioBase64: base64, mimeType: mimeType || "audio/webm" })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data?.transcript) {
+              setTranscript(String(data.transcript).trim());
+              setVoiceStage("verbatim");
+            }
+          }
+        } catch {
+          setVoiceError("Could not transcribe recording. Please try again.");
+        } finally {
+          setIsTranscribingFallback(false);
+        }
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setVoiceError(null);
+      setIsListening(true);
+      setVoiceStage("verbatim");
+    } catch {
+      setVoiceError("Please allow microphone permissions to use Voice Cube Recall.");
+      setIsListening(false);
+    }
+  }, []);
 
   const handleToggleVoiceRecall = useCallback(() => {
     setVoiceError(null);
@@ -567,33 +649,39 @@ export const VoiceCubeRecall: React.FC = () => {
         recognitionRef.current?.stop();
       } catch {}
       recognitionRef.current = null;
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {}
+      }
       setIsListening(false);
-      setVoiceStage("idle");
       playVoiceStop();
       return;
     }
 
+    stopActiveGeminiSpeech();
+    setIsSpeakingTts(false);
+    setDrillTimerPhase("idle");
+    setTranscript("");
+
     const SpeechRecognitionClass =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+
     if (!SpeechRecognitionClass) {
-      setVoiceError("Voice recognition is not supported in this browser. Try Chrome, Edge, or Safari.");
+      playVoiceStart();
+      startServerAudioRecorder();
       return;
     }
 
     try {
-      stopActiveGeminiSpeech();
-      setIsSpeakingTts(false);
-      setDrillTimerPhase("idle");
-
       setVoiceStage("reference");
-      setTranscript("");
-
       const rec = new SpeechRecognitionClass();
       rec.continuous = true;
       rec.interimResults = true;
       rec.lang = "en-US";
       let accumulated = "";
       let verbatimAccumulated = "";
+      let fellBackToRecorder = false;
 
       rec.onresult = (event: any) => {
         let interim = "";
@@ -613,7 +701,6 @@ export const VoiceCubeRecall: React.FC = () => {
         if (voiceStageRef.current === "reference") {
           const spokenRef = recombineFragmentedTranscript(accumulated, interim);
           setTranscript(spokenRef);
-          // Once the user speaks the reference (e.g. "Psalm 23:1-3"), flip to verbatim recitation
           if (matchesSpokenReference(spokenRef, passage)) {
             voiceStageRef.current = "verbatim";
             setVoiceStage("verbatim");
@@ -631,14 +718,28 @@ export const VoiceCubeRecall: React.FC = () => {
       };
 
       rec.onerror = (evt: any) => {
-        if (evt?.error !== "no-speech" && evt?.error !== "aborted") {
-          setVoiceError(`Microphone notice: ${evt?.error || "could not listen"}.`);
+        const errCode = evt?.error || "";
+        // Automatically fall back to server-side transcription if browser Web Speech API hits network/service error
+        if (errCode === "network" || errCode === "service-not-allowed") {
+          fellBackToRecorder = true;
+          try {
+            rec.abort();
+          } catch {}
+          recognitionRef.current = null;
+          setVoiceError(null);
+          startServerAudioRecorder();
+          return;
+        }
+        if (errCode !== "no-speech" && errCode !== "aborted") {
+          setVoiceError(`Microphone notice: ${errCode || "could not listen"}.`);
         }
         setIsListening(false);
       };
 
       rec.onend = () => {
-        setIsListening(false);
+        if (!fellBackToRecorder) {
+          setIsListening(false);
+        }
       };
 
       recognitionRef.current = rec;
@@ -646,16 +747,18 @@ export const VoiceCubeRecall: React.FC = () => {
       setIsListening(true);
       playVoiceStart();
     } catch {
-      setVoiceError("Unable to access microphone. Please allow microphone permissions.");
-      setIsListening(false);
+      playVoiceStart();
+      startServerAudioRecorder();
     }
-  }, [isListening, passage, playCubeTurn, playVoiceStart, playVoiceStop, triggerHaptic]);
+  }, [isListening, passage, playCubeTurn, playVoiceStart, playVoiceStop, startServerAudioRecorder, triggerHaptic]);
 
   useEffect(() => {
     return () => {
       try {
         recognitionRef.current?.stop();
       } catch {}
+      try { mediaRecorderRef.current?.stop(); } catch {}
+      try { mediaStreamRef.current?.getTracks().forEach((t) => t.stop()); } catch {}
       stopActiveGeminiSpeech();
     };
   }, []);
@@ -687,11 +790,12 @@ export const VoiceCubeRecall: React.FC = () => {
           </p>
           <button
             type="button"
+            onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation();
               handleToggleTts();
             }}
-            className={`mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-mono font-semibold cursor-pointer transition-all border ${
+            className={`relative z-30 pointer-events-auto mt-2 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] font-mono font-semibold cursor-pointer transition-all border ${
               isSpeakingTts
                 ? "bg-[#1A6B72] text-white border-[#1A6B72]"
                 : isDark
@@ -708,38 +812,43 @@ export const VoiceCubeRecall: React.FC = () => {
       );
     }
 
-    // Back: Dedicated Fill in the Blank (pure memory test — NO Peek/Hide, NO bottom Apply text)
+    // Back: Speak Verse (say the entire verse aloud from memory!)
     if (face === "back") {
       return (
-        <div className={`flex flex-col items-center justify-start h-full w-full text-center px-1 py-0.5 ${inkClass}`}>
-          <p className="text-[10.5px] font-mono uppercase tracking-widest font-bold text-[#B8952A] mb-3">
-            Fill in the Blank
+        <div className={`flex flex-col items-center justify-between h-full w-full text-center px-3 py-1 ${inkClass}`}>
+          <p className="text-[10.5px] font-mono uppercase tracking-widest font-bold text-[#B8952A]">
+            Speak Verse
           </p>
-          <div className="font-bible text-[13px] sm:text-[14px] leading-[2.2] text-center my-auto px-0.5">
-            {passage.clozeParts.map((part, i) => {
-              if (!part.blank) return <span key={i}>{part.text}</span>;
-              const typed = (blankInputs[i] || "").trim().toLowerCase();
-              const isCorrect = typed === part.blank.toLowerCase();
-              return (
-                <input
-                  key={i}
-                  type="text"
-                  value={blankInputs[i] || ""}
-                  onChange={(e) => setBlankInputs((prev) => ({ ...prev, [i]: e.target.value }))}
-                  onClick={(e) => e.stopPropagation()}
-                  placeholder="_____"
-                  className={`inline-block w-[4.8rem] sm:w-[5.5rem] mx-1 px-1.5 py-0.5 text-center font-serif font-semibold rounded border-b-2 bg-transparent focus:outline-none transition-colors ${
-                    isCorrect
-                      ? "border-emerald-500 text-emerald-600 dark:text-emerald-400"
-                      : isDark
-                        ? "border-[#F3CF65]/80 text-[#F3CF65] placeholder:text-white/30"
-                        : "border-[#B8952A] text-[#0F1F3D] placeholder:text-[#231C16]/30"
-                  }`}
-                  aria-label="Fill in the blank word"
-                />
-              );
-            })}
+          <div className="my-auto flex flex-col items-center gap-3">
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleToggleVoiceRecall();
+              }}
+              className={`relative z-30 pointer-events-auto w-14 h-14 rounded-full flex items-center justify-center cursor-pointer transition-all hover:scale-105 active:scale-95 border ${
+                isListening
+                  ? "bg-rose-500/20 text-rose-400 border-rose-400/60 shadow-lg"
+                  : isDark
+                    ? "bg-white/10 text-[#F3CF65] border-[#F3CF65]/40 hover:bg-white/15"
+                    : "bg-white/80 text-[#0F1F3D] border-[#B8952A]/50 hover:bg-white"
+              }`}
+              aria-label={isListening ? "Stop reciting" : "Tap to recite verse verbatim"}
+            >
+              {isListening ? <MicOff className="w-6 h-6 animate-pulse" /> : <Mic className="w-6 h-6" />}
+            </button>
+            <p className="font-serif text-[15px] sm:text-[16px] leading-snug font-medium">
+              {isTranscribingFallback
+                ? "Checking your recitation..."
+                : isListening
+                  ? "Listening — recite the whole verse..."
+                  : "Say the whole verse from memory"}
+            </p>
           </div>
+          <p className="text-[11px] font-mono font-semibold opacity-75">
+            {passage.reference}
+          </p>
         </div>
       );
     }
@@ -841,35 +950,8 @@ export const VoiceCubeRecall: React.FC = () => {
             }}
           />
         )}
-        {/* Top Bar: 7 Centered Scriptures + Right-Side Day/Night Moon Toggle */}
-        <div className="w-full max-w-5xl flex items-center justify-between gap-3 z-10">
-          <div className="hidden sm:block w-9 shrink-0" aria-hidden="true" />
-          <div className="flex-1 flex flex-wrap items-center justify-center gap-1.5">
-            {CUBE_PASSAGES.map((p, idx) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => {
-                  setPassageIdx(idx);
-                  setTranscript("");
-                  setBlankInputs({});
-                  setDrillTimerPhase("idle");
-                  setDrillSecondsLeft(5);
-                  jumpToFace("front");
-                }}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-all border ${
-                  idx === passageIdx
-                    ? "bg-[#0F1F3D] text-[#F7F3EC] border-[#B8952A] shadow-sm"
-                    : isDark
-                      ? "bg-white/5 text-[#F7F3EC]/75 border-white/10 hover:bg-white/10"
-                      : "bg-[#FFFDF8]/75 text-[#231C16]/80 border-[#C6A77D]/40 hover:bg-white"
-                }`}
-              >
-                {p.reference}
-              </button>
-            ))}
-          </div>
-
+        {/* Top Bar: Minimalist Right-Side Day/Night Moon Toggle */}
+        <div className="w-full max-w-5xl flex items-center justify-end z-10">
           <button
             type="button"
             onClick={() => setStageTheme((t) => (t === "light" ? "dark" : "light"))}
@@ -1115,7 +1197,7 @@ export const VoiceCubeRecall: React.FC = () => {
         </div>
 
         {/* Live Voice Alignment Readout (only shown when reciting) */}
-        {(isListening || transcript || voiceError) && (
+        {(isListening || isTranscribingFallback || transcript || voiceError) && (
           <div
             className={`w-full max-w-xl mb-3 px-4 py-3 rounded-2xl border text-xs space-y-1.5 backdrop-blur-md z-10 ${
               isDark
@@ -1226,7 +1308,7 @@ export const VoiceCubeRecall: React.FC = () => {
                 {drillTimerPhase === "reading"
                   ? `Memorize (${drillSecondsLeft}s) · Stop`
                   : drillTimerPhase === "fillBlank"
-                    ? "Fill in Blanks · Stop"
+                    ? "Speak Verse · Stop"
                     : "Memory Drill Start"}
               </span>
             </button>
