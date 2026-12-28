@@ -812,14 +812,30 @@ export const VoiceCubeRecall: React.FC = () => {
       );
     }
 
-    // Back: Speak Verse (say the entire verse aloud from memory!)
+    // Back: Speak Verse (shows first word & last word anchors — speak everything in between from memory!)
     if (face === "back") {
+      const verseWords = passage.kjvText.trim().split(/\s+/);
+      const firstWord = verseWords[0] || "";
+      const lastWord = verseWords[verseWords.length - 1] || "";
       return (
         <div className={`flex flex-col items-center justify-between h-full w-full text-center px-3 py-1 ${inkClass}`}>
           <p className="text-[10.5px] font-mono uppercase tracking-widest font-bold text-[#B8952A]">
             Speak Verse
           </p>
-          <div className="my-auto flex flex-col items-center gap-3">
+
+          <div className="my-auto flex flex-col items-center gap-4 w-full">
+            <div className="font-bible text-[16px] sm:text-[18px] leading-relaxed flex flex-wrap items-center justify-center gap-2 px-1">
+              <span className="font-bold">{firstWord}</span>
+              <span
+                className={`tracking-[0.22em] text-sm font-mono ${
+                  isDark ? "text-[#F3CF65]/70" : "text-[#B8952A]/80"
+                }`}
+              >
+                • • • • •
+              </span>
+              <span className="font-bold">{lastWord}</span>
+            </div>
+
             <button
               type="button"
               onPointerDown={(e) => e.stopPropagation()}
@@ -827,25 +843,27 @@ export const VoiceCubeRecall: React.FC = () => {
                 e.stopPropagation();
                 handleToggleVoiceRecall();
               }}
-              className={`relative z-30 pointer-events-auto w-14 h-14 rounded-full flex items-center justify-center cursor-pointer transition-all hover:scale-105 active:scale-95 border ${
+              className={`relative z-30 pointer-events-auto w-12 h-12 rounded-full flex items-center justify-center cursor-pointer transition-all hover:scale-105 active:scale-95 border ${
                 isListening
                   ? "bg-rose-500/20 text-rose-400 border-rose-400/60 shadow-lg"
                   : isDark
                     ? "bg-white/10 text-[#F3CF65] border-[#F3CF65]/40 hover:bg-white/15"
                     : "bg-white/80 text-[#0F1F3D] border-[#B8952A]/50 hover:bg-white"
               }`}
-              aria-label={isListening ? "Stop reciting" : "Tap to recite verse verbatim"}
+              aria-label={isListening ? "Stop reciting" : "Tap to speak verse verbatim"}
             >
-              {isListening ? <MicOff className="w-6 h-6 animate-pulse" /> : <Mic className="w-6 h-6" />}
+              {isListening ? <MicOff className="w-5 h-5 animate-pulse" /> : <Mic className="w-5 h-5" />}
             </button>
-            <p className="font-serif text-[15px] sm:text-[16px] leading-snug font-medium">
+
+            <p className="text-[11px] font-mono opacity-75">
               {isTranscribingFallback
                 ? "Checking your recitation..."
                 : isListening
-                  ? "Listening — recite the whole verse..."
-                  : "Say the whole verse from memory"}
+                  ? "Listening..."
+                  : "Speak every word in between"}
             </p>
           </div>
+
           <p className="text-[11px] font-mono font-semibold opacity-75">
             {passage.reference}
           </p>
