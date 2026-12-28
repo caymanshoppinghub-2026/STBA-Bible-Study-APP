@@ -10,30 +10,30 @@ import {
   MicOff,
   Volume2,
   VolumeX,
-  BookOpen,
   Sun,
   Moon,
   RotateCcw,
   CheckCircle2,
-  Quote,
-  Compass,
-  Layers,
-  Box
+  Timer,
+  Play,
+  Pause,
+  Eye
 } from "lucide-react";
 import { useCardSoundEffects } from "../hooks/useCardSoundEffects";
 import { playGeminiSpeech, stopActiveGeminiSpeech } from "../utils/geminiSpeechPlayer";
 import { stitchDictatedFragments, recombineFragmentedTranscript } from "../utils/dictationBuffer";
 
-type CubeFaceId = "front" | "right" | "back" | "left" | "top" | "bottom";
+type CubeFaceId = "front" | "right" | "back" | "left" | "bottom" | "top";
 
 interface CubePassage {
   id: string;
   reference: string;
-  title: string;
+  refMatchTokens: string[];
   kjvText: string;
-  clozeCue: string;
+  clozeParts: { text: string; blank?: string }[];
   applicationCue: string;
-  exegeticalContext: string;
+  contextText: string;
+  exegesisText: string;
   ellenWhiteQuote: string;
   ellenWhiteSource: string;
   keywords: string[];
@@ -42,50 +42,80 @@ interface CubePassage {
 const CUBE_PASSAGES: CubePassage[] = [
   {
     id: "psalm-23",
+    applicationCue: "Surrender today's anxieties to the Good Shepherd and walk peacefully in His paths of righteousness.",
     reference: "Psalm 23:1–3",
-    title: "The Shepherd's Covenant",
+    refMatchTokens: ["psalm", "psalms", "23", "twenty three"],
     kjvText:
       "The LORD is my shepherd; I shall not want. He maketh me to lie down in green pastures: he leadeth me beside the still waters. He restoreth my soul: he leadeth me in the paths of righteousness for his name's sake.",
-    clozeCue:
-      "The LORD is my _____; I shall not _____. He maketh me to lie down in _____ pastures: he leadeth me beside the _____ waters. He _____ my soul.",
-    applicationCue:
-      "Surrender today's anxieties to the Good Shepherd. Pause before rushing into tasks to trust His provision and walk in His paths of righteousness.",
-    exegeticalContext:
-      "David writes from lived pastoral experience (Heb. ro'eh — shepherd/guardian). 'Paths of righteousness' (ma'gelei-tsedeq) refers to well-worn, safe tracks that keep the flock from straying, pointing to Christ the Good Shepherd (John 10:11).",
+    clozeParts: [
+      { text: "The LORD is my " },
+      { text: "", blank: "shepherd" },
+      { text: "; I shall not " },
+      { text: "", blank: "want" },
+      { text: ". He maketh me to lie down in " },
+      { text: "", blank: "green" },
+      { text: " pastures: he leadeth me beside the " },
+      { text: "", blank: "still" },
+      { text: " waters. He " },
+      { text: "", blank: "restoreth" },
+      { text: " my soul." }
+    ],
+    contextText:
+      "David writes from his years as a shepherd in Bethlehem's hills, portraying the LORD as our personal covenant Guardian.",
+    exegesisText:
+      "Hebrew ro'eh (shepherd) and ma'gelei-tsedeq (paths of righteousness) point directly to Christ the Good Shepherd (John 10:11).",
     ellenWhiteQuote:
-      "In the words of the psalmist, the Lord is our Shepherd; we shall not want. He leads us beside the still waters of His grace and restores the weary soul through His living Word.",
+      "The Lord is our Shepherd; we shall not want. He leads us beside the still waters of His grace and restores the weary soul.",
     ellenWhiteSource: "The Desire of Ages, p. 480",
     keywords: ["lord", "shepherd", "want", "pastures", "still", "waters", "restoreth", "soul", "righteousness"]
   },
   {
     id: "exodus-20-8",
+    applicationCue: "Prepare intentionally on Friday so sunset ushers in unhurried worship, rest, and delight in our Creator.",
     reference: "Exodus 20:8–11",
-    title: "The Sabbath Memorial",
+    refMatchTokens: ["exodus", "20", "twenty"],
     kjvText:
       "Remember the sabbath day, to keep it holy. Six days shalt thou labour, and do all thy work: But the seventh day is the sabbath of the LORD thy God: in it thou shalt not do any work.",
-    clozeCue:
-      "_____ the sabbath day, to keep it _____. Six days shalt thou _____, and do all thy work: But the _____ day is the sabbath of the LORD thy God.",
-    applicationCue:
-      "Prepare intentionally on Friday so sunset ushers in unhurried worship, rest, and delight in our Creator and Redeemer.",
-    exegeticalContext:
-      "The Hebrew command zakor ('Remember') points back to Creation (Gen 2:1–3). Rooted in God's creative sovereignty before sin entered, the Sabbath is a perpetual sign of sanctification (Ezek 20:12) and loyalty (Rev 14:7).",
+    clozeParts: [
+      { text: "" },
+      { text: "", blank: "Remember" },
+      { text: " the sabbath day, to keep it " },
+      { text: "", blank: "holy" },
+      { text: ". Six days shalt thou " },
+      { text: "", blank: "labour" },
+      { text: ", and do all thy work: But the " },
+      { text: "", blank: "seventh" },
+      { text: " day is the sabbath of the LORD thy God." }
+    ],
+    contextText:
+      "Spoken by God from Mount Sinai at the heart of the Ten Commandments, anchoring Israel in Creation week.",
+    exegesisText:
+      "Hebrew zakor (remember) establishes the seventh day as a perpetual sign of creation and sanctification (Gen 2:1–3; Ezek 20:12).",
     ellenWhiteQuote:
-      "The Sabbath was given to all mankind to commemorate the work of creation. The great Jehovah has laid the foundations of the earth; He has dressed the whole world in the garb of beauty.",
+      "The Sabbath was given to all mankind to commemorate the work of creation.",
     ellenWhiteSource: "Patriarchs and Prophets, p. 48",
     keywords: ["remember", "sabbath", "holy", "six", "labour", "seventh", "lord", "work"]
   },
   {
     id: "rev-14-12",
+    applicationCue: "Hold fast to loving obedience to God's law and complete reliance on Christ's indwelling faith.",
     reference: "Revelation 14:12",
-    title: "Patience of the Saints",
+    refMatchTokens: ["revelation", "14", "fourteen"],
     kjvText:
       "Here is the patience of the saints: here are they that keep the commandments of God, and the faith of Jesus.",
-    clozeCue:
-      "Here is the _____ of the saints: here are they that keep the _____ of God, and the _____ of Jesus.",
-    applicationCue:
-      "Hold fast to both loving obedience to God's law and complete reliance on Christ's indwelling faith during every trial.",
-    exegeticalContext:
-      "Greek hypomone ('steadfast endurance') paired with pistis Iesou ('the faith of Jesus') crowns the Three Angels' Messages (Rev 14:6–12). Commandment-keeping is the fruit of Christ's own faith living within the believer (Gal 2:20).",
+    clozeParts: [
+      { text: "Here is the " },
+      { text: "", blank: "patience" },
+      { text: " of the saints: here are they that keep the " },
+      { text: "", blank: "commandments" },
+      { text: " of God, and the " },
+      { text: "", blank: "faith" },
+      { text: " of Jesus." }
+    ],
+    contextText:
+      "The climax of the Three Angels' Messages in Revelation 14, identifying God's faithful end-time remnant.",
+    exegesisText:
+      "Greek hypomone (steadfast endurance) unites loving obedience to God's law with pistis Iesou—the indwelling faith of Jesus.",
     ellenWhiteQuote:
       "The commandments of God and the faith of Jesus are both important, immensely important, and must not be separated.",
     ellenWhiteSource: "Selected Messages, Book 3, p. 184",
@@ -93,16 +123,26 @@ const CUBE_PASSAGES: CubePassage[] = [
   },
   {
     id: "2-tim-2-15",
+    applicationCue: "Let Scripture interpret Scripture with prayerful discipline rather than imposing personal bias onto the text.",
     reference: "2 Timothy 2:15",
-    title: "Rightly Dividing Truth",
+    refMatchTokens: ["timothy", "2 timothy", "second timothy", "2 15", "two fifteen"],
     kjvText:
       "Study to shew thyself approved unto God, a workman that needeth not to be ashamed, rightly dividing the word of truth.",
-    clozeCue:
-      "_____ to shew thyself _____ unto God, a workman that needeth not to be _____, rightly _____ the word of truth.",
-    applicationCue:
-      "Approach Scripture with prayerful discipline—letting Scripture interpret Scripture rather than imposing personal opinions onto the text.",
-    exegeticalContext:
-      "Paul uses orthotomeo ('to cut straight' — like a stonecutter laying a true line). Faithful exegesis draws meaning out of the inspired Word with intellectual honesty and spiritual reverence.",
+    clozeParts: [
+      { text: "" },
+      { text: "", blank: "Study" },
+      { text: " to shew thyself " },
+      { text: "", blank: "approved" },
+      { text: " unto God, a workman that needeth not to be " },
+      { text: "", blank: "ashamed" },
+      { text: ", rightly " },
+      { text: "", blank: "dividing" },
+      { text: " the word of truth." }
+    ],
+    contextText:
+      "Paul's final letter from a Roman prison urging young Timothy to handle Scripture faithfully amidst doctrinal error.",
+    exegesisText:
+      "Greek orthotomeo (to cut straight) calls every student to honest exegesis, letting Scripture interpret Scripture.",
     ellenWhiteQuote:
       "We should diligently study the Bible, comparing scripture with scripture, that we may become workmen that need not to be ashamed.",
     ellenWhiteSource: "Counsels to Writers and Editors, p. 37",
@@ -110,68 +150,97 @@ const CUBE_PASSAGES: CubePassage[] = [
   },
   {
     id: "john-14-1-3",
+    applicationCue: "Anchor your peace in Christ's personal, literal return rather than the shifting uncertainties of this world.",
     reference: "John 14:1–3",
-    title: "The Blessed Hope",
+    refMatchTokens: ["john", "14", "fourteen"],
     kjvText:
-      "Let not your heart be troubled: ye believe in God, believe also in me. In my Father's house are many mansions: if it were not so, I would have told you. I go to prepare a place for you. And if I go and prepare a place for you, I will come again, and receive you unto myself; that where I am, there ye may be also.",
-    clozeCue:
-      "Let not your heart be _____: ye believe in God, believe also in me. I go to _____ a place for you. I will _____ again, and receive you unto _____.",
-    applicationCue:
-      "Anchor your peace in Christ's personal, literal return rather than the shifting uncertainties of this world.",
-    exegeticalContext:
-      "Jesus speaks directly to His anxious disciples on the eve of the cross. The Greek 'erchomai palin' ('I am coming again') is a present-tense promise of certainty—Christ's literal, visible Second Advent (Acts 1:11; 1 Thess 4:16–17).",
+      "Let not your heart be troubled: ye believe in God, believe also in me. In my Father's house are many mansions: if it were not so, I would have told you. I go to prepare a place for you. And if I go and prepare a place for you, I will come again, and receive you unto myself.",
+    clozeParts: [
+      { text: "Let not your heart be " },
+      { text: "", blank: "troubled" },
+      { text: ": ye believe in God, believe also in me. I go to " },
+      { text: "", blank: "prepare" },
+      { text: " a place for you. I will " },
+      { text: "", blank: "come" },
+      { text: " again, and receive you unto " },
+      { text: "", blank: "myself" },
+      { text: "." }
+    ],
+    contextText:
+      "Spoken by Jesus in the Upper Room before His crucifixion to comfort His disciples with the promise of His return.",
+    exegesisText:
+      "Greek erchomai palin (I am coming again) uses the present tense of absolute certainty for Christ's literal Second Advent.",
     ellenWhiteQuote:
-      "One of the most solemn and yet most glorious truths revealed in the Bible is that of Christ's second coming, to complete the great work of redemption.",
+      "One of the most solemn and yet most glorious truths revealed in the Bible is that of Christ's second coming.",
     ellenWhiteSource: "The Great Controversy, p. 299",
     keywords: ["heart", "troubled", "believe", "mansions", "prepare", "come", "again", "receive"]
   },
   {
     id: "hebrews-8-1-2",
+    applicationCue: "Come boldly to the throne of grace today knowing Jesus ministers for you in the true heavenly sanctuary.",
     reference: "Hebrews 8:1–2",
-    title: "The Heavenly Sanctuary",
+    refMatchTokens: ["hebrews", "hebrew", "8", "eight"],
     kjvText:
       "Now of the things which we have spoken this is the sum: We have such an high priest, who is set on the right hand of the throne of the Majesty in the heavens; A minister of the sanctuary, and of the true tabernacle, which the Lord pitched, and not man.",
-    clozeCue:
-      "We have such an _____ priest, who is set on the right hand of the _____ of the Majesty in the heavens; A minister of the _____, and of the true _____.",
-    applicationCue:
-      "Come boldly to the throne of grace today knowing Jesus Himself ministers for you in the true heavenly sanctuary.",
-    exegeticalContext:
-      "The epistle to the Hebrews unveils the antitypical fulfillment of the earthly sanctuary (Exod 25:8–9; Dan 8:14). Christ is our living High Priest ('archiereus') interceding in the true heavenly tabernacle ('skene alethine').",
+    clozeParts: [
+      { text: "We have such an " },
+      { text: "", blank: "high" },
+      { text: " priest, who is set on the right hand of the " },
+      { text: "", blank: "throne" },
+      { text: " of the Majesty in the heavens; A minister of the " },
+      { text: "", blank: "sanctuary" },
+      { text: ", and of the true " },
+      { text: "", blank: "tabernacle" },
+      { text: "." }
+    ],
+    contextText:
+      "The centerpiece of Hebrews, showing that the earthly tabernacle was a shadow of Christ's ministry in heaven.",
+    exegesisText:
+      "Greek leitourgos (minister) reveals Jesus actively interceding for believers in the true heavenly sanctuary (Dan 8:14).",
     ellenWhiteQuote:
-      "The sanctuary in heaven is the very center of Christ's work in behalf of men. It concerns every soul living upon the earth.",
+      "The sanctuary in heaven is the very center of Christ's work in behalf of men.",
     ellenWhiteSource: "The Great Controversy, p. 488",
     keywords: ["high", "priest", "throne", "majesty", "heavens", "minister", "sanctuary", "tabernacle"]
   },
   {
     id: "isaiah-8-20",
+    applicationCue: "Test every teaching, impression, and spiritual claim strictly against the written Word of God.",
     reference: "Isaiah 8:20",
-    title: "To the Law & Testimony",
+    refMatchTokens: ["isaiah", "8", "eight", "20", "twenty"],
     kjvText:
       "To the law and to the testimony: if they speak not according to this word, it is because there is no light in them.",
-    clozeCue:
-      "To the _____ and to the _____: if they speak not according to this _____, it is because there is no _____ in them.",
-    applicationCue:
-      "Test every teaching, impression, and spiritual claim strictly against the written Word of God before receiving it.",
-    exegeticalContext:
-      "Isaiah contrasts human spiritism (Isa 8:19) with God's sure revelation: 'torah' (God's revealed law) and 'te'udah' (the prophetic testimony). Sola Scriptura remains the unerring safeguard against end-time deception.",
+    clozeParts: [
+      { text: "To the " },
+      { text: "", blank: "law" },
+      { text: " and to the " },
+      { text: "", blank: "testimony" },
+      { text: ": if they speak not according to this " },
+      { text: "", blank: "word" },
+      { text: ", it is because there is no " },
+      { text: "", blank: "light" },
+      { text: " in them." }
+    ],
+    contextText:
+      "Delivered during Judah's crisis under King Ahaz when people turned to spiritism instead of God's Word.",
+    exegesisText:
+      "Hebrew torah (law) and te'udah (prophetic testimony) establish Sola Scriptura as the sole safeguard of truth.",
     ellenWhiteQuote:
-      "The people of God are directed to the Scriptures as their safeguard against the influence of false teachers and the delusive power of spirits of darkness.",
+      "The people of God are directed to the Scriptures as their safeguard against false teachers.",
     ellenWhiteSource: "The Great Controversy, p. 593",
     keywords: ["law", "testimony", "speak", "according", "word", "light"]
   }
 ];
 
-const FACE_META: Record<
-  CubeFaceId,
-  { label: string; edgeColor: string; rimGlow: string; bevelTint: string }
-> = {
-  front: { label: "Reference Front", edgeColor: "#B8952A", rimGlow: "rgba(218, 178, 92, 0.55)", bevelTint: "rgba(243, 207, 101, 0.28)" },
-  right: { label: "Context & Exegesis", edgeColor: "#1A6B72", rimGlow: "rgba(26, 107, 114, 0.6)", bevelTint: "rgba(45, 212, 191, 0.22)" },
-  back: { label: "Full KJV Text", edgeColor: "#B8952A", rimGlow: "rgba(218, 178, 92, 0.52)", bevelTint: "rgba(243, 207, 101, 0.24)" },
-  left: { label: "Application / Cloze", edgeColor: "#B8952A", rimGlow: "rgba(212, 155, 58, 0.62)", bevelTint: "rgba(234, 179, 8, 0.24)" },
-  top: { label: "Audio & Listening", edgeColor: "#1A6B72", rimGlow: "rgba(26, 107, 114, 0.62)", bevelTint: "rgba(45, 212, 191, 0.25)" },
-  bottom: { label: "Ellen White & Drill", edgeColor: "#B8952A", rimGlow: "rgba(184, 149, 42, 0.58)", bevelTint: "rgba(15, 31, 61, 0.35)" }
-};
+const RING_FACES: ("front" | "right" | "back" | "left")[] = ["front", "right", "back", "left"];
+
+const ALL_FACE_PILLS: { id: CubeFaceId; label: string; accent: string }[] = [
+  { id: "front", label: "Reference", accent: "#B8952A" },
+  { id: "right", label: "Scripture", accent: "#1A6B72" },
+  { id: "back", label: "Application", accent: "#B8952A" },
+  { id: "left", label: "Ellen White", accent: "#B8952A" },
+  { id: "bottom", label: "Context & Exegesis", accent: "#1A6B72" },
+  { id: "top", label: "Blank Slate", accent: "#0F1F3D" }
+];
 
 function computeVoiceAlignment(spoken: string, targetText: string, keywords: string[]) {
   const clean = (s: string) =>
@@ -192,15 +261,23 @@ function computeVoiceAlignment(spoken: string, targetText: string, keywords: str
   return { score, matchedKeywords: matchedKw, totalKeywords: keywords.length };
 }
 
+function matchesSpokenReference(spoken: string, passage: CubePassage): boolean {
+  const norm = spoken.toLowerCase().replace(/[^a-z0-9\s]/g, " ");
+  let hits = 0;
+  for (const token of passage.refMatchTokens) {
+    if (norm.includes(token)) hits++;
+  }
+  return hits >= 2;
+}
+
 /** Sculpted pearlescent glass chevron matching the concept art */
 const SculptedChevron: React.FC<{
-  direction: "left" | "right" | "up" | "down";
+  direction: "left" | "right";
   size?: "lg" | "sm";
   isDark: boolean;
 }> = ({ direction, size = "lg", isDark }) => {
-  const rot =
-    direction === "left" ? 0 : direction === "right" ? 180 : direction === "up" ? 90 : -90;
-  const dim = size === "lg" ? 44 : 26;
+  const rot = direction === "left" ? 0 : 180;
+  const dim = size === "lg" ? 48 : 28;
   return (
     <svg
       width={dim}
@@ -210,21 +287,21 @@ const SculptedChevron: React.FC<{
       style={{
         transform: `rotate(${rot}deg)`,
         filter: isDark
-          ? "drop-shadow(0 6px 14px rgba(0,0,0,0.55)) drop-shadow(0 0 8px rgba(243,207,101,0.3))"
-          : "drop-shadow(0 8px 14px rgba(120,88,42,0.28)) drop-shadow(0 -1px 2px rgba(255,255,255,0.9))"
+          ? "drop-shadow(0 6px 14px rgba(0,0,0,0.55)) drop-shadow(0 0 10px rgba(243,207,101,0.28))"
+          : "drop-shadow(0 8px 14px rgba(126,96,58,0.3)) drop-shadow(0 -1px 2px rgba(255,255,255,0.95))"
       }}
     >
       <defs>
-        <linearGradient id={`chevGrad-${direction}-${size}-${isDark ? "d" : "l"}`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor={isDark ? "#FCE8B2" : "#FFFDF8"} />
-          <stop offset="48%" stopColor={isDark ? "#D4AF37" : "#E8D3B9"} />
-          <stop offset="100%" stopColor={isDark ? "#8A6A1E" : "#C5A07D"} />
+        <linearGradient id={`vcChev-${direction}-${size}-${isDark ? "d" : "l"}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor={isDark ? "#FCE8B2" : "#FFFDF9"} />
+          <stop offset="48%" stopColor={isDark ? "#D4AF37" : "#E9D4BB"} />
+          <stop offset="100%" stopColor={isDark ? "#8A6A1E" : "#C49D78"} />
         </linearGradient>
       </defs>
       <path
         d="M28 8 C29.6 8 30.8 9.9 29.6 11.4 L19.2 22 L29.6 32.6 C30.8 34.1 29.6 36 28 36 C27 36 26.1 35.5 25.3 34.7 L13.4 23.8 C12.2 22.8 12.2 21.2 13.4 20.2 L25.3 9.3 C26.1 8.5 27 8 28 8 Z"
-        fill={`url(#chevGrad-${direction}-${size}-${isDark ? "d" : "l"})`}
-        stroke={isDark ? "rgba(255,244,214,0.45)" : "rgba(255,255,255,0.85)"}
+        fill={`url(#vcChev-${direction}-${size}-${isDark ? "d" : "l"})`}
+        stroke={isDark ? "rgba(255,244,214,0.45)" : "rgba(255,255,255,0.9)"}
         strokeWidth="1.2"
       />
     </svg>
@@ -234,37 +311,55 @@ const SculptedChevron: React.FC<{
 export const VoiceReflection: React.FC = () => {
   const { playCubeTurn, playVoiceStart, playVoiceStop, triggerHaptic } = useCardSoundEffects();
 
-  // Passage & Stage Preferences
   const [passageIdx, setPassageIdx] = useState(0);
   const passage = CUBE_PASSAGES[passageIdx];
-
   const [stageTheme, setStageTheme] = useState<"light" | "dark">("light");
-  const [accentMode, setAccentMode] = useState<"learn" | "stba">("learn");
-  const [isometricView, setIsometricView] = useState<boolean>(true);
 
-  // 3D Cube Rotation State (supports full 4-axis 90-degree prism turns)
-  const [rotX, setRotX] = useState(0);
-  const [rotY, setRotY] = useState(0);
-  const [activeFace, setActiveFace] = useState<CubeFaceId>("front");
-  const [bloomEdge, setBloomEdge] = useState<"top" | "right" | "bottom" | "left" | null>(null);
+  // Horizontal turntable (0=Reference, 1=Scripture, 2=Fill-in-the-Blank, 3=Ellen White)
+  // Plus clean tilt for Context (bottom) and Voice Blank Slate (top)
+  const [turnIndex, setTurnIndex] = useState(0);
+  const [verticalFace, setVerticalFace] = useState<"none" | "top" | "bottom">("none");
 
-  // Pointer tilt & swipe drag state for dynamic edge-light scaling
-  const [dragDelta, setDragDelta] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
-  const [pointerTilt, setPointerTilt] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
-  const pointerStartRef = useRef<{ x: number; y: number; time: number; active: boolean } | null>(null);
-  const cubeStageRef = useRef<HTMLDivElement | null>(null);
+  const ringIdx = ((turnIndex % 4) + 4) % 4;
+  const activeFace: CubeFaceId =
+    verticalFace === "top"
+      ? "top"
+      : verticalFace === "bottom"
+        ? "bottom"
+        : RING_FACES[ringIdx];
 
-  // Responsive cube face dimension so it fits cleanly on both mobile and desktop
+  // Interactive Fill-in-the-Blank inputs & reveal
+  const [blankInputs, setBlankInputs] = useState<Record<number, string>>({});
+  const [revealBlanks, setRevealBlanks] = useState(false);
+
+  // Auto-Swap Memorization Timer (flips smoothly between Reference <-> Scripture Text)
+  const [autoSwapEnabled, setAutoSwapEnabled] = useState(false);
+  const [swapIntervalSec, setSwapIntervalSec] = useState<5 | 8 | 12>(8);
+  const [secondsLeft, setSecondsLeft] = useState<number>(8);
+
+  // Two-stage Blank Slate Voice Cube Recall:
+  // "reference" -> user speaks reference (e.g. "Psalm 23:1-3") -> cube flips -> "verbatim" -> user recites verse verbatim!
+  const [voiceStage, setVoiceStage] = useState<"idle" | "reference" | "verbatim">("idle");
+  const voiceStageRef = useRef<"idle" | "reference" | "verbatim">("idle");
+  useEffect(() => {
+    voiceStageRef.current = voiceStage;
+  }, [voiceStage]);
+
+  // Responsive prism size
   const [faceSize, setFaceSize] = useState<number>(() =>
-    typeof window !== "undefined" && window.innerWidth < 520 ? 236 : 292
+    typeof window !== "undefined" && window.innerWidth < 520 ? 256 : 310
   );
   useEffect(() => {
-    const onResize = () => setFaceSize(window.innerWidth < 520 ? 236 : 292);
+    const onResize = () => setFaceSize(window.innerWidth < 520 ? 256 : 310);
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  // Reduced motion accessibility detection
+  // Swipe drag tracking (horizontal only — clean predictable turntable turn)
+  const dragStartRef = useRef<{ x: number; time: number } | null>(null);
+  const [dragOffsetX, setDragOffsetX] = useState(0);
+
+  // Reduced motion preference
   const [reducedMotion, setReducedMotion] = useState(false);
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
@@ -287,166 +382,134 @@ export const VoiceReflection: React.FC = () => {
     [transcript, passage]
   );
 
-  // Smooth bouncy spring physics (stiffness 320, damping 22)
-  const springTransition = useMemo(
+  // Bouncy spring physics (smooth & predictable, zero wild tumbling)
+  const turntableTransition = useMemo(
     () =>
       reducedMotion
         ? { duration: 0.15 }
-        : { type: "spring" as const, stiffness: 320, damping: 22 },
+        : { type: "spring" as const, stiffness: 230, damping: 24, mass: 0.9 },
     [reducedMotion]
   );
 
-  const resolveFaceFromAngles = (nx: number, ny: number): CubeFaceId => {
-    const modX = ((nx % 360) + 360) % 360;
-    if (modX === 90) return "bottom";
-    if (modX === 270) return "top";
-    const modY = ((ny % 360) + 360) % 360;
-    if (modY === 0) return "front";
-    if (modY === 270) return "right";
-    if (modY === 180) return "back";
-    return "left";
-  };
+  const turnNext = useCallback(() => {
+    playCubeTurn("y", 1);
+    setVerticalFace("none");
+    setTurnIndex((prev) => prev + 1);
+    setSecondsLeft(swapIntervalSec);
+  }, [playCubeTurn, swapIntervalSec]);
 
-  const triggerEdgeBloom = (edge: "top" | "right" | "bottom" | "left") => {
-    setBloomEdge(edge);
-    window.setTimeout(() => setBloomEdge((prev) => (prev === edge ? null : prev)), 500);
-  };
-
-  const rotateCube = useCallback(
-    (dir: "left" | "right" | "up" | "down") => {
-      if (dir === "left") {
-        playCubeTurn("y", 1);
-        triggerEdgeBloom("right");
-        setRotX(0);
-        setRotY((prev) => {
-          const next = prev - 90;
-          setActiveFace(resolveFaceFromAngles(0, next));
-          return next;
-        });
-      } else if (dir === "right") {
-        playCubeTurn("y", -1);
-        triggerEdgeBloom("left");
-        setRotX(0);
-        setRotY((prev) => {
-          const next = prev + 90;
-          setActiveFace(resolveFaceFromAngles(0, next));
-          return next;
-        });
-      } else if (dir === "up") {
-        playCubeTurn("x", 1);
-        triggerEdgeBloom("bottom");
-        setRotX((prev) => {
-          const next = prev === -90 ? 0 : 90;
-          setActiveFace(resolveFaceFromAngles(next, rotY));
-          return next;
-        });
-      } else if (dir === "down") {
-        playCubeTurn("x", -1);
-        triggerEdgeBloom("top");
-        setRotX((prev) => {
-          const next = prev === 90 ? 0 : -90;
-          setActiveFace(resolveFaceFromAngles(next, rotY));
-          return next;
-        });
-      }
-    },
-    [playCubeTurn, rotY]
-  );
+  const turnPrev = useCallback(() => {
+    playCubeTurn("y", -1);
+    setVerticalFace("none");
+    setTurnIndex((prev) => prev - 1);
+    setSecondsLeft(swapIntervalSec);
+  }, [playCubeTurn, swapIntervalSec]);
 
   const jumpToFace = useCallback(
-    (face: CubeFaceId) => {
-      playCubeTurn(face === "top" || face === "bottom" ? "x" : "y", 1);
-      if (face === "front") {
-        setRotX(0);
-        setRotY(0);
-      } else if (face === "right") {
-        setRotX(0);
-        setRotY(-90);
-        triggerEdgeBloom("right");
-      } else if (face === "back") {
-        setRotX(0);
-        setRotY(-180);
-      } else if (face === "left") {
-        setRotX(0);
-        setRotY(90);
-        triggerEdgeBloom("left");
-      } else if (face === "top") {
-        setRotX(-90);
-        setRotY(0);
-        triggerEdgeBloom("top");
-      } else if (face === "bottom") {
-        setRotX(90);
-        setRotY(0);
-        triggerEdgeBloom("bottom");
+    (target: CubeFaceId) => {
+      if (target === "top") {
+        playCubeTurn("x", 1);
+        setVerticalFace("top");
+        setSecondsLeft(swapIntervalSec);
+        return;
       }
-      setActiveFace(face);
+      if (target === "bottom") {
+        playCubeTurn("x", -1);
+        setVerticalFace("bottom");
+        setSecondsLeft(swapIntervalSec);
+        return;
+      }
+      setVerticalFace("none");
+      const targetIdx = RING_FACES.indexOf(target);
+      setTurnIndex((prev) => {
+        const currentMod = ((prev % 4) + 4) % 4;
+        let delta = targetIdx - currentMod;
+        if (delta === 3) delta = -1;
+        if (delta === -3) delta = 1;
+        if (delta !== 0) {
+          playCubeTurn("y", delta > 0 ? 1 : -1);
+          return prev + delta;
+        }
+        return prev;
+      });
+      setSecondsLeft(swapIntervalSec);
     },
-    [playCubeTurn]
+    [playCubeTurn, swapIntervalSec]
   );
 
+  // Auto-Swap Timer: alternates cleanly between Reference (front) and Scripture Text (right)
+  useEffect(() => {
+    if (!autoSwapEnabled) {
+      setSecondsLeft(swapIntervalSec);
+      return;
+    }
+    const tick = window.setInterval(() => {
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          setVerticalFace("none");
+          setTurnIndex((currentTurn) => {
+            const mod = ((currentTurn % 4) + 4) % 4;
+            const target = mod === 0 ? 1 : 0;
+            let delta = target - mod;
+            if (delta === 3) delta = -1;
+            if (delta === -3) delta = 1;
+            playCubeTurn("y", delta >= 0 ? 1 : -1);
+            return currentTurn + (delta || 1);
+          });
+          return swapIntervalSec;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(tick);
+  }, [autoSwapEnabled, swapIntervalSec, playCubeTurn]);
+
+  // Arrow-key navigation
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (e.key === "ArrowRight") {
         e.preventDefault();
-        rotateCube("left");
+        turnNext();
       } else if (e.key === "ArrowLeft") {
         e.preventDefault();
-        rotateCube("right");
+        turnPrev();
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
-        rotateCube("up");
+        jumpToFace(verticalFace === "bottom" ? RING_FACES[ringIdx] : "top");
       } else if (e.key === "ArrowDown") {
         e.preventDefault();
-        rotateCube("down");
+        jumpToFace(verticalFace === "top" ? RING_FACES[ringIdx] : "bottom");
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [rotateCube]);
+  }, [turnNext, turnPrev, jumpToFace, verticalFace, ringIdx]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    pointerStartRef.current = { x: e.clientX, y: e.clientY, time: performance.now(), active: true };
+    if ((e.target as HTMLElement)?.tagName === "INPUT") return;
+    dragStartRef.current = { x: e.clientX, time: performance.now() };
     triggerHaptic(8);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (cubeStageRef.current) {
-      const rect = cubeStageRef.current.getBoundingClientRect();
-      const nx = ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
-      const ny = ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
-      setPointerTilt({ x: nx, y: ny });
-    }
-    if (!pointerStartRef.current?.active) return;
-    setDragDelta({
-      x: e.clientX - pointerStartRef.current.x,
-      y: e.clientY - pointerStartRef.current.y
-    });
+    if (!dragStartRef.current) return;
+    const dx = Math.max(-90, Math.min(90, e.clientX - dragStartRef.current.x));
+    setDragOffsetX(dx);
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    const start = pointerStartRef.current;
-    pointerStartRef.current = null;
-    setDragDelta({ x: 0, y: 0 });
-    if (!start?.active) return;
-
+    const start = dragStartRef.current;
+    dragStartRef.current = null;
+    setDragOffsetX(0);
+    if (!start) return;
     const dx = e.clientX - start.x;
-    const dy = e.clientY - start.y;
     const dt = Math.max(1, performance.now() - start.time);
     const vx = Math.abs(dx) / dt;
-    const vy = Math.abs(dy) / dt;
-    const stageWidth = cubeStageRef.current?.clientWidth || 300;
-    const distThreshold = Math.min(110, stageWidth * 0.35);
-
-    if (Math.abs(dx) >= Math.abs(dy)) {
-      if (Math.abs(dx) >= distThreshold || vx >= 0.55) {
-        rotateCube(dx < 0 ? "left" : "right");
-      }
-    } else {
-      if (Math.abs(dy) >= distThreshold || vy >= 0.55) {
-        rotateCube(dy < 0 ? "up" : "down");
-      }
+    if (Math.abs(dx) >= 55 || vx >= 0.45) {
+      if (dx < 0) turnNext();
+      else turnPrev();
     }
   };
 
@@ -457,13 +520,11 @@ export const VoiceReflection: React.FC = () => {
       return;
     }
     const textToRead =
-      activeFace === "right"
-        ? `${passage.reference}. ${passage.exegeticalContext}`
+      activeFace === "bottom"
+        ? `${passage.reference}. ${passage.contextText} ${passage.exegesisText}`
         : activeFace === "left"
-          ? `${passage.reference}. ${passage.applicationCue}`
-          : activeFace === "bottom"
-            ? `${passage.ellenWhiteQuote} — ${passage.ellenWhiteSource}`
-            : `${passage.reference}. ${passage.kjvText}`;
+          ? `${passage.ellenWhiteQuote} — ${passage.ellenWhiteSource}`
+          : `${passage.reference}. ${passage.kjvText}`;
 
     setIsSpeakingTts(true);
     playGeminiSpeech(textToRead, {
@@ -483,6 +544,7 @@ export const VoiceReflection: React.FC = () => {
       } catch {}
       recognitionRef.current = null;
       setIsListening(false);
+      setVoiceStage("idle");
       playVoiceStop();
       return;
     }
@@ -497,23 +559,52 @@ export const VoiceReflection: React.FC = () => {
     try {
       stopActiveGeminiSpeech();
       setIsSpeakingTts(false);
+      setAutoSwapEnabled(false);
+
+      // Flip cleanly to the completely blank slate face for Stage 1 (Speak Reference)
+      setVerticalFace("top");
+      setVoiceStage("reference");
+      setTranscript("");
+
       const rec = new SpeechRecognitionClass();
       rec.continuous = true;
       rec.interimResults = true;
       rec.lang = "en-US";
       let accumulated = "";
+      let verbatimAccumulated = "";
 
       rec.onresult = (event: any) => {
         let interim = "";
         for (let i = event.resultIndex; i < event.results.length; i++) {
           const piece = event.results[i][0]?.transcript || "";
           if (event.results[i].isFinal) {
-            accumulated = stitchDictatedFragments(accumulated, piece);
+            if (voiceStageRef.current === "verbatim") {
+              verbatimAccumulated = stitchDictatedFragments(verbatimAccumulated, piece);
+            } else {
+              accumulated = stitchDictatedFragments(accumulated, piece);
+            }
           } else {
             interim += piece;
           }
         }
-        setTranscript(recombineFragmentedTranscript(accumulated, interim));
+
+        if (voiceStageRef.current === "reference") {
+          const spokenRef = recombineFragmentedTranscript(accumulated, interim);
+          setTranscript(spokenRef);
+          // Once the user speaks the reference (e.g. "Psalm 23:1-3"), flip the block to Stage 2 (Verbatim Recitation)
+          if (matchesSpokenReference(spokenRef, passage)) {
+            voiceStageRef.current = "verbatim";
+            setVoiceStage("verbatim");
+            setTurnIndex((prev) => prev + 1);
+            playCubeTurn("y", 1);
+            triggerHaptic(16);
+            accumulated = "";
+            verbatimAccumulated = "";
+            setTranscript("");
+          }
+        } else {
+          setTranscript(recombineFragmentedTranscript(verbatimAccumulated, interim));
+        }
       };
 
       rec.onerror = (evt: any) => {
@@ -523,10 +614,11 @@ export const VoiceReflection: React.FC = () => {
         setIsListening(false);
       };
 
-      rec.onend = () => setIsListening(false);
+      rec.onend = () => {
+        setIsListening(false);
+      };
 
       recognitionRef.current = rec;
-      setTranscript("");
       rec.start();
       setIsListening(true);
       playVoiceStart();
@@ -534,7 +626,7 @@ export const VoiceReflection: React.FC = () => {
       setVoiceError("Unable to access microphone. Please allow microphone permissions.");
       setIsListening(false);
     }
-  }, [isListening, playVoiceStart, playVoiceStop]);
+  }, [isListening, passage, playCubeTurn, playVoiceStart, playVoiceStop, triggerHaptic]);
 
   useEffect(() => {
     return () => {
@@ -545,186 +637,189 @@ export const VoiceReflection: React.FC = () => {
     };
   }, []);
 
-  // Dynamic ambient edge glow intensities scaled by pointer tilt + drag distance + turn bloom
-  const topGlow = Math.min(
-    1,
-    0.38 +
-      (pointerTilt.y < 0 ? Math.abs(pointerTilt.y) * 0.35 : 0) +
-      (dragDelta.y > 0 ? Math.min(0.45, dragDelta.y / 130) : 0) +
-      (bloomEdge === "top" ? 0.55 : 0)
-  );
-  const rightGlow = Math.min(
-    1,
-    0.42 +
-      (pointerTilt.x > 0 ? Math.abs(pointerTilt.x) * 0.35 : 0) +
-      (dragDelta.x < 0 ? Math.min(0.45, Math.abs(dragDelta.x) / 130) : 0) +
-      (bloomEdge === "right" ? 0.55 : 0)
-  );
-  const leftGlow = Math.min(
-    1,
-    0.42 +
-      (pointerTilt.x < 0 ? Math.abs(pointerTilt.x) * 0.35 : 0) +
-      (dragDelta.x > 0 ? Math.min(0.45, dragDelta.x / 130) : 0) +
-      (bloomEdge === "left" ? 0.55 : 0)
-  );
-  const bottomGlow = Math.min(
-    1,
-    0.36 +
-      (pointerTilt.y > 0 ? Math.abs(pointerTilt.y) * 0.35 : 0) +
-      (dragDelta.y < 0 ? Math.min(0.45, Math.abs(dragDelta.y) / 130) : 0) +
-      (bloomEdge === "bottom" ? 0.55 : 0)
-  );
-
   const isDark = stageTheme === "dark";
-  const ctaAccentColor = accentMode === "learn" ? "#B8952A" : "#1A6B72";
   const halfSize = faceSize / 2;
 
-  // Isometric crystal resting angles so the 3D prism bevel, adjacent face, and translucent interior are visibly breathtaking!
-  const restingTiltX = isometricView ? -15 : 0;
-  const restingTiltY = isometricView ? -26 : 0;
+  // Clean, decluttered, centered typography on each of the 6 flashcard faces
+  const renderFaceContent = (face: CubeFaceId) => {
+    const inkClass = isDark ? "text-[#F7F3EC]" : "text-[#231C16]";
 
-  const renderFaceBody = (face: CubeFaceId) => {
-    const textInk = isDark ? "text-[#F7F3EC]" : "text-[#1E1915]";
     if (face === "front") {
       return (
-        <div className={`flex flex-col justify-between h-full text-center ${textInk}`}>
-          <div className="flex items-center justify-between text-[9.5px] font-mono uppercase tracking-[0.18em] opacity-60">
-            <span>Reference</span>
-            <span>KJV</span>
-          </div>
-          <div className="space-y-2.5 my-auto px-1">
-            <h3 className="font-serif text-xl sm:text-2xl font-bold tracking-tight">{passage.reference}</h3>
-            <p className="text-[10px] font-mono uppercase tracking-[0.18em] font-semibold" style={{ color: ctaAccentColor }}>
-              {passage.title}
-            </p>
-            <p className="font-bible text-xs sm:text-[13.5px] leading-[1.6] line-clamp-6 opacity-90">
-              “{passage.kjvText}”
-            </p>
-          </div>
-          <div className="text-[9.5px] font-mono tracking-wider uppercase opacity-50">
-            Drag prism · Arrow keys
-          </div>
+        <div className={`flex flex-col items-center justify-center h-full w-full text-center px-2 ${inkClass}`}>
+          <h2 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight leading-tight">
+            {passage.reference}
+          </h2>
         </div>
       );
     }
 
     if (face === "right") {
       return (
-        <div className={`flex flex-col justify-between h-full text-left ${textInk}`}>
-          <div className="flex items-center justify-between text-[9.5px] font-mono uppercase tracking-[0.16em] text-[#1A6B72] font-bold">
-            <span className="flex items-center gap-1"><Compass className="w-3.5 h-3.5" /> Context & Exegesis</span>
-            <span>Right</span>
-          </div>
-          <div className="space-y-2 my-auto">
-            <h4 className="font-serif text-base sm:text-lg font-bold">{passage.reference}</h4>
-            <p className="font-bible text-xs sm:text-[13px] leading-[1.6] opacity-90">{passage.exegeticalContext}</p>
-          </div>
-          <div className="text-[9.5px] font-mono text-[#1A6B72] font-semibold">Historic SDA Hermeneutics</div>
+        <div className={`relative flex flex-col items-center justify-center h-full w-full text-center px-1 ${inkClass}`}>
+          <p className="font-bible text-[14.5px] sm:text-[16px] leading-[1.66] text-center my-auto">
+            {passage.kjvText}
+          </p>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleToggleTts();
+            }}
+            className="absolute bottom-0 right-0 p-1.5 rounded-full opacity-65 hover:opacity-100 transition-opacity cursor-pointer"
+            style={{ color: isDark ? "#4FD1C5" : "#1A6B72" }}
+            title={isSpeakingTts ? "Stop audio" : "Listen to Scripture"}
+            aria-label={isSpeakingTts ? "Stop audio" : "Listen to Scripture"}
+          >
+            {isSpeakingTts ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+          </button>
         </div>
       );
     }
 
     if (face === "back") {
       return (
-        <div className={`flex flex-col justify-between h-full text-left ${textInk}`}>
-          <div className="flex items-center justify-between text-[9.5px] font-mono uppercase tracking-[0.16em] text-[#B8952A] font-bold">
-            <span className="flex items-center gap-1"><BookOpen className="w-3.5 h-3.5" /> Full KJV Text</span>
-            <span>Verbatim</span>
+        <div className={`relative flex flex-col items-center justify-between h-full w-full text-center px-1 py-0.5 ${inkClass}`}>
+          <div className="w-full flex items-center justify-between">
+            <span className="w-10" aria-hidden="true" />
+            <p className="text-[10px] font-mono uppercase tracking-widest font-bold text-[#B8952A]">
+              Application
+            </p>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setRevealBlanks((r) => !r);
+              }}
+              className="inline-flex items-center gap-1 text-[10px] font-mono opacity-65 hover:opacity-100 cursor-pointer"
+              title="Peek / Hide Answers"
+            >
+              <Eye className="w-3 h-3" />
+              <span>{revealBlanks ? "Hide" : "Peek"}</span>
+            </button>
           </div>
-          <div className="my-auto space-y-2 overflow-y-auto max-h-[195px] pr-1">
-            <h4 className="font-serif text-base font-bold">{passage.reference}</h4>
-            <p className="font-bible text-xs sm:text-[13.5px] leading-[1.65]">“{passage.kjvText}”</p>
+
+          <div className="font-bible text-[12px] sm:text-[13px] leading-[2.15] text-center my-auto px-0.5">
+            {passage.clozeParts.map((part, i) => {
+              if (!part.blank) return <span key={i}>{part.text}</span>;
+              const typed = (blankInputs[i] || "").trim().toLowerCase();
+              const isCorrect = typed === part.blank.toLowerCase();
+              return (
+                <input
+                  key={i}
+                  type="text"
+                  value={revealBlanks ? part.blank : blankInputs[i] || ""}
+                  onChange={(e) => setBlankInputs((prev) => ({ ...prev, [i]: e.target.value }))}
+                  onClick={(e) => e.stopPropagation()}
+                  placeholder="_____"
+                  className={`inline-block w-[4.6rem] sm:w-[5.2rem] mx-1 px-1.5 py-0.5 text-center font-serif font-semibold rounded border-b-2 bg-transparent focus:outline-none transition-colors ${
+                    revealBlanks || isCorrect
+                      ? "border-emerald-500 text-emerald-600 dark:text-emerald-400"
+                      : isDark
+                        ? "border-[#F3CF65]/75 text-[#F3CF65] placeholder:text-white/30"
+                        : "border-[#B8952A] text-[#0F1F3D] placeholder:text-[#231C16]/30"
+                  }`}
+                  aria-label="Fill in the blank word"
+                />
+              );
+            })}
           </div>
-          <div className="text-[9.5px] font-mono opacity-55">Recite aloud with Voice Cube Recall</div>
+
+          <p
+            className={`text-[11px] sm:text-[11.5px] leading-relaxed pt-3 mt-2 border-t w-full text-center ${
+              isDark ? "border-white/12 text-[#F7F3EC]/85" : "border-[#C6A77D]/35 text-[#231C16]/85"
+            }`}
+          >
+            <strong className="font-semibold text-[#B8952A]">Apply:</strong> {passage.applicationCue}
+          </p>
         </div>
       );
     }
 
     if (face === "left") {
       return (
-        <div className={`flex flex-col justify-between h-full text-left ${textInk}`}>
-          <div className="flex items-center justify-between text-[9.5px] font-mono uppercase tracking-[0.16em] text-[#B8952A] font-bold">
-            <span className="flex items-center gap-1"><Layers className="w-3.5 h-3.5" /> Cloze & Application</span>
-            <span>Left</span>
-          </div>
-          <div className="space-y-2.5 my-auto">
-            <p className="font-bible text-xs leading-[1.55] p-2.5 rounded-xl bg-[#B8952A]/12 border border-[#B8952A]/30">
-              {passage.clozeCue}
-            </p>
-            <p className="text-[11.5px] leading-relaxed opacity-85">
-              <strong>Apply:</strong> {passage.applicationCue}
-            </p>
-          </div>
-          <div className="text-[9.5px] font-mono text-[#B8952A] font-semibold">Gold Amber Cloze Cue</div>
+        <div className={`flex flex-col items-center justify-center h-full w-full text-center px-2 space-y-3 ${inkClass}`}>
+          <p className="font-serif italic text-[14.5px] sm:text-[16px] leading-[1.64] text-center">
+            “{passage.ellenWhiteQuote}”
+          </p>
+          <p className="text-[11px] font-mono font-semibold opacity-75">
+            — {passage.ellenWhiteSource}
+          </p>
         </div>
       );
     }
 
-    if (face === "top") {
+    if (face === "bottom") {
       return (
-        <div className={`flex flex-col justify-between h-full text-center ${textInk}`}>
-          <div className="flex items-center justify-between text-[9.5px] font-mono uppercase tracking-[0.16em] text-[#1A6B72] font-bold">
-            <span className="flex items-center gap-1"><Volume2 className="w-3.5 h-3.5" /> Audio & Listening</span>
-            <span>JennyNeural</span>
+        <div className={`flex flex-col items-center justify-center h-full w-full text-center px-2 ${inkClass}`}>
+          <p className="text-[10px] font-mono uppercase tracking-widest font-bold text-[#1A6B72] mb-1">
+            Context &amp; Exegesis
+          </p>
+          <h3 className="font-serif text-base sm:text-lg font-bold tracking-tight mb-3">
+            {passage.reference}
+          </h3>
+          <div className="space-y-3.5 text-center">
+            <p className="font-bible text-[12px] sm:text-[13px] leading-[1.55]">
+              {passage.contextText}
+            </p>
+            <p className="font-bible text-[12px] sm:text-[13px] leading-[1.55] opacity-90">
+              {passage.exegesisText}
+            </p>
           </div>
-          <div className="space-y-3 my-auto">
-            <p className="font-serif text-lg font-bold">{passage.reference}</p>
-            <p className="text-xs opacity-80">Listen to clear neural recitation, then echo back hands-free.</p>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleToggleTts();
-              }}
-              className="mx-auto inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold text-white shadow-lg cursor-pointer transition-transform active:scale-95"
-              style={{ backgroundColor: "#1A6B72" }}
-            >
-              {isSpeakingTts ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-              <span>{isSpeakingTts ? "Stop Audio" : "Play JennyNeural Audio"}</span>
-            </button>
-          </div>
-          <div className="text-[9.5px] font-mono text-[#1A6B72] font-semibold">Airy Teal Shimmer</div>
         </div>
       );
     }
 
+    // Top face: Completely Blank Slate for hands-free Voice Cube Recall
     return (
-      <div className={`flex flex-col justify-between h-full text-left ${textInk}`}>
-        <div className="flex items-center justify-between text-[9.5px] font-mono uppercase tracking-[0.16em] text-[#B8952A] font-bold">
-          <span className="flex items-center gap-1"><Quote className="w-3.5 h-3.5" /> Spirit of Prophecy</span>
-          <span>Bottom</span>
-        </div>
-        <div className="space-y-2 my-auto">
-          <p className="font-serif italic text-xs sm:text-[13px] leading-[1.6]">“{passage.ellenWhiteQuote}”</p>
-          <p className="text-[10.5px] font-mono font-bold text-[#B8952A]">— {passage.ellenWhiteSource}</p>
-        </div>
-        <div className="flex items-center justify-between text-[9.5px] font-mono opacity-65">
-          <span>Drill Trigger Ready</span>
-          <span>{passage.keywords.length} Anchors</span>
-        </div>
+      <div className={`flex flex-col items-center justify-center h-full w-full text-center px-3 ${inkClass}`}>
+        {isListening ? (
+          <div className="flex flex-col items-center gap-4">
+            <div
+              className={`w-12 h-12 rounded-full flex items-center justify-center ${
+                voiceStage === "verbatim" ? "bg-emerald-500/20 text-emerald-500" : "bg-[#B8952A]/20 text-[#B8952A]"
+              }`}
+            >
+              <Mic className="w-5 h-5 animate-pulse" />
+            </div>
+            <p className="font-serif text-sm sm:text-base opacity-75">
+              {voiceStage === "reference"
+                ? "Speak the Scripture reference..."
+                : "Now recite the verse verbatim..."}
+            </p>
+          </div>
+        ) : (
+          <div className="opacity-30 flex flex-col items-center gap-2">
+            <Mic className="w-6 h-6" />
+          </div>
+        )}
       </div>
     );
   };
 
+  // Compute rock-steady cube orientation:
+  // Straight-on slightly tilted down (-12deg) for all 4 horizontal faces;
+  // Clean single-axis 90deg tilt only when viewing Context (bottom) or Blank Slate (top).
+  const cubeRotateX =
+    verticalFace === "top" ? -90 : verticalFace === "bottom" ? 90 : 0;
+
   return (
     <div
-      className="w-full rounded-3xl p-2.5 sm:p-5 transition-colors duration-500 select-none"
-      style={{
-        backgroundColor: isDark ? "#091428" : "#F0EDE8"
-      }}
+      className="w-full rounded-3xl p-2 sm:p-4 transition-colors duration-500 select-none"
+      style={{ backgroundColor: isDark ? "#091428" : "#EDE7DA" }}
     >
-      {/* Atmospheric Matte Parchment / Deep Navy Reading Stage */}
+      {/* Warm Sunlit Parchment / Deep Navy Stage */}
       <div
         className="w-full min-h-[78vh] rounded-2xl px-4 py-6 sm:px-8 sm:py-8 flex flex-col items-center justify-between transition-colors duration-500 relative overflow-hidden"
         style={{
-          backgroundColor: isDark ? "#0F1F3D" : "#F7F3EC",
+          backgroundColor: isDark ? "#0F1F3D" : "#F2EBDC",
           backgroundImage: isDark
-            ? "radial-gradient(circle at 22% 14%, rgba(26, 107, 114, 0.22), transparent 52%), radial-gradient(circle at 80% 84%, rgba(184, 149, 42, 0.14), transparent 50%)"
-            : "radial-gradient(circle at 22% 12%, rgba(255, 236, 194, 0.72), transparent 48%), radial-gradient(circle at 84% 86%, rgba(226, 214, 192, 0.55), transparent 52%)",
-          color: isDark ? "#F7F3EC" : "#0F1F3D"
+            ? "radial-gradient(circle at 22% 14%, rgba(26, 107, 114, 0.24), transparent 52%), radial-gradient(circle at 78% 82%, rgba(184, 149, 42, 0.16), transparent 50%)"
+            : "radial-gradient(circle at 18% 12%, rgba(255, 244, 214, 0.85), transparent 46%), radial-gradient(circle at 50% 48%, rgba(255, 250, 238, 0.55), transparent 58%), radial-gradient(circle at 86% 88%, rgba(212, 196, 168, 0.5), transparent 52%)",
+          color: isDark ? "#F7F3EC" : "#231C16"
         }}
       >
-        {/* Minimal Top Control Strip: 7 Centered Scriptures + Day/Night Moon Toggle on Right */}
+        {/* Top Bar: 7 Centered Scriptures + Right-Side Day/Night Moon Toggle */}
         <div className="w-full max-w-5xl flex items-center justify-between gap-3 z-10">
           <div className="hidden sm:block w-9 shrink-0" aria-hidden="true" />
           <div className="flex-1 flex flex-wrap items-center justify-center gap-1.5">
@@ -735,6 +830,8 @@ export const VoiceReflection: React.FC = () => {
                 onClick={() => {
                   setPassageIdx(idx);
                   setTranscript("");
+                  setBlankInputs({});
+                  setRevealBlanks(false);
                   jumpToFace("front");
                 }}
                 className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-all border ${
@@ -742,7 +839,7 @@ export const VoiceReflection: React.FC = () => {
                     ? "bg-[#0F1F3D] text-[#F7F3EC] border-[#B8952A] shadow-sm"
                     : isDark
                       ? "bg-white/5 text-[#F7F3EC]/75 border-white/10 hover:bg-white/10"
-                      : "bg-[#FFFDF8]/80 text-[#0F1F3D]/80 border-[#B8952A]/30 hover:bg-white"
+                      : "bg-[#FFFDF8]/75 text-[#231C16]/80 border-[#C6A77D]/40 hover:bg-white"
                 }`}
               >
                 {p.reference}
@@ -754,7 +851,9 @@ export const VoiceReflection: React.FC = () => {
             type="button"
             onClick={() => setStageTheme((t) => (t === "light" ? "dark" : "light"))}
             className={`p-2 rounded-full border cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 ${
-              isDark ? "border-white/15 bg-white/8 text-[#F3CF65]" : "border-[#B8952A]/35 bg-white/85 text-[#0F1F3D] shadow-xs"
+              isDark
+                ? "border-white/15 bg-white/8 text-[#F3CF65]"
+                : "border-[#C6A77D]/45 bg-white/85 text-[#231C16] shadow-xs"
             }`}
             aria-label="Toggle Day / Night reading theme"
             title={isDark ? "Switch to Parchment Day Mode" : "Switch to Deep Navy Night Mode"}
@@ -763,101 +862,93 @@ export const VoiceReflection: React.FC = () => {
           </button>
         </div>
 
-        {/* Center Optical 3D Crystal Prism Stage */}
-        <div className="w-full max-w-4xl flex-1 flex flex-col items-center justify-center py-10 gap-12 relative">
-          {/* Top Directional Cue */}
+        {/* Center Straight-On Slightly-Tilted Frosted Glass Cube Stage */}
+        <div className="w-full max-w-4xl flex-1 flex items-center justify-center gap-4 sm:gap-16 py-8 relative">
+          {/* Left Sculpted Pearlescent Chevron */}
           <button
             type="button"
-            onClick={() => rotateCube("down")}
-            className="-mt-4 mb-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-mono uppercase tracking-[0.16em] cursor-pointer transition-opacity hover:opacity-100 opacity-80"
-            style={{ color: "#1A6B72" }}
-            aria-label="Rotate up to Audio & Listening face"
+            onClick={turnPrev}
+            className="p-2 cursor-pointer transition-transform duration-200 hover:scale-115 active:scale-95 z-10"
+            aria-label="Rotate cube left"
           >
-            <SculptedChevron direction="up" size="sm" isDark={isDark} />
-            <span>Audio & Listening</span>
+            <SculptedChevron direction="left" size="lg" isDark={isDark} />
           </button>
 
-          <div className="w-full flex items-center justify-center gap-4 sm:gap-16">
-            {/* Left Sculpted Glass Chevron */}
-            <button
-              type="button"
-              onClick={() => rotateCube("right")}
-              className="p-2 cursor-pointer transition-transform duration-200 hover:scale-115 active:scale-95"
-              aria-label="Rotate cube left to Application & Cloze face"
-              title="Left Face: Application / Cloze Cue"
-            >
-              <SculptedChevron direction="left" size="lg" isDark={isDark} />
-            </button>
-
-            {/* 3D PERSPECTIVE CRYSTAL PRISM CONTAINER */}
+          {/* 3D PERSPECTIVE VIEWPORT — Straight-On Camera Tilted Slightly Down (-12deg) */}
+          <div
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerLeave={() => {
+              dragStartRef.current = null;
+              setDragOffsetX(0);
+            }}
+            className="relative flex items-center justify-center touch-pan-y cursor-grab active:cursor-grabbing my-6"
+            style={{
+              width: `${faceSize}px`,
+              height: `${faceSize}px`,
+              perspective: "1200px"
+            }}
+          >
+            {/* Warm Luminous Crystal Halo Behind the Cube */}
             <div
-              ref={cubeStageRef}
-              onPointerDown={handlePointerDown}
-              onPointerMove={handlePointerMove}
-              onPointerUp={handlePointerUp}
-              onPointerLeave={() => {
-                setPointerTilt({ x: 0, y: 0 });
-                setDragDelta({ x: 0, y: 0 });
-                pointerStartRef.current = null;
-              }}
-              className="relative flex items-center justify-center touch-none cursor-grab active:cursor-grabbing my-12"
+              className="pointer-events-none absolute -inset-8 rounded-full blur-2xl"
               style={{
-                width: `${faceSize}px`,
-                height: `${faceSize}px`,
-                perspective: "1200px"
+                background: isDark
+                  ? "radial-gradient(circle, rgba(243,207,101,0.20) 0%, rgba(26,107,114,0.18) 45%, transparent 72%)"
+                  : "radial-gradient(circle, rgba(255,244,224,0.92) 0%, rgba(236,204,174,0.40) 48%, transparent 72%)"
               }}
-            >
-              {/* Soft Ambient Multi-Directional Halo Behind the Floating Prism */}
-              <div
-                className="pointer-events-none absolute -inset-6 rounded-full blur-2xl transition-all duration-300"
-                style={{
-                  background: `
-                    radial-gradient(circle at 50% 8%, rgba(26, 107, 114, ${topGlow * 0.48}), transparent 55%),
-                    radial-gradient(circle at 92% 50%, rgba(26, 107, 114, ${rightGlow * 0.52}), transparent 55%),
-                    radial-gradient(circle at 8% 50%, rgba(212, 165, 68, ${leftGlow * 0.58}), transparent 55%),
-                    radial-gradient(circle at 50% 94%, rgba(184, 149, 42, ${bottomGlow * 0.44}), transparent 55%)
-                  `
-                }}
-              />
+            />
 
-              {/* Soft Ground Contact Shadow beneath the Floating 3D Cube */}
-              <div
-                className="pointer-events-none absolute -bottom-10 left-1/2 -translate-x-1/2 rounded-full blur-xl"
-                style={{
-                  width: `${faceSize * 0.92}px`,
-                  height: "34px",
-                  background: isDark
-                    ? "radial-gradient(ellipse, rgba(0,0,0,0.68) 0%, transparent 72%)"
-                    : "radial-gradient(ellipse, rgba(112, 84, 46, 0.28) 0%, transparent 72%)"
-                }}
-              />
+            {/* Soft Elliptical Shadow Anchoring the Floating Glass Cube */}
+            <div
+              className="pointer-events-none absolute -bottom-10 left-1/2 -translate-x-1/2 rounded-full blur-xl"
+              style={{
+                width: `${faceSize * 0.92}px`,
+                height: "30px",
+                background: isDark
+                  ? "radial-gradient(ellipse, rgba(0,0,0,0.68) 0%, transparent 72%)"
+                  : "radial-gradient(ellipse, rgba(126, 94, 58, 0.28) 0%, transparent 72%)"
+              }}
+            />
 
-              {reducedMotion ? (
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={activeFace}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.15 }}
-                    className="w-full h-full rounded-2xl border-2 p-6 shadow-2xl"
-                    style={{
-                      background: isDark
-                        ? "linear-gradient(145deg, rgba(22,42,78,0.92), rgba(14,29,56,0.88))"
-                        : "linear-gradient(145deg, rgba(255,252,245,0.94), rgba(244,234,218,0.88))",
-                      borderColor: FACE_META[activeFace].edgeColor
-                    }}
-                  >
-                    {renderFaceBody(activeFace)}
-                  </motion.div>
-                </AnimatePresence>
-              ) : (
+            {reducedMotion ? (
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={activeFace}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.15 }}
+                  className="w-full h-full rounded-xl p-6 shadow-2xl border"
+                  style={{
+                    background: isDark
+                      ? "linear-gradient(145deg, rgba(25,48,88,0.92), rgba(15,31,61,0.88))"
+                      : "linear-gradient(145deg, rgba(255,253,249,0.94), rgba(242,230,218,0.88))",
+                    borderColor: isDark ? "rgba(243,207,101,0.5)" : "rgba(218,186,162,0.85)"
+                  }}
+                >
+                  {renderFaceContent(activeFace)}
+                </motion.div>
+              </AnimatePresence>
+            ) : (
+              /* OUTER CAMERA: straight-on, tilted slightly down (-12deg) so you see the frosted top face cleanly */
+              <div
+                style={{
+                  width: `${faceSize}px`,
+                  height: `${faceSize}px`,
+                  transformStyle: "preserve-3d",
+                  transform: verticalFace === "none" ? "rotateX(-12deg)" : "rotateX(0deg)",
+                  transition: "transform 350ms cubic-bezier(0.22, 1, 0.36, 1)"
+                }}
+              >
+                {/* INNER 6-SIDED FLASHCARD CUBE */}
                 <motion.div
                   animate={{
-                    rotateX: restingTiltX + rotX + dragDelta.y * -0.2 + pointerTilt.y * -5,
-                    rotateY: restingTiltY + rotY + dragDelta.x * 0.2 + pointerTilt.x * 6
+                    rotateX: cubeRotateX,
+                    rotateY: verticalFace === "none" ? -turnIndex * 90 + dragOffsetX * 0.25 : 0
                   }}
-                  transition={springTransition}
+                  transition={turntableTransition}
                   style={{
                     width: `${faceSize}px`,
                     height: `${faceSize}px`,
@@ -870,87 +961,95 @@ export const VoiceReflection: React.FC = () => {
                       { id: "front" as const, transform: `rotateY(0deg) translateZ(${halfSize}px)` },
                       { id: "right" as const, transform: `rotateY(90deg) translateZ(${halfSize}px)` },
                       { id: "back" as const, transform: `rotateY(180deg) translateZ(${halfSize}px)` },
-                      { id: "left" as const, transform: `rotateY(-90deg) translateZ(${halfSize}px)` },
+                      { id: "left" as const, transform: `rotateY(270deg) translateZ(${halfSize}px)` },
                       { id: "top" as const, transform: `rotateX(90deg) translateZ(${halfSize}px)` },
                       { id: "bottom" as const, transform: `rotateX(-90deg) translateZ(${halfSize}px)` }
                     ] as const
-                  ).map((face) => {
-                    const isActive = activeFace === face.id;
+                  ).map((wall) => {
+                    const isPrimary = wall.id === activeFace;
+                    const isTopCap = wall.id === "top" && verticalFace === "none";
                     return (
                       <div
-                        key={face.id}
-                        className="absolute inset-0 rounded-xl p-5 sm:p-6 overflow-hidden"
+                        key={wall.id}
+                        className="absolute inset-0 p-6 overflow-hidden"
                         style={{
-                          transform: face.transform,
-                          // Translucent frosted crystal glass: lets subtle inner light & beveled edges shine through in 3D!
-                          backfaceVisibility: isometricView ? "visible" : "hidden",
-                          WebkitBackfaceVisibility: isometricView ? "visible" : "hidden",
-                          background: isDark
-                            ? isActive
-                              ? "linear-gradient(145deg, rgba(25, 48, 88, 0.88) 0%, rgba(15, 31, 61, 0.82) 100%)"
-                              : "linear-gradient(145deg, rgba(20, 39, 74, 0.62) 0%, rgba(13, 27, 54, 0.56) 100%)"
-                            : isActive
-                              ? "linear-gradient(145deg, rgba(255, 253, 248, 0.88) 0%, rgba(246, 236, 222, 0.78) 60%, rgba(235, 218, 206, 0.76) 100%)"
-                              : "linear-gradient(145deg, rgba(255, 250, 242, 0.66) 0%, rgba(238, 224, 212, 0.58) 100%)",
-                          backdropFilter: "blur(6px)",
-                          WebkitBackdropFilter: "blur(6px)",
-                          border: isActive
-                            ? `1.5px solid ${isDark ? "rgba(243, 207, 101, 0.65)" : "rgba(218, 178, 118, 0.85)"}`
-                            : `1.5px solid ${isDark ? "rgba(148, 184, 218, 0.28)" : "rgba(210, 178, 152, 0.65)"}`,
-                          boxShadow: isActive
-                            ? `inset 0 1px 0 rgba(255,255,255,${isDark ? "0.22" : "0.9"}), inset 0 0 28px ${FACE_META[face.id].bevelTint}, 0 0 26px ${FACE_META[face.id].rimGlow}`
-                            : `inset 0 1px 0 rgba(255,255,255,${isDark ? "0.1" : "0.65"}), inset 0 0 18px rgba(255,235,205,0.22)`
+                          transform: wall.transform,
+                          backfaceVisibility: "hidden",
+                          WebkitBackfaceVisibility: "hidden",
+                          borderRadius: "8px",
+                          background: isTopCap
+                            ? isDark
+                              ? "linear-gradient(180deg, rgba(46, 86, 146, 0.72) 0%, rgba(24, 50, 92, 0.62) 100%)"
+                              : "linear-gradient(180deg, rgba(255, 254, 250, 0.94) 0%, rgba(242, 228, 214, 0.80) 100%)"
+                            : isDark
+                              ? "linear-gradient(150deg, rgba(26, 52, 96, 0.88) 0%, rgba(15, 31, 61, 0.82) 100%)"
+                              : "linear-gradient(155deg, rgba(255, 252, 248, 0.88) 0%, rgba(244, 232, 224, 0.80) 58%, rgba(232, 214, 206, 0.78) 100%)",
+                          backdropFilter: "blur(8px)",
+                          WebkitBackdropFilter: "blur(8px)",
+                          border: isDark
+                            ? "1.5px solid rgba(243, 207, 101, 0.55)"
+                            : isTopCap
+                              ? "1.5px solid rgba(255, 255, 255, 0.95)"
+                              : "1.5px solid rgba(212, 180, 166, 0.85)",
+                          boxShadow: isDark
+                            ? "inset 0 1.5px 0 rgba(255,255,255,0.22), inset 0 0 24px rgba(243,207,101,0.14), 0 0 20px rgba(26,107,114,0.22)"
+                            : "inset 0 2px 2px rgba(255,255,255,0.95), inset 0 0 24px rgba(255,236,214,0.45), 0 0 18px rgba(226,192,158,0.36)"
                         }}
                       >
-                        {/* Specular Crystal Glass Corner Reflection */}
+                        {/* Frosted Glass Diagonal Specular Sheen */}
                         <div
                           className="pointer-events-none absolute inset-0"
                           style={{
                             background: isDark
-                              ? "linear-gradient(130deg, rgba(255,255,255,0.12) 0%, transparent 38%, rgba(26,107,114,0.08) 100%)"
-                              : "linear-gradient(130deg, rgba(255,255,255,0.68) 0%, transparent 42%, rgba(196,154,108,0.14) 100%)"
+                              ? "linear-gradient(135deg, rgba(255,255,255,0.14) 0%, transparent 42%, rgba(243,207,101,0.08) 100%)"
+                              : "linear-gradient(135deg, rgba(255,255,255,0.75) 0%, transparent 44%, rgba(210,174,152,0.16) 100%)"
                           }}
                         />
-                        <div className="relative z-10 h-full">{renderFaceBody(face.id)}</div>
+
+                        {/* Subtle Auto-Swap Progress Bar on Active Face */}
+                        {autoSwapEnabled && isPrimary && (
+                          <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-1 bg-black/5 overflow-hidden">
+                            <div
+                              className="h-full transition-all duration-1000 ease-linear"
+                              style={{
+                                width: `${((swapIntervalSec - secondsLeft) / swapIntervalSec) * 100}%`,
+                                backgroundColor: isDark ? "#F3CF65" : "#B8952A"
+                              }}
+                            />
+                          </div>
+                        )}
+
+                        {!isTopCap && (
+                          <div className="relative z-10 h-full">
+                            {renderFaceContent(wall.id)}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
                 </motion.div>
-              )}
-            </div>
-
-            {/* Right Sculpted Glass Chevron */}
-            <button
-              type="button"
-              onClick={() => rotateCube("left")}
-              className="p-2 cursor-pointer transition-transform duration-200 hover:scale-115 active:scale-95"
-              aria-label="Rotate cube right to Context & Exegesis face"
-              title="Right Face: Context & Exegesis"
-            >
-              <SculptedChevron direction="right" size="lg" isDark={isDark} />
-            </button>
+              </div>
+            )}
           </div>
 
-          {/* Bottom Directional Cue */}
+          {/* Right Sculpted Pearlescent Chevron */}
           <button
             type="button"
-            onClick={() => rotateCube("up")}
-            className="mt-4 mb-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-mono uppercase tracking-[0.16em] cursor-pointer transition-opacity hover:opacity-100 opacity-80"
-            style={{ color: "#B8952A" }}
-            aria-label="Rotate down to Ellen White Quote & Drill face"
+            onClick={turnNext}
+            className="p-2 cursor-pointer transition-transform duration-200 hover:scale-115 active:scale-95 z-10"
+            aria-label="Rotate cube right"
           >
-            <SculptedChevron direction="down" size="sm" isDark={isDark} />
-            <span>Ellen White & Drill</span>
+            <SculptedChevron direction="right" size="lg" isDark={isDark} />
           </button>
         </div>
 
-        {/* Live Voice Alignment Readout */}
+        {/* Live Voice Alignment Readout (only shown when reciting) */}
         {(isListening || transcript || voiceError) && (
           <div
-            className={`w-full max-w-xl mb-4 px-4 py-3 rounded-2xl border text-xs space-y-1.5 backdrop-blur-md ${
+            className={`w-full max-w-xl mb-4 px-4 py-3 rounded-2xl border text-xs space-y-1.5 backdrop-blur-md z-10 ${
               isDark
                 ? "bg-white/8 border-[#B8952A]/40 text-[#F7F3EC]"
-                : "bg-white/85 border-[#B8952A]/40 text-[#0F1F3D] shadow-sm"
+                : "bg-white/85 border-[#C6A77D]/45 text-[#231C16] shadow-sm"
             }`}
           >
             {voiceError ? (
@@ -958,11 +1057,13 @@ export const VoiceReflection: React.FC = () => {
             ) : (
               <>
                 <div className="flex items-center justify-between font-mono text-[11px]">
-                  <span className="font-bold flex items-center gap-1.5" style={{ color: ctaAccentColor }}>
+                  <span className="font-bold flex items-center gap-1.5 text-[#B8952A]">
                     {isListening ? (
                       <>
                         <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
-                        Listening Hands-Free...
+                        {voiceStage === "reference"
+                          ? "Step 1: Speak Reference..."
+                          : "Step 2: Recite Verse Verbatim..."}
                       </>
                     ) : (
                       <>
@@ -971,26 +1072,32 @@ export const VoiceReflection: React.FC = () => {
                       </>
                     )}
                   </span>
-                  <span className="font-bold">
-                    {alignment.score}% Match ({alignment.matchedKeywords}/{alignment.totalKeywords} anchors)
-                  </span>
+                  {voiceStage !== "reference" && (
+                    <span className="font-bold">
+                      {alignment.score}% Match ({alignment.matchedKeywords}/{alignment.totalKeywords} anchors)
+                    </span>
+                  )}
                 </div>
                 <p className="font-bible text-sm leading-relaxed">
-                  {transcript || "Begin reciting the passage or sharing your reflection aloud..."}
+                  {transcript ||
+                    (voiceStage === "reference"
+                      ? `Say "${passage.reference}" to flip the cube...`
+                      : "Recite the verse verbatim...")}
                 </p>
               </>
             )}
           </div>
         )}
 
-        {/* Primary Action: Sculpted Voice Cube Recall Pill CTA + Flanking Chevrons */}
-        <div className="w-full max-w-2xl flex flex-col items-center gap-5 pt-4 z-10">
+        {/* Bottom Primary CTA + Auto-Swap Memorization Timer */}
+        <div className="w-full max-w-2xl flex flex-col items-center gap-4 pt-2 z-10">
+          {/* Primary Satin-Champagne CTA flanked by Sculpted Chevrons */}
           <div className="flex items-center justify-center gap-6">
             <button
               type="button"
-              onClick={() => rotateCube("right")}
+              onClick={turnPrev}
               className="p-1.5 cursor-pointer transition-transform hover:scale-115 active:scale-95"
-              aria-label="Previous cube face"
+              aria-label="Previous face"
             >
               <SculptedChevron direction="left" size="sm" isDark={isDark} />
             </button>
@@ -1005,69 +1112,131 @@ export const VoiceReflection: React.FC = () => {
                   : isDark
                     ? "linear-gradient(180deg, #1B3360 0%, #0F1F3D 100%)"
                     : "linear-gradient(180deg, #FBF4E4 0%, #EBDCBE 55%, #DEC89F 100%)",
-                color: isListening ? "#FFFFFF" : isDark ? ctaAccentColor : "#2B2118",
+                color: isListening ? "#FFFFFF" : isDark ? "#F3CF65" : "#2B2118",
                 border: isListening
                   ? "1.5px solid #EF4444"
                   : isDark
-                    ? `1.5px solid ${ctaAccentColor}`
-                    : "1.5px solid rgba(255, 250, 238, 0.9)",
+                    ? "1.5px solid #B8952A"
+                    : "1.5px solid rgba(255, 250, 238, 0.92)",
                 boxShadow: isListening
                   ? "inset 0 1px 0 rgba(255,255,255,0.22), 0 0 0 4px rgba(239,68,68,0.24), 0 14px 32px rgba(15,31,61,0.38)"
                   : isDark
                     ? "inset 0 1px 0 rgba(255,255,255,0.22), 0 14px 30px rgba(0,0,0,0.45), 0 0 20px rgba(184,149,42,0.25)"
-                    : "inset 0 2px 3px rgba(255,255,255,0.92), inset 0 -2px 4px rgba(168,136,88,0.28), 0 12px 26px rgba(118,88,46,0.24)"
+                    : "inset 0 2px 3px rgba(255,255,255,0.92), inset 0 -2px 4px rgba(168,136,88,0.28), 0 12px 26px rgba(118,88,46,0.26)"
               }}
             >
               {isListening ? (
                 <MicOff className="w-4.5 h-4.5 text-rose-400" />
               ) : (
-                <Mic className="w-4.5 h-4.5" style={{ color: isDark ? ctaAccentColor : "#3B2B1C" }} />
+                <Mic className="w-4.5 h-4.5" style={{ color: isDark ? "#F3CF65" : "#3B2B1C" }} />
               )}
               <span>{isListening ? "Stop Voice Cube Recall" : "Voice Cube Recall"}</span>
             </button>
 
             <button
               type="button"
-              onClick={() => rotateCube("left")}
+              onClick={turnNext}
               className="p-1.5 cursor-pointer transition-transform hover:scale-115 active:scale-95"
-              aria-label="Next cube face"
+              aria-label="Next face"
             >
               <SculptedChevron direction="right" size="sm" isDark={isDark} />
             </button>
           </div>
 
-          {/* Face Quick-Select Pills + Reset (spaced cleanly below CTA) */}
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-5 text-[10px] font-mono">
-            {(["front", "right", "back", "left", "top", "bottom"] as CubeFaceId[]).map((f) => (
-              <button
-                key={f}
-                type="button"
-                onClick={() => jumpToFace(f)}
-                className={`px-2.5 py-1 rounded-full cursor-pointer transition-all border ${
-                  activeFace === f
-                    ? "font-bold text-white shadow-xs"
-                    : isDark
-                      ? "border-white/12 text-white/60 hover:text-white"
-                      : "border-[#B8952A]/30 text-[#0F1F3D]/70 hover:text-[#0F1F3D] bg-white/50"
-                }`}
-                style={
-                  activeFace === f
-                    ? { backgroundColor: FACE_META[f].edgeColor, borderColor: FACE_META[f].edgeColor }
-                    : undefined
-                }
-              >
-                {FACE_META[f].label}
-              </button>
-            ))}
+          {/* Auto-Swap Memorization Timer Controls + 6-Sided Flashcard Pills */}
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-[11px] font-mono">
+            {/* Auto-Swap Toggle */}
             <button
               type="button"
               onClick={() => {
+                setAutoSwapEnabled((prev) => {
+                  const next = !prev;
+                  if (next) {
+                    setVerticalFace("none");
+                    setSecondsLeft(swapIntervalSec);
+                  }
+                  return next;
+                });
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full cursor-pointer transition-all border font-semibold ${
+                autoSwapEnabled
+                  ? "bg-[#1A6B72] text-white border-[#1A6B72] shadow-xs"
+                  : isDark
+                    ? "border-white/15 bg-white/5 text-[#F7F3EC]/80 hover:bg-white/10"
+                    : "border-[#C6A77D]/55 bg-white/70 text-[#231C16]/85 hover:bg-white"
+              }`}
+              title="Automatically swap between Reference and Scripture text"
+            >
+              {autoSwapEnabled ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+              <Timer className="w-3 h-3" />
+              <span>
+                {autoSwapEnabled ? `Auto-Swap (${secondsLeft}s)` : "Auto-Swap Timer"}
+              </span>
+            </button>
+
+            {/* Interval Selector (5s / 8s / 12s) */}
+            <div
+              className={`inline-flex items-center rounded-full border p-0.5 ${
+                isDark ? "border-white/12 bg-white/5" : "border-[#C6A77D]/45 bg-white/60"
+              }`}
+            >
+              {([5, 8, 12] as const).map((sec) => (
+                <button
+                  key={sec}
+                  type="button"
+                  onClick={() => {
+                    setSwapIntervalSec(sec);
+                    setSecondsLeft(sec);
+                  }}
+                  className={`px-2 py-0.5 rounded-full text-[10px] cursor-pointer transition-all ${
+                    swapIntervalSec === sec
+                      ? "bg-[#B8952A] text-white font-bold"
+                      : isDark
+                        ? "text-white/60 hover:text-white"
+                        : "text-[#231C16]/70 hover:text-[#231C16]"
+                  }`}
+                >
+                  {sec}s
+                </button>
+              ))}
+            </div>
+
+            <span className="opacity-30 hidden sm:inline">|</span>
+
+            {/* 6-Sided Flashcard Switcher */}
+            {ALL_FACE_PILLS.map((pill) => (
+              <button
+                key={pill.id}
+                type="button"
+                onClick={() => jumpToFace(pill.id)}
+                className={`px-2.5 py-1 rounded-full cursor-pointer transition-all border text-[10px] ${
+                  activeFace === pill.id
+                    ? "font-bold text-white shadow-xs"
+                    : isDark
+                      ? "border-white/12 text-white/60 hover:text-white"
+                      : "border-[#C6A77D]/45 text-[#231C16]/70 hover:text-[#231C16] bg-white/55"
+                }`}
+                style={
+                  activeFace === pill.id
+                    ? { backgroundColor: pill.accent, borderColor: pill.accent }
+                    : undefined
+                }
+              >
+                {pill.label}
+              </button>
+            ))}
+
+            <button
+              type="button"
+              onClick={() => {
+                setAutoSwapEnabled(false);
+                setVoiceStage("idle");
                 jumpToFace("front");
                 setTranscript("");
               }}
               className="p-1.5 rounded-full opacity-65 hover:opacity-100 cursor-pointer"
-              title="Reset cube to Front Face"
-              aria-label="Reset cube to Front Face"
+              title="Reset cube to Reference face"
+              aria-label="Reset cube to Reference face"
             >
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
