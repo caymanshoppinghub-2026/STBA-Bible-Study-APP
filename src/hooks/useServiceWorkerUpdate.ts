@@ -44,6 +44,29 @@ export function useServiceWorkerUpdate(): ServiceWorkerUpdateState {
   const [isReloading, setIsReloading] = useState(false);
   const reloadingRef = useRef(false);
 
+  // Restore exact scroll & active pane position after a user-initiated update reload
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const raw = sessionStorage.getItem("stba_update_restore_state_v1");
+      if (!raw) return;
+      sessionStorage.removeItem("stba_update_restore_state_v1");
+      const saved = JSON.parse(raw);
+      if (!saved || Date.now() - Number(saved.savedAt || 0) > 30000) return;
+      const restoreScroll = () => {
+        if (typeof saved.windowScrollY === "number" && saved.windowScrollY > 0) {
+          window.scrollTo(0, saved.windowScrollY);
+        }
+        const mainPane = document.getElementById("stba-app-main-pane");
+        if (mainPane && typeof saved.mainScrollTop === "number" && saved.mainScrollTop > 0) {
+          mainPane.scrollTop = saved.mainScrollTop;
+        }
+      };
+      setTimeout(restoreScroll, 150);
+      setTimeout(restoreScroll, 500);
+    } catch {}
+  }, []);
+
   useEffect(() => {
     if (typeof window === "undefined") {
       return;
@@ -84,14 +107,9 @@ export function useServiceWorkerUpdate(): ServiceWorkerUpdateState {
         if (!isMounted) return;
 
         if (serverVersion !== clientVersion) {
-          // Silently activate the updated service worker in the background WITHOUT interrupting
-          // the user's active Bible study or forcing a disruptive mid-session page reload.
-          // The updated bundle applies seamlessly on their next natural navigation / session start.
           const workerToActivate = candidateWorker || registrationRef?.waiting || null;
           if (workerToActivate) {
-            try {
-              workerToActivate.postMessage({ type: "SKIP_WAITING" });
-            } catch {}
+            setWaitingWorker(workerToActivate);
           }
           setLiveVersionHash(serverVersion);
         } else {
@@ -191,6 +209,21 @@ export function useServiceWorkerUpdate(): ServiceWorkerUpdateState {
     reloadingRef.current = true;
     setIsReloading(true);
 
+    // Snapshot active session scroll & trigger any in-memory editors to flush before updating
+    try {
+      window.dispatchEvent(new CustomEvent("stba-before-update-reload"));
+      const mainPane = document.getElementById("stba-app-main-pane");
+      sessionStorage.setItem(
+        "stba_update_restore_state_v1",
+        JSON.stringify({
+          pathname: window.location.pathname,
+          windowScrollY: window.scrollY || 0,
+          mainScrollTop: mainPane ? mainPane.scrollTop : 0,
+          savedAt: Date.now(),
+        })
+      );
+    } catch {}
+
     if (waitingWorker) {
       try {
         waitingWorker.postMessage({ type: "SKIP_WAITING" });
@@ -213,9 +246,10 @@ export function useServiceWorkerUpdate(): ServiceWorkerUpdateState {
     }
   }, [liveVersionHash]);
 
+  const updateAvailable = Boolean(liveVersionHash && liveVersionHash !== dismissedVersion);
+
   return {
-    // Silent background updates: never pop up a blocking modal or reset active study state
-    updateAvailable: false,
+    updateAvailable,
     isReloading,
     reloadApp,
     dismiss,
