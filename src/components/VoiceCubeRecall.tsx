@@ -1106,23 +1106,32 @@ export const VoiceCubeRecall: React.FC = () => {
 
   return (
     <>
-      {/* True Full-Viewport Sunlit Parchment Backdrop in Day Mode (zero bounding square/rectangle) */}
+      {/* True Full-Viewport Warm Wooden Study Table Backdrop in Day Mode (zero bounding square/rectangle) */}
       {!isDark && (
         <div
           className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-500"
           style={{
-            backgroundColor: "#EAE0CB",
+            backgroundColor: "#9F7449",
             backgroundImage:
-              "radial-gradient(circle at 18% 6%, rgba(255, 248, 228, 0.96) 0%, rgba(250, 238, 212, 0.55) 34%, transparent 62%), radial-gradient(circle at 50% 52%, rgba(255, 250, 238, 0.42) 0%, transparent 56%), radial-gradient(circle at 88% 90%, rgba(196, 178, 146, 0.48) 0%, transparent 54%)"
+              "radial-gradient(circle at 20% 10%, rgba(246, 215, 168, 0.55) 0%, transparent 52%), repeating-linear-gradient(92deg, rgba(84, 52, 24, 0.08) 0px, rgba(84, 52, 24, 0.08) 2px, transparent 2px, transparent 14px, rgba(255, 228, 188, 0.06) 14px, rgba(255, 228, 188, 0.06) 17px, transparent 17px, transparent 36px), linear-gradient(165deg, #C79E6E 0%, #A67B4E 42%, #865E38 78%, #6D4A29 100%)"
           }}
         >
+          {/* Organic Fine Wood Grain Texture */}
           <div
-            className="pointer-events-none absolute inset-0 opacity-[0.14] mix-blend-multiply"
+            className="pointer-events-none absolute inset-0 opacity-[0.26] mix-blend-multiply"
             style={{
               backgroundImage:
-                "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)' opacity='0.65'/%3E%3C/svg%3E\")",
+                "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 400 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.16' numOctaves='4' seed='7' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23w)' opacity='0.85'/%3E%3C/svg%3E\")",
               backgroundRepeat: "repeat",
-              backgroundSize: "240px 240px"
+              backgroundSize: "400px 200px"
+            }}
+          />
+          {/* Subtle Warm Wood Plank Sheen */}
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                "repeating-linear-gradient(180deg, transparent 0px, transparent 118px, rgba(58, 34, 14, 0.16) 118px, rgba(58, 34, 14, 0.16) 120px, rgba(255, 232, 198, 0.08) 120px, rgba(255, 232, 198, 0.08) 121px)"
             }}
           />
         </div>
@@ -1163,8 +1172,8 @@ export const VoiceCubeRecall: React.FC = () => {
             <span
               className={`text-[10.5px] font-mono uppercase tracking-widest font-semibold transition-opacity ${
                 verticalFace === "top"
-                  ? "opacity-100 text-[#1A6B72]"
-                  : "opacity-70 group-hover:opacity-100"
+                  ? "opacity-100 text-[#F3CF65]"
+                  : isDark ? "opacity-75 group-hover:opacity-100" : "text-[#FFF6E5] opacity-90 group-hover:opacity-100 drop-shadow-xs"
               }`}
             >
               Application
@@ -1371,8 +1380,8 @@ export const VoiceCubeRecall: React.FC = () => {
             <span
               className={`text-[10.5px] font-mono uppercase tracking-widest font-semibold transition-opacity ${
                 verticalFace === "bottom"
-                  ? "opacity-100 text-[#B8952A]"
-                  : "opacity-70 group-hover:opacity-100"
+                  ? "opacity-100 text-[#F3CF65]"
+                  : isDark ? "opacity-75 group-hover:opacity-100" : "text-[#FFF6E5] opacity-90 group-hover:opacity-100 drop-shadow-xs"
               }`}
             >
               Context &amp; Exegesis
