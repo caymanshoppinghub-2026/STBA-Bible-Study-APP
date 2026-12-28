@@ -769,7 +769,7 @@ export const VoiceReflection: React.FC = () => {
           <button
             type="button"
             onClick={() => rotateCube("down")}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-mono uppercase tracking-[0.16em] cursor-pointer transition-opacity hover:opacity-100 opacity-75"
+            className="-mt-4 mb-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-mono uppercase tracking-[0.16em] cursor-pointer transition-opacity hover:opacity-100 opacity-80"
             style={{ color: "#1A6B72" }}
             aria-label="Rotate up to Audio & Listening face"
           >
@@ -935,7 +935,7 @@ export const VoiceReflection: React.FC = () => {
           <button
             type="button"
             onClick={() => rotateCube("up")}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-mono uppercase tracking-[0.16em] cursor-pointer transition-opacity hover:opacity-100 opacity-75"
+            className="mt-4 mb-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-mono uppercase tracking-[0.16em] cursor-pointer transition-opacity hover:opacity-100 opacity-80"
             style={{ color: "#B8952A" }}
             aria-label="Rotate down to Ellen White Quote & Drill face"
           >
@@ -1037,7 +1037,7 @@ export const VoiceReflection: React.FC = () => {
           </div>
 
           {/* Face Quick-Select Pills + Reset (spaced cleanly below CTA) */}
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-3 text-[10px] font-mono">
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-5 text-[10px] font-mono">
             {(["front", "right", "back", "left", "top", "bottom"] as CubeFaceId[]).map((f) => (
               <button
                 key={f}
