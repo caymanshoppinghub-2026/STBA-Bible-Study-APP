@@ -12589,17 +12589,77 @@ app.post("/api/notebook/sync-all", (req, res) => {
   res.json({ ok: true, notes: merged });
 });
 
-// Get Categories
-app.get("/api/notebook/categories", (req, res) => {
-  res.json({ ok: true, categories: notebookMemoryDb.categories });
+const DEFAULT_CUSTOM_CATEGORIES: Record<string, { label: string; code: string; color: string }> = {
+  "sabbath-school-studies": { label: "Sabbath School Studies", code: "SS", color: "#59c57f" },
+  "greek-&-hebrew-word-study": { label: "Greek & Hebrew Word Study", code: "GH", color: "#757bd7" },
+};
+
+// Get Categories (merges built-in custom folders + local disk + live Supabase stba_study_categories via Service Role Key)
+app.get("/api/notebook/categories", async (_req, res) => {
+  const merged: Record<string, any> = {
+    ...DEFAULT_CUSTOM_CATEGORIES,
+    ...(notebookMemoryDb.categories || {}),
+  };
+  try {
+    const sbBase = normalizeSupabaseBaseUrl(process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || "");
+    const sbKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+    if (sbBase && sbKey) {
+      const r = await fetch(`${sbBase}/rest/v1/stba_study_categories?select=*&order=order.asc`, {
+        headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` },
+        signal: AbortSignal.timeout(4000),
+      });
+      if (r.ok) {
+        const rows: any = await r.json();
+        if (Array.isArray(rows)) {
+          rows.forEach((row: any) => {
+            if (row?.id && row?.label) {
+              merged[row.id] = { label: row.label, code: row.code || String(row.id).slice(0, 2).toUpperCase(), color: row.color || "#C5A059" };
+            }
+          });
+        }
+      }
+    }
+  } catch {}
+  notebookMemoryDb.categories = merged;
+  res.json({ ok: true, categories: merged });
 });
 
-// Save / Sync Categories
-app.post("/api/notebook/categories", (req, res) => {
-  const { categories } = req.body;
+// Save / Sync Categories (persists to local disk AND live Supabase stba_study_categories via Service Role Key)
+app.post("/api/notebook/categories", async (req, res) => {
+  const { categories } = req.body || {};
   if (categories && typeof categories === "object") {
-    notebookMemoryDb.categories = { ...notebookMemoryDb.categories, ...categories };
+    notebookMemoryDb.categories = {
+      ...DEFAULT_CUSTOM_CATEGORIES,
+      ...(notebookMemoryDb.categories || {}),
+      ...categories,
+    };
     saveNotebookStorage();
+    try {
+      const sbBase = normalizeSupabaseBaseUrl(process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || "");
+      const sbKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+      if (sbBase && sbKey) {
+        const rows = Object.entries(notebookMemoryDb.categories).map(([id, meta]: [string, any], idx) => ({
+          id,
+          label: meta?.label || id,
+          code: meta?.code || id.slice(0, 2).toUpperCase(),
+          color: meta?.color || "#C5A059",
+          order: idx,
+        }));
+        await fetch(`${sbBase}/rest/v1/stba_study_categories?on_conflict=id`, {
+          method: "POST",
+          headers: {
+            apikey: sbKey,
+            Authorization: `Bearer ${sbKey}`,
+            "Content-Type": "application/json",
+            Prefer: "resolution=merge-duplicates,return=minimal",
+          },
+          body: JSON.stringify(rows),
+          signal: AbortSignal.timeout(5000),
+        });
+      }
+    } catch (e) {
+      console.warn("[Notebook Categories] Supabase sync warning:", e);
+    }
   }
   res.json({ ok: true, categories: notebookMemoryDb.categories });
 });
