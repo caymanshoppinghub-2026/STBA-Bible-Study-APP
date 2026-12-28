@@ -884,7 +884,7 @@ export const VoiceCubeRecall: React.FC = () => {
     if (face === "front") {
       return (
         <div className={`flex flex-col items-center justify-center h-full w-full text-center px-2 ${inkClass}`}>
-          <h2 className="font-serif text-2xl sm:text-4xl font-bold tracking-tight leading-tight">
+          <h2 className="font-serif text-[19px] sm:text-3xl font-bold tracking-tight leading-tight whitespace-nowrap">
             {passage.reference}
           </h2>
         </div>
@@ -1105,20 +1105,17 @@ export const VoiceCubeRecall: React.FC = () => {
     verticalFace === "top" ? -90 : verticalFace === "bottom" ? 90 : 0;
 
   return (
-    <div
-      className={`min-h-[82vh] px-2 py-4 sm:px-8 sm:py-6 flex flex-col items-center justify-between transition-colors duration-500 relative select-none overflow-x-clip ${
-        isDark ? "w-full bg-transparent" : "-mx-4 sm:-mx-8 px-4 sm:px-8"
-      }`}
-      style={{
-        backgroundColor: isDark ? "transparent" : "#EAE0CB",
-        backgroundImage: isDark
-          ? "none"
-          : "radial-gradient(circle at 18% 6%, rgba(255, 248, 228, 0.96) 0%, rgba(250, 238, 212, 0.55) 34%, transparent 62%), radial-gradient(circle at 50% 52%, rgba(255, 250, 238, 0.42) 0%, transparent 56%), radial-gradient(circle at 88% 90%, rgba(196, 178, 146, 0.48) 0%, transparent 54%)",
-        color: isDark ? "#F7F3EC" : "#261E18"
-      }}
-    >
-        {/* Subtle Organic Parchment Paper Grain Texture (Light Mode) */}
-        {!isDark && (
+    <>
+      {/* True Full-Viewport Sunlit Parchment Backdrop in Day Mode (zero bounding square/rectangle) */}
+      {!isDark && (
+        <div
+          className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-500"
+          style={{
+            backgroundColor: "#EAE0CB",
+            backgroundImage:
+              "radial-gradient(circle at 18% 6%, rgba(255, 248, 228, 0.96) 0%, rgba(250, 238, 212, 0.55) 34%, transparent 62%), radial-gradient(circle at 50% 52%, rgba(255, 250, 238, 0.42) 0%, transparent 56%), radial-gradient(circle at 88% 90%, rgba(196, 178, 146, 0.48) 0%, transparent 54%)"
+          }}
+        >
           <div
             className="pointer-events-none absolute inset-0 opacity-[0.14] mix-blend-multiply"
             style={{
@@ -1128,7 +1125,15 @@ export const VoiceCubeRecall: React.FC = () => {
               backgroundSize: "240px 240px"
             }}
           />
-        )}
+        </div>
+      )}
+
+      <div
+        className="w-full min-h-[82vh] px-2 py-4 sm:px-8 sm:py-6 flex flex-col items-center justify-between transition-colors duration-500 relative z-10 bg-transparent select-none overflow-x-clip"
+        style={{
+          color: isDark ? "#F7F3EC" : "#261E18"
+        }}
+      >
         {/* Top Bar: Minimalist Right-Side Day/Night Moon Toggle */}
         <div className="w-full max-w-5xl flex items-center justify-end z-10">
           <button
@@ -1493,7 +1498,8 @@ export const VoiceCubeRecall: React.FC = () => {
             </button>
           </div>
         </div>
-    </div>
+      </div>
+    </>
   );
 };
 
