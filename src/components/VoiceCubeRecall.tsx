@@ -1302,11 +1302,11 @@ export const VoiceCubeRecall: React.FC = () => {
                             backdropFilter: isTopCap ? "blur(8px) saturate(130%)" : "blur(18px) saturate(140%)",
                             WebkitBackdropFilter: isTopCap ? "blur(8px) saturate(130%)" : "blur(18px) saturate(140%)",
                             border: isDark
-                              ? "2px solid rgba(255, 244, 214, 0.72)"
-                              : "2px solid rgba(255, 255, 255, 0.92)",
+                              ? "1px solid rgba(255, 244, 214, 0.60)"
+                              : "1px solid rgba(255, 255, 255, 0.84)",
                             boxShadow: isDark
-                              ? "inset 0 0 0 1px rgba(255,255,255,0.45), inset 0 12px 24px rgba(255,255,255,0.16), inset 0 -14px 26px rgba(243,207,101,0.18), 0 0 28px rgba(180,220,255,0.28)"
-                              : "inset 0 0 0 1.5px rgba(255,255,255,0.96), inset 0 14px 28px rgba(255,255,255,0.65), inset 0 -14px 26px rgba(255,244,220,0.48), 0 0 28px rgba(255,250,240,0.52)"
+                              ? "inset 0 0 0 0.5px rgba(255,255,255,0.35), inset 0 12px 24px rgba(255,255,255,0.16), inset 0 -14px 26px rgba(243,207,101,0.18), 0 0 28px rgba(180,220,255,0.28)"
+                              : "inset 0 0 0 0.5px rgba(255,255,255,0.85), inset 0 14px 28px rgba(255,255,255,0.65), inset 0 -14px 26px rgba(255,244,220,0.48), 0 0 28px rgba(255,250,240,0.52)"
                           }}
                         >
                           {/* Foggy Frosted Glass Specular Sheen */}
@@ -1321,7 +1321,7 @@ export const VoiceCubeRecall: React.FC = () => {
 
                           {/* Shiny Chrome/Crystal Top Edge Reflection */}
                           <div
-                            className="pointer-events-none absolute top-0 left-1 right-1 h-[2px] rounded-full"
+                            className="pointer-events-none absolute top-0 left-1 right-1 h-[1px] rounded-full"
                             style={{
                               background: "linear-gradient(90deg, rgba(255,255,255,0.2), rgba(255,255,255,0.98), rgba(255,255,255,0.2))"
                             }}
@@ -1329,13 +1329,13 @@ export const VoiceCubeRecall: React.FC = () => {
 
                           {/* Shiny Left & Right Bevel Glints */}
                           <div
-                            className="pointer-events-none absolute top-2 bottom-2 left-0 w-[2px] rounded-full"
+                            className="pointer-events-none absolute top-2 bottom-2 left-0 w-[1px] rounded-full"
                             style={{
                               background: "linear-gradient(180deg, rgba(255,255,255,0.95), rgba(255,255,255,0.25), rgba(255,255,255,0.75))"
                             }}
                           />
                           <div
-                            className="pointer-events-none absolute top-2 bottom-2 right-0 w-[2px] rounded-full"
+                            className="pointer-events-none absolute top-2 bottom-2 right-0 w-[1px] rounded-full"
                             style={{
                               background: "linear-gradient(180deg, rgba(255,255,255,0.75), rgba(255,255,255,0.2), rgba(255,255,255,0.95))"
                             }}
@@ -1343,7 +1343,7 @@ export const VoiceCubeRecall: React.FC = () => {
 
                           {/* Shiny Bottom Edge Specular Line */}
                           <div
-                            className="pointer-events-none absolute bottom-0 left-1 right-1 h-[2px] rounded-full"
+                            className="pointer-events-none absolute bottom-0 left-1 right-1 h-[1px] rounded-full"
                             style={{
                               background: isDark
                                 ? "linear-gradient(90deg, transparent, rgba(255,248,220,0.95), transparent)"
