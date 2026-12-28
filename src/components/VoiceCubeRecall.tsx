@@ -1151,7 +1151,7 @@ export const VoiceCubeRecall: React.FC = () => {
         </div>
 
         {/* Center Straight-On Slightly-Tilted Frosted Glass Cube Stage with 4-Way Navigation */}
-        <div className="w-full max-w-4xl flex-1 flex flex-col items-center justify-center py-0 sm:py-0 -mt-2 sm:-mt-6 relative">
+        <div className="w-full max-w-4xl flex-1 flex flex-col items-center justify-center py-0 -mt-2 sm:-mt-10 relative">
           {/* Top Directional Trigger: Application */}
           <button
             type="button"
@@ -1406,7 +1406,7 @@ export const VoiceCubeRecall: React.FC = () => {
           <button
             type="button"
             onClick={() => jumpToFace(verticalFace === "bottom" ? RING_FACES[ringIdx] : "bottom")}
-            className={`${activeFace === "right" ? "mt-4" : "mt-10 sm:mt-16"} flex flex-col items-center gap-1 cursor-pointer transition-transform duration-200 hover:scale-110 active:scale-95 z-10 group`}
+            className={`${activeFace === "right" ? "mt-4" : "mt-10 sm:mt-20"} flex flex-col items-center gap-1 cursor-pointer transition-transform duration-200 hover:scale-110 active:scale-95 z-10 group`}
             aria-label="Rotate cube to bottom Context & Exegesis face"
           >
             <SculptedChevron direction="down" size="sm" isDark={isDark} />
