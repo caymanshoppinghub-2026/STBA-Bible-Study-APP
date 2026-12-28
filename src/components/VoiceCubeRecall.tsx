@@ -24,7 +24,9 @@ import {
   unlockGeminiSpeechAudio
 } from "../utils/geminiSpeechPlayer";
 import { stitchDictatedFragments, recombineFragmentedTranscript } from "../utils/dictationBuffer";
+import confetti from "canvas-confetti";
 import { apiFetch } from "../lib/apiFetch";
+import { playHooraySound, playApplauseCheerSound, playCorrectAnswerSound } from "../utils/audioFeedback";
 
 type CubeFaceId = "front" | "right" | "back" | "left" | "bottom" | "top";
 
@@ -353,8 +355,16 @@ export const VoiceCubeRecall: React.FC = () => {
   const [drillTimerPhase, setDrillTimerPhase] = useState<"idle" | "reading" | "fillBlank">("idle");
   const [drillSecondsLeft, setDrillSecondsLeft] = useState<number>(5);
 
-  // Two-stage Voice Cube Recall
+  // Two-stage Voice Cube Recall + Word-by-Word Speak Verse Evaluation
   const [voiceStage, setVoiceStage] = useState<"idle" | "reference" | "verbatim">("idle");
+  const [matchedWordIndices, setMatchedWordIndices] = useState<Set<number>>(() => new Set());
+  const [gradedResult, setGradedResult] = useState<"none" | "perfect" | "needsRetry">("none");
+  const [retryWordIdx, setRetryWordIdx] = useState<number | null>(null);
+  const retryWordIdxRef = useRef<number | null>(null);
+  useEffect(() => {
+    retryWordIdxRef.current = retryWordIdx;
+  }, [retryWordIdx]);
+  const celebratedRef = useRef(false);
   const voiceStageRef = useRef<"idle" | "reference" | "verbatim">("idle");
   useEffect(() => {
     voiceStageRef.current = voiceStage;
@@ -404,10 +414,102 @@ export const VoiceCubeRecall: React.FC = () => {
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const recordedChunksRef = useRef<Blob[]>([]);
 
+  const verseWords = useMemo(() => passage.kjvText.trim().split(/\s+/), [passage.kjvText]);
+
   const alignment = useMemo(
     () => computeVoiceAlignment(transcript, passage.kjvText, passage.keywords),
     [transcript, passage]
   );
+
+  const triggerPerfectCelebration = useCallback(() => {
+    if (celebratedRef.current) return;
+    celebratedRef.current = true;
+    setGradedResult("perfect");
+    setRetryWordIdx(null);
+    playHooraySound();
+    playApplauseCheerSound();
+    try {
+      confetti({
+        particleCount: 85,
+        spread: 75,
+        origin: { y: 0.6 },
+        colors: ["#B8952A", "#F3CF65", "#1A6B72", "#10B981", "#FFFFFF"]
+      });
+    } catch {}
+  }, []);
+
+  // Reset word tracking when switching passages
+  useEffect(() => {
+    setMatchedWordIndices(new Set());
+    setGradedResult("none");
+    setRetryWordIdx(null);
+    celebratedRef.current = false;
+  }, [passage.id]);
+
+  // Live fill-in of spoken words + targeted retry word check + completion trigger on reaching the last word
+  useEffect(() => {
+    if (!transcript.trim()) return;
+    const cleanWord = (w: string) => w.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const spokenTokens = transcript
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, " ")
+      .split(/\s+/)
+      .filter(Boolean);
+    if (spokenTokens.length === 0) return;
+    const spokenSet = new Set(spokenTokens);
+
+    // If user clicked a specific red-strikethrough word to re-say it
+    if (retryWordIdxRef.current !== null) {
+      const targetIdx = retryWordIdxRef.current;
+      const targetClean = cleanWord(verseWords[targetIdx] || "");
+      if (targetClean && spokenSet.has(targetClean)) {
+        playCorrectAnswerSound();
+        setMatchedWordIndices((prev) => {
+          const next = new Set(prev);
+          next.add(targetIdx);
+          // Check if all interior words are now filled!
+          let allDone = true;
+          for (let i = 1; i < verseWords.length - 1; i++) {
+            if (!next.has(i)) {
+              allDone = false;
+              break;
+            }
+          }
+          if (allDone) {
+            setTimeout(() => triggerPerfectCelebration(), 120);
+          }
+          return next;
+        });
+        setRetryWordIdx(null);
+      }
+      return;
+    }
+
+    // Normal verbatim recitation: fill every matched interior word live
+    setMatchedWordIndices((prev) => {
+      const next = new Set(prev);
+      for (let i = 1; i < verseWords.length - 1; i++) {
+        const w = cleanWord(verseWords[i]);
+        if (w && spokenSet.has(w)) {
+          next.add(i);
+        }
+      }
+
+      const lastWordClean = cleanWord(verseWords[verseWords.length - 1] || "");
+      const reachedLastWord = lastWordClean && spokenSet.has(lastWordClean) && spokenTokens.length >= Math.max(3, Math.floor(verseWords.length * 0.35));
+      let missedCount = 0;
+      for (let i = 1; i < verseWords.length - 1; i++) {
+        if (!next.has(i)) missedCount++;
+      }
+
+      if (missedCount === 0) {
+        setTimeout(() => triggerPerfectCelebration(), 120);
+      } else if (reachedLastWord) {
+        setGradedResult("needsRetry");
+      }
+      return next;
+    });
+  }, [transcript, verseWords, triggerPerfectCelebration]);
 
   // Bouncy spring physics (smooth & predictable, zero wild tumbling)
   const turntableTransition = useMemo(
@@ -656,6 +758,14 @@ export const VoiceCubeRecall: React.FC = () => {
       }
       setIsListening(false);
       playVoiceStop();
+      if (transcript.trim() && gradedResult === "none") {
+        let missed = 0;
+        for (let i = 1; i < verseWords.length - 1; i++) {
+          if (!matchedWordIndices.has(i)) missed++;
+        }
+        if (missed === 0) triggerPerfectCelebration();
+        else setGradedResult("needsRetry");
+      }
       return;
     }
 
@@ -750,7 +860,7 @@ export const VoiceCubeRecall: React.FC = () => {
       playVoiceStart();
       startServerAudioRecorder();
     }
-  }, [isListening, passage, playCubeTurn, playVoiceStart, playVoiceStop, startServerAudioRecorder, triggerHaptic]);
+  }, [gradedResult, isListening, matchedWordIndices, passage, playCubeTurn, playVoiceStart, playVoiceStop, startServerAudioRecorder, transcript, triggerHaptic, triggerPerfectCelebration, verseWords]);
 
   useEffect(() => {
     return () => {
@@ -774,7 +884,7 @@ export const VoiceCubeRecall: React.FC = () => {
     if (face === "front") {
       return (
         <div className={`flex flex-col items-center justify-center h-full w-full text-center px-2 ${inkClass}`}>
-          <h2 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight leading-tight">
+          <h2 className="font-serif text-2xl sm:text-4xl font-bold tracking-tight leading-tight">
             {passage.reference}
           </h2>
         </div>
@@ -785,7 +895,7 @@ export const VoiceCubeRecall: React.FC = () => {
     if (face === "right") {
       return (
         <div className={`flex flex-col items-center justify-between h-full w-full text-center px-1 ${inkClass}`}>
-          <p className="font-bible text-[14.5px] sm:text-[15.5px] leading-[1.64] text-center my-auto">
+          <p className="font-bible text-[11.5px] sm:text-[15px] leading-[1.48] sm:leading-[1.64] text-center my-auto">
             {passage.kjvText}
           </p>
           <button
@@ -812,30 +922,83 @@ export const VoiceCubeRecall: React.FC = () => {
       );
     }
 
-    // Back: Speak Verse (shows first word & last word anchors — speak everything in between from memory!)
+    // Back: Speak Verse — shows first & last word anchors, fills words live as spoken, celebrates with confetti/audio, or highlights missed words in clickable red strikethrough
     if (face === "back") {
-      const verseWords = passage.kjvText.trim().split(/\s+/);
-      const firstWord = verseWords[0] || "";
-      const lastWord = verseWords[verseWords.length - 1] || "";
       return (
-        <div className={`flex flex-col items-center justify-between h-full w-full text-center px-3 py-1 ${inkClass}`}>
-          <p className="text-[10.5px] font-mono uppercase tracking-widest font-bold text-[#B8952A]">
-            Speak Verse
-          </p>
-
-          <div className="my-auto flex flex-col items-center gap-4 w-full">
-            <div className="font-bible text-[16px] sm:text-[18px] leading-relaxed flex flex-wrap items-center justify-center gap-2 px-1">
-              <span className="font-bold">{firstWord}</span>
-              <span
-                className={`tracking-[0.22em] text-sm font-mono ${
-                  isDark ? "text-[#F3CF65]/70" : "text-[#B8952A]/80"
-                }`}
-              >
-                • • • • •
+        <div className={`flex flex-col items-center justify-between h-full w-full text-center px-1 py-0.5 ${inkClass}`}>
+          <div className="flex items-center justify-center gap-2">
+            <p className="text-[9.5px] sm:text-[10.5px] font-mono uppercase tracking-widest font-bold text-[#B8952A]">
+              Speak Verse
+            </p>
+            {gradedResult === "perfect" && (
+              <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-400/40">
+                Great Job!
               </span>
-              <span className="font-bold">{lastWord}</span>
-            </div>
+            )}
+          </div>
 
+          <div className="my-auto flex flex-wrap items-center justify-center gap-x-1 gap-y-1 font-bible text-[10.5px] sm:text-[13px] leading-[1.45] sm:leading-[1.6] max-h-[68%] overflow-y-auto px-0.5">
+            {verseWords.map((word, idx) => {
+              const isEdgeAnchor = idx === 0 || idx === verseWords.length - 1;
+              const isMatched = isEdgeAnchor || matchedWordIndices.has(idx);
+              const isMissed = !isMatched && gradedResult === "needsRetry";
+              const isRetrying = retryWordIdx === idx;
+
+              if (isEdgeAnchor) {
+                return (
+                  <span key={idx} className="font-bold">
+                    {word}
+                  </span>
+                );
+              }
+              if (isMatched) {
+                return (
+                  <span
+                    key={idx}
+                    className="font-semibold text-emerald-500 dark:text-emerald-400 transition-colors"
+                  >
+                    {word}
+                  </span>
+                );
+              }
+              if (isMissed) {
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setRetryWordIdx(idx);
+                      setTranscript("");
+                      if (!isListening) handleToggleVoiceRecall();
+                    }}
+                    className={`relative z-30 pointer-events-auto px-1 rounded font-semibold cursor-pointer transition-all ${
+                      isRetrying
+                        ? "bg-amber-500/25 text-amber-300 ring-1 ring-amber-400 animate-pulse"
+                        : "text-rose-500 line-through decoration-2 hover:bg-rose-500/15"
+                    }`}
+                    title={`Click and re-say "${word}"`}
+                  >
+                    {word}
+                  </button>
+                );
+              }
+              return (
+                <span
+                  key={idx}
+                  className={`inline-block w-5 sm:w-7 border-b ${
+                    isDark ? "border-[#F3CF65]/45" : "border-[#B8952A]/55"
+                  }`}
+                  aria-hidden="true"
+                >
+                  &nbsp;
+                </span>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center justify-center gap-2 pt-1">
             <button
               type="button"
               onPointerDown={(e) => e.stopPropagation()}
@@ -843,30 +1006,28 @@ export const VoiceCubeRecall: React.FC = () => {
                 e.stopPropagation();
                 handleToggleVoiceRecall();
               }}
-              className={`relative z-30 pointer-events-auto w-12 h-12 rounded-full flex items-center justify-center cursor-pointer transition-all hover:scale-105 active:scale-95 border ${
+              className={`relative z-30 pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-mono font-semibold cursor-pointer transition-all border ${
                 isListening
-                  ? "bg-rose-500/20 text-rose-400 border-rose-400/60 shadow-lg"
+                  ? "bg-rose-500/20 text-rose-400 border-rose-400/60"
                   : isDark
                     ? "bg-white/10 text-[#F3CF65] border-[#F3CF65]/40 hover:bg-white/15"
                     : "bg-white/80 text-[#0F1F3D] border-[#B8952A]/50 hover:bg-white"
               }`}
-              aria-label={isListening ? "Stop reciting" : "Tap to speak verse verbatim"}
             >
-              {isListening ? <MicOff className="w-5 h-5 animate-pulse" /> : <Mic className="w-5 h-5" />}
+              {isListening ? <MicOff className="w-3.5 h-3.5 animate-pulse" /> : <Mic className="w-3.5 h-3.5" />}
+              <span>
+                {retryWordIdx !== null
+                  ? `Re-say "${verseWords[retryWordIdx]}"`
+                  : isTranscribingFallback
+                    ? "Checking..."
+                    : isListening
+                      ? "Listening..."
+                      : gradedResult === "needsRetry"
+                        ? "Tap red word to retry"
+                        : "Speak"}
+              </span>
             </button>
-
-            <p className="text-[11px] font-mono opacity-75">
-              {isTranscribingFallback
-                ? "Checking your recitation..."
-                : isListening
-                  ? "Listening..."
-                  : "Speak every word in between"}
-            </p>
           </div>
-
-          <p className="text-[11px] font-mono font-semibold opacity-75">
-            {passage.reference}
-          </p>
         </div>
       );
     }
@@ -879,14 +1040,14 @@ export const VoiceCubeRecall: React.FC = () => {
             Ellen White
           </p>
           <p
-            className={`font-serif italic text-[15.5px] sm:text-[17px] leading-[1.6] text-center my-auto ${
+            className={`font-serif italic text-[12.5px] sm:text-[16.5px] leading-[1.5] sm:leading-[1.6] text-center my-auto ${
               isDark ? "text-[#FFF9EC]" : "text-[#1A355E]"
             }`}
           >
             “{passage.ellenWhiteQuote}”
           </p>
           <p
-            className={`text-[12px] font-serif font-bold tracking-wide ${
+            className={`text-[10.5px] sm:text-[12px] font-serif font-bold tracking-wide ${
               isDark ? "text-[#F3CF65]" : "text-[#1A6B72]"
             }`}
           >
@@ -903,14 +1064,14 @@ export const VoiceCubeRecall: React.FC = () => {
           <p className="text-[10px] font-mono uppercase tracking-widest font-bold text-[#1A6B72] mb-1">
             Context &amp; Exegesis
           </p>
-          <h3 className="font-serif text-base sm:text-lg font-bold tracking-tight mb-3">
+          <h3 className="font-serif text-sm sm:text-lg font-bold tracking-tight mb-2 sm:mb-3">
             {passage.reference}
           </h3>
-          <div className="space-y-3.5 text-center">
-            <p className="font-bible text-[12px] sm:text-[13px] leading-[1.55]">
+          <div className="space-y-2 sm:space-y-3.5 text-center">
+            <p className="font-bible text-[10.5px] sm:text-[13px] leading-[1.45] sm:leading-[1.55]">
               {passage.contextText}
             </p>
-            <p className="font-bible text-[12px] sm:text-[13px] leading-[1.55] opacity-90">
+            <p className="font-bible text-[10.5px] sm:text-[13px] leading-[1.45] sm:leading-[1.55] opacity-90">
               {passage.exegesisText}
             </p>
           </div>
@@ -925,7 +1086,7 @@ export const VoiceCubeRecall: React.FC = () => {
           Application
         </p>
         <p
-          className={`font-serif text-[15.5px] sm:text-[17px] leading-[1.65] font-medium text-center my-auto ${
+          className={`font-serif text-[12.5px] sm:text-[16.5px] leading-[1.52] sm:leading-[1.65] font-medium text-center my-auto ${
             isDark ? "text-[#FFFFFF]" : "text-[#0F1F3D]"
           }`}
         >
@@ -1114,7 +1275,7 @@ export const VoiceCubeRecall: React.FC = () => {
                       return (
                         <div
                           key={wall.id}
-                          className="absolute inset-0 p-6 overflow-hidden"
+                          className="absolute inset-0 p-3.5 sm:p-6 overflow-hidden"
                           style={{
                             transform: wall.transform,
                             backfaceVisibility: isTopCap ? "visible" : "hidden",
