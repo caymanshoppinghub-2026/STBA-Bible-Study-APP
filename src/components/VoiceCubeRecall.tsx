@@ -661,24 +661,41 @@ export const VoiceCubeRecall: React.FC = () => {
             : `${passage.reference}. ${passage.kjvText}`;
 
     setIsSpeakingTts(true);
+    let started = false;
+    const speakBrowserFallback = () => {
+      if (started) return;
+      started = true;
+      stopActiveGeminiSpeech();
+      try {
+        if (typeof window !== "undefined" && "speechSynthesis" in window) {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(textToRead);
+          utter.rate = 0.96;
+          utter.onend = () => setIsSpeakingTts(false);
+          utter.onerror = () => setIsSpeakingTts(false);
+          window.speechSynthesis.speak(utter);
+          return;
+        }
+      } catch {}
+      setIsSpeakingTts(false);
+    };
+
+    const watchdog = window.setTimeout(speakBrowserFallback, 2500);
     playGeminiSpeech(textToRead, {
       voice: "Jenny",
       verbatimReadAloud: true,
       rate: 0.96,
-      onEnd: () => setIsSpeakingTts(false),
-      onError: () => {
-        try {
-          if (typeof window !== "undefined" && "speechSynthesis" in window) {
-            window.speechSynthesis.cancel();
-            const utter = new SpeechSynthesisUtterance(textToRead);
-            utter.rate = 0.96;
-            utter.onend = () => setIsSpeakingTts(false);
-            utter.onerror = () => setIsSpeakingTts(false);
-            window.speechSynthesis.speak(utter);
-            return;
-          }
-        } catch {}
+      onStart: () => {
+        started = true;
+        window.clearTimeout(watchdog);
+      },
+      onEnd: () => {
+        window.clearTimeout(watchdog);
         setIsSpeakingTts(false);
+      },
+      onError: () => {
+        window.clearTimeout(watchdog);
+        speakBrowserFallback();
       }
     });
   }, [activeFace, isSpeakingTts, passage]);
@@ -1292,43 +1309,66 @@ export const VoiceCubeRecall: React.FC = () => {
                           className="absolute inset-0 p-3.5 sm:p-6 overflow-hidden"
                           style={{
                             transform: wall.transform,
+                            pointerEvents: isPrimary ? "auto" : "none",
                             backfaceVisibility: isTopCap ? "visible" : "hidden",
                             WebkitBackfaceVisibility: isTopCap ? "visible" : "hidden",
-                            borderRadius: "4px",
+                            borderRadius: "6px",
                             background: isTopCap
                               ? isDark
-                                ? "linear-gradient(180deg, rgba(64, 108, 174, 0.34) 0%, rgba(28, 56, 102, 0.24) 100%)"
-                                : "linear-gradient(180deg, rgba(246, 240, 248, 0.42) 0%, rgba(255, 248, 236, 0.28) 55%, rgba(232, 214, 216, 0.36) 100%)"
+                                ? "linear-gradient(180deg, rgba(168, 206, 255, 0.24) 0%, rgba(44, 78, 134, 0.20) 100%)"
+                                : "linear-gradient(180deg, rgba(255, 255, 255, 0.56) 0%, rgba(244, 240, 234, 0.32) 100%)"
                               : isDark
-                                ? "linear-gradient(155deg, rgba(32, 62, 112, 0.80) 0%, rgba(18, 38, 74, 0.72) 55%, rgba(15, 31, 61, 0.78) 100%)"
-                                : "linear-gradient(155deg, rgba(248, 244, 250, 0.74) 0%, rgba(238, 228, 234, 0.62) 48%, rgba(245, 226, 214, 0.70) 100%)",
-                            backdropFilter: isTopCap ? "blur(3px)" : "blur(10px)",
-                            WebkitBackdropFilter: isTopCap ? "blur(3px)" : "blur(10px)",
+                                ? "linear-gradient(148deg, rgba(72, 110, 168, 0.44) 0%, rgba(26, 52, 96, 0.52) 52%, rgba(16, 34, 68, 0.58) 100%)"
+                                : "linear-gradient(148deg, rgba(255, 255, 255, 0.66) 0%, rgba(244, 242, 240, 0.48) 50%, rgba(252, 244, 234, 0.58) 100%)",
+                            backdropFilter: isTopCap ? "blur(8px) saturate(130%)" : "blur(18px) saturate(140%)",
+                            WebkitBackdropFilter: isTopCap ? "blur(8px) saturate(130%)" : "blur(18px) saturate(140%)",
                             border: isDark
-                              ? "2px solid rgba(243, 207, 101, 0.58)"
-                              : "2px solid rgba(206, 178, 190, 0.78)",
+                              ? "2px solid rgba(255, 244, 214, 0.72)"
+                              : "2px solid rgba(255, 255, 255, 0.92)",
                             boxShadow: isDark
-                              ? "inset 0 0 0 1px rgba(255,255,255,0.24), inset 0 -16px 28px rgba(243,207,101,0.16), 0 0 24px rgba(26,107,114,0.28)"
-                              : "inset 0 0 0 1.2px rgba(255,255,255,0.92), inset 0 -18px 30px rgba(255,232,204,0.62), inset 0 14px 24px rgba(232,222,240,0.42), 0 0 26px rgba(255,222,188,0.52)"
+                              ? "inset 0 0 0 1px rgba(255,255,255,0.45), inset 0 12px 24px rgba(255,255,255,0.16), inset 0 -14px 26px rgba(243,207,101,0.18), 0 0 28px rgba(180,220,255,0.28)"
+                              : "inset 0 0 0 1.5px rgba(255,255,255,0.96), inset 0 14px 28px rgba(255,255,255,0.65), inset 0 -14px 26px rgba(255,244,220,0.48), 0 0 28px rgba(255,250,240,0.52)"
                           }}
                         >
-                          {/* Pearlescent Iridescent Glass Rim & Sunlit Bottom Edge Bloom */}
+                          {/* Foggy Frosted Glass Specular Sheen */}
                           <div
                             className="pointer-events-none absolute inset-0"
                             style={{
                               background: isDark
-                                ? "linear-gradient(135deg, rgba(255,255,255,0.18) 0%, transparent 38%, rgba(243,207,101,0.12) 100%)"
-                                : "linear-gradient(135deg, rgba(255,255,255,0.78) 0%, rgba(235,222,242,0.18) 32%, transparent 56%, rgba(255,224,186,0.42) 100%)"
+                                ? "linear-gradient(135deg, rgba(255,255,255,0.26) 0%, rgba(255,255,255,0.06) 36%, transparent 58%, rgba(243,207,101,0.14) 100%)"
+                                : "linear-gradient(135deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.24) 34%, transparent 56%, rgba(255,248,236,0.48) 100%)"
                             }}
                           />
 
-                          {/* Luminous Warm Bottom Edge Specular Line */}
+                          {/* Shiny Chrome/Crystal Top Edge Reflection */}
                           <div
-                            className="pointer-events-none absolute bottom-0 left-2 right-2 h-[2px] rounded-full"
+                            className="pointer-events-none absolute top-0 left-1 right-1 h-[2px] rounded-full"
+                            style={{
+                              background: "linear-gradient(90deg, rgba(255,255,255,0.2), rgba(255,255,255,0.98), rgba(255,255,255,0.2))"
+                            }}
+                          />
+
+                          {/* Shiny Left & Right Bevel Glints */}
+                          <div
+                            className="pointer-events-none absolute top-2 bottom-2 left-0 w-[2px] rounded-full"
+                            style={{
+                              background: "linear-gradient(180deg, rgba(255,255,255,0.95), rgba(255,255,255,0.25), rgba(255,255,255,0.75))"
+                            }}
+                          />
+                          <div
+                            className="pointer-events-none absolute top-2 bottom-2 right-0 w-[2px] rounded-full"
+                            style={{
+                              background: "linear-gradient(180deg, rgba(255,255,255,0.75), rgba(255,255,255,0.2), rgba(255,255,255,0.95))"
+                            }}
+                          />
+
+                          {/* Shiny Bottom Edge Specular Line */}
+                          <div
+                            className="pointer-events-none absolute bottom-0 left-1 right-1 h-[2px] rounded-full"
                             style={{
                               background: isDark
-                                ? "linear-gradient(90deg, transparent, rgba(243,207,101,0.75), transparent)"
-                                : "linear-gradient(90deg, transparent, rgba(255,248,232,0.98), transparent)"
+                                ? "linear-gradient(90deg, transparent, rgba(255,248,220,0.95), transparent)"
+                                : "linear-gradient(90deg, rgba(255,255,255,0.3), rgba(255,255,255,1), rgba(255,255,255,0.3))"
                             }}
                           />
 
