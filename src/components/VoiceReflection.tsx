@@ -16,11 +16,15 @@ import {
   CheckCircle2,
   Timer,
   Play,
-  Pause,
-  Eye
+  Square
 } from "lucide-react";
 import { useCardSoundEffects } from "../hooks/useCardSoundEffects";
-import { playGeminiSpeech, stopActiveGeminiSpeech } from "../utils/geminiSpeechPlayer";
+import {
+  playGeminiSpeech,
+  prefetchGeminiSpeech,
+  stopActiveGeminiSpeech,
+  unlockGeminiSpeechAudio
+} from "../utils/geminiSpeechPlayer";
 import { stitchDictatedFragments, recombineFragmentedTranscript } from "../utils/dictationBuffer";
 
 type CubeFaceId = "front" | "right" | "back" | "left" | "bottom" | "top";
@@ -42,7 +46,6 @@ interface CubePassage {
 const CUBE_PASSAGES: CubePassage[] = [
   {
     id: "psalm-23",
-    applicationCue: "Surrender today's anxieties to the Good Shepherd and walk peacefully in His paths of righteousness.",
     reference: "Psalm 23:1–3",
     refMatchTokens: ["psalm", "psalms", "23", "twenty three"],
     kjvText:
@@ -60,6 +63,8 @@ const CUBE_PASSAGES: CubePassage[] = [
       { text: "", blank: "restoreth" },
       { text: " my soul." }
     ],
+    applicationCue:
+      "Surrender today's anxieties to the Good Shepherd and walk peacefully in His paths of righteousness.",
     contextText:
       "David writes from his years as a shepherd in Bethlehem's hills, portraying the LORD as our personal covenant Guardian.",
     exegesisText:
@@ -71,7 +76,6 @@ const CUBE_PASSAGES: CubePassage[] = [
   },
   {
     id: "exodus-20-8",
-    applicationCue: "Prepare intentionally on Friday so sunset ushers in unhurried worship, rest, and delight in our Creator.",
     reference: "Exodus 20:8–11",
     refMatchTokens: ["exodus", "20", "twenty"],
     kjvText:
@@ -87,6 +91,8 @@ const CUBE_PASSAGES: CubePassage[] = [
       { text: "", blank: "seventh" },
       { text: " day is the sabbath of the LORD thy God." }
     ],
+    applicationCue:
+      "Prepare intentionally on Friday so sunset ushers in unhurried worship, rest, and delight in our Creator.",
     contextText:
       "Spoken by God from Mount Sinai at the heart of the Ten Commandments, anchoring Israel in Creation week.",
     exegesisText:
@@ -98,7 +104,6 @@ const CUBE_PASSAGES: CubePassage[] = [
   },
   {
     id: "rev-14-12",
-    applicationCue: "Hold fast to loving obedience to God's law and complete reliance on Christ's indwelling faith.",
     reference: "Revelation 14:12",
     refMatchTokens: ["revelation", "14", "fourteen"],
     kjvText:
@@ -112,6 +117,8 @@ const CUBE_PASSAGES: CubePassage[] = [
       { text: "", blank: "faith" },
       { text: " of Jesus." }
     ],
+    applicationCue:
+      "Hold fast to loving obedience to God's law and complete reliance on Christ's indwelling faith.",
     contextText:
       "The climax of the Three Angels' Messages in Revelation 14, identifying God's faithful end-time remnant.",
     exegesisText:
@@ -123,7 +130,6 @@ const CUBE_PASSAGES: CubePassage[] = [
   },
   {
     id: "2-tim-2-15",
-    applicationCue: "Let Scripture interpret Scripture with prayerful discipline rather than imposing personal bias onto the text.",
     reference: "2 Timothy 2:15",
     refMatchTokens: ["timothy", "2 timothy", "second timothy", "2 15", "two fifteen"],
     kjvText:
@@ -139,6 +145,8 @@ const CUBE_PASSAGES: CubePassage[] = [
       { text: "", blank: "dividing" },
       { text: " the word of truth." }
     ],
+    applicationCue:
+      "Let Scripture interpret Scripture with prayerful discipline rather than imposing personal bias onto the text.",
     contextText:
       "Paul's final letter from a Roman prison urging young Timothy to handle Scripture faithfully amidst doctrinal error.",
     exegesisText:
@@ -150,7 +158,6 @@ const CUBE_PASSAGES: CubePassage[] = [
   },
   {
     id: "john-14-1-3",
-    applicationCue: "Anchor your peace in Christ's personal, literal return rather than the shifting uncertainties of this world.",
     reference: "John 14:1–3",
     refMatchTokens: ["john", "14", "fourteen"],
     kjvText:
@@ -166,6 +173,8 @@ const CUBE_PASSAGES: CubePassage[] = [
       { text: "", blank: "myself" },
       { text: "." }
     ],
+    applicationCue:
+      "Anchor your peace in Christ's personal, literal return rather than the shifting uncertainties of this world.",
     contextText:
       "Spoken by Jesus in the Upper Room before His crucifixion to comfort His disciples with the promise of His return.",
     exegesisText:
@@ -177,7 +186,6 @@ const CUBE_PASSAGES: CubePassage[] = [
   },
   {
     id: "hebrews-8-1-2",
-    applicationCue: "Come boldly to the throne of grace today knowing Jesus ministers for you in the true heavenly sanctuary.",
     reference: "Hebrews 8:1–2",
     refMatchTokens: ["hebrews", "hebrew", "8", "eight"],
     kjvText:
@@ -193,6 +201,8 @@ const CUBE_PASSAGES: CubePassage[] = [
       { text: "", blank: "tabernacle" },
       { text: "." }
     ],
+    applicationCue:
+      "Come boldly to the throne of grace today knowing Jesus ministers for you in the true heavenly sanctuary.",
     contextText:
       "The centerpiece of Hebrews, showing that the earthly tabernacle was a shadow of Christ's ministry in heaven.",
     exegesisText:
@@ -204,7 +214,6 @@ const CUBE_PASSAGES: CubePassage[] = [
   },
   {
     id: "isaiah-8-20",
-    applicationCue: "Test every teaching, impression, and spiritual claim strictly against the written Word of God.",
     reference: "Isaiah 8:20",
     refMatchTokens: ["isaiah", "8", "eight", "20", "twenty"],
     kjvText:
@@ -220,6 +229,8 @@ const CUBE_PASSAGES: CubePassage[] = [
       { text: "", blank: "light" },
       { text: " in them." }
     ],
+    applicationCue:
+      "Test every teaching, impression, and spiritual claim strictly against the written Word of God.",
     contextText:
       "Delivered during Judah's crisis under King Ahaz when people turned to spiritism instead of God's Word.",
     exegesisText:
@@ -236,10 +247,10 @@ const RING_FACES: ("front" | "right" | "back" | "left")[] = ["front", "right", "
 const ALL_FACE_PILLS: { id: CubeFaceId; label: string; accent: string }[] = [
   { id: "front", label: "Reference", accent: "#B8952A" },
   { id: "right", label: "Scripture", accent: "#1A6B72" },
-  { id: "back", label: "Application", accent: "#B8952A" },
+  { id: "back", label: "Fill in the Blank", accent: "#B8952A" },
   { id: "left", label: "Ellen White", accent: "#B8952A" },
-  { id: "bottom", label: "Context & Exegesis", accent: "#1A6B72" },
-  { id: "top", label: "Blank Slate", accent: "#0F1F3D" }
+  { id: "top", label: "Application", accent: "#1A6B72" },
+  { id: "bottom", label: "Context & Exegesis", accent: "#1A6B72" }
 ];
 
 function computeVoiceAlignment(spoken: string, targetText: string, keywords: string[]) {
@@ -322,8 +333,8 @@ export const VoiceReflection: React.FC = () => {
   const passage = CUBE_PASSAGES[passageIdx];
   const [stageTheme, setStageTheme] = useState<"light" | "dark">("light");
 
-  // Horizontal turntable (0=Reference, 1=Scripture, 2=Fill-in-the-Blank, 3=Ellen White)
-  // Plus clean tilt for Context (bottom) and Voice Blank Slate (top)
+  // Horizontal turntable (0=Reference, 1=Scripture, 2=Fill in the Blank, 3=Ellen White)
+  // Top = Application, Bottom = Context & Exegesis
   const [turnIndex, setTurnIndex] = useState(0);
   const [verticalFace, setVerticalFace] = useState<"none" | "top" | "bottom">("none");
 
@@ -335,17 +346,15 @@ export const VoiceReflection: React.FC = () => {
         ? "bottom"
         : RING_FACES[ringIdx];
 
-  // Interactive Fill-in-the-Blank inputs & reveal
+  // Interactive Fill-in-the-Blank inputs (pure memory test — no Peek/Hide)
   const [blankInputs, setBlankInputs] = useState<Record<number, string>>({});
-  const [revealBlanks, setRevealBlanks] = useState(false);
 
-  // Auto-Swap Memorization Timer (flips smoothly between Reference <-> Scripture Text)
-  const [autoSwapEnabled, setAutoSwapEnabled] = useState(false);
-  const [swapIntervalSec, setSwapIntervalSec] = useState<5 | 8 | 12>(8);
-  const [secondsLeft, setSecondsLeft] = useState<number>(8);
+  // Sequential Memorization Timer (Right side Start button):
+  // Default = Front (Reference) -> Click Start -> turns Right to Verbatim Text for 5s -> flips to Fill in the Blank
+  const [drillTimerPhase, setDrillTimerPhase] = useState<"idle" | "reading" | "fillBlank">("idle");
+  const [drillSecondsLeft, setDrillSecondsLeft] = useState<number>(5);
 
-  // Two-stage Blank Slate Voice Cube Recall:
-  // "reference" -> user speaks reference (e.g. "Psalm 23:1-3") -> cube flips -> "verbatim" -> user recites verse verbatim!
+  // Two-stage Voice Cube Recall
   const [voiceStage, setVoiceStage] = useState<"idle" | "reference" | "verbatim">("idle");
   const voiceStageRef = useRef<"idle" | "reference" | "verbatim">("idle");
   useEffect(() => {
@@ -361,6 +370,14 @@ export const VoiceReflection: React.FC = () => {
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
+
+  // Pre-warm/cache active passage audio immediately so clicking the speaker button plays instantaneously
+  useEffect(() => {
+    prefetchGeminiSpeech(`${passage.reference}. ${passage.kjvText}`, {
+      voice: "Jenny",
+      verbatimReadAloud: true
+    });
+  }, [passage]);
 
   // Swipe drag tracking (horizontal only — clean predictable turntable turn)
   const dragStartRef = useRef<{ x: number; time: number } | null>(null);
@@ -402,28 +419,24 @@ export const VoiceReflection: React.FC = () => {
     playCubeTurn("y", 1);
     setVerticalFace("none");
     setTurnIndex((prev) => prev + 1);
-    setSecondsLeft(swapIntervalSec);
-  }, [playCubeTurn, swapIntervalSec]);
+  }, [playCubeTurn]);
 
   const turnPrev = useCallback(() => {
     playCubeTurn("y", -1);
     setVerticalFace("none");
     setTurnIndex((prev) => prev - 1);
-    setSecondsLeft(swapIntervalSec);
-  }, [playCubeTurn, swapIntervalSec]);
+  }, [playCubeTurn]);
 
   const jumpToFace = useCallback(
     (target: CubeFaceId) => {
       if (target === "top") {
         playCubeTurn("x", 1);
         setVerticalFace("top");
-        setSecondsLeft(swapIntervalSec);
         return;
       }
       if (target === "bottom") {
         playCubeTurn("x", -1);
         setVerticalFace("bottom");
-        setSecondsLeft(swapIntervalSec);
         return;
       }
       setVerticalFace("none");
@@ -439,37 +452,39 @@ export const VoiceReflection: React.FC = () => {
         }
         return prev;
       });
-      setSecondsLeft(swapIntervalSec);
     },
-    [playCubeTurn, swapIntervalSec]
+    [playCubeTurn]
   );
 
-  // Auto-Swap Timer: alternates cleanly between Reference (front) and Scripture Text (right)
-  useEffect(() => {
-    if (!autoSwapEnabled) {
-      setSecondsLeft(swapIntervalSec);
+  // Start / Stop Sequential Memorization Drill Timer:
+  // Front (Reference) -> turns Right to Verbatim Text for 5 seconds -> flips automatically to Fill in the Blank
+  const handleToggleDrillTimer = useCallback(() => {
+    if (drillTimerPhase !== "idle") {
+      setDrillTimerPhase("idle");
+      setDrillSecondsLeft(5);
       return;
     }
-    const tick = window.setInterval(() => {
-      setSecondsLeft((prev) => {
+    setBlankInputs({});
+    setDrillSecondsLeft(5);
+    setDrillTimerPhase("reading");
+    jumpToFace("right");
+  }, [drillTimerPhase, jumpToFace]);
+
+  useEffect(() => {
+    if (drillTimerPhase !== "reading") return;
+    const interval = window.setInterval(() => {
+      setDrillSecondsLeft((prev) => {
         if (prev <= 1) {
-          setVerticalFace("none");
-          setTurnIndex((currentTurn) => {
-            const mod = ((currentTurn % 4) + 4) % 4;
-            const target = mod === 0 ? 1 : 0;
-            let delta = target - mod;
-            if (delta === 3) delta = -1;
-            if (delta === -3) delta = 1;
-            playCubeTurn("y", delta >= 0 ? 1 : -1);
-            return currentTurn + (delta || 1);
-          });
-          return swapIntervalSec;
+          window.clearInterval(interval);
+          setDrillTimerPhase("fillBlank");
+          jumpToFace("back");
+          return 0;
         }
         return prev - 1;
       });
     }, 1000);
-    return () => window.clearInterval(tick);
-  }, [autoSwapEnabled, swapIntervalSec, playCubeTurn]);
+    return () => window.clearInterval(interval);
+  }, [drillTimerPhase, jumpToFace]);
 
   // Arrow-key navigation
   useEffect(() => {
@@ -520,7 +535,9 @@ export const VoiceReflection: React.FC = () => {
     }
   };
 
+  // Instantaneous crystal-clear playback using pre-warmed JennyNeural TTS buffer
   const handleToggleTts = useCallback(() => {
+    unlockGeminiSpeechAudio();
     if (isSpeakingTts) {
       stopActiveGeminiSpeech();
       setIsSpeakingTts(false);
@@ -530,8 +547,10 @@ export const VoiceReflection: React.FC = () => {
       activeFace === "bottom"
         ? `${passage.reference}. ${passage.contextText} ${passage.exegesisText}`
         : activeFace === "left"
-          ? `${passage.ellenWhiteQuote} — ${passage.ellenWhiteSource}`
-          : `${passage.reference}. ${passage.kjvText}`;
+          ? `${passage.ellenWhiteQuote} ${passage.ellenWhiteSource}`
+          : activeFace === "top"
+            ? `${passage.reference}. ${passage.applicationCue}`
+            : `${passage.reference}. ${passage.kjvText}`;
 
     setIsSpeakingTts(true);
     playGeminiSpeech(textToRead, {
@@ -566,10 +585,8 @@ export const VoiceReflection: React.FC = () => {
     try {
       stopActiveGeminiSpeech();
       setIsSpeakingTts(false);
-      setAutoSwapEnabled(false);
+      setDrillTimerPhase("idle");
 
-      // Flip cleanly to the completely blank slate face for Stage 1 (Speak Reference)
-      setVerticalFace("top");
       setVoiceStage("reference");
       setTranscript("");
 
@@ -598,10 +615,11 @@ export const VoiceReflection: React.FC = () => {
         if (voiceStageRef.current === "reference") {
           const spokenRef = recombineFragmentedTranscript(accumulated, interim);
           setTranscript(spokenRef);
-          // Once the user speaks the reference (e.g. "Psalm 23:1-3"), flip the block to Stage 2 (Verbatim Recitation)
+          // Once the user speaks the reference (e.g. "Psalm 23:1-3"), flip to verbatim recitation
           if (matchesSpokenReference(spokenRef, passage)) {
             voiceStageRef.current = "verbatim";
             setVoiceStage("verbatim");
+            setVerticalFace("none");
             setTurnIndex((prev) => prev + 1);
             playCubeTurn("y", 1);
             triggerHaptic(16);
@@ -647,10 +665,11 @@ export const VoiceReflection: React.FC = () => {
   const isDark = stageTheme === "dark";
   const halfSize = faceSize / 2;
 
-  // Clean, decluttered, centered typography on each of the 6 flashcard faces
+  // Clean, dedicated 6-sided flashcard content
   const renderFaceContent = (face: CubeFaceId) => {
     const inkClass = isDark ? "text-[#F7F3EC]" : "text-[#231C16]";
 
+    // Front: Bold, centered Scripture reference only
     if (face === "front") {
       return (
         <div className={`flex flex-col items-center justify-center h-full w-full text-center px-2 ${inkClass}`}>
@@ -661,10 +680,11 @@ export const VoiceReflection: React.FC = () => {
       );
     }
 
+    // Right: Verbatim Scripture text + embedded instantaneous speaker button underneath
     if (face === "right") {
       return (
-        <div className={`relative flex flex-col items-center justify-center h-full w-full text-center px-1 ${inkClass}`}>
-          <p className="font-bible text-[14.5px] sm:text-[16px] leading-[1.66] text-center my-auto">
+        <div className={`flex flex-col items-center justify-between h-full w-full text-center px-1 ${inkClass}`}>
+          <p className="font-bible text-[14.5px] sm:text-[15.5px] leading-[1.64] text-center my-auto">
             {passage.kjvText}
           </p>
           <button
@@ -673,40 +693,31 @@ export const VoiceReflection: React.FC = () => {
               e.stopPropagation();
               handleToggleTts();
             }}
-            className="absolute bottom-0 right-0 p-1.5 rounded-full opacity-65 hover:opacity-100 transition-opacity cursor-pointer"
-            style={{ color: isDark ? "#4FD1C5" : "#1A6B72" }}
+            className={`mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-mono font-semibold cursor-pointer transition-all border ${
+              isSpeakingTts
+                ? "bg-[#1A6B72] text-white border-[#1A6B72]"
+                : isDark
+                  ? "bg-white/10 text-[#4FD1C5] border-[#4FD1C5]/35 hover:bg-white/15"
+                  : "bg-white/80 text-[#1A6B72] border-[#1A6B72]/30 hover:bg-white"
+            }`}
             title={isSpeakingTts ? "Stop audio" : "Listen to Scripture"}
             aria-label={isSpeakingTts ? "Stop audio" : "Listen to Scripture"}
           >
-            {isSpeakingTts ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            {isSpeakingTts ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+            <span>{isSpeakingTts ? "Stop" : "Listen"}</span>
           </button>
         </div>
       );
     }
 
+    // Back: Dedicated Fill in the Blank (pure memory test — NO Peek/Hide, NO bottom Apply text)
     if (face === "back") {
       return (
-        <div className={`relative flex flex-col items-center justify-between h-full w-full text-center px-1 py-0.5 ${inkClass}`}>
-          <div className="w-full flex items-center justify-between">
-            <span className="w-10" aria-hidden="true" />
-            <p className="text-[10px] font-mono uppercase tracking-widest font-bold text-[#B8952A]">
-              Application
-            </p>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setRevealBlanks((r) => !r);
-              }}
-              className="inline-flex items-center gap-1 text-[10px] font-mono opacity-65 hover:opacity-100 cursor-pointer"
-              title="Peek / Hide Answers"
-            >
-              <Eye className="w-3 h-3" />
-              <span>{revealBlanks ? "Hide" : "Peek"}</span>
-            </button>
-          </div>
-
-          <div className="font-bible text-[12px] sm:text-[13px] leading-[2.15] text-center my-auto px-0.5">
+        <div className={`flex flex-col items-center justify-start h-full w-full text-center px-1 py-0.5 ${inkClass}`}>
+          <p className="text-[10.5px] font-mono uppercase tracking-widest font-bold text-[#B8952A] mb-3">
+            Fill in the Blank
+          </p>
+          <div className="font-bible text-[13px] sm:text-[14px] leading-[2.2] text-center my-auto px-0.5">
             {passage.clozeParts.map((part, i) => {
               if (!part.blank) return <span key={i}>{part.text}</span>;
               const typed = (blankInputs[i] || "").trim().toLowerCase();
@@ -715,15 +726,15 @@ export const VoiceReflection: React.FC = () => {
                 <input
                   key={i}
                   type="text"
-                  value={revealBlanks ? part.blank : blankInputs[i] || ""}
+                  value={blankInputs[i] || ""}
                   onChange={(e) => setBlankInputs((prev) => ({ ...prev, [i]: e.target.value }))}
                   onClick={(e) => e.stopPropagation()}
                   placeholder="_____"
-                  className={`inline-block w-[4.6rem] sm:w-[5.2rem] mx-1 px-1.5 py-0.5 text-center font-serif font-semibold rounded border-b-2 bg-transparent focus:outline-none transition-colors ${
-                    revealBlanks || isCorrect
+                  className={`inline-block w-[4.8rem] sm:w-[5.5rem] mx-1 px-1.5 py-0.5 text-center font-serif font-semibold rounded border-b-2 bg-transparent focus:outline-none transition-colors ${
+                    isCorrect
                       ? "border-emerald-500 text-emerald-600 dark:text-emerald-400"
                       : isDark
-                        ? "border-[#F3CF65]/75 text-[#F3CF65] placeholder:text-white/30"
+                        ? "border-[#F3CF65]/80 text-[#F3CF65] placeholder:text-white/30"
                         : "border-[#B8952A] text-[#0F1F3D] placeholder:text-[#231C16]/30"
                   }`}
                   aria-label="Fill in the blank word"
@@ -731,31 +742,36 @@ export const VoiceReflection: React.FC = () => {
               );
             })}
           </div>
-
-          <p
-            className={`text-[11px] sm:text-[11.5px] leading-relaxed pt-3 mt-2 border-t w-full text-center ${
-              isDark ? "border-white/12 text-[#F7F3EC]/85" : "border-[#C6A77D]/35 text-[#231C16]/85"
-            }`}
-          >
-            <strong className="font-semibold text-[#B8952A]">Apply:</strong> {passage.applicationCue}
-          </p>
         </div>
       );
     }
 
+    // Left: Ellen White centered header, larger refined quote, bold distinct-color citation with NO hyphen
     if (face === "left") {
       return (
-        <div className={`flex flex-col items-center justify-center h-full w-full text-center px-2 space-y-3 ${inkClass}`}>
-          <p className="font-serif italic text-[14.5px] sm:text-[16px] leading-[1.64] text-center">
+        <div className={`flex flex-col items-center justify-between h-full w-full text-center px-2 py-1 ${inkClass}`}>
+          <p className="text-[10.5px] font-mono uppercase tracking-widest font-bold text-[#B8952A]">
+            Ellen White
+          </p>
+          <p
+            className={`font-serif italic text-[15.5px] sm:text-[17px] leading-[1.6] text-center my-auto ${
+              isDark ? "text-[#FFF9EC]" : "text-[#1A355E]"
+            }`}
+          >
             “{passage.ellenWhiteQuote}”
           </p>
-          <p className="text-[11px] font-mono font-semibold opacity-75">
-            — {passage.ellenWhiteSource}
+          <p
+            className={`text-[12px] font-serif font-bold tracking-wide ${
+              isDark ? "text-[#F3CF65]" : "text-[#1A6B72]"
+            }`}
+          >
+            {passage.ellenWhiteSource}
           </p>
         </div>
       );
     }
 
+    // Bottom: Context & Exegesis (approved layout)
     if (face === "bottom") {
       return (
         <div className={`flex flex-col items-center justify-center h-full w-full text-center px-2 ${inkClass}`}>
@@ -777,36 +793,28 @@ export const VoiceReflection: React.FC = () => {
       );
     }
 
-    // Top face: Completely Blank Slate for hands-free Voice Cube Recall
+    // Top: Application face (high-contrast, dedicated daily application)
     return (
-      <div className={`flex flex-col items-center justify-center h-full w-full text-center px-3 ${inkClass}`}>
-        {isListening ? (
-          <div className="flex flex-col items-center gap-4">
-            <div
-              className={`w-12 h-12 rounded-full flex items-center justify-center ${
-                voiceStage === "verbatim" ? "bg-emerald-500/20 text-emerald-500" : "bg-[#B8952A]/20 text-[#B8952A]"
-              }`}
-            >
-              <Mic className="w-5 h-5 animate-pulse" />
-            </div>
-            <p className="font-serif text-sm sm:text-base opacity-75">
-              {voiceStage === "reference"
-                ? "Speak the Scripture reference..."
-                : "Now recite the verse verbatim..."}
-            </p>
-          </div>
-        ) : (
-          <div className="opacity-30 flex flex-col items-center gap-2">
-            <Mic className="w-6 h-6" />
-          </div>
-        )}
+      <div className={`flex flex-col items-center justify-between h-full w-full text-center px-3 py-1 ${inkClass}`}>
+        <p className="text-[10.5px] font-mono uppercase tracking-widest font-bold text-[#1A6B72]">
+          Application
+        </p>
+        <p
+          className={`font-serif text-[15.5px] sm:text-[17px] leading-[1.65] font-medium text-center my-auto ${
+            isDark ? "text-[#FFFFFF]" : "text-[#0F1F3D]"
+          }`}
+        >
+          {passage.applicationCue}
+        </p>
+        <p className="text-[11px] font-mono font-semibold text-[#B8952A]">
+          {passage.reference}
+        </p>
       </div>
     );
   };
 
-  // Compute rock-steady cube orientation:
   // Straight-on slightly tilted down (-12deg) for all 4 horizontal faces;
-  // Clean single-axis 90deg tilt only when viewing Context (bottom) or Blank Slate (top).
+  // Clean single-axis 90deg tilt when viewing Application (top) or Context & Exegesis (bottom).
   const cubeRotateX =
     verticalFace === "top" ? -90 : verticalFace === "bottom" ? 90 : 0;
 
@@ -838,7 +846,8 @@ export const VoiceReflection: React.FC = () => {
                   setPassageIdx(idx);
                   setTranscript("");
                   setBlankInputs({});
-                  setRevealBlanks(false);
+                  setDrillTimerPhase("idle");
+                  setDrillSecondsLeft(5);
                   jumpToFace("front");
                 }}
                 className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-all border ${
@@ -869,220 +878,265 @@ export const VoiceReflection: React.FC = () => {
           </button>
         </div>
 
+        {/* Right-Side Startable Sequential Timer Control (cleanly below top bar on right) */}
+        <div className="w-full max-w-5xl flex justify-end pt-3 z-10">
+          <div
+            className={`inline-flex items-center gap-2.5 px-3.5 py-2 rounded-2xl border backdrop-blur-md transition-all ${
+              isDark
+                ? "bg-white/8 border-[#B8952A]/35 text-[#F7F3EC]"
+                : "bg-white/80 border-[#C6A77D]/55 text-[#231C16] shadow-xs"
+            }`}
+          >
+            <Timer
+              className={`w-4 h-4 shrink-0 ${
+                drillTimerPhase === "reading" ? "text-[#1A6B72] animate-pulse" : "text-[#B8952A]"
+              }`}
+            />
+            <span className="text-xs sm:text-sm font-medium whitespace-nowrap">
+              {drillTimerPhase === "reading"
+                ? `Memorize: ${drillSecondsLeft}s`
+                : drillTimerPhase === "fillBlank"
+                  ? "Fill in the Blanks"
+                  : "Memory Drill"}
+            </span>
+            <button
+              type="button"
+              onClick={handleToggleDrillTimer}
+              className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold cursor-pointer transition-all ${
+                drillTimerPhase !== "idle"
+                  ? "bg-rose-600 text-white hover:bg-rose-700"
+                  : "bg-[#1A6B72] text-white hover:bg-[#14555B]"
+              }`}
+            >
+              {drillTimerPhase !== "idle" ? (
+                <>
+                  <Square className="w-3 h-3" />
+                  <span>Stop</span>
+                </>
+              ) : (
+                <>
+                  <Play className="w-3 h-3" />
+                  <span>Start</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+
         {/* Center Straight-On Slightly-Tilted Frosted Glass Cube Stage with 4-Way Navigation */}
-        <div className="w-full max-w-4xl flex-1 flex flex-col items-center justify-center py-4 relative">
-          {/* Top Directional Trigger — spaced cleanly above the cube */}
+        <div className="w-full max-w-4xl flex-1 flex flex-col items-center justify-center py-2 relative">
+          {/* Top Directional Trigger: Application */}
           <button
             type="button"
             onClick={() => jumpToFace(verticalFace === "top" ? RING_FACES[ringIdx] : "top")}
             className="mb-5 flex flex-col items-center gap-0.5 cursor-pointer transition-transform duration-200 hover:scale-110 active:scale-95 z-10 group"
-            aria-label="Rotate cube to top Blank Slate / Voice face"
+            aria-label="Rotate cube to top Application face"
           >
             <span
-              className={`text-[10px] font-mono uppercase tracking-widest font-semibold transition-opacity ${
+              className={`text-[10.5px] font-mono uppercase tracking-widest font-semibold transition-opacity ${
                 verticalFace === "top"
                   ? "opacity-100 text-[#1A6B72]"
-                  : "opacity-65 group-hover:opacity-100"
+                  : "opacity-70 group-hover:opacity-100"
               }`}
             >
-              Audio &amp; Listen
+              Application
             </span>
             <SculptedChevron direction="up" size="sm" isDark={isDark} />
           </button>
 
           <div className="w-full flex items-center justify-center gap-4 sm:gap-16 relative">
-          {/* Left Sculpted Pearlescent Chevron */}
-          <button
-            type="button"
-            onClick={turnPrev}
-            className="p-2 cursor-pointer transition-transform duration-200 hover:scale-115 active:scale-95 z-10"
-            aria-label="Rotate cube left"
-          >
-            <SculptedChevron direction="left" size="lg" isDark={isDark} />
-          </button>
+            {/* Left Sculpted Pearlescent Chevron */}
+            <button
+              type="button"
+              onClick={turnPrev}
+              className="p-2 cursor-pointer transition-transform duration-200 hover:scale-115 active:scale-95 z-10"
+              aria-label="Rotate cube left"
+            >
+              <SculptedChevron direction="left" size="lg" isDark={isDark} />
+            </button>
 
-          {/* 3D PERSPECTIVE VIEWPORT — Straight-On Camera Tilted Slightly Down (-12deg) */}
-          <div
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerLeave={() => {
-              dragStartRef.current = null;
-              setDragOffsetX(0);
-            }}
-            className="relative flex items-center justify-center touch-pan-y cursor-grab active:cursor-grabbing my-6"
-            style={{
-              width: `${faceSize}px`,
-              height: `${faceSize}px`,
-              perspective: "1200px"
-            }}
-          >
-            {/* Warm Luminous Crystal Halo Behind the Cube */}
+            {/* 3D PERSPECTIVE VIEWPORT — Straight-On Camera Tilted Slightly Down (-12deg) */}
             <div
-              className="pointer-events-none absolute -inset-8 rounded-full blur-2xl"
-              style={{
-                background: isDark
-                  ? "radial-gradient(circle, rgba(243,207,101,0.20) 0%, rgba(26,107,114,0.18) 45%, transparent 72%)"
-                  : "radial-gradient(circle, rgba(255,244,224,0.92) 0%, rgba(236,204,174,0.40) 48%, transparent 72%)"
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerLeave={() => {
+                dragStartRef.current = null;
+                setDragOffsetX(0);
               }}
-            />
-
-            {/* Soft Elliptical Shadow Anchoring the Floating Glass Cube */}
-            <div
-              className="pointer-events-none absolute -bottom-10 left-1/2 -translate-x-1/2 rounded-full blur-xl"
+              className="relative flex items-center justify-center touch-pan-y cursor-grab active:cursor-grabbing my-5"
               style={{
-                width: `${faceSize * 0.92}px`,
-                height: "30px",
-                background: isDark
-                  ? "radial-gradient(ellipse, rgba(0,0,0,0.68) 0%, transparent 72%)"
-                  : "radial-gradient(ellipse, rgba(126, 94, 58, 0.28) 0%, transparent 72%)"
+                width: `${faceSize}px`,
+                height: `${faceSize}px`,
+                perspective: "1200px"
               }}
-            />
-
-            {reducedMotion ? (
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={activeFace}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.15 }}
-                  className="w-full h-full rounded-xl p-6 shadow-2xl border"
-                  style={{
-                    background: isDark
-                      ? "linear-gradient(145deg, rgba(25,48,88,0.92), rgba(15,31,61,0.88))"
-                      : "linear-gradient(145deg, rgba(255,253,249,0.94), rgba(242,230,218,0.88))",
-                    borderColor: isDark ? "rgba(243,207,101,0.5)" : "rgba(218,186,162,0.85)"
-                  }}
-                >
-                  {renderFaceContent(activeFace)}
-                </motion.div>
-              </AnimatePresence>
-            ) : (
-              /* OUTER CAMERA: straight-on, tilted slightly down (-12deg) so you see the frosted top face cleanly */
+            >
+              {/* Warm Luminous Crystal Halo Behind the Cube */}
               <div
+                className="pointer-events-none absolute -inset-8 rounded-full blur-2xl"
                 style={{
-                  width: `${faceSize}px`,
-                  height: `${faceSize}px`,
-                  transformStyle: "preserve-3d",
-                  transform: verticalFace === "none" ? "rotateX(-12deg)" : "rotateX(0deg)",
-                  transition: "transform 350ms cubic-bezier(0.22, 1, 0.36, 1)"
+                  background: isDark
+                    ? "radial-gradient(circle, rgba(243,207,101,0.20) 0%, rgba(26,107,114,0.18) 45%, transparent 72%)"
+                    : "radial-gradient(circle, rgba(255,244,224,0.92) 0%, rgba(236,204,174,0.40) 48%, transparent 72%)"
                 }}
-              >
-                {/* INNER 6-SIDED FLASHCARD CUBE */}
-                <motion.div
-                  animate={{
-                    rotateX: cubeRotateX,
-                    rotateY: verticalFace === "none" ? -turnIndex * 90 + dragOffsetX * 0.25 : 0
-                  }}
-                  transition={turntableTransition}
+              />
+
+              {/* Soft Elliptical Shadow Anchoring the Floating Glass Cube */}
+              <div
+                className="pointer-events-none absolute -bottom-10 left-1/2 -translate-x-1/2 rounded-full blur-xl"
+                style={{
+                  width: `${faceSize * 0.92}px`,
+                  height: "30px",
+                  background: isDark
+                    ? "radial-gradient(ellipse, rgba(0,0,0,0.68) 0%, transparent 72%)"
+                    : "radial-gradient(ellipse, rgba(126, 94, 58, 0.28) 0%, transparent 72%)"
+                }}
+              />
+
+              {reducedMotion ? (
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={activeFace}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.15 }}
+                    className="w-full h-full rounded-xl p-6 shadow-2xl border"
+                    style={{
+                      background: isDark
+                        ? "linear-gradient(145deg, rgba(25,48,88,0.92), rgba(15,31,61,0.88))"
+                        : "linear-gradient(145deg, rgba(255,253,249,0.94), rgba(242,230,218,0.88))",
+                      borderColor: isDark ? "rgba(243,207,101,0.5)" : "rgba(218,186,162,0.85)"
+                    }}
+                  >
+                    {renderFaceContent(activeFace)}
+                  </motion.div>
+                </AnimatePresence>
+              ) : (
+                /* OUTER CAMERA: straight-on, tilted slightly down (-12deg) so you see the frosted top face cleanly */
+                <div
                   style={{
                     width: `${faceSize}px`,
                     height: `${faceSize}px`,
                     transformStyle: "preserve-3d",
-                    position: "relative"
+                    transform: verticalFace === "none" ? "rotateX(-12deg)" : "rotateX(0deg)",
+                    transition: "transform 350ms cubic-bezier(0.22, 1, 0.36, 1)"
                   }}
                 >
-                  {(
-                    [
-                      { id: "front" as const, transform: `rotateY(0deg) translateZ(${halfSize}px)` },
-                      { id: "right" as const, transform: `rotateY(90deg) translateZ(${halfSize}px)` },
-                      { id: "back" as const, transform: `rotateY(180deg) translateZ(${halfSize}px)` },
-                      { id: "left" as const, transform: `rotateY(270deg) translateZ(${halfSize}px)` },
-                      { id: "top" as const, transform: `rotateX(90deg) translateZ(${halfSize}px)` },
-                      { id: "bottom" as const, transform: `rotateX(-90deg) translateZ(${halfSize}px)` }
-                    ] as const
-                  ).map((wall) => {
-                    const isPrimary = wall.id === activeFace;
-                    const isTopCap = wall.id === "top" && verticalFace === "none";
-                    return (
-                      <div
-                        key={wall.id}
-                        className="absolute inset-0 p-6 overflow-hidden"
-                        style={{
-                          transform: wall.transform,
-                          backfaceVisibility: "hidden",
-                          WebkitBackfaceVisibility: "hidden",
-                          borderRadius: "8px",
-                          background: isTopCap
-                            ? isDark
-                              ? "linear-gradient(180deg, rgba(46, 86, 146, 0.72) 0%, rgba(24, 50, 92, 0.62) 100%)"
-                              : "linear-gradient(180deg, rgba(255, 254, 250, 0.94) 0%, rgba(242, 228, 214, 0.80) 100%)"
-                            : isDark
-                              ? "linear-gradient(150deg, rgba(26, 52, 96, 0.88) 0%, rgba(15, 31, 61, 0.82) 100%)"
-                              : "linear-gradient(155deg, rgba(255, 252, 248, 0.88) 0%, rgba(244, 232, 224, 0.80) 58%, rgba(232, 214, 206, 0.78) 100%)",
-                          backdropFilter: "blur(8px)",
-                          WebkitBackdropFilter: "blur(8px)",
-                          border: isDark
-                            ? "1.5px solid rgba(243, 207, 101, 0.55)"
-                            : isTopCap
-                              ? "1.5px solid rgba(255, 255, 255, 0.95)"
-                              : "1.5px solid rgba(212, 180, 166, 0.85)",
-                          boxShadow: isDark
-                            ? "inset 0 1.5px 0 rgba(255,255,255,0.22), inset 0 0 24px rgba(243,207,101,0.14), 0 0 20px rgba(26,107,114,0.22)"
-                            : "inset 0 2px 2px rgba(255,255,255,0.95), inset 0 0 24px rgba(255,236,214,0.45), 0 0 18px rgba(226,192,158,0.36)"
-                        }}
-                      >
-                        {/* Frosted Glass Diagonal Specular Sheen */}
+                  {/* INNER 6-SIDED FLASHCARD CUBE */}
+                  <motion.div
+                    animate={{
+                      rotateX: cubeRotateX,
+                      rotateY: verticalFace === "none" ? -turnIndex * 90 + dragOffsetX * 0.25 : 0
+                    }}
+                    transition={turntableTransition}
+                    style={{
+                      width: `${faceSize}px`,
+                      height: `${faceSize}px`,
+                      transformStyle: "preserve-3d",
+                      position: "relative"
+                    }}
+                  >
+                    {(
+                      [
+                        { id: "front" as const, transform: `rotateY(0deg) translateZ(${halfSize}px)` },
+                        { id: "right" as const, transform: `rotateY(90deg) translateZ(${halfSize}px)` },
+                        { id: "back" as const, transform: `rotateY(180deg) translateZ(${halfSize}px)` },
+                        { id: "left" as const, transform: `rotateY(270deg) translateZ(${halfSize}px)` },
+                        { id: "top" as const, transform: `rotateX(90deg) translateZ(${halfSize}px)` },
+                        { id: "bottom" as const, transform: `rotateX(-90deg) translateZ(${halfSize}px)` }
+                      ] as const
+                    ).map((wall) => {
+                      const isPrimary = wall.id === activeFace;
+                      const isTopCap = wall.id === "top" && verticalFace === "none";
+                      return (
                         <div
-                          className="pointer-events-none absolute inset-0"
+                          key={wall.id}
+                          className="absolute inset-0 p-6 overflow-hidden"
                           style={{
-                            background: isDark
-                              ? "linear-gradient(135deg, rgba(255,255,255,0.14) 0%, transparent 42%, rgba(243,207,101,0.08) 100%)"
-                              : "linear-gradient(135deg, rgba(255,255,255,0.75) 0%, transparent 44%, rgba(210,174,152,0.16) 100%)"
+                            transform: wall.transform,
+                            backfaceVisibility: "hidden",
+                            WebkitBackfaceVisibility: "hidden",
+                            borderRadius: "8px",
+                            background: isTopCap
+                              ? isDark
+                                ? "linear-gradient(180deg, rgba(46, 86, 146, 0.72) 0%, rgba(24, 50, 92, 0.62) 100%)"
+                                : "linear-gradient(180deg, rgba(255, 254, 250, 0.94) 0%, rgba(242, 228, 214, 0.80) 100%)"
+                              : isDark
+                                ? "linear-gradient(150deg, rgba(26, 52, 96, 0.88) 0%, rgba(15, 31, 61, 0.82) 100%)"
+                                : "linear-gradient(155deg, rgba(255, 252, 248, 0.88) 0%, rgba(244, 232, 224, 0.80) 58%, rgba(232, 214, 206, 0.78) 100%)",
+                            backdropFilter: "blur(8px)",
+                            WebkitBackdropFilter: "blur(8px)",
+                            border: isDark
+                              ? "1.5px solid rgba(243, 207, 101, 0.55)"
+                              : isTopCap
+                                ? "1.5px solid rgba(255, 255, 255, 0.95)"
+                                : "1.5px solid rgba(212, 180, 166, 0.85)",
+                            boxShadow: isDark
+                              ? "inset 0 1.5px 0 rgba(255,255,255,0.22), inset 0 0 24px rgba(243,207,101,0.14), 0 0 20px rgba(26,107,114,0.22)"
+                              : "inset 0 2px 2px rgba(255,255,255,0.95), inset 0 0 24px rgba(255,236,214,0.45), 0 0 18px rgba(226,192,158,0.36)"
                           }}
-                        />
+                        >
+                          {/* Frosted Glass Diagonal Specular Sheen */}
+                          <div
+                            className="pointer-events-none absolute inset-0"
+                            style={{
+                              background: isDark
+                                ? "linear-gradient(135deg, rgba(255,255,255,0.14) 0%, transparent 42%, rgba(243,207,101,0.08) 100%)"
+                                : "linear-gradient(135deg, rgba(255,255,255,0.75) 0%, transparent 44%, rgba(210,174,152,0.16) 100%)"
+                            }}
+                          />
 
-                        {/* Subtle Auto-Swap Progress Bar on Active Face */}
-                        {autoSwapEnabled && isPrimary && (
-                          <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-1 bg-black/5 overflow-hidden">
-                            <div
-                              className="h-full transition-all duration-1000 ease-linear"
-                              style={{
-                                width: `${((swapIntervalSec - secondsLeft) / swapIntervalSec) * 100}%`,
-                                backgroundColor: isDark ? "#F3CF65" : "#B8952A"
-                              }}
-                            />
-                          </div>
-                        )}
+                          {/* 5-Second Reading Countdown Bar during Sequential Drill */}
+                          {drillTimerPhase === "reading" && isPrimary && wall.id === "right" && (
+                            <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-1.5 bg-black/5 overflow-hidden">
+                              <div
+                                className="h-full transition-all duration-1000 ease-linear"
+                                style={{
+                                  width: `${((5 - drillSecondsLeft) / 5) * 100}%`,
+                                  backgroundColor: isDark ? "#F3CF65" : "#1A6B72"
+                                }}
+                              />
+                            </div>
+                          )}
 
-                        {!isTopCap && (
-                          <div className="relative z-10 h-full">
-                            {renderFaceContent(wall.id)}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </motion.div>
-              </div>
-            )}
+                          {!isTopCap && (
+                            <div className="relative z-10 h-full">
+                              {renderFaceContent(wall.id)}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </motion.div>
+                </div>
+              )}
+            </div>
+
+            {/* Right Sculpted Pearlescent Chevron */}
+            <button
+              type="button"
+              onClick={turnNext}
+              className="p-2 cursor-pointer transition-transform duration-200 hover:scale-115 active:scale-95 z-10"
+              aria-label="Rotate cube right"
+            >
+              <SculptedChevron direction="right" size="lg" isDark={isDark} />
+            </button>
           </div>
 
-          {/* Right Sculpted Pearlescent Chevron */}
-          <button
-            type="button"
-            onClick={turnNext}
-            className="p-2 cursor-pointer transition-transform duration-200 hover:scale-115 active:scale-95 z-10"
-            aria-label="Rotate cube right"
-          >
-            <SculptedChevron direction="right" size="lg" isDark={isDark} />
-          </button>
-          </div>
-
-          {/* Bottom Directional Trigger — spaced cleanly between the cube and Voice Cube Recall CTA */}
+          {/* Bottom Directional Trigger — spaced cleanly further down below the cube */}
           <button
             type="button"
             onClick={() => jumpToFace(verticalFace === "bottom" ? RING_FACES[ringIdx] : "bottom")}
-            className="mt-7 flex flex-col items-center gap-0.5 cursor-pointer transition-transform duration-200 hover:scale-110 active:scale-95 z-10 group"
+            className="mt-10 flex flex-col items-center gap-0.5 cursor-pointer transition-transform duration-200 hover:scale-110 active:scale-95 z-10 group"
             aria-label="Rotate cube to bottom Context & Exegesis face"
           >
             <SculptedChevron direction="down" size="sm" isDark={isDark} />
             <span
-              className={`text-[10px] font-mono uppercase tracking-widest font-semibold transition-opacity ${
+              className={`text-[10.5px] font-mono uppercase tracking-widest font-semibold transition-opacity ${
                 verticalFace === "bottom"
                   ? "opacity-100 text-[#B8952A]"
-                  : "opacity-65 group-hover:opacity-100"
+                  : "opacity-70 group-hover:opacity-100"
               }`}
             >
               Context &amp; Exegesis
@@ -1093,7 +1147,7 @@ export const VoiceReflection: React.FC = () => {
         {/* Live Voice Alignment Readout (only shown when reciting) */}
         {(isListening || transcript || voiceError) && (
           <div
-            className={`w-full max-w-xl mb-4 px-4 py-3 rounded-2xl border text-xs space-y-1.5 backdrop-blur-md z-10 ${
+            className={`w-full max-w-xl mb-3 px-4 py-3 rounded-2xl border text-xs space-y-1.5 backdrop-blur-md z-10 ${
               isDark
                 ? "bg-white/8 border-[#B8952A]/40 text-[#F7F3EC]"
                 : "bg-white/85 border-[#C6A77D]/45 text-[#231C16] shadow-sm"
@@ -1136,10 +1190,9 @@ export const VoiceReflection: React.FC = () => {
           </div>
         )}
 
-        {/* Bottom Primary CTA + Auto-Swap Memorization Timer */}
-        <div className="w-full max-w-2xl flex flex-col items-center gap-4 pt-2 z-10">
-          {/* Primary Satin-Champagne CTA flanked by Sculpted Chevrons */}
-          <div className="flex items-center justify-center gap-6">
+        {/* Bottom Primary CTA (Sleek, Slightly Smaller) + Clean 6-Sided Face Pills */}
+        <div className="w-full max-w-2xl flex flex-col items-center gap-4 pt-3 z-10">
+          <div className="flex items-center justify-center gap-5">
             <button
               type="button"
               onClick={turnPrev}
@@ -1152,7 +1205,7 @@ export const VoiceReflection: React.FC = () => {
             <button
               type="button"
               onClick={handleToggleVoiceRecall}
-              className="inline-flex items-center gap-2.5 px-9 py-3.5 rounded-full font-serif font-semibold text-base tracking-wide cursor-pointer transition-all hover:scale-[1.03] active:scale-[0.98]"
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full font-serif font-semibold text-sm tracking-wide cursor-pointer transition-all hover:scale-[1.03] active:scale-[0.98]"
               style={{
                 background: isListening
                   ? "linear-gradient(180deg, #1A2F5A 0%, #0F1F3D 100%)"
@@ -1166,16 +1219,16 @@ export const VoiceReflection: React.FC = () => {
                     ? "1.5px solid #B8952A"
                     : "1.5px solid rgba(255, 250, 238, 0.92)",
                 boxShadow: isListening
-                  ? "inset 0 1px 0 rgba(255,255,255,0.22), 0 0 0 4px rgba(239,68,68,0.24), 0 14px 32px rgba(15,31,61,0.38)"
+                  ? "inset 0 1px 0 rgba(255,255,255,0.22), 0 0 0 4px rgba(239,68,68,0.24), 0 10px 24px rgba(15,31,61,0.34)"
                   : isDark
-                    ? "inset 0 1px 0 rgba(255,255,255,0.22), 0 14px 30px rgba(0,0,0,0.45), 0 0 20px rgba(184,149,42,0.25)"
-                    : "inset 0 2px 3px rgba(255,255,255,0.92), inset 0 -2px 4px rgba(168,136,88,0.28), 0 12px 26px rgba(118,88,46,0.26)"
+                    ? "inset 0 1px 0 rgba(255,255,255,0.22), 0 10px 24px rgba(0,0,0,0.42), 0 0 16px rgba(184,149,42,0.22)"
+                    : "inset 0 2px 3px rgba(255,255,255,0.92), inset 0 -2px 4px rgba(168,136,88,0.26), 0 8px 20px rgba(118,88,46,0.22)"
               }}
             >
               {isListening ? (
-                <MicOff className="w-4.5 h-4.5 text-rose-400" />
+                <MicOff className="w-4 h-4 text-rose-400" />
               ) : (
-                <Mic className="w-4.5 h-4.5" style={{ color: isDark ? "#F3CF65" : "#3B2B1C" }} />
+                <Mic className="w-4 h-4" style={{ color: isDark ? "#F3CF65" : "#3B2B1C" }} />
               )}
               <span>{isListening ? "Stop Voice Cube Recall" : "Voice Cube Recall"}</span>
             </button>
@@ -1190,73 +1243,14 @@ export const VoiceReflection: React.FC = () => {
             </button>
           </div>
 
-          {/* Auto-Swap Memorization Timer Controls + 6-Sided Flashcard Pills */}
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-[11px] font-mono">
-            {/* Auto-Swap Toggle */}
-            <button
-              type="button"
-              onClick={() => {
-                setAutoSwapEnabled((prev) => {
-                  const next = !prev;
-                  if (next) {
-                    setVerticalFace("none");
-                    setSecondsLeft(swapIntervalSec);
-                  }
-                  return next;
-                });
-              }}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full cursor-pointer transition-all border font-semibold ${
-                autoSwapEnabled
-                  ? "bg-[#1A6B72] text-white border-[#1A6B72] shadow-xs"
-                  : isDark
-                    ? "border-white/15 bg-white/5 text-[#F7F3EC]/80 hover:bg-white/10"
-                    : "border-[#C6A77D]/55 bg-white/70 text-[#231C16]/85 hover:bg-white"
-              }`}
-              title="Automatically swap between Reference and Scripture text"
-            >
-              {autoSwapEnabled ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-              <Timer className="w-3 h-3" />
-              <span>
-                {autoSwapEnabled ? `Auto-Swap (${secondsLeft}s)` : "Auto-Swap Timer"}
-              </span>
-            </button>
-
-            {/* Interval Selector (5s / 8s / 12s) */}
-            <div
-              className={`inline-flex items-center rounded-full border p-0.5 ${
-                isDark ? "border-white/12 bg-white/5" : "border-[#C6A77D]/45 bg-white/60"
-              }`}
-            >
-              {([5, 8, 12] as const).map((sec) => (
-                <button
-                  key={sec}
-                  type="button"
-                  onClick={() => {
-                    setSwapIntervalSec(sec);
-                    setSecondsLeft(sec);
-                  }}
-                  className={`px-2 py-0.5 rounded-full text-[10px] cursor-pointer transition-all ${
-                    swapIntervalSec === sec
-                      ? "bg-[#B8952A] text-white font-bold"
-                      : isDark
-                        ? "text-white/60 hover:text-white"
-                        : "text-[#231C16]/70 hover:text-[#231C16]"
-                  }`}
-                >
-                  {sec}s
-                </button>
-              ))}
-            </div>
-
-            <span className="opacity-30 hidden sm:inline">|</span>
-
-            {/* 6-Sided Flashcard Switcher */}
+          {/* Clean 6-Sided Flashcard Switcher (no 5/8/12 timer clutter) */}
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-[10px] font-mono">
             {ALL_FACE_PILLS.map((pill) => (
               <button
                 key={pill.id}
                 type="button"
                 onClick={() => jumpToFace(pill.id)}
-                className={`px-2.5 py-1 rounded-full cursor-pointer transition-all border text-[10px] ${
+                className={`px-2.5 py-1 rounded-full cursor-pointer transition-all border ${
                   activeFace === pill.id
                     ? "font-bold text-white shadow-xs"
                     : isDark
@@ -1276,7 +1270,8 @@ export const VoiceReflection: React.FC = () => {
             <button
               type="button"
               onClick={() => {
-                setAutoSwapEnabled(false);
+                setDrillTimerPhase("idle");
+                setDrillSecondsLeft(5);
                 setVoiceStage("idle");
                 jumpToFace("front");
                 setTranscript("");
