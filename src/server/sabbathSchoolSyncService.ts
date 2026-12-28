@@ -1524,7 +1524,7 @@ export async function executeSabbathSchoolSync(forceRefresh = false): Promise<Sa
 /**
  * Initializes background cron schedule for Saturday Midnight (Sunday 12:00 AM) Cayman Islands time and 3-hour retries.
  */
-export function initSabbathSchoolCronScheduler() {
+export function initSabbathSchoolCronScheduler(onWeek13CoverReminder?: (info: { quarterId: string; quarterlyTitle: string; lessonId: string }) => void) {
   console.log("[Sabbath School Scheduler] Initializing master automation scheduler (Saturday Midnight / Sunday 12:00 AM America/Cayman EST)...");
 
   // Perform immediate initial synchronization on startup
@@ -1534,6 +1534,7 @@ export function initSabbathSchoolCronScheduler() {
 
   // Check every 60 seconds for scheduled times
   let lastSabbathSyncDay = -1;
+  let lastWeek13ReminderQuarter = "";
   let lastRetryCheckTime = Date.now();
 
   setInterval(async () => {

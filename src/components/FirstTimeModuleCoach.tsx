@@ -59,9 +59,14 @@ const MODULE_GUIDES: Record<string, ModuleGuideConfig> = {
     label: "Doctrine Navigator",
     steps: [
       {
-        title: "Doctrinal Pillars & Navigation",
-        desc: "Explore the 28 Fundamental Beliefs, Sanctuary, Sabbath, and Three Angels' Messages across organized study cards.",
-        selector: "#stba-sidebar-toggle-btn",
+        title: "Explore Doctrine",
+        desc: "Tap Explore Doctrine here to open the full interactive constellation of biblical proof texts, SDA exegesis, and guided study steps.",
+        selector: "#doctrine-explore-btn",
+      },
+      {
+        title: "Discover Your Doctrine Path",
+        desc: "This is your first doctrinal path. Once you complete it, you advance to the next path—and upgrading to Scholar unlocks every advanced track in the full sequence.",
+        selector: "#doctrine-path-first-card",
       },
     ],
   },
@@ -91,9 +96,9 @@ const MODULE_GUIDES: Record<string, ModuleGuideConfig> = {
     label: "Teach-It Studio",
     steps: [
       {
-        title: "5-Stage Lesson Studio",
-        desc: "Move step-by-step from Exegesis and Cosmic Lens through Doctrine, Application, and Evangelistic Appeal.",
-        selector: "#stba-sidebar-toggle-btn",
+        title: "Launch Your 5-Stage Teaching Session",
+        desc: "Tap here to begin your guided teaching studio—moving from Exegesis and Cosmic Lens through Doctrine, Practical Application, and Evangelistic Appeal.",
+        selector: "#btn-teach-intro-begin, #btn-teach-intro-continue, #timer-breadcrumbs-bar",
       },
     ],
   },
@@ -102,9 +107,9 @@ const MODULE_GUIDES: Record<string, ModuleGuideConfig> = {
     label: "Sabbath School",
     steps: [
       {
-        title: "Weekly Synchronized Lesson",
-        desc: "Switch through Sabbath-to-Friday readings, watch the weekly video, and tap any scripture for contextual breakdowns.",
-        selector: "#stba-sidebar-toggle-btn",
+        title: "Weekly Sabbath School Study",
+        desc: "Use the daily tabs, weekly video lessons, and clickable Scripture links right here to study each Sabbath-to-Friday reading with EGW notes.",
+        selector: "button[aria-label*='Sabbath'], button[title*='Video'], main button",
       },
     ],
   },
@@ -113,9 +118,9 @@ const MODULE_GUIDES: Record<string, ModuleGuideConfig> = {
     label: "Theological Notebook",
     steps: [
       {
-        title: "Organize & Highlight Notes",
-        desc: "Filter notes by category, select text for Logos-style highlighting, and click scripture references to inspect verses.",
-        selector: "#stba-sidebar-toggle-btn",
+        title: "Create & Organize Study Notes",
+        desc: "Tap here to create new study notes, organize them into custom folders, highlight text, and click any scripture tag to inspect it.",
+        selector: "main button",
       },
     ],
   },

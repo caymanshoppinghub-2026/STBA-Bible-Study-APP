@@ -2072,6 +2072,200 @@ app.post("/api/admin/presence/offline", (_req, res) => {
   res.json({ ok: true, online: false, lastSeenAt: 0 });
 });
 
+// ============================================================================
+// ITEM 1: LIVE AI RECOMMENDED NEXT STUDY (/api/study/recommend-next)
+// ============================================================================
+app.post("/api/study/recommend-next", async (req, res) => {
+  try {
+    const { recentPassage = "", recentStudies = [], recentMessages = "", latestNote = "", userTier = "Beginner" } = req.body || {};
+    const contextText = [
+      recentPassage ? `Last Passage: ${recentPassage}` : "",
+      Array.isArray(recentStudies) && recentStudies.length
+        ? `Recent Studies: ${recentStudies.slice(0, 5).map((s: any) => `${s.reference || ""} (${s.topic || ""})`).join("; ")}`
+        : "",
+      latestNote ? `Latest Notebook Note: ${String(latestNote).slice(0, 300)}` : "",
+      recentMessages ? `Recent Elder Stephen Discussion: ${String(recentMessages).slice(0, 400)}` : "",
+    ].filter(Boolean).join("\n");
+
+    if (!contextText.trim()) {
+      return res.json({ ok: true, recommendation: null });
+    }
+
+    const apiKey = process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY;
+    if (!apiKey) {
+      return res.json({ ok: false, recommendation: null });
+    }
+
+    const prompt = `You are Elder Stephen, a Seventh-day Adventist Bible study mentor.
+Analyze the student's recent study activity below and recommend the SINGLE best next Scripture passage for them to study next, building logically on what they just studied (Scripture interprets Scripture, historic SDA hermeneutics).
+Do NOT repeat the exact same verse they just studied; pick the natural next passage that deepens their understanding.
+
+Student Tier: ${userTier}
+${contextText}
+
+Respond ONLY with valid JSON (no markdown fences) in this exact shape:
+{"reference":"Book Chapter:Verse","title":"Book Chapter:Verse — Concise 3-5 Word Theme","description":"One clear 1-2 sentence explanation referencing what they just studied and why this passage is the ideal next step.","minutes":12}`;
+
+    const gemRes = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.4, maxOutputTokens: 260 },
+        }),
+        signal: AbortSignal.timeout(12000),
+      }
+    );
+
+    if (!gemRes.ok) {
+      return res.json({ ok: false, recommendation: null });
+    }
+    const gData: any = await gemRes.json();
+    const raw = String(gData?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+    const cleaned = raw.replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```$/i, "").trim();
+    const parsed = JSON.parse(cleaned);
+    if (parsed?.reference && parsed?.title && parsed?.description) {
+      return res.json({
+        ok: true,
+        recommendation: {
+          reference: String(parsed.reference).trim(),
+          title: String(parsed.title).trim(),
+          description: String(parsed.description).trim(),
+          minutes: Math.max(5, Math.min(30, Number(parsed.minutes) || 12)),
+          source: "ai",
+        },
+      });
+    }
+    return res.json({ ok: false, recommendation: null });
+  } catch (err) {
+    console.warn("[Recommend Next] AI fallback:", err);
+    return res.json({ ok: false, recommendation: null });
+  }
+});
+
+// ============================================================================
+// ITEM 2: ADMIN APP-UPDATE BROADCAST NOTIFICATIONS (/api/system/updates)
+// ============================================================================
+const APP_UPDATES_FILE = path.join(process.cwd(), "data", "stba_app_updates.json");
+function loadAppUpdates(): Array<{ id: string; title: string; summary: string; link: string; category: string; createdAt: string }> {
+  try {
+    if (fs.existsSync(APP_UPDATES_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(APP_UPDATES_FILE, "utf8"));
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {}
+  return [];
+}
+function saveAppUpdates(items: Array<{ id: string; title: string; summary: string; link: string; category: string; createdAt: string }>) {
+  try {
+    fs.mkdirSync(path.dirname(APP_UPDATES_FILE), { recursive: true });
+    fs.writeFileSync(APP_UPDATES_FILE, JSON.stringify(items.slice(0, 50), null, 2), "utf8");
+  } catch {}
+}
+
+app.get("/api/system/updates", (_req, res) => {
+  res.json({ ok: true, updates: loadAppUpdates() });
+});
+
+app.post("/api/admin/broadcast-update", (req, res) => {
+  const { title, summary, link = "/dashboard", category = "system" } = req.body || {};
+  if (!title || !summary) {
+    return res.status(400).json({ ok: false, error: "Title and summary are required." });
+  }
+  const updates = loadAppUpdates();
+  const entry = {
+    id: `upd-${Date.now()}`,
+    title: String(title).trim(),
+    summary: String(summary).trim(),
+    link: String(link || "/dashboard").trim(),
+    category: String(category || "system").trim(),
+    createdAt: new Date().toISOString(),
+  };
+  updates.unshift(entry);
+  saveAppUpdates(updates);
+  try {
+    appendAdminAuditLog?.("APP_UPDATE_BROADCAST", "Admin", `${entry.title}: ${entry.summary}`);
+  } catch {}
+  res.json({ ok: true, update: entry, updates });
+});
+
+// ============================================================================
+// ITEM 4: DIRECT ADMIN EMAIL TO ANY DISCIPLE + ANALYTICS DOWNLOAD EXPORT
+// ============================================================================
+app.post("/api/admin/send-email", async (req, res) => {
+  try {
+    const { to, toName = "Disciple", subject, message } = req.body || {};
+    if (!to || !subject || !message) {
+      return res.status(400).json({ ok: false, error: "Recipient email, subject, and message are required." });
+    }
+    const safeHtml = `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; background: #06162c; color: #f8fafc; border-radius: 16px; overflow: hidden; border: 1px solid #c9973a;">
+      <div style="padding: 24px 28px; border-bottom: 1px solid rgba(201,151,58,0.25);">
+        <div style="font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #f3cf65; font-weight: 700;">Study To Be Approved™ Ministry</div>
+        <h2 style="margin: 6px 0 0; color: #ffffff; font-size: 20px;">${String(subject).replace(/</g, "&lt;")}</h2>
+      </div>
+      <div style="padding: 24px 28px; color: #e2e8f0; font-size: 15px; line-height: 1.65; white-space: pre-wrap;">${String(message).replace(/</g, "&lt;")}</div>
+      <div style="padding: 16px 28px; background: #041022; font-size: 12px; color: #94a3b8; border-top: 1px solid rgba(201,151,58,0.18);">
+        Sent directly from STBA Ministry Administration · <a href="https://stbaministry.com" style="color: #f3cf65;">stbaministry.com</a>
+      </div>
+    </div>`;
+
+    await transporter.sendMail({
+      from: `"STBA Ministry" <${process.env.SMTP_USER || "STSTSApprovedMinistry@gmail.com"}>`,
+      to: String(to).trim(),
+      replyTo: process.env.SMTP_USER || "STSTSApprovedMinistry@gmail.com",
+      subject: String(subject).trim(),
+      text: String(message),
+      html: safeHtml,
+    });
+
+    try {
+      appendAdminAuditLog?.("ADMIN_DIRECT_EMAIL", String(to).trim(), `Direct email sent to ${toName} (${to}): "${subject}"`);
+    } catch {}
+
+    return res.json({ ok: true, message: `Email delivered to ${to}` });
+  } catch (err: any) {
+    console.error("[Admin Direct Email] Failed:", err);
+    return res.status(500).json({ ok: false, error: err?.message || "Email delivery failed." });
+  }
+});
+
+app.get("/api/admin/analytics/export", async (req, res) => {
+  try {
+    const format = String(req.query.format || "csv").toLowerCase();
+    const list: any[] = typeof fetchSupabaseAuthUsers === "function"
+      ? (await fetchSupabaseAuthUsers()) || []
+      : [];
+    const now = new Date().toISOString();
+    if (format === "json") {
+      res.setHeader("Content-Type", "application/json");
+      res.setHeader("Content-Disposition", `attachment; filename="stba-analytics-${now.slice(0, 10)}.json"`);
+      return res.send(JSON.stringify({ exportedAt: now, totalDisciples: list.length, disciples: list }, null, 2));
+    }
+    const headers = ["Name", "Email", "Tier", "Status", "Registered At", "Last Login", "Access Code", "Study Progress %"];
+    const escapeCsv = (v: any) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = list.map((u: any) =>
+      [
+        u.name || "",
+        u.email || "",
+        u.tier || "Beginner",
+        u.status || "active",
+        u.registeredAt || "",
+        u.lastLoginAt || "",
+        u.accessCode || "",
+        u.studyProgress ?? 0,
+      ].map(escapeCsv).join(",")
+    );
+    const csv = [headers.join(","), ...rows].join("\n");
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="stba-analytics-${now.slice(0, 10)}.csv"`);
+    return res.send(csv);
+  } catch (err: any) {
+    return res.status(500).json({ ok: false, error: err?.message || "Export failed." });
+  }
+});
+
 app.get("/api/admin/presence", (_req, res) => {
   const online = lastAdminPresenceHeartbeatAt > 0 && (Date.now() - lastAdminPresenceHeartbeatAt) < 45000;
   res.json({ ok: true, online, lastSeenAt: lastAdminPresenceHeartbeatAt });
@@ -17251,7 +17445,22 @@ self.addEventListener('activate', function(event) {
   process.on("SIGINT", shutdown);
 
   // Initialize weekly automation scheduler for Sabbath School lesson & video synchronization
-  initSabbathSchoolCronScheduler();
+  initSabbathSchoolCronScheduler(async ({ quarterId, quarterlyTitle, lessonId }) => {
+    const reminderMsg = `Week ${lessonId} of "${quarterlyTitle}" (${quarterId}) is complete today! Please upload next quarter's Sabbath School cover image in Admin Console → Content & Sync so the new quarter scrapes cleanly at midnight.`;
+    try {
+      appendAdminAuditLog?.("SABBATH_SCHOOL_QUARTER_COVER_REMINDER", "Admin", reminderMsg);
+    } catch {}
+    try {
+      await transporter.sendMail({
+        from: `"STBA Ministry Scheduler" <${process.env.SMTP_USER || "STSTSApprovedMinistry@gmail.com"}>`,
+        to: "jeremyobush@outlook.com, STSTSApprovedMinistry@gmail.com",
+        subject: `STBA Action Needed: Upload Next Quarter's Sabbath School Cover (End of ${quarterId})`,
+        text: reminderMsg,
+      });
+    } catch (e) {
+      console.warn("[Week 13 Cover Reminder] Email warning:", e);
+    }
+  });
 
   // Bind HTTP server ONLY after all static asset, Vite, fallback, and error handlers are mounted
   server.listen(PORT, "0.0.0.0", () => {

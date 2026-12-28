@@ -33,6 +33,7 @@ import {
   triggerTestNotification
 } from "../utils/notificationsManager";
 import { playNotificationBellRingSound } from "../utils/audioFeedback";
+import { syncStrategicSystemNotifications } from "../utils/contentUpdatesWatcher";
 import { simulateLiveSectionUpdate, checkForLiveContentUpdates } from "../utils/contentUpdatesWatcher";
 
 interface TopBarProps {
@@ -59,6 +60,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   useEffect(() => {
     // Initial fetch to prune any expired notifications (> 7 days)
     setNotifications(getStoredNotifications());
+    syncStrategicSystemNotifications(user?.tier || "Beginner").catch(() => {});
 
     const handleNotificationsChanged = (e: Event) => {
       const customEvent = e as CustomEvent<AppNotification[]>;
@@ -90,6 +92,34 @@ export const TopBar: React.FC<TopBarProps> = ({
       window.removeEventListener("stba-new-notification-arrived", handleNewNotificationArrived);
     };
   }, []);
+
+  // Close notification panel whenever clicking/tapping anywhere outside the panel or bell button
+  useEffect(() => {
+    if (!showNotifications) return;
+    const handleOutsideNotificationClick = (e: MouseEvent | TouchEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (
+        target.closest("#topbar-notifications-dropdown") ||
+        target.closest("#topbar-notifications-mobile-sheet") ||
+        target.closest("#topbar-notifications-btn")
+      ) {
+        return;
+      }
+      setShowNotifications(false);
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowNotifications(false);
+    };
+    document.addEventListener("mousedown", handleOutsideNotificationClick);
+    document.addEventListener("touchstart", handleOutsideNotificationClick, { passive: true });
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideNotificationClick);
+      document.removeEventListener("touchstart", handleOutsideNotificationClick);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [showNotifications]);
 
   // Prevent background scrolling and lock touch events to the notification panel when open on mobile
   useEffect(() => {
@@ -237,6 +267,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             className={`p-2 rounded-xl bg-[#0a2246]/60 hover:bg-[#0d3060] text-stone-300 hover:text-[#F3CF65] border border-[#E5B842]/20 transition-all cursor-pointer relative focus:outline-none hover:scale-105 active:scale-95 ${
               isBellRinging ? "animate-bell-glow border-[#F3CF65] text-[#F3CF65]" : ""
             }`}
+            id="topbar-notifications-btn"
             aria-label="View notifications"
             title="Notifications"
           >

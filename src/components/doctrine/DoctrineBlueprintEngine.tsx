@@ -1793,6 +1793,7 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
 
                     <div className="pt-2 flex flex-col items-center gap-3.5">
                       <button
+                        id="doctrine-explore-btn"
                         type="button"
                         onClick={handleEnterConstellation}
                         className="inline-flex items-center gap-2 px-7 py-2.5 rounded-xl font-bold text-xs sm:text-sm tracking-[0.12em] uppercase text-[#081326] shadow-[0_8px_24px_rgba(212,175,55,0.35)] hover:brightness-110 active:scale-[0.99] transition-all cursor-pointer border border-[#FDF0BE]/65"
@@ -1806,7 +1807,7 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
 
                       {/* Track Progress Dots */}
                       <div className="flex items-center justify-center gap-1.5">
-                        {TRACK_BLUEPRINT_ORDER.map((tid) => {
+                        {TRACK_BLUEPRINT_ORDER.map((tid, tidIdx) => {
                           const active = tid === selectedTrackId;
                           return (
                             <button
@@ -1887,6 +1888,7 @@ export const DoctrineBlueprintEngine: React.FC<DoctrineBlueprintEngineProps> = (
                     return (
                       <button
                         key={tid}
+                        id={tidIdx === 0 ? "doctrine-path-first-card" : undefined}
                         type="button"
                         onClick={() => handleSelectTrackCard(tid)}
                         onDoubleClick={() => enterConstellationForTrack(tid)}

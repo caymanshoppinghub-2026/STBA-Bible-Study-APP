@@ -30,7 +30,7 @@ import { SabbathVideoPlayerModal } from "./SabbathVideoPlayerModal";
 import { SabbathShareModal } from "./SabbathShareModal";
 import { InteractiveRecallVerse } from "./InteractiveRecallVerse";
 import { parseMemoryVerseString } from "../../utils/sabbathUtils";
-import ssqCoverImg from "../../assets/images/gift_of_prophecy_1792375736613.jpg";
+const ssqCoverImg = "/images/sabbath-school-2027-q1-cover.jpg";
 
 const STOP_WORDS = new Set([
   "and", "a", "an", "the", "in", "on", "at", "to", "for", "of", "with",
@@ -69,8 +69,19 @@ export const UnifiedSabbathSchoolQuarterlyPanel: React.FC = () => {
   } = useSabbathSchoolStore();
 
   const [isNavigatingDate, setIsNavigatingDate] = useState(false);
-  const [currentLessonDate, setCurrentLessonDate] = useState<string>(activeLessonDate || "2026-10-17");
+  const [currentLessonDate, setCurrentLessonDate] = useState<string>(activeLessonDate || new Date().toISOString().slice(0, 10));
   const [dynamicCoverImg, setDynamicCoverImg] = useState<string>("");
+
+  useEffect(() => {
+    fetch("/api/content-config")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.sabbathCoverUrl && typeof d.sabbathCoverUrl === "string") {
+          setDynamicCoverImg(d.sabbathCoverUrl);
+        }
+      })
+      .catch(() => {});
+  }, []);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [calendarView, setCalendarView] = useState<{ year: number; month: number }>(() => {
     const initial = (activeLessonDate || "2026-10-17").split("-").map(Number);

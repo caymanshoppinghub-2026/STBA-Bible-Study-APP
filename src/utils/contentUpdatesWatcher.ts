@@ -30,52 +30,8 @@ const ACKNOWLEDGED_UPDATES_KEY = "stba_acknowledged_content_updates";
  * goes live, an entry here or a call to notifyLiveSectionUpdate() will automatically
  * generate a user notification with sound, animation, and direct navigation links.
  */
-export const LIVE_SECTION_RELEASES: LiveContentRelease[] = [
-  {
-    id: "rel-fb-19-law-god",
-    sectionId: "28-fundamentals",
-    sectionName: "28 Fundamental Beliefs",
-    title: "28 Fundamentals Update: The Law of God",
-    description: "Belief #19 exegesis notes on Exodus 20, Romans 3:31, and the perpetuity of the moral law are now live.",
-    link: "/doctrine",
-    linkText: "Explore Belief #19",
-    category: "doctrine",
-    releaseTimestamp: Date.now() - 3600000 // 1 hour ago
-  },
-  {
-    id: "rel-ss-corinthians-q3",
-    sectionId: "sabbath-school",
-    sectionName: "Sabbath School",
-    title: "Sabbath School: New Lesson 'Love-driven Ministry' Live",
-    description: "Quarterly lesson notes, Ellen G. White commentary, and discussion memory cards are now live.",
-    link: "/sabbath-school",
-    linkText: "Open Sabbath School",
-    category: "sabbath-school",
-    releaseTimestamp: Date.now() - 7200000 // 2 hours ago
-  },
-  {
-    id: "rel-fb-24-sanctuary",
-    sectionId: "28-fundamentals",
-    sectionName: "28 Fundamental Beliefs",
-    title: "28 Fundamentals Update: Christ in the Heavenly Sanctuary",
-    description: "Belief #24 exegesis on Daniel 8:14, Hebrews 8–9, and the Investigative Judgment is now live with supporting scriptures.",
-    link: "/doctrine",
-    linkText: "Study Belief #24",
-    category: "doctrine",
-    releaseTimestamp: Date.now() - 14400000
-  },
-  {
-    id: "rel-stba-prophetic-milestone",
-    sectionId: "stba-study",
-    sectionName: "STBA Exegesis Track",
-    title: "STBA Track Live: Three Angels' Messages",
-    description: "Line-upon-line study guide on Revelation 14:6–12, Babylon's fall, and the seal of God is now live.",
-    link: "/stba",
-    linkText: "Launch STBA Study",
-    category: "teaching",
-    releaseTimestamp: Date.now() - 28800000
-  }
-];
+// Strictly empty: notifications only fire from genuine system events (Admin updates, activated due recalls, Sabbath School sync, and sequential 28 Fundamentals progression).
+export const LIVE_SECTION_RELEASES: LiveContentRelease[] = [];
 
 /**
  * Retrieve the list of update IDs that have already been acknowledged/notified
@@ -385,4 +341,97 @@ export function simulateLiveSectionUpdate(
       playSound: true
     });
   }
+}
+
+
+/**
+ * Strategic system notification checks:
+ * 1. Admin-published app updates (/api/system/updates)
+ * 2. Conditional Active Recall alerts (ONLY when user has activated recalls that are due)
+ * 3. Sequential 28 Fundamentals track progression (starts at #1 only, advances on completion, notes Scholar upgrade on #5+)
+ */
+export async function syncStrategicSystemNotifications(userTier: string = "Beginner"): Promise<void> {
+  if (typeof window === "undefined") return;
+  try {
+    // 1. Admin-published app updates
+    const res = await apiFetch("/api/system/updates", { attachAuthToken: false });
+    if (res.ok) {
+      const data = await safeParseResponseJson<any>(res);
+      const updates = Array.isArray(data?.updates) ? data.updates : [];
+      const acked = getAcknowledgedUpdateIds();
+      for (const u of updates.slice(0, 5)) {
+        if (u?.id && !acked.includes(u.id)) {
+          notifyLiveSectionUpdate({
+            sectionId: "general",
+            sectionName: "STBA Update",
+            title: u.title,
+            description: u.summary,
+            link: u.link || "/dashboard",
+            linkText: "View Update",
+            category: "system",
+            updateId: u.id,
+            playSound: false,
+          });
+        }
+      }
+    }
+  } catch {}
+
+  try {
+    // 2. Conditional Active Recall — ONLY if user has activated recalls AND at least one is actually due
+    const rawQueue = localStorage.getItem("stba_recall_queue_v1") || localStorage.getItem("stba_spaced_repetition_queue");
+    if (rawQueue) {
+      const q = JSON.parse(rawQueue);
+      const items = Array.isArray(q) ? q : [];
+      const now = Date.now();
+      const dueCount = items.filter((it: any) => !it?.nextReviewAt || new Date(it.nextReviewAt).getTime() <= now).length;
+      if (items.length > 0 && dueCount > 0) {
+        const dayKey = `recall-due-${new Date().toISOString().slice(0, 10)}`;
+        if (!getAcknowledgedUpdateIds().includes(dayKey)) {
+          notifyLiveSectionUpdate({
+            sectionId: "recall",
+            sectionName: "Active Recall",
+            title: `${dueCount} Scripture Recall${dueCount > 1 ? "s" : ""} Ready`,
+            description: "Your scheduled spaced-repetition scripture review is ready to complete.",
+            link: "/recall",
+            linkText: "Open Active Recall",
+            category: "recall",
+            updateId: dayKey,
+            playSound: false,
+          });
+        }
+      }
+    }
+  } catch {}
+
+  try {
+    // 3. Sequential 28 Fundamentals Track Progression (starts ONLY with #1 until completed)
+    const rawCompleted = localStorage.getItem("stba_completed_fundamentals_v1") || "[]";
+    const completedList: number[] = Array.isArray(JSON.parse(rawCompleted)) ? JSON.parse(rawCompleted) : [];
+    const maxDone = completedList.length > 0 ? Math.max(...completedList) : 0;
+    const nextNum = Math.min(28, maxDone + 1);
+    const trackNotifKey = `track-fundamental-next-${nextNum}`;
+    if (!getAcknowledgedUpdateIds().includes(trackNotifKey)) {
+      const isLockedForBeginner = nextNum >= 5 && String(userTier).toLowerCase() === "beginner";
+      notifyLiveSectionUpdate({
+        sectionId: "28-fundamentals",
+        sectionName: "28 Fundamental Beliefs",
+        title: isLockedForBeginner
+          ? `Ready for Fundamental #${nextNum} (Scholar Upgrade Required)`
+          : nextNum === 1
+          ? "Begin 28 Fundamentals — Belief #1: The Holy Scriptures"
+          : `Next Up: 28 Fundamentals — Belief #${nextNum}`,
+        description: isLockedForBeginner
+          ? `You've completed Fundamental #${nextNum - 1}! Try Fundamental #${nextNum} — upgrade to Scholar tier to unlock and finish it.`
+          : nextNum === 1
+          ? "Start your structured doctrinal mastery with Fundamental Belief #1."
+          : `Great progress! Continue your sequential study with Fundamental Belief #${nextNum}.`,
+        link: isLockedForBeginner ? "/pricing" : "/doctrine",
+        linkText: isLockedForBeginner ? "Upgrade to Scholar" : `Open Belief #${nextNum}`,
+        category: "doctrine",
+        updateId: trackNotifKey,
+        playSound: false,
+      });
+    }
+  } catch {}
 }

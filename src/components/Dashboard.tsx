@@ -255,10 +255,26 @@ export const Dashboard: React.FC<DashboardProps> = ({
     }))
   );
   const [isRecentStudiesLoading, setIsRecentStudiesLoading] = useState(true);
+  const [aiRecommendedStudy, setAiRecommendedStudy] = useState<{
+    reference: string;
+    title: string;
+    description: string;
+    minutes: number;
+    source?: string;
+  } | null>(() => {
+    try {
+      const cached = localStorage.getItem("stba_ai_recommended_next_v1");
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed?.recommendation?.title) return parsed.recommendation;
+      }
+    } catch {}
+    return null;
+  });
 
   // Dynamically derive Elder Stephen's Recommended Next Study from recent teachings, active sessions & conversation history.
   // Returns null for brand-new accounts with zero study activity so nothing is pre-populated until the user begins studying.
-  const recommendedNextStudy = React.useMemo(() => {
+  const fallbackRecommendedNextStudy = React.useMemo(() => {
     try {
       let recentPassage = "";
       let recentText = "";
@@ -390,6 +406,82 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
     return null;
   }, [recentStudiesList]);
+
+  useEffect(() => {
+    if (!fallbackRecommendedNextStudy) {
+      setAiRecommendedStudy(null);
+      return;
+    }
+    let cancelled = false;
+    const recentPassage = localStorage.getItem("stba_last_studied_passage") || "";
+    const recentSlice = recentStudiesList.slice(0, 5);
+    const fingerprint = JSON.stringify({
+      p: recentPassage,
+      r: recentSlice.map((s) => `${s.reference}|${s.topic}`),
+    });
+
+    try {
+      const cachedRaw = localStorage.getItem("stba_ai_recommended_next_v1");
+      if (cachedRaw) {
+        const cached = JSON.parse(cachedRaw);
+        if (cached?.fingerprint === fingerprint && cached?.recommendation?.title) {
+          setAiRecommendedStudy(cached.recommendation);
+          return;
+        }
+      }
+    } catch {}
+
+    let latestNote = "";
+    try {
+      const notes = loadNotes();
+      if (Array.isArray(notes) && notes.length > 0) {
+        const sorted = [...notes].sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime());
+        latestNote = `${sorted[0]?.title || ""} ${(sorted[0]?.content || "").slice(0, 200)}`;
+      }
+    } catch {}
+
+    let recentMessages = "";
+    try {
+      const savedElder = localStorage.getItem("stba_elder_stephen_persistent_state_v2");
+      if (savedElder) {
+        const parsed = JSON.parse(savedElder);
+        const msgs = Array.isArray(parsed?.messages) ? parsed.messages : [];
+        recentMessages = msgs.slice(-4).map((m: any) => m?.text || "").join(" ").slice(0, 350);
+      }
+    } catch {}
+
+    apiFetch("/api/study/recommend-next", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        recentPassage,
+        recentStudies: recentSlice,
+        recentMessages,
+        latestNote,
+        userTier: user?.tier || "Beginner",
+      }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled) return;
+        if (data?.ok && data?.recommendation?.title) {
+          setAiRecommendedStudy(data.recommendation);
+          try {
+            localStorage.setItem(
+              "stba_ai_recommended_next_v1",
+              JSON.stringify({ fingerprint, recommendation: data.recommendation })
+            );
+          } catch {}
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [recentStudiesList, fallbackRecommendedNextStudy, user?.tier]);
+
+  const recommendedNextStudy = aiRecommendedStudy || fallbackRecommendedNextStudy;
 
   // Live Spiritual Learning Journey stats unified across Supabase + Verbatim Recall + Doctrine Navigator + CSMS Coach + Teach It Studio
   const latestSupabaseRowsRef = useRef<{ recallRows: any[] | null; trackRows: any[] | null }>({

@@ -449,38 +449,47 @@ export async function checkCategoriesTable(): Promise<boolean> {
  * Loads categories from cloud storage.
  */
 export async function fetchCategoriesFromSupabase(): Promise<Record<string, { label: string; code: string; color: string }> | null> {
-  // 1. Try server backend first
+  const merged: Record<string, { label: string; code: string; color: string }> = {};
+  let gotAny = false;
+
+  // 1. Query server backend (merge non-empty entries, never short-circuit Supabase!)
   try {
-    const res = await apiFetch("/api/notebook/categories");
-    if (res.ok) {
+    const res = await withSyncTimeout(apiFetch("/api/notebook/categories"), 3000, null as any);
+    if (res && res.ok) {
       const json = await safeParseResponseJson<any>(res);
-      if (json && json.ok && json.categories) {
-        return json.categories;
+      if (json && json.ok && json.categories && typeof json.categories === "object") {
+        Object.entries(json.categories).forEach(([k, v]: [string, any]) => {
+          if (v?.label) {
+            merged[k] = { label: v.label, code: v.code || k.slice(0, 3).toUpperCase(), color: v.color || "amber" };
+            gotAny = true;
+          }
+        });
       }
     }
   } catch (e) {}
 
-  // 2. Try Supabase
+  // 2. Always query Supabase stba_study_categories so custom folders survive Railway redeploys
   try {
-    const { data, error } = await supabase
-      .from('stba_study_categories')
-      .select('*')
-      .order('order', { ascending: true });
-
-    if (!error && data && data.length > 0) {
-      const result: Record<string, { label: string; code: string; color: string }> = {};
-      data.forEach((row: any) => {
-        result[row.id] = {
-          label: row.label,
-          code: row.code,
-          color: row.color,
-        };
+    const sbRes = await withSyncTimeout(
+      supabase.from('stba_study_categories').select('*').order('order', { ascending: true }),
+      4000,
+      { data: null, error: { message: "TIMEOUT" } } as any
+    );
+    if (!sbRes.error && Array.isArray(sbRes.data)) {
+      sbRes.data.forEach((row: any) => {
+        if (row?.id && row?.label) {
+          merged[row.id] = {
+            label: row.label,
+            code: row.code || String(row.id).slice(0, 3).toUpperCase(),
+            color: row.color || 'amber',
+          };
+          gotAny = true;
+        }
       });
-      return result;
     }
   } catch (e) {}
 
-  return null;
+  return gotAny ? merged : null;
 }
 
 /**

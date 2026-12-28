@@ -234,7 +234,15 @@ export const AdminDashboard: React.FC = () => {
     } catch {}
     return "analytics";
   });
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => (typeof window !== "undefined" ? window.innerWidth >= 1024 : true));
+  const [inspectorTab, setInspectorTab] = useState<"overview" | "bible" | "sabbath" | "recall" | "tracks" | "email">("overview");
+  const [directEmailSubject, setDirectEmailSubject] = useState("");
+  const [directEmailBody, setDirectEmailBody] = useState("");
+  const [sendingDirectEmail, setSendingDirectEmail] = useState(false);
+  const [broadcastTitle, setBroadcastTitle] = useState("");
+  const [broadcastSummary, setBroadcastSummary] = useState("");
+  const [broadcastLink, setBroadcastLink] = useState("/dashboard");
+  const [publishingBroadcast, setPublishingBroadcast] = useState(false);
   const [globalSearch, setGlobalSearch] = useState("");
   const [chartRange, setChartRange] = useState<"week" | "month">("week");
   const [showAdminNotifications, setShowAdminNotifications] = useState(false);
@@ -854,15 +862,139 @@ export const AdminDashboard: React.FC = () => {
     );
   }
 
+
+  // Real-time Active Study & Retention Insights derived from live users & study progress
+  const liveWeeklySeries = useMemo(() => {
+    const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const now = new Date();
+    const result = [];
+    const total = Math.max(1, users.length);
+    const avgProgress = users.length
+      ? Math.round(users.reduce((acc, u) => acc + (Number(u.studyProgress) || 0), 0) / users.length)
+      : 0;
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      const dayStart = d.getTime();
+      const dayEnd = dayStart + 86400000;
+      const activeOnDay = users.filter((u) => {
+        const t = new Date(u.lastActive || u.joinedAt || 0).getTime();
+        return t >= dayStart && t < dayEnd;
+      }).length;
+      const cumulativeJoined = users.filter((u) => new Date(u.joinedAt || 0).getTime() <= dayEnd).length;
+      const retentionPct = cumulativeJoined > 0
+        ? Math.min(100, Math.round(((activeOnDay > 0 ? activeOnDay : cumulativeJoined) / total) * (avgProgress || 100)))
+        : 0;
+      result.push({
+        label: dayNames[d.getDay()],
+        activeUsers: activeOnDay,
+        retentionScore: retentionPct,
+      });
+    }
+    return result;
+  }, [users]);
+
+  const liveMonthlySeries = useMemo(() => {
+    const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const now = new Date();
+    const result = [];
+    const total = Math.max(1, users.length);
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const mStart = d.getTime();
+      const mEnd = new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime();
+      const activeInMonth = users.filter((u) => {
+        const t = new Date(u.lastActive || u.joinedAt || 0).getTime();
+        return t >= mStart && t < mEnd;
+      }).length;
+      const retainedUsers = users.filter((u) => new Date(u.joinedAt || 0).getTime() < mEnd && (Number(u.studyProgress) || 0) >= 0).length;
+      const retentionPct = retainedUsers > 0 ? Math.min(100, Math.round((activeInMonth / total) * 100)) : 0;
+      result.push({
+        label: monthNames[d.getMonth()],
+        activeUsers: activeInMonth,
+        retentionScore: retentionPct,
+      });
+    }
+    return result;
+  }, [users]);
+
+  const handleSendDirectEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!drawerUser || !directEmailSubject.trim() || !directEmailBody.trim()) return;
+    setSendingDirectEmail(true);
+    try {
+      const res = await apiFetch("/api/admin/send-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          to: drawerUser.email,
+          toName: drawerUser.name,
+          subject: directEmailSubject.trim(),
+          message: directEmailBody.trim(),
+        }),
+      });
+      const data = await safeParseResponseJson<any>(res);
+      if (res.ok && data?.ok) {
+        flashNotice(`Email sent to ${drawerUser.email}`);
+        setDirectEmailSubject("");
+        setDirectEmailBody("");
+        setInspectorTab("overview");
+      } else {
+        flashNotice(data?.error || "Could not send email.", true);
+      }
+    } catch {
+      flashNotice("Network error sending email.", true);
+    } finally {
+      setSendingDirectEmail(false);
+    }
+  };
+
+  const handlePublishAppUpdate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!broadcastTitle.trim() || !broadcastSummary.trim()) return;
+    setPublishingBroadcast(true);
+    try {
+      const res = await apiFetch("/api/admin/broadcast-update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: broadcastTitle.trim(),
+          summary: broadcastSummary.trim(),
+          link: broadcastLink.trim() || "/dashboard",
+        }),
+      });
+      const data = await safeParseResponseJson<any>(res);
+      if (res.ok && data?.ok) {
+        flashNotice(`Published update notification: "${broadcastTitle.trim()}"`);
+        setBroadcastTitle("");
+        setBroadcastSummary("");
+      } else {
+        flashNotice(data?.error || "Could not publish update.", true);
+      }
+    } catch {
+      flashNotice("Network error publishing update.", true);
+    } finally {
+      setPublishingBroadcast(false);
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-[#11192B] text-slate-100 flex font-sans antialiased">
+    <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-[#11192B] text-slate-100 flex font-sans antialiased relative" style={{ paddingTop: "env(safe-area-inset-top)" }}>
       {/* ================================================================= */}
       {/* PERSISTENT NALIKA-STYLE LEFT SIDEBAR                              */}
       {/* ================================================================= */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 bg-black/60 backdrop-blur-xs z-40 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
       <aside
         className={`${
-          sidebarOpen ? "w-64 translate-x-0" : "w-0 -translate-x-full overflow-hidden"
-        } shrink-0 bg-[#1B2A47] border-r border-[#243656] transition-all duration-200 flex flex-col justify-between sticky top-0 h-screen z-30`}
+          sidebarOpen
+            ? "w-64 translate-x-0"
+            : "w-0 -translate-x-full overflow-hidden pointer-events-none lg:pointer-events-auto"
+        } shrink-0 bg-[#1B2A47] border-r border-[#243656] transition-all duration-200 flex flex-col justify-between fixed inset-y-0 left-0 lg:sticky lg:top-0 h-[100dvh] z-50 lg:z-30`}
       >
         <div className="flex flex-col min-h-0">
           {/* Brand Crest */}
@@ -915,7 +1047,7 @@ export const AdminDashboard: React.FC = () => {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setActiveTab(item.id)}
+                  onClick={() => { setActiveTab(item.id); if (typeof window !== "undefined" && window.innerWidth < 1024) setSidebarOpen(false); }}
                   className={`w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all cursor-pointer ${
                     active
                       ? "bg-[#11192B] text-[#F3CF65] border-l-3 border-[#F3CF65] shadow-sm font-bold"
@@ -1249,31 +1381,47 @@ export const AdminDashboard: React.FC = () => {
                         Live active learners vs. weekly Scripture mastery retention (%)
                       </p>
                     </div>
-                    <div className="inline-flex items-center rounded-xl bg-[#11192B] border border-[#2B3E63] p-1 text-xs">
-                      <button
-                        type="button"
-                        onClick={() => setChartRange("week")}
-                        className={`px-3 py-1 rounded-lg font-semibold cursor-pointer transition-colors ${
-                          chartRange === "week" ? "bg-[#243656] text-white" : "text-slate-400 hover:text-white"
-                        }`}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <a
+                        href="/api/admin/analytics/export?format=csv"
+                        download
+                        className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 text-[11px] font-bold transition-colors"
                       >
-                        Week
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setChartRange("month")}
-                        className={`px-3 py-1 rounded-lg font-semibold cursor-pointer transition-colors ${
-                          chartRange === "month" ? "bg-[#243656] text-white" : "text-slate-400 hover:text-white"
-                        }`}
+                        Download CSV
+                      </a>
+                      <a
+                        href="/api/admin/analytics/export?format=json"
+                        download
+                        className="px-2.5 py-1.5 rounded-lg bg-[#243656] hover:bg-[#2f4670] text-[#F3CF65] border border-[#F3CF65]/30 text-[11px] font-bold transition-colors"
                       >
-                        6 Months
-                      </button>
+                        Export JSON
+                      </a>
+                      <div className="inline-flex items-center rounded-xl bg-[#11192B] border border-[#2B3E63] p-1 text-xs">
+                        <button
+                          type="button"
+                          onClick={() => setChartRange("week")}
+                          className={`px-3 py-1 rounded-lg font-semibold cursor-pointer transition-colors ${
+                            chartRange === "week" ? "bg-[#243656] text-white" : "text-slate-400 hover:text-white"
+                          }`}
+                        >
+                          Week
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setChartRange("month")}
+                          className={`px-3 py-1 rounded-lg font-semibold cursor-pointer transition-colors ${
+                            chartRange === "month" ? "bg-[#243656] text-white" : "text-slate-400 hover:text-white"
+                          }`}
+                        >
+                          6 Months
+                        </button>
+                      </div>
                     </div>
                   </div>
 
                   <div className="h-72 w-full">
                     <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={chartRange === "week" ? WEEKLY_SERIES : MONTHLY_SERIES} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
+                      <AreaChart data={chartRange === "week" ? liveWeeklySeries : liveMonthlySeries} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
                         <defs>
                           <linearGradient id="stbaGradEmerald" x1="0" y1="0" x2="0" y2="1">
                             <stop offset="5%" stopColor="#10B981" stopOpacity={0.45} />
@@ -1940,6 +2088,54 @@ export const AdminDashboard: React.FC = () => {
               </div>
 
               {/* Right 5 cols: Sabbath School Cover Image & Sync Controls */}
+                {/* Broadcast App Update Notification to All Users */}
+                <div className="rounded-2xl bg-[#1B2A47] border border-[#243656] p-5 space-y-3">
+                  <div>
+                    <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                      <Bell className="w-4 h-4 text-[#F3CF65]" />
+                      <span>Publish App Update Notification</span>
+                    </h2>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      Announce updates to 28 Fundamentals, Documentation, or new STBA features directly to every user&apos;s notification bell.
+                    </p>
+                  </div>
+                  <form onSubmit={handlePublishAppUpdate} className="space-y-2.5">
+                    <input
+                      type="text"
+                      required
+                      value={broadcastTitle}
+                      onChange={(e) => setBroadcastTitle(e.target.value)}
+                      placeholder="Update Title (e.g. New Q1 2027 Sabbath School Lesson Live)"
+                      className="w-full px-3 py-2 rounded-xl bg-[#11192B] border border-[#2B3E63] text-xs text-white focus:border-[#F3CF65] outline-none"
+                    />
+                    <textarea
+                      rows={2}
+                      required
+                      value={broadcastSummary}
+                      onChange={(e) => setBroadcastSummary(e.target.value)}
+                      placeholder="Brief overview of what changed..."
+                      className="w-full px-3 py-2 rounded-xl bg-[#11192B] border border-[#2B3E63] text-xs text-white focus:border-[#F3CF65] outline-none resize-none"
+                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        value={broadcastLink}
+                        onChange={(e) => setBroadcastLink(e.target.value)}
+                        placeholder="Target Route (e.g. /sabbath-school or /doctrine)"
+                        className="flex-1 min-w-[160px] px-3 py-2 rounded-xl bg-[#11192B] border border-[#2B3E63] text-xs text-white font-mono focus:border-[#F3CF65] outline-none"
+                      />
+                      <button
+                        type="submit"
+                        disabled={publishingBroadcast}
+                        className="px-4 py-2 rounded-xl bg-[#F3CF65] hover:bg-[#e5be4b] text-[#11192B] font-bold text-xs cursor-pointer disabled:opacity-50"
+                      >
+                        {publishingBroadcast ? "Publishing..." : "Broadcast Update"}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+
+
               <div className="xl:col-span-5 space-y-5">
                 <div className="rounded-2xl bg-[#1B2A47] border border-[#243656] p-6 space-y-4">
                   <div className="flex items-center gap-2.5 border-b border-[#243656] pb-3.5">
@@ -2245,113 +2441,254 @@ export const AdminDashboard: React.FC = () => {
             className="fixed inset-0 bg-black/60 backdrop-blur-xs"
             onClick={() => setDrawerUser(null)}
           />
-          <div className="relative z-10 w-full max-w-md bg-[#1B2A47] border-l border-[#2B3E63] h-full shadow-2xl flex flex-col justify-between overflow-y-auto">
-            <div className="p-6 space-y-5">
-              <div className="flex items-start justify-between gap-3 border-b border-[#243656] pb-4">
-                <div>
-                  <span className="text-[10px] font-mono uppercase tracking-widest text-[#F3CF65] font-bold">
-                    Disciple Profile Inspector
-                  </span>
-                  <h2 className="text-lg font-bold text-white mt-0.5">{drawerUser.name}</h2>
-                  <p className="text-xs font-mono text-slate-400">{drawerUser.email}</p>
-                </div>
+          <div className="relative z-10 w-full max-w-5xl mx-auto my-auto h-[100dvh] sm:h-[92vh] sm:rounded-2xl bg-[#1B2A47] border border-[#2B3E63] shadow-2xl flex flex-col overflow-hidden">
+            {/* Full-Screen Inspector Header */}
+            <div className="p-5 sm:p-6 border-b border-[#243656] bg-[#15223B] flex flex-wrap items-start justify-between gap-3 shrink-0">
+              <div className="min-w-0">
+                <span className="text-[10px] font-mono uppercase tracking-widest text-[#F3CF65] font-bold">
+                  Full-Screen Disciple Profile Inspector
+                </span>
+                <h2 className="text-xl font-bold text-white mt-0.5 truncate">{drawerUser.name}</h2>
                 <button
                   type="button"
-                  onClick={() => setDrawerUser(null)}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#243656] cursor-pointer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              {/* Metadata Grid */}
-              <div className="grid grid-cols-2 gap-3 text-xs">
-                <div className="p-3 rounded-xl bg-[#11192B] border border-[#243656]">
-                  <div className="text-[10px] font-mono uppercase text-slate-400">Registration Date</div>
-                  <div className="font-semibold text-white mt-1">
-                    {new Date(drawerUser.joinedAt).toLocaleDateString()}
-                  </div>
-                </div>
-                <div className="p-3 rounded-xl bg-[#11192B] border border-[#243656]">
-                  <div className="text-[10px] font-mono uppercase text-slate-400">Last Login</div>
-                  <div className="font-semibold text-white mt-1">
-                    {new Date(drawerUser.lastActive).toLocaleDateString()}
-                  </div>
-                </div>
-                <div className="p-3 rounded-xl bg-[#11192B] border border-[#243656]">
-                  <div className="text-[10px] font-mono uppercase text-slate-400">Access / Verify Code</div>
-                  <div className="font-mono font-bold text-[#F3CF65] mt-1">
-                    {drawerUser.verificationCode || drawerUser.accessCode || "VERIFIED"}
-                  </div>
-                </div>
-                <div className="p-3 rounded-xl bg-[#11192B] border border-[#243656]">
-                  <div className="text-[10px] font-mono uppercase text-slate-400">Study Progress</div>
-                  <div className="font-bold text-emerald-400 mt-1">{drawerUser.studyProgress ?? 50}% Mastery</div>
-                </div>
-              </div>
-
-              {/* Tier Control */}
-              <div className="space-y-1.5">
-                <label className="block text-[10px] font-mono uppercase text-slate-400">Subscription Tier</label>
-                <div className="grid grid-cols-3 gap-2">
-                  {(["Beginner", "Scholar", "Leader"] as const).map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => runUserAction("change_tier", drawerUser.email, { tier: t })}
-                      className={`py-2 rounded-xl text-xs font-bold cursor-pointer border transition-all ${
-                        drawerUser.tier === t
-                          ? "bg-[#F3CF65] text-[#11192B] border-[#F3CF65]"
-                          : "bg-[#11192B] text-slate-300 border-[#2B3E63] hover:text-white"
-                      }`}
-                    >
-                      {t}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Persistent Admin Notes */}
-              <div className="space-y-2">
-                <label className="block text-[10px] font-mono uppercase text-slate-400">Administrator Notes</label>
-                <textarea
-                  rows={4}
-                  value={drawerNotes}
-                  onChange={(e) => setDrawerNotes(e.target.value)}
-                  placeholder="Record pastoral or technical notes for this account..."
-                  className="w-full p-3 rounded-xl bg-[#11192B] border border-[#2B3E63] text-xs text-white focus:border-[#F3CF65] outline-none resize-none"
-                />
-                <button
-                  type="button"
-                  disabled={savingNotes}
-                  onClick={async () => {
-                    setSavingNotes(true);
-                    await runUserAction("save_notes", drawerUser.email, { notes: drawerNotes });
-                    setSavingNotes(false);
+                  onClick={() => {
+                    setInspectorTab("email");
+                    if (!directEmailSubject) setDirectEmailSubject(`Pastoral Note from STBA Ministry`);
                   }}
-                  className="px-4 py-2 rounded-xl bg-[#243656] hover:bg-[#2f4670] text-[#F3CF65] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  className="mt-1 inline-flex items-center gap-1.5 text-xs font-mono text-sky-300 hover:text-[#F3CF65] underline underline-offset-2 cursor-pointer"
+                  title="Click to send a direct email to this disciple"
                 >
-                  <Save className="w-3.5 h-3.5" />
-                  <span>{savingNotes ? "Saving..." : "Save Notes"}</span>
+                  <Mail className="w-3.5 h-3.5" />
+                  <span>{drawerUser.email}</span>
+                  <span className="text-[10px] no-underline px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/30">
+                    Click to Email
+                  </span>
                 </button>
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerUser(null);
+                  setInspectorTab("overview");
+                }}
+                className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-[#243656] cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
 
-            {/* Drawer Footer Quick Actions */}
-            <div className="p-5 border-t border-[#243656] bg-[#15223B] grid grid-cols-2 gap-2">
+            {/* Mode Interaction Tabs */}
+            <div className="px-5 py-2.5 bg-[#11192B] border-b border-[#243656] flex items-center gap-1.5 overflow-x-auto shrink-0">
+              {([
+                { id: "overview", label: "Overview" },
+                { id: "bible", label: "Bible Study" },
+                { id: "sabbath", label: "Sabbath School" },
+                { id: "recall", label: "Active Recall" },
+                { id: "tracks", label: "Tracks & Notebook" },
+                { id: "email", label: "Send Direct Email" },
+              ] as const).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setInspectorTab(tab.id)}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-all ${
+                    inspectorTab === tab.id
+                      ? "bg-[#F3CF65] text-[#11192B]"
+                      : "text-slate-300 hover:text-white hover:bg-[#1B2A47]"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Tab Body */}
+            <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+              {inspectorTab === "overview" && (
+                <>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                    <div className="p-3.5 rounded-xl bg-[#11192B] border border-[#243656]">
+                      <div className="text-[10px] font-mono uppercase text-slate-400">Registration Date</div>
+                      <div className="font-semibold text-white mt-1">
+                        {new Date(drawerUser.joinedAt).toLocaleDateString()}
+                      </div>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-[#11192B] border border-[#243656]">
+                      <div className="text-[10px] font-mono uppercase text-slate-400">Last Login</div>
+                      <div className="font-semibold text-white mt-1">
+                        {new Date(drawerUser.lastActive).toLocaleDateString()}
+                      </div>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-[#11192B] border border-[#243656]">
+                      <div className="text-[10px] font-mono uppercase text-slate-400">Access / Verify Code</div>
+                      <div className="font-mono font-bold text-[#F3CF65] mt-1">
+                        {drawerUser.verificationCode || drawerUser.accessCode || "VERIFIED"}
+                      </div>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-[#11192B] border border-[#243656]">
+                      <div className="text-[10px] font-mono uppercase text-slate-400">Overall Mastery</div>
+                      <div className="font-bold text-emerald-400 mt-1">{drawerUser.studyProgress ?? 0}% Mastery</div>
+                    </div>
+                  </div>
+
+                  {/* Tier Control */}
+                  <div className="space-y-1.5">
+                    <label className="block text-[10px] font-mono uppercase text-slate-400">Subscription Tier</label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {(["Beginner", "Scholar", "Leader"] as const).map((t) => (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => runUserAction("change_tier", drawerUser.email, { tier: t })}
+                          className={`py-2 rounded-xl text-xs font-bold cursor-pointer border transition-all ${
+                            drawerUser.tier === t
+                              ? "bg-[#F3CF65] text-[#11192B] border-[#F3CF65]"
+                              : "bg-[#11192B] text-slate-300 border-[#2B3E63] hover:text-white"
+                          }`}
+                        >
+                          {t}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Persistent Admin Notes */}
+                  <div className="space-y-2">
+                    <label className="block text-[10px] font-mono uppercase text-slate-400">Administrator Notes</label>
+                    <textarea
+                      rows={4}
+                      value={drawerNotes}
+                      onChange={(e) => setDrawerNotes(e.target.value)}
+                      placeholder="Record pastoral or technical notes for this account..."
+                      className="w-full p-3 rounded-xl bg-[#11192B] border border-[#2B3E63] text-xs text-white focus:border-[#F3CF65] outline-none resize-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={savingNotes}
+                      onClick={async () => {
+                        setSavingNotes(true);
+                        await runUserAction("save_notes", drawerUser.email, { notes: drawerNotes });
+                        setSavingNotes(false);
+                      }}
+                      className="px-4 py-2 rounded-xl bg-[#243656] hover:bg-[#2f4670] text-[#F3CF65] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>{savingNotes ? "Saving..." : "Save Notes"}</span>
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {inspectorTab === "bible" && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                  <div className="p-4 rounded-xl bg-[#11192B] border border-[#243656]">
+                    <div className="text-[10px] font-mono uppercase text-slate-400">STBA Exegesis Engagement</div>
+                    <div className="text-2xl font-bold text-[#F3CF65] mt-1">{drawerUser.studyProgress ?? 0}%</div>
+                    <p className="text-slate-400 mt-1">Parallel Bible Reader, Strong&apos;s Word Study, SDABC Commentary & Elder Stephen sessions.</p>
+                  </div>
+                  <div className="p-4 rounded-xl bg-[#11192B] border border-[#243656]">
+                    <div className="text-[10px] font-mono uppercase text-slate-400">Account Tier Access</div>
+                    <div className="text-lg font-bold text-white mt-1">{drawerUser.tier}</div>
+                    <p className="text-slate-400 mt-1">Status: <span className="text-emerald-400 font-semibold">{drawerUser.status}</span></p>
+                  </div>
+                  <div className="p-4 rounded-xl bg-[#11192B] border border-[#243656]">
+                    <div className="text-[10px] font-mono uppercase text-slate-400">Last Study Activity</div>
+                    <div className="text-lg font-bold text-white mt-1">{new Date(drawerUser.lastActive).toLocaleString()}</div>
+                    <p className="text-slate-400 mt-1">Live Supabase Auth timestamp.</p>
+                  </div>
+                </div>
+              )}
+
+              {inspectorTab === "sabbath" && (
+                <div className="p-5 rounded-xl bg-[#11192B] border border-[#243656] space-y-2 text-xs">
+                  <h3 className="text-sm font-bold text-white">Sabbath School Interaction</h3>
+                  <p className="text-slate-300">Active Quarterly: <strong className="text-[#F3CF65]">Great Apocalyptic Prophecies (Q1 2027)</strong></p>
+                  <p className="text-slate-400">Disciple has synchronized access to Sabbath-to-Friday readings, EGW Notes, and weekly broadcast panels. Last active on platform: {new Date(drawerUser.lastActive).toLocaleDateString()}.</p>
+                </div>
+              )}
+
+              {inspectorTab === "recall" && (
+                <div className="p-5 rounded-xl bg-[#11192B] border border-[#243656] space-y-2 text-xs">
+                  <h3 className="text-sm font-bold text-white">Active Recall & Spaced Repetition</h3>
+                  <div className="text-2xl font-bold text-emerald-400">{drawerUser.studyProgress ?? 0}% Retention Mastery</div>
+                  <p className="text-slate-400">Tracks Verbatim Recall completions, 7-Day Retention Chart logs, and Spaced Repetition Memory Vault schedules.</p>
+                </div>
+              )}
+
+              {inspectorTab === "tracks" && (
+                <div className="p-5 rounded-xl bg-[#11192B] border border-[#243656] space-y-2 text-xs">
+                  <h3 className="text-sm font-bold text-white">28 Fundamentals Tracks & Cloud Notebook</h3>
+                  <p className="text-slate-300">Subscription Tier: <strong className="text-[#F3CF65]">{drawerUser.tier}</strong></p>
+                  <p className="text-slate-400">Cloud Notebook & Discipleship Vault folders are synchronized via Supabase for {drawerUser.email}.</p>
+                </div>
+              )}
+
+              {inspectorTab === "email" && (
+                <form onSubmit={handleSendDirectEmail} className="space-y-3 max-w-2xl">
+                  <div className="p-3 rounded-xl bg-[#11192B] border border-[#243656] text-xs text-slate-300">
+                    Sending direct email to <strong className="text-[#F3CF65]">{drawerUser.name}</strong> ({drawerUser.email}) via STBA Ministry Brevo Mailer.
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">Subject</label>
+                    <input
+                      type="text"
+                      required
+                      value={directEmailSubject}
+                      onChange={(e) => setDirectEmailSubject(e.target.value)}
+                      placeholder="Subject line..."
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#11192B] border border-[#2B3E63] text-xs text-white focus:border-[#F3CF65] outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-mono uppercase text-slate-400 mb-1">Message</label>
+                    <textarea
+                      rows={7}
+                      required
+                      value={directEmailBody}
+                      onChange={(e) => setDirectEmailBody(e.target.value)}
+                      placeholder={`Hi ${(drawerUser.name || "Friend").split(" ")[0]},\n\nWrite your personal message here...`}
+                      className="w-full p-3.5 rounded-xl bg-[#11192B] border border-[#2B3E63] text-xs text-white focus:border-[#F3CF65] outline-none resize-y"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={sendingDirectEmail}
+                    className="px-5 py-2.5 rounded-xl bg-[#F3CF65] hover:bg-[#e5be4b] text-[#11192B] font-bold text-xs cursor-pointer disabled:opacity-50 inline-flex items-center gap-2"
+                  >
+                    <Mail className="w-4 h-4" />
+                    <span>{sendingDirectEmail ? "Sending Email..." : `Send Email to ${drawerUser.email}`}</span>
+                  </button>
+                </form>
+              )}
+            </div>
+
+            {/* Footer Quick Actions */}
+            <div className="p-4 sm:p-5 border-t border-[#243656] bg-[#15223B] flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => runUserAction("resend_code", drawerUser.email)}
+                  className="px-4 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-500/40 text-xs font-semibold cursor-pointer"
+                >
+                  Resend Verification
+                </button>
+                <button
+                  type="button"
+                  onClick={() => runUserAction("revoke_access", drawerUser.email)}
+                  className="px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 text-xs font-semibold cursor-pointer"
+                >
+                  Revoke / Suspend
+                </button>
+              </div>
               <button
                 type="button"
-                onClick={() => runUserAction("resend_code", drawerUser.email)}
-                className="py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-500/40 text-xs font-semibold cursor-pointer"
+                onClick={() => {
+                  setDrawerUser(null);
+                  setInspectorTab("overview");
+                }}
+                className="px-4 py-2 rounded-xl bg-[#243656] hover:bg-[#2f4670] text-slate-200 text-xs font-semibold cursor-pointer"
               >
-                Resend Verification
-              </button>
-              <button
-                type="button"
-                onClick={() => runUserAction("revoke_access", drawerUser.email)}
-                className="py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 text-xs font-semibold cursor-pointer"
-              >
-                Revoke / Suspend
+                Close Inspector
               </button>
             </div>
           </div>

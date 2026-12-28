@@ -604,6 +604,7 @@ export const FloatingQuickNote: React.FC = () => {
           detail: savedNote
         })
       );
+      window.dispatchEvent(new CustomEvent("stba-notes-updated", { detail: updatedNotes }));
 
       setRecentSessionNotes((prev) => {
         const existsInSession = prev.some(

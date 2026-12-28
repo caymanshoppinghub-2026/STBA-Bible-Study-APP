@@ -20,7 +20,8 @@ export interface AppNotification {
 
 const STORAGE_KEY = "stba_user_notifications_v1";
 export const ONE_HOUR_MS = 60 * 60 * 1000; // 1 hour in milliseconds
-export const ONE_WEEK_MS = ONE_HOUR_MS; // Retained alias: clicked/read notifications auto-clean after 1 hour
+export const FOUR_HOURS_MS = 4 * 60 * 60 * 1000;
+export const ONE_WEEK_MS = FOUR_HOURS_MS; // Read notifications auto-clean after 4 hours
 
 // Strictly empty for fresh accounts — notifications are only added by real user/system events
 const DEFAULT_NOTIFICATIONS: AppNotification[] = [];
