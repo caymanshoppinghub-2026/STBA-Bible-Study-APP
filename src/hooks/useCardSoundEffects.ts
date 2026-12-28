@@ -61,11 +61,11 @@ export function useCardSoundEffects() {
         overtone.frequency.exponentialRampToValueAtTime(endFreq * 2, now + 0.14);
 
         gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.linearRampToValueAtTime(0.09, now + 0.018);
+        gain.gain.linearRampToValueAtTime(0.26, now + 0.015);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
 
         overGain.gain.setValueAtTime(0.0001, now);
-        overGain.gain.linearRampToValueAtTime(0.03, now + 0.015);
+        overGain.gain.linearRampToValueAtTime(0.11, now + 0.012);
         overGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
 
         osc.connect(gain);
@@ -96,7 +96,7 @@ export function useCardSoundEffects() {
         osc.type = "sine";
         osc.frequency.setValueAtTime(freq, t);
         gain.gain.setValueAtTime(0.0001, t);
-        gain.gain.linearRampToValueAtTime(0.11, t + 0.015);
+        gain.gain.linearRampToValueAtTime(0.28, t + 0.014);
         gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
         osc.connect(gain);
         gain.connect(ctx.destination);
@@ -120,7 +120,7 @@ export function useCardSoundEffects() {
         osc.type = "sine";
         osc.frequency.setValueAtTime(freq, t);
         gain.gain.setValueAtTime(0.0001, t);
-        gain.gain.linearRampToValueAtTime(0.09, t + 0.015);
+        gain.gain.linearRampToValueAtTime(0.24, t + 0.014);
         gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
         osc.connect(gain);
         gain.connect(ctx.destination);
