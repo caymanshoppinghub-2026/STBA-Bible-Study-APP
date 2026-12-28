@@ -12,7 +12,6 @@ import {
   VolumeX,
   Sun,
   Moon,
-  CheckCircle2,
   Play,
   Square
 } from "lucide-react";
@@ -893,6 +892,29 @@ export const VoiceCubeRecall: React.FC = () => {
   const isDark = stageTheme === "dark";
   const halfSize = faceSize / 2;
 
+  // Apply natural horizontal wood grain cleanly behind Active Recall header & Back button in Day Mode
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const mainEl = document.querySelector("main") as HTMLElement | null;
+    if (!isDark) {
+      document.body.style.backgroundColor = "#9A6E43";
+      document.body.style.backgroundImage =
+        "radial-gradient(circle at 22% 14%, rgba(248, 218, 172, 0.45) 0%, transparent 55%), repeating-linear-gradient(180deg, rgba(72, 42, 18, 0.06) 0px, rgba(72, 42, 18, 0.06) 3px, transparent 3px, transparent 18px, rgba(255, 228, 188, 0.05) 18px, rgba(255, 228, 188, 0.05) 22px, transparent 22px, transparent 48px), linear-gradient(180deg, #BA8E5E 0%, #9E7246 45%, #845B35 80%, #6F4B2A 100%)";
+      if (mainEl) mainEl.style.backgroundColor = "transparent";
+    } else {
+      document.body.style.backgroundColor = "";
+      document.body.style.backgroundImage = "";
+      if (mainEl) mainEl.style.backgroundColor = "";
+    }
+    return () => {
+      document.body.style.backgroundColor = "";
+      document.body.style.backgroundImage = "";
+      if (mainEl) mainEl.style.backgroundColor = "";
+    };
+  }, [isDark]);
+
+
+
   // Clean, dedicated 6-sided flashcard content
   const renderFaceContent = (face: CubeFaceId) => {
     const inkClass = isDark ? "text-[#F7F3EC]" : "text-[#231C16]";
@@ -908,33 +930,13 @@ export const VoiceCubeRecall: React.FC = () => {
       );
     }
 
-    // Right: Verbatim Scripture text + embedded instantaneous speaker button underneath
+    // Right: Clean centered Verbatim Scripture text (2D Listen button sits outside preserve-3d for 100% reliable taps)
     if (face === "right") {
       return (
-        <div className={`flex flex-col items-center justify-between h-full w-full text-center px-1 ${inkClass}`}>
-          <p className="font-bible text-[11.5px] sm:text-[15px] leading-[1.48] sm:leading-[1.64] text-center my-auto">
+        <div className={`flex flex-col items-center justify-center h-full w-full text-center px-1 ${inkClass}`}>
+          <p className="font-bible text-[11.5px] sm:text-[15px] leading-[1.5] sm:leading-[1.66] text-center my-auto">
             {passage.kjvText}
           </p>
-          <button
-            type="button"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation();
-              handleToggleTts();
-            }}
-            className={`relative z-30 pointer-events-auto mt-2 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] font-mono font-semibold cursor-pointer transition-all border ${
-              isSpeakingTts
-                ? "bg-[#1A6B72] text-white border-[#1A6B72]"
-                : isDark
-                  ? "bg-white/10 text-[#4FD1C5] border-[#4FD1C5]/35 hover:bg-white/15"
-                  : "bg-white/80 text-[#1A6B72] border-[#1A6B72]/30 hover:bg-white"
-            }`}
-            title={isSpeakingTts ? "Stop audio" : "Listen to Scripture"}
-            aria-label={isSpeakingTts ? "Stop audio" : "Listen to Scripture"}
-          >
-            {isSpeakingTts ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
-            <span>{isSpeakingTts ? "Stop" : "Listen"}</span>
-          </button>
         </div>
       );
     }
@@ -1102,32 +1104,24 @@ export const VoiceCubeRecall: React.FC = () => {
 
   return (
     <>
-      {/* True Full-Viewport Warm Wooden Study Table Backdrop in Day Mode (zero bounding square/rectangle) */}
+      {/* True Full-Viewport Natural Horizontal Wood Grain Backdrop in Day Mode (behind Active Recall Back button & header, zero vertical lines) */}
       {!isDark && (
         <div
-          className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-500"
+          className="pointer-events-none fixed inset-0 -z-10 transition-opacity duration-500"
           style={{
-            backgroundColor: "#9F7449",
+            backgroundColor: "#9A6E43",
             backgroundImage:
-              "radial-gradient(circle at 20% 10%, rgba(246, 215, 168, 0.55) 0%, transparent 52%), repeating-linear-gradient(92deg, rgba(84, 52, 24, 0.08) 0px, rgba(84, 52, 24, 0.08) 2px, transparent 2px, transparent 14px, rgba(255, 228, 188, 0.06) 14px, rgba(255, 228, 188, 0.06) 17px, transparent 17px, transparent 36px), linear-gradient(165deg, #C79E6E 0%, #A67B4E 42%, #865E38 78%, #6D4A29 100%)"
+              "radial-gradient(circle at 22% 14%, rgba(248, 218, 172, 0.45) 0%, transparent 55%), repeating-linear-gradient(180deg, rgba(72, 42, 18, 0.06) 0px, rgba(72, 42, 18, 0.06) 3px, transparent 3px, transparent 18px, rgba(255, 228, 188, 0.05) 18px, rgba(255, 228, 188, 0.05) 22px, transparent 22px, transparent 48px), linear-gradient(180deg, #BA8E5E 0%, #9E7246 45%, #845B35 80%, #6F4B2A 100%)"
           }}
         >
-          {/* Organic Fine Wood Grain Texture */}
+          {/* Natural Horizontal Organic Wood Grain Texture */}
           <div
-            className="pointer-events-none absolute inset-0 opacity-[0.26] mix-blend-multiply"
+            className="pointer-events-none absolute inset-0 opacity-[0.34] mix-blend-multiply"
             style={{
               backgroundImage:
-                "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 400 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.16' numOctaves='4' seed='7' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23w)' opacity='0.85'/%3E%3C/svg%3E\")",
+                "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 600 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='wg'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.006 0.14' numOctaves='5' seed='11' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23wg)' opacity='0.9'/%3E%3C/svg%3E\")",
               backgroundRepeat: "repeat",
-              backgroundSize: "400px 200px"
-            }}
-          />
-          {/* Subtle Warm Wood Plank Sheen */}
-          <div
-            className="pointer-events-none absolute inset-0"
-            style={{
-              background:
-                "repeating-linear-gradient(180deg, transparent 0px, transparent 118px, rgba(58, 34, 14, 0.16) 118px, rgba(58, 34, 14, 0.16) 120px, rgba(255, 232, 198, 0.08) 120px, rgba(255, 232, 198, 0.08) 121px)"
+              backgroundSize: "600px 180px"
             }}
           />
         </div>
@@ -1388,11 +1382,31 @@ export const VoiceCubeRecall: React.FC = () => {
             </button>
           </div>
 
+          {/* 2D Listen Pill (outside preserve-3d so mobile & desktop taps ALWAYS fire immediately!) */}
+          {activeFace === "right" && (
+            <div className="mt-6 z-20">
+              <button
+                type="button"
+                onClick={handleToggleTts}
+                className={`inline-flex items-center gap-2 px-5 py-2 rounded-full text-xs font-serif font-semibold cursor-pointer transition-all shadow-md hover:scale-105 active:scale-95 border ${
+                  isSpeakingTts
+                    ? "bg-[#1A6B72] text-white border-[#4FD1C5]"
+                    : isDark
+                      ? "bg-[#162C54]/90 text-[#F3CF65] border-[#B8952A]/70 hover:bg-[#1E3A6D]"
+                      : "bg-[#FFFDF8]/95 text-[#1A6B72] border-[#C6A77D] hover:bg-white"
+                }`}
+              >
+                {isSpeakingTts ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                <span>{isSpeakingTts ? "Stop Listening" : "Listen to Verse"}</span>
+              </button>
+            </div>
+          )}
+
           {/* Bottom Directional Trigger — spaced cleanly further down below the cube */}
           <button
             type="button"
             onClick={() => jumpToFace(verticalFace === "bottom" ? RING_FACES[ringIdx] : "bottom")}
-            className="mt-14 sm:mt-16 flex flex-col items-center gap-1 cursor-pointer transition-transform duration-200 hover:scale-110 active:scale-95 z-10 group"
+            className={`${activeFace === "right" ? "mt-5" : "mt-14 sm:mt-16"} flex flex-col items-center gap-1 cursor-pointer transition-transform duration-200 hover:scale-110 active:scale-95 z-10 group`}
             aria-label="Rotate cube to bottom Context & Exegesis face"
           >
             <SculptedChevron direction="down" size="sm" isDark={isDark} />
@@ -1407,52 +1421,6 @@ export const VoiceCubeRecall: React.FC = () => {
             </span>
           </button>
         </div>
-
-        {/* Live Voice Alignment Readout (only shown when reciting) */}
-        {(isListening || isTranscribingFallback || transcript || voiceError) && (
-          <div
-            className={`w-full max-w-xl mb-3 px-4 py-3 rounded-2xl border text-xs space-y-1.5 backdrop-blur-md z-10 ${
-              isDark
-                ? "bg-white/8 border-[#B8952A]/40 text-[#F7F3EC]"
-                : "bg-white/85 border-[#C6A77D]/45 text-[#231C16] shadow-sm"
-            }`}
-          >
-            {voiceError ? (
-              <p className="text-rose-500 font-medium">{voiceError}</p>
-            ) : (
-              <>
-                <div className="flex items-center justify-between font-mono text-[11px]">
-                  <span className="font-bold flex items-center gap-1.5 text-[#B8952A]">
-                    {isListening ? (
-                      <>
-                        <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
-                        {voiceStage === "reference"
-                          ? "Step 1: Speak Reference..."
-                          : "Step 2: Recite Verse Verbatim..."}
-                      </>
-                    ) : (
-                      <>
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                        Voice Cube Alignment
-                      </>
-                    )}
-                  </span>
-                  {voiceStage !== "reference" && (
-                    <span className="font-bold">
-                      {alignment.score}% Match ({alignment.matchedKeywords}/{alignment.totalKeywords} anchors)
-                    </span>
-                  )}
-                </div>
-                <p className="font-bible text-sm leading-relaxed">
-                  {transcript ||
-                    (voiceStage === "reference"
-                      ? `Say "${passage.reference}" to flip the cube...`
-                      : "Recite the verse verbatim...")}
-                </p>
-              </>
-            )}
-          </div>
-        )}
 
         {/* Bottom Primary CTA (Sleek, Slightly Smaller) + Clean 6-Sided Face Pills */}
         <div className="w-full max-w-2xl flex flex-col items-center gap-4 pt-6 z-10">
