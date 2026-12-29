@@ -323,9 +323,10 @@ export const ActiveRecallStudio: React.FC = () => {
   // and signal hub visibility so FloatingQuickNote stays hidden on the initial Active Learning Studio screen
   useEffect(() => {
     if (typeof document !== "undefined") {
-      document.body.dataset.recallStudioHub = isSubpage ? "false" : "true";
+      const hideQuickNote = !isSubpage || activeTab === "reflection";
+      document.body.dataset.recallStudioHub = hideQuickNote ? "true" : "false";
       window.dispatchEvent(
-        new CustomEvent("stba-recall-hub-visibility", { detail: { isHub: !isSubpage } })
+        new CustomEvent("stba-recall-hub-visibility", { detail: { isHub: hideQuickNote } })
       );
     }
     if (scrollContainerRef.current) {
