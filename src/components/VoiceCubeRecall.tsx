@@ -562,17 +562,26 @@ export const VoiceCubeRecall: React.FC = () => {
 
   // Start / Stop Sequential Memorization Drill Timer:
   // Front (Reference) -> turns Right to Verbatim Text for 5 seconds -> flips automatically to Fill in the Blank
+  const readingDurationSec = useMemo(
+    () => Math.max(6, Math.min(10, Math.ceil(verseWords.length / 4))),
+    [verseWords.length]
+  );
+
   const handleToggleDrillTimer = useCallback(() => {
     if (drillTimerPhase !== "idle") {
       setDrillTimerPhase("idle");
-      setDrillSecondsLeft(5);
+      setDrillSecondsLeft(readingDurationSec);
       return;
     }
     setBlankInputs({});
-    setDrillSecondsLeft(5);
+    setMatchedWordIndices(new Set());
+    setGradedResult("none");
+    setRetryWordIdx(null);
+    celebratedRef.current = false;
+    setDrillSecondsLeft(readingDurationSec);
     setDrillTimerPhase("reading");
     jumpToFace("right");
-  }, [drillTimerPhase, jumpToFace]);
+  }, [drillTimerPhase, jumpToFace, readingDurationSec]);
 
   useEffect(() => {
     if (drillTimerPhase !== "reading") return;
@@ -1351,7 +1360,7 @@ export const VoiceCubeRecall: React.FC = () => {
                               <div
                                 className="h-full transition-all duration-1000 ease-linear"
                                 style={{
-                                  width: `${((5 - drillSecondsLeft) / 5) * 100}%`,
+                                  width: `${((readingDurationSec - drillSecondsLeft) / readingDurationSec) * 100}%`,
                                   backgroundColor: isDark ? "#F3CF65" : "#1A6B72"
                                 }}
                               />
@@ -1425,37 +1434,7 @@ export const VoiceCubeRecall: React.FC = () => {
         {/* Bottom Primary CTA (Sleek, Slightly Smaller) + Clean 6-Sided Face Pills */}
         <div className="w-full max-w-2xl flex flex-col items-center gap-3 pt-7 sm:pt-8 z-10">
           <div className="flex flex-nowrap items-center justify-center gap-5 sm:gap-8 w-full">
-            <button
-              type="button"
-              onClick={handleToggleVoiceRecall}
-              className="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3.5 sm:px-6 py-2 sm:py-2.5 rounded-full font-serif font-semibold text-[11.5px] sm:text-sm tracking-wide whitespace-nowrap cursor-pointer transition-all hover:scale-[1.03] active:scale-[0.98]"
-              style={{
-                background: isListening
-                  ? "linear-gradient(180deg, #1A2F5A 0%, #0F1F3D 100%)"
-                  : isDark
-                    ? "linear-gradient(180deg, #1B3360 0%, #0F1F3D 100%)"
-                    : "linear-gradient(180deg, #FBF4E4 0%, #EBDCBE 55%, #DEC89F 100%)",
-                color: isListening ? "#FFFFFF" : isDark ? "#F3CF65" : "#2B2118",
-                border: isListening
-                  ? "1.5px solid #EF4444"
-                  : isDark
-                    ? "1.5px solid #B8952A"
-                    : "1.5px solid rgba(255, 250, 238, 0.92)",
-                boxShadow: isListening
-                  ? "inset 0 1px 0 rgba(255,255,255,0.22), 0 0 0 4px rgba(239,68,68,0.24), 0 10px 24px rgba(15,31,61,0.34)"
-                  : isDark
-                    ? "inset 0 1px 0 rgba(255,255,255,0.22), 0 10px 24px rgba(0,0,0,0.42), 0 0 16px rgba(184,149,42,0.22)"
-                    : "inset 0 2px 3px rgba(255,255,255,0.92), inset 0 -2px 4px rgba(168,136,88,0.26), 0 8px 20px rgba(118,88,46,0.22)"
-              }}
-            >
-              {isListening ? (
-                <MicOff className="w-4 h-4 text-rose-400" />
-              ) : (
-                <Mic className="w-4 h-4" style={{ color: isDark ? "#F3CF65" : "#3B2B1C" }} />
-              )}
-              <span>{isListening ? "Stop Voice Cube Recall" : "Voice Cube Recall"}</span>
-            </button>
-
+            {/* Step 1 (Left): Memory Drill Start */}
             <button
               type="button"
               onClick={handleToggleDrillTimer}
@@ -1486,11 +1465,69 @@ export const VoiceCubeRecall: React.FC = () => {
               )}
               <span>
                 {drillTimerPhase === "reading"
-                  ? `Memorize (${drillSecondsLeft}s) · Stop`
+                  ? `Read (${drillSecondsLeft}s) · Stop`
                   : drillTimerPhase === "fillBlank"
-                    ? "Speak Verse · Stop"
+                    ? "Ready · Stop"
                     : "Memory Drill Start"}
               </span>
+            </button>
+
+            {/* Step 2 (Right): Voice Cube Recall — pulses gently when reading finishes to prompt next tap */}
+            <button
+              type="button"
+              onClick={handleToggleVoiceRecall}
+              className={`inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3.5 sm:px-6 py-2 sm:py-2.5 rounded-full font-serif font-semibold text-[11.5px] sm:text-sm tracking-wide whitespace-nowrap cursor-pointer transition-all hover:scale-[1.03] active:scale-[0.98] ${
+                drillTimerPhase === "fillBlank" && !isListening
+                  ? "animate-pulse ring-2 ring-[#F3CF65] ring-offset-2 ring-offset-transparent"
+                  : ""
+              }`}
+              style={{
+                background: isListening
+                  ? "linear-gradient(180deg, #1A2F5A 0%, #0F1F3D 100%)"
+                  : drillTimerPhase === "fillBlank"
+                    ? "linear-gradient(180deg, #E7C36A 0%, #C69B36 100%)"
+                    : isDark
+                      ? "linear-gradient(180deg, #1B3360 0%, #0F1F3D 100%)"
+                      : "linear-gradient(180deg, #FBF4E4 0%, #EBDCBE 55%, #DEC89F 100%)",
+                color: isListening
+                  ? "#FFFFFF"
+                  : drillTimerPhase === "fillBlank"
+                    ? "#0F1F3D"
+                    : isDark
+                      ? "#F3CF65"
+                      : "#2B2118",
+                border: isListening
+                  ? "1.5px solid #EF4444"
+                  : drillTimerPhase === "fillBlank"
+                    ? "1.5px solid #FFF3CC"
+                    : isDark
+                      ? "1.5px solid #B8952A"
+                      : "1.5px solid rgba(255, 250, 238, 0.92)",
+                boxShadow: isListening
+                  ? "inset 0 1px 0 rgba(255,255,255,0.22), 0 0 0 4px rgba(239,68,68,0.24), 0 10px 24px rgba(15,31,61,0.34)"
+                  : drillTimerPhase === "fillBlank"
+                    ? "0 0 24px rgba(243,207,101,0.68), 0 8px 22px rgba(184,149,42,0.42)"
+                    : isDark
+                      ? "inset 0 1px 0 rgba(255,255,255,0.22), 0 10px 24px rgba(0,0,0,0.42), 0 0 16px rgba(184,149,42,0.22)"
+                      : "inset 0 2px 3px rgba(255,255,255,0.92), inset 0 -2px 4px rgba(168,136,88,0.26), 0 8px 20px rgba(118,88,46,0.22)"
+              }}
+            >
+              {isListening ? (
+                <MicOff className="w-4 h-4 text-rose-400" />
+              ) : (
+                <Mic
+                  className="w-4 h-4"
+                  style={{
+                    color:
+                      drillTimerPhase === "fillBlank"
+                        ? "#0F1F3D"
+                        : isDark
+                          ? "#F3CF65"
+                          : "#3B2B1C"
+                  }}
+                />
+              )}
+              <span>{isListening ? "Stop Voice Cube Recall" : "Voice Cube Recall"}</span>
             </button>
           </div>
         </div>
