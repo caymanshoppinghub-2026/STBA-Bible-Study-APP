@@ -1006,7 +1006,7 @@ export const VoiceCubeRecall: React.FC = () => {
     if (face === "front") {
       return (
         <div className={`flex flex-col items-center justify-center h-full w-full text-center px-2 ${inkClass}`}>
-          <h2 className="font-serif text-[19px] sm:text-4xl font-bold tracking-tight leading-tight whitespace-nowrap">
+          <h2 className="font-serif text-[19px] sm:text-[42px] font-bold tracking-tight leading-tight whitespace-nowrap">
             {passage.reference}
           </h2>
         </div>
@@ -1017,7 +1017,7 @@ export const VoiceCubeRecall: React.FC = () => {
     if (face === "right") {
       return (
         <div className={`flex flex-col items-center justify-center h-full w-full text-center px-1 ${inkClass}`}>
-          <p className="font-bible text-[11.5px] sm:text-[17.5px] leading-[1.5] sm:leading-[1.68] text-center my-auto">
+          <p className="font-bible text-[11.5px] sm:text-[20px] leading-[1.5] sm:leading-[1.6] text-center my-auto">
             {passage.kjvText}
           </p>
         </div>
@@ -1039,7 +1039,7 @@ export const VoiceCubeRecall: React.FC = () => {
             )}
           </div>
 
-          <div className="my-auto flex flex-wrap items-center justify-center gap-x-1 gap-y-1 font-bible text-[10.5px] sm:text-[15px] leading-[1.45] sm:leading-[1.65] max-h-[68%] overflow-y-auto px-0.5">
+          <div className="my-auto flex flex-wrap items-center justify-center gap-x-1 gap-y-1 font-bible text-[10.5px] sm:text-[17.5px] leading-[1.45] sm:leading-[1.62] max-h-[68%] overflow-y-auto px-0.5">
             {verseWords.map((word, idx) => {
               const isEdgeAnchor = idx === 0 || idx === verseWords.length - 1;
               const isMatched = isEdgeAnchor || matchedWordIndices.has(idx);
@@ -1121,14 +1121,14 @@ export const VoiceCubeRecall: React.FC = () => {
             Ellen White
           </p>
           <p
-            className={`font-serif italic text-[12.5px] sm:text-[18.5px] leading-[1.5] sm:leading-[1.62] text-center my-auto ${
+            className={`font-serif italic text-[12.5px] sm:text-[21px] leading-[1.5] sm:leading-[1.58] text-center my-auto ${
               isDark ? "text-[#FFF9EC]" : "text-[#1A355E]"
             }`}
           >
             “{passage.ellenWhiteQuote}”
           </p>
           <p
-            className={`text-[10.5px] sm:text-[12px] font-serif font-bold tracking-wide ${
+            className={`text-[10.5px] sm:text-[14px] font-serif font-bold tracking-wide ${
               isDark ? "text-[#F3CF65]" : "text-[#1A6B72]"
             }`}
           >
@@ -1145,14 +1145,14 @@ export const VoiceCubeRecall: React.FC = () => {
           <p className="text-[10px] font-mono uppercase tracking-widest font-bold text-[#1A6B72] mb-1">
             Context &amp; Exegesis
           </p>
-          <h3 className="font-serif text-sm sm:text-lg font-bold tracking-tight mb-2 sm:mb-3">
+          <h3 className="font-serif text-sm sm:text-xl font-bold tracking-tight mb-2 sm:mb-3">
             {passage.reference}
           </h3>
           <div className="space-y-2 sm:space-y-3.5 text-center">
-            <p className="font-bible text-[10.5px] sm:text-[14.5px] leading-[1.45] sm:leading-[1.58]">
+            <p className="font-bible text-[10.5px] sm:text-[16.5px] leading-[1.45] sm:leading-[1.55]">
               {passage.contextText}
             </p>
-            <p className="font-bible text-[10.5px] sm:text-[14.5px] leading-[1.45] sm:leading-[1.58] opacity-90">
+            <p className="font-bible text-[10.5px] sm:text-[16.5px] leading-[1.45] sm:leading-[1.55] opacity-90">
               {passage.exegesisText}
             </p>
           </div>
@@ -1167,7 +1167,7 @@ export const VoiceCubeRecall: React.FC = () => {
           Application
         </p>
         <p
-          className={`font-serif text-[12.5px] sm:text-[18.5px] leading-[1.52] sm:leading-[1.65] font-medium text-center my-auto ${
+          className={`font-serif text-[12.5px] sm:text-[21px] leading-[1.52] sm:leading-[1.58] font-medium text-center my-auto ${
             isDark ? "text-[#FFFFFF]" : "text-[#0F1F3D]"
           }`}
         >
