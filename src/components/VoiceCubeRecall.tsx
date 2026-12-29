@@ -244,6 +244,79 @@ const CUBE_PASSAGES: CubePassage[] = [
 
 const RING_FACES: ("front" | "right" | "back" | "left")[] = ["front", "right", "back", "left"];
 
+const KJV_SPEECH_ALIASES: Record<string, string[]> = {
+  maketh: ["maketh", "makes", "make", "make it", "make if", "make of", "making"],
+  leadeth: ["leadeth", "leads", "lead", "lead it", "lead if", "lead of", "leaded", "leading"],
+  restoreth: ["restoreth", "restores", "restore", "restore it", "restore if", "restore of", "restored"],
+  needeth: ["needeth", "needs", "need", "need it", "need if", "needed"],
+  speaketh: ["speaketh", "speaks", "speak", "speak it", "speak if", "speaking"],
+  shew: ["shew", "show"],
+  shalt: ["shalt", "shall", "shout", "shot"],
+  thou: ["thou", "though", "you"],
+  thy: ["thy", "the", "your", "die"],
+  thyself: ["thyself", "yourself", "thy self"],
+  ye: ["ye", "you", "yeah"],
+  unto: ["unto", "into", "onto", "to"],
+  sabbath: ["sabbath", "sabbath", "sabath"],
+  labour: ["labour", "labor"],
+  righteousness: ["righteousness", "righteous", "rightness"]
+};
+
+function matchesKjvWord(targetRaw: string, spokenSet: Set<string>, normalizedTranscript: string): boolean {
+  const target = targetRaw.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (!target) return false;
+  if (spokenSet.has(target)) return true;
+
+  const aliases = KJV_SPEECH_ALIASES[target];
+  if (aliases) {
+    for (const alias of aliases) {
+      if (alias.includes(" ")) {
+        if (normalizedTranscript.includes(alias)) return true;
+      } else if (spokenSet.has(alias)) {
+        return true;
+      }
+    }
+  }
+
+  // Generic KJV -eth rule (e.g. maketh, leadeth, restoreth, speaketh, walketh, keepeth)
+  if (target.endsWith("eth") && target.length > 4) {
+    const stem = target.slice(0, -3);
+    const stemE = stem.endsWith("e") ? stem : stem + "e";
+    const candidates = [
+      stem,
+      stemE,
+      stem + "s",
+      stemE + "s",
+      stem + "es",
+      stem + "ed",
+      stemE + "d",
+      stem + " it",
+      stemE + " it",
+      stem + " if",
+      stemE + " if",
+      stem + " of",
+      stemE + " of",
+      stem + "eth",
+      stemE + "th"
+    ];
+    for (const c of candidates) {
+      if (c.includes(" ")) {
+        if (normalizedTranscript.includes(c)) return true;
+      } else if (spokenSet.has(c)) {
+        return true;
+      }
+    }
+  }
+
+  // Handle possessive apostrophes like "name's" / "father's"
+  if (targetRaw.includes("'")) {
+    const base = targetRaw.toLowerCase().split("'")[0].replace(/[^a-z0-9]/g, "");
+    if (base && (spokenSet.has(base) || spokenSet.has(base + "s"))) return true;
+  }
+
+  return false;
+}
+
 function computeVoiceAlignment(spoken: string, targetText: string, keywords: string[]) {
   const clean = (s: string) =>
     s
@@ -457,11 +530,12 @@ export const VoiceCubeRecall: React.FC = () => {
     if (spokenTokens.length === 0) return;
     const spokenSet = new Set(spokenTokens);
 
+    const normalizedTranscript = ` ${spokenTokens.join(" ")} `;
+
     // If user clicked a specific red-strikethrough word to re-say it
     if (retryWordIdxRef.current !== null) {
       const targetIdx = retryWordIdxRef.current;
-      const targetClean = cleanWord(verseWords[targetIdx] || "");
-      if (targetClean && spokenSet.has(targetClean)) {
+      if (matchesKjvWord(verseWords[targetIdx] || "", spokenSet, normalizedTranscript)) {
         playCorrectAnswerSound();
         setMatchedWordIndices((prev) => {
           const next = new Set(prev);
@@ -488,8 +562,7 @@ export const VoiceCubeRecall: React.FC = () => {
     setMatchedWordIndices((prev) => {
       const next = new Set(prev);
       for (let i = 1; i < verseWords.length - 1; i++) {
-        const w = cleanWord(verseWords[i]);
-        if (w && spokenSet.has(w)) {
+        if (matchesKjvWord(verseWords[i], spokenSet, normalizedTranscript)) {
           next.add(i);
         }
       }

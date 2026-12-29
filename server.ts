@@ -4644,7 +4644,7 @@ app.post("/api/recall/transcribe", async (req, res) => {
               }
             },
             {
-              text: "Transcribe ONLY the clearly spoken human words in this audio as plain text (no quotes, no labels, no timestamps, no commentary). If the clip contains only silence, breathing, clicks, or background noise, return an empty string."
+              text: "Transcribe ONLY the clearly spoken human words in this audio as plain text (no quotes, no labels, no timestamps, no commentary). Preserve King James Bible (KJV) vocabulary accurately (such as maketh, leadeth, restoreth, speaketh, needeth, shew, shalt, thou, thy, unto, ye). If the clip contains only silence, breathing, clicks, or background noise, return an empty string."
             }
           ]
         }
