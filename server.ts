@@ -4907,30 +4907,67 @@ const TOUR_TTS_CACHE_FILE = process.env.VERCEL
   ? "/tmp/tour_audio_cache.json"
   : path.join(getPersistentDataDir(), "tour_audio_cache.json");
 const serverTtsCache = new Map<string, string>();
+const MAX_TTS_CACHE_FILE_BYTES = 35 * 1024 * 1024; // 35 MB safety guard against boot OOM
+const MAX_TTS_CACHE_TOTAL_BYTES = 28 * 1024 * 1024; // 28 MB in-memory LRU cap
+const MAX_TTS_CACHE_ENTRIES = 180;
+let serverTtsCacheBytes = 0;
+
+function trimServerTtsCache() {
+  while (
+    (serverTtsCache.size > MAX_TTS_CACHE_ENTRIES || serverTtsCacheBytes > MAX_TTS_CACHE_TOTAL_BYTES) &&
+    serverTtsCache.size > 0
+  ) {
+    const oldestKey = serverTtsCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    const oldestVal = serverTtsCache.get(oldestKey) || "";
+    serverTtsCache.delete(oldestKey);
+    serverTtsCacheBytes = Math.max(0, serverTtsCacheBytes - oldestVal.length);
+  }
+}
 
 function loadServerTtsCache() {
+  const seenPaths = new Set<string>();
   const candidateFiles = [
+    TOUR_TTS_CACHE_FILE,
     BUNDLED_TOUR_TTS_CACHE_FILE,
     path.resolve(typeof __dirname !== "undefined" ? __dirname : process.cwd(), "..", "data", "tour_audio_cache.json"),
-    TOUR_TTS_CACHE_FILE,
   ];
   for (const filePath of candidateFiles) {
+    const resolved = path.resolve(filePath);
+    if (seenPaths.has(resolved)) continue;
+    seenPaths.add(resolved);
     try {
-      if (fs.existsSync(filePath)) {
-        const raw = fs.readFileSync(filePath, "utf-8");
-        const data = JSON.parse(raw);
-        for (const [k, v] of Object.entries(data)) {
-          if (typeof v === "string" && v.length > 50) {
-            serverTtsCache.set(k, v);
-          }
+      if (!fs.existsSync(resolved)) continue;
+      const stat = fs.statSync(resolved);
+      if (stat.size > MAX_TTS_CACHE_FILE_BYTES) {
+        console.warn(
+          `[TTS Cache] Skipping oversized audio cache (${Math.round(stat.size / (1024 * 1024))} MB > 35 MB limit) at ${resolved} to prevent OOM.`
+        );
+        // Compact/reset oversized runtime cache file so future boots stay fast and lean
+        if (resolved === path.resolve(TOUR_TTS_CACHE_FILE)) {
+          fs.promises.writeFile(resolved, "{}", "utf-8").catch(() => {});
+        }
+        continue;
+      }
+      const raw = fs.readFileSync(resolved, "utf-8");
+      const data = JSON.parse(raw);
+      for (const [k, v] of Object.entries(data)) {
+        if (typeof v === "string" && v.length > 50) {
+          const prev = serverTtsCache.get(k);
+          if (prev) serverTtsCacheBytes = Math.max(0, serverTtsCacheBytes - prev.length);
+          serverTtsCache.set(k, v);
+          serverTtsCacheBytes += v.length;
         }
       }
+      trimServerTtsCache();
     } catch (err) {
-      console.warn("[TTS Cache] Could not load audio cache from", filePath, err);
+      console.warn("[TTS Cache] Could not load audio cache from", resolved, err);
     }
   }
   if (serverTtsCache.size > 0) {
-    console.log(`[TTS Cache] Loaded ${serverTtsCache.size} persistent audio entries from disk.`);
+    console.log(
+      `[TTS Cache] Loaded ${serverTtsCache.size} persistent audio entries (${Math.round(serverTtsCacheBytes / (1024 * 1024))} MB).`
+    );
   }
 }
 loadServerTtsCache();
@@ -4938,7 +4975,14 @@ loadServerTtsCache();
 let ttsCacheWriteTimer: NodeJS.Timeout | null = null;
 
 function saveServerTtsCache(key: string, base64Audio: string) {
+  const prev = serverTtsCache.get(key);
+  if (prev) {
+    serverTtsCacheBytes = Math.max(0, serverTtsCacheBytes - prev.length);
+    serverTtsCache.delete(key);
+  }
   serverTtsCache.set(key, base64Audio);
+  serverTtsCacheBytes += base64Audio.length;
+  trimServerTtsCache();
   if (ttsCacheWriteTimer) return;
   ttsCacheWriteTimer = setTimeout(() => {
     ttsCacheWriteTimer = null;
