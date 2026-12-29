@@ -371,10 +371,10 @@ export const VoiceCubeRecall: React.FC = () => {
 
   // Responsive prism size
   const [faceSize, setFaceSize] = useState<number>(() =>
-    typeof window !== "undefined" && window.innerWidth < 520 ? 248 : 326
+    typeof window !== "undefined" && window.innerWidth < 520 ? 248 : 364
   );
   useEffect(() => {
-    const onResize = () => setFaceSize(window.innerWidth < 520 ? 248 : 326);
+    const onResize = () => setFaceSize(window.innerWidth < 520 ? 248 : 364);
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
@@ -798,6 +798,7 @@ export const VoiceCubeRecall: React.FC = () => {
     setIsSpeakingTts(false);
     setDrillTimerPhase("idle");
     setTranscript("");
+    jumpToFace("back");
 
     const SpeechRecognitionClass =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -809,7 +810,7 @@ export const VoiceCubeRecall: React.FC = () => {
     }
 
     try {
-      setVoiceStage(activeFace === "back" ? "verbatim" : "reference");
+      setVoiceStage("verbatim");
       const rec = new SpeechRecognitionClass();
       rec.continuous = true;
       rec.interimResults = true;
@@ -885,7 +886,7 @@ export const VoiceCubeRecall: React.FC = () => {
       playVoiceStart();
       startServerAudioRecorder();
     }
-  }, [gradedResult, isListening, matchedWordIndices, passage, playCubeTurn, playVoiceStart, playVoiceStop, startServerAudioRecorder, transcript, triggerHaptic, triggerPerfectCelebration, verseWords]);
+  }, [gradedResult, isListening, jumpToFace, matchedWordIndices, passage, playCubeTurn, playVoiceStart, playVoiceStop, startServerAudioRecorder, transcript, triggerHaptic, triggerPerfectCelebration, verseWords]);
 
   useEffect(() => {
     return () => {
@@ -932,7 +933,7 @@ export const VoiceCubeRecall: React.FC = () => {
     if (face === "front") {
       return (
         <div className={`flex flex-col items-center justify-center h-full w-full text-center px-2 ${inkClass}`}>
-          <h2 className="font-serif text-[19px] sm:text-3xl font-bold tracking-tight leading-tight whitespace-nowrap">
+          <h2 className="font-serif text-[19px] sm:text-4xl font-bold tracking-tight leading-tight whitespace-nowrap">
             {passage.reference}
           </h2>
         </div>
@@ -943,7 +944,7 @@ export const VoiceCubeRecall: React.FC = () => {
     if (face === "right") {
       return (
         <div className={`flex flex-col items-center justify-center h-full w-full text-center px-1 ${inkClass}`}>
-          <p className="font-bible text-[11.5px] sm:text-[15px] leading-[1.5] sm:leading-[1.66] text-center my-auto">
+          <p className="font-bible text-[11.5px] sm:text-[17.5px] leading-[1.5] sm:leading-[1.68] text-center my-auto">
             {passage.kjvText}
           </p>
         </div>
@@ -965,7 +966,7 @@ export const VoiceCubeRecall: React.FC = () => {
             )}
           </div>
 
-          <div className="my-auto flex flex-wrap items-center justify-center gap-x-1 gap-y-1 font-bible text-[10.5px] sm:text-[13px] leading-[1.45] sm:leading-[1.6] max-h-[68%] overflow-y-auto px-0.5">
+          <div className="my-auto flex flex-wrap items-center justify-center gap-x-1 gap-y-1 font-bible text-[10.5px] sm:text-[15px] leading-[1.45] sm:leading-[1.65] max-h-[68%] overflow-y-auto px-0.5">
             {verseWords.map((word, idx) => {
               const isEdgeAnchor = idx === 0 || idx === verseWords.length - 1;
               const isMatched = isEdgeAnchor || matchedWordIndices.has(idx);
@@ -1047,7 +1048,7 @@ export const VoiceCubeRecall: React.FC = () => {
             Ellen White
           </p>
           <p
-            className={`font-serif italic text-[12.5px] sm:text-[16.5px] leading-[1.5] sm:leading-[1.6] text-center my-auto ${
+            className={`font-serif italic text-[12.5px] sm:text-[18.5px] leading-[1.5] sm:leading-[1.62] text-center my-auto ${
               isDark ? "text-[#FFF9EC]" : "text-[#1A355E]"
             }`}
           >
@@ -1075,10 +1076,10 @@ export const VoiceCubeRecall: React.FC = () => {
             {passage.reference}
           </h3>
           <div className="space-y-2 sm:space-y-3.5 text-center">
-            <p className="font-bible text-[10.5px] sm:text-[13px] leading-[1.45] sm:leading-[1.55]">
+            <p className="font-bible text-[10.5px] sm:text-[14.5px] leading-[1.45] sm:leading-[1.58]">
               {passage.contextText}
             </p>
-            <p className="font-bible text-[10.5px] sm:text-[13px] leading-[1.45] sm:leading-[1.55] opacity-90">
+            <p className="font-bible text-[10.5px] sm:text-[14.5px] leading-[1.45] sm:leading-[1.58] opacity-90">
               {passage.exegesisText}
             </p>
           </div>
@@ -1093,7 +1094,7 @@ export const VoiceCubeRecall: React.FC = () => {
           Application
         </p>
         <p
-          className={`font-serif text-[12.5px] sm:text-[16.5px] leading-[1.52] sm:leading-[1.65] font-medium text-center my-auto ${
+          className={`font-serif text-[12.5px] sm:text-[18.5px] leading-[1.52] sm:leading-[1.65] font-medium text-center my-auto ${
             isDark ? "text-[#FFFFFF]" : "text-[#0F1F3D]"
           }`}
         >
