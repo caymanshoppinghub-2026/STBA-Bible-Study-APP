@@ -1017,7 +1017,7 @@ export const VoiceCubeRecall: React.FC = () => {
     if (face === "right") {
       return (
         <div className={`flex flex-col items-center justify-center h-full w-full text-center px-1 ${inkClass}`}>
-          <p className="font-bible text-[11.5px] sm:text-[20px] leading-[1.5] sm:leading-[1.6] text-center my-auto">
+          <p className="font-bible text-[11.5px] sm:text-[22px] leading-[1.5] sm:leading-[1.54] text-center my-auto sm:px-2">
             {passage.kjvText}
           </p>
         </div>
@@ -1145,14 +1145,14 @@ export const VoiceCubeRecall: React.FC = () => {
           <p className="text-[10px] font-mono uppercase tracking-widest font-bold text-[#1A6B72] mb-1">
             Context &amp; Exegesis
           </p>
-          <h3 className="font-serif text-sm sm:text-xl font-bold tracking-tight mb-2 sm:mb-3">
+          <h3 className="font-serif text-sm sm:text-xl font-bold tracking-tight mb-2 sm:mb-2">
             {passage.reference}
           </h3>
           <div className="space-y-2 sm:space-y-3.5 text-center">
-            <p className="font-bible text-[10.5px] sm:text-[16.5px] leading-[1.45] sm:leading-[1.55]">
+            <p className="font-bible text-[10.5px] sm:text-[18px] leading-[1.45] sm:leading-[1.5] sm:px-1">
               {passage.contextText}
             </p>
-            <p className="font-bible text-[10.5px] sm:text-[16.5px] leading-[1.45] sm:leading-[1.55] opacity-90">
+            <p className="font-bible text-[10.5px] sm:text-[18px] leading-[1.45] sm:leading-[1.5] opacity-90 sm:px-1">
               {passage.exegesisText}
             </p>
           </div>
