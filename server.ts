@@ -10021,29 +10021,78 @@ async function fetchSabbathSchoolLessonCore(options: { date?: string; url?: stri
       lessonId = quarterLessonMatch[2];
     }
   } else {
-    const dateObj = new Date(targetDateStr);
-    const year = dateObj.getFullYear();
-    const month = dateObj.getMonth() + 1;
+    const parts = targetDateStr.split("-").map(Number);
+    const dateObj =
+      parts.length === 3 && !parts.some(Number.isNaN)
+        ? new Date(Date.UTC(parts[0], parts[1] - 1, parts[2], 12, 0, 0))
+        : new Date(targetDateStr);
 
-    let quarterNum = "03";
-    if (month >= 1 && month <= 3) quarterNum = "01";
-    else if (month >= 4 && month <= 6) quarterNum = "02";
-    else if (month >= 7 && month <= 9) quarterNum = "03";
-    else quarterNum = "04";
+    const parseAdvDate = (dStr?: string, endOfDay = false): Date | null => {
+      if (!dStr) return null;
+      const m = String(dStr).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+      if (!m) return null;
+      return new Date(
+        Date.UTC(Number(m[3]), Number(m[2]) - 1, Number(m[1]), endOfDay ? 23 : 0, endOfDay ? 59 : 0, endOfDay ? 59 : 0)
+      );
+    };
 
-    yearQuarter = `${year}-${quarterNum}`;
+    let matchedFromAdventech = false;
+    try {
+      const qListRes = await fetch("https://sabbath-school.adventech.io/api/v2/en/quarterlies/index.json");
+      if (qListRes.ok) {
+        const qList: any[] = await qListRes.json();
+        const standardQs = qList.filter((q) => /^\d{4}-0[1-4]$/.test(String(q.id || "")));
+        const matchedQ = standardQs.find((q) => {
+          const st = parseAdvDate(q.start_date, false);
+          const en = parseAdvDate(q.end_date, true);
+          return st && en && dateObj >= st && dateObj <= en;
+        });
+        if (matchedQ?.id) {
+          yearQuarter = matchedQ.id;
+          const qIdxRes = await fetch(`https://sabbath-school.adventech.io/api/v2/en/quarterlies/${yearQuarter}/index.json`);
+          if (qIdxRes.ok) {
+            const qIdx: any = await qIdxRes.json();
+            const lessons: any[] = Array.isArray(qIdx?.lessons) ? qIdx.lessons : [];
+            const matchedL = lessons.find((l) => {
+              const st = parseAdvDate(l.start_date, false);
+              const en = parseAdvDate(l.end_date, true);
+              return st && en && dateObj >= st && dateObj <= en;
+            });
+            if (matchedL?.id) {
+              lessonId = String(matchedL.id).padStart(2, "0");
+              matchedFromAdventech = true;
+            }
+          }
+        }
+      }
+    } catch (e) {
+      console.warn("[STBA Adventech Date Pull] Live quarterly range lookup fallback:", e);
+    }
 
-    const quarterStartMonth = (parseInt(quarterNum, 10) - 1) * 3;
-    const quarterStart = new Date(year, quarterStartMonth, 1);
-    const daysDiff = Math.floor((dateObj.getTime() - quarterStart.getTime()) / (1000 * 60 * 60 * 24));
-    let lessonNum = Math.max(1, Math.min(13, Math.ceil(daysDiff / 7)));
-    lessonId = lessonNum < 10 ? `0${lessonNum}` : `${lessonNum}`;
+    if (!matchedFromAdventech) {
+      const year = dateObj.getUTCFullYear();
+      const month = dateObj.getUTCMonth() + 1;
+
+      let quarterNum = "03";
+      if (month >= 1 && month <= 3) quarterNum = "01";
+      else if (month >= 4 && month <= 6) quarterNum = "02";
+      else if (month >= 7 && month <= 9) quarterNum = "03";
+      else quarterNum = "04";
+
+      yearQuarter = `${year}-${quarterNum}`;
+
+      const quarterStartMonth = (parseInt(quarterNum, 10) - 1) * 3;
+      const quarterStart = new Date(Date.UTC(year, quarterStartMonth, 1));
+      const daysDiff = Math.floor((dateObj.getTime() - quarterStart.getTime()) / (1000 * 60 * 60 * 24));
+      let lessonNum = Math.max(1, Math.min(13, Math.ceil((daysDiff + 1) / 7)));
+      lessonId = lessonNum < 10 ? `0${lessonNum}` : `${lessonNum}`;
+    }
   }
 
   const [yStr, qStr] = yearQuarter.split("-");
   const quarterFormatted = `${yStr} Q${parseInt(qStr, 10)}`;
   
-  let fallbackQuarterlyName = "The Gift of Prophecy";
+  let fallbackQuarterlyName = yearQuarter === "2027-01" ? "Great Apocalyptic Prophecies" : "The Gift of Prophecy";
   if (yearQuarter === "2026-03") fallbackQuarterlyName = "First and Second Corinthians";
   else if (yearQuarter === "2026-02") fallbackQuarterlyName = "Growing in a Relationship With God";
   else if (yearQuarter === "2026-01") fallbackQuarterlyName = "Psalms";

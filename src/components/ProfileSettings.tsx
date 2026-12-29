@@ -1287,7 +1287,7 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
                         )}
                       </div>
                       <p className="text-xs text-stone-600 leading-relaxed font-sans">
-                        Auto-pulls the New Sabbath School Quarterly content for the week from Adventech every Sabbath at 11 a.m.
+                        Auto-pulls the New Sabbath School Quarterly content for the week from Adventech every Sabbath at 12:00 AM.
                       </p>
                     </div>
 
@@ -1319,16 +1319,21 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
                       type="button"
                       id="btn-run-sabbath-sync"
                       onClick={async () => {
-                        displayMessage("One-Click Override: Syncing Adventech & ABSG for upcoming week (Oct 17–23)...");
+                        displayMessage("Syncing live Sabbath School quarterly & current week from Adventech...");
                         try {
-                          const upcomingSabbathDate = "2026-10-17";
+                          const now = new Date();
+                          const dayOfWeek = now.getDay(); // 0=Sun..6=Sat
+                          const daysSinceSabbath = (dayOfWeek + 1) % 7;
+                          const sabbathStart = new Date(now);
+                          sabbathStart.setDate(now.getDate() - daysSinceSabbath);
+                          const currentSabbathStr = `${sabbathStart.getFullYear()}-${String(sabbathStart.getMonth() + 1).padStart(2, "0")}-${String(sabbathStart.getDate()).padStart(2, "0")}`;
                           await sabbathSchoolStore.fetchWeeklySyncData(true);
-                          sabbathSchoolStore.setActiveLessonDate(upcomingSabbathDate);
-                          setSabbathDate(upcomingSabbathDate);
+                          sabbathSchoolStore.setActiveLessonDate(currentSabbathStr);
+                          setSabbathDate(currentSabbathStr);
                           try {
-                            localStorage.setItem("stba_sabbath_selected_date", upcomingSabbathDate);
+                            localStorage.setItem("stba_sabbath_selected_date", currentSabbathStr);
                           } catch (e) {}
-                          displayMessage("One-Click Override complete! Upcoming week (Oct 17–23) synced. Calendar reset to Sabbath.");
+                          displayMessage(`Live Sabbath School sync complete for week of ${currentSabbathStr}!`);
                         } catch (err: any) {
                           displayMessage(`Manual sync override failed: ${err.message || 'Error'}`);
                         }
@@ -1337,7 +1342,7 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
                       title="Fetches and displays the most recent week's lesson content, serving as a reliable manual override for the automatic weekly update"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
-                      <span>Run Sabbath School 11 AM Sync Now</span>
+                      <span>Run Sabbath School 12 AM Sync Now</span>
                     </button>
                   </div>
                 </div>
@@ -1345,7 +1350,7 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
                 <div className="pt-2.5 mt-3 border-t border-stone-100/80 flex items-center justify-between text-[9.5px] font-mono text-stone-400">
                   <span>Target: sabbath-school.adventech.io</span>
                   <span className={autoQuarterlyUpdate ? "text-teal-700 font-bold" : ""}>
-                    {autoQuarterlyUpdate ? "Scheduled: Every Sabbath at 11:00 AM" : "Scraper Disabled"}
+                    {autoQuarterlyUpdate ? "Scheduled: Every Sabbath at 12:00 AM" : "Scraper Disabled"}
                   </span>
                 </div>
               </section>

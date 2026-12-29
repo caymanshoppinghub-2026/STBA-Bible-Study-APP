@@ -97,11 +97,14 @@ export interface SabbathSchoolState {
 }
 
 export function formatQuarterTitle(title?: string): string {
-  if (!title) return "The Gift of Prophecy (2026 Q4)";
+  if (!title) return "Great Apocalyptic Prophecies (2027 Q1)";
+  if (title.toLowerCase().includes("apocalyptic prophecies")) {
+    return title.includes("2027") ? title : "Great Apocalyptic Prophecies (2027 Q1)";
+  }
   if (title.toLowerCase().includes("corinthians")) {
     return title.includes("Q3") ? title : "Epistles to the Corinthians (2026 Q3)";
   }
-  if (title.toLowerCase().includes("prophecy")) {
+  if (title.toLowerCase().includes("gift of prophecy")) {
     return title.includes("Q4") ? title : "The Gift of Prophecy (2026 Q4)";
   }
   let formatted = title.replace(/(\d{4})-(0[1-4]|[1-4])/g, (_, y, q) => `${y} Q${parseInt(q, 10)}`);
