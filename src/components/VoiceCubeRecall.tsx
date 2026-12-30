@@ -18,7 +18,8 @@ import {
   ChevronDown,
   Square,
   Sun,
-  Moon
+  Moon,
+  Lock
 } from "lucide-react";
 import { useCardSoundEffects } from "../hooks/useCardSoundEffects";
 import {
@@ -29,6 +30,12 @@ import {
 } from "../utils/geminiSpeechPlayer";
 import { stitchDictatedFragments, recombineFragmentedTranscript } from "../utils/dictationBuffer";
 import { apiFetch } from "../lib/apiFetch";
+import { useApp } from "../context/AppContext";
+import {
+  FREE_TRIAL_SESSION_LIMIT,
+  getFreeTrialSessionsUsed,
+  incrementFreeTrialSessionsUsed
+} from "../lib/freeTierLimits";
 import { playHooraySound, playApplauseCheerSound, playCorrectAnswerSound } from "../utils/audioFeedback";
 
 type CubeFaceId = "front" | "right" | "back" | "left" | "bottom" | "top";
@@ -1144,6 +1151,29 @@ const NIGHT_ALCOVE_BG =
 
 export const VoiceCubeRecall: React.FC = () => {
   const { playCubeTurn, playVoiceStart, playVoiceStop, triggerHaptic } = useCardSoundEffects();
+  const { user, hasTierAccess, openUpgradeModal } = useApp();
+  const hasScholarAccess = hasTierAccess("Scholar");
+  const trialUserKey = user?.id || user?.email || "guest";
+  const [voiceCubeSessionsUsed, setVoiceCubeSessionsUsed] = useState<number>(() =>
+    getFreeTrialSessionsUsed("voice_cube_recall", trialUserKey)
+  );
+  useEffect(() => {
+    setVoiceCubeSessionsUsed(getFreeTrialSessionsUsed("voice_cube_recall", trialUserKey));
+  }, [trialUserKey]);
+  const isVoiceCubeLocked = !hasScholarAccess && voiceCubeSessionsUsed >= FREE_TRIAL_SESSION_LIMIT;
+
+  const consumeVoiceCubeTrialOrLock = useCallback((): boolean => {
+    if (hasScholarAccess) return true;
+    const usedNow = getFreeTrialSessionsUsed("voice_cube_recall", trialUserKey);
+    setVoiceCubeSessionsUsed(usedNow);
+    if (usedNow >= FREE_TRIAL_SESSION_LIMIT) {
+      openUpgradeModal("Scholar", "Unlimited Voice Cube Recall Sessions");
+      return false;
+    }
+    const nextUsed = incrementFreeTrialSessionsUsed("voice_cube_recall", trialUserKey);
+    setVoiceCubeSessionsUsed(nextUsed);
+    return true;
+  }, [hasScholarAccess, openUpgradeModal, trialUserKey]);
 
   // Theme toggle (Night navy alcove default matching concept art; Day warm natural wood grain)
   const [themeMode, setThemeMode] = useState<"night" | "day">("night");
@@ -1728,6 +1758,7 @@ export const VoiceCubeRecall: React.FC = () => {
       setDrillSecondsLeft(readingDurationSec);
       return;
     }
+    if (!consumeVoiceCubeTrialOrLock()) return;
     setMatchedWordIndices(new Set());
     setGradedResult("none");
     setRetryWordIdx(null);
@@ -1735,7 +1766,7 @@ export const VoiceCubeRecall: React.FC = () => {
     setDrillSecondsLeft(readingDurationSec);
     setDrillTimerPhase("reading");
     jumpToFace("front");
-  }, [drillTimerPhase, jumpToFace, readingDurationSec]);
+  }, [consumeVoiceCubeTrialOrLock, drillTimerPhase, jumpToFace, readingDurationSec]);
 
   useEffect(() => {
     if (drillTimerPhase !== "reading") return;
@@ -1885,6 +1916,7 @@ export const VoiceCubeRecall: React.FC = () => {
       return;
     }
 
+    if (!consumeVoiceCubeTrialOrLock()) return;
     stopActiveGeminiSpeech();
     setIsSpeakingTts(false);
     setDrillTimerPhase("idle");
@@ -1948,6 +1980,7 @@ export const VoiceCubeRecall: React.FC = () => {
       startServerAudioRecorder();
     }
   }, [
+    consumeVoiceCubeTrialOrLock,
     gradedResult,
     isListening,
     jumpToFace,
@@ -2324,8 +2357,33 @@ export const VoiceCubeRecall: React.FC = () => {
         }}
       />
 
-      {/* TOP-RIGHT CLEAN UTILITY PAIR: Listen to Verse + Day/Night Theme Toggle (keeps long verses unobstructed on cube!) */}
+      {/* TOP-RIGHT CLEAN UTILITY PAIR: Trial Badge (Free Tier) + Listen to Verse + Day/Night Theme Toggle */}
       <div className="absolute top-2.5 right-3 z-40 flex items-center gap-2">
+        {!hasScholarAccess && (
+          <button
+            type="button"
+            onClick={() => openUpgradeModal("Scholar", "Unlimited Voice Cube Recall Sessions")}
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-[10.5px] sm:text-[11px] font-mono font-bold cursor-pointer transition-all hover:scale-105 active:scale-95 backdrop-blur-md"
+            style={{
+              background: isVoiceCubeLocked
+                ? "linear-gradient(180deg, rgba(168, 122, 34, 0.35) 0%, rgba(72, 48, 16, 0.86) 100%)"
+                : "linear-gradient(180deg, rgba(22, 42, 72, 0.78) 0%, rgba(10, 22, 42, 0.88) 100%)",
+              color: isVoiceCubeLocked ? "#FCE5A2" : "#DCEBFF",
+              border: isVoiceCubeLocked
+                ? "1px solid rgba(246, 215, 130, 0.85)"
+                : "1px solid rgba(223, 197, 123, 0.42)",
+              boxShadow: "0 4px 14px rgba(0, 0, 0, 0.42)"
+            }}
+            title="Upgrade to Scholar for unlimited Voice Cube Recall sessions"
+          >
+            {isVoiceCubeLocked && <Lock className="w-3 h-3 text-[#F6D67E]" />}
+            <span>
+              {isVoiceCubeLocked
+                ? `${FREE_TRIAL_SESSION_LIMIT}/${FREE_TRIAL_SESSION_LIMIT} Free · Upgrade`
+                : `${Math.max(0, FREE_TRIAL_SESSION_LIMIT - voiceCubeSessionsUsed)}/${FREE_TRIAL_SESSION_LIMIT} Free Left`}
+            </span>
+          </button>
+        )}
         <button
           type="button"
           onClick={handleToggleTts}
@@ -2810,12 +2868,20 @@ export const VoiceCubeRecall: React.FC = () => {
                       : "inset 0 1px 1px rgba(255,255,255,0.22), 0 10px 26px rgba(0,0,0,0.52), 0 0 18px rgba(154,218,255,0.18)"
                 }}
               >
-                {isListening ? (
+                {isVoiceCubeLocked ? (
+                  <Lock className="w-4 h-4 text-[#F6D67E]" />
+                ) : isListening ? (
                   <MicOff className="w-4 h-4 text-rose-200 animate-pulse" />
                 ) : (
                   <Mic className="w-4 h-4 sm:w-[19px] sm:h-[19px] text-[#D8EEFF]" />
                 )}
-                <span>{isListening ? "Stop Reciting" : "Voice Cube Recall"}</span>
+                <span>
+                  {isVoiceCubeLocked
+                    ? "Upgrade to Scholar"
+                    : isListening
+                      ? "Stop Reciting"
+                      : "Voice Cube Recall"}
+                </span>
               </button>
             </div>
           </div>

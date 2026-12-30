@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Gamepad2,
@@ -20,10 +20,16 @@ import {
   Volume2,
   VolumeX,
   Award,
-  ChevronRight
+  ChevronRight,
+  Lock
 } from "lucide-react";
 import { Scripture } from "../../types";
 import { useApp } from "../../context/AppContext";
+import {
+  FREE_TRIAL_SESSION_LIMIT,
+  getFreeTrialSessionsUsed,
+  incrementFreeTrialSessionsUsed
+} from "../../lib/freeTierLimits";
 import { playTransitionChime } from "../../utils/pleasantSounds";
 import { autoCompleteThirtyDayByScripture, ACTIVE_VERSE_REF_KEY } from "./ThirtyDayRecallPlan";
 import { recordActivity, recordRetentionCompleted } from "../../utils/activityTracker";
@@ -196,7 +202,32 @@ export const ScriptureGamePack: React.FC<ScriptureGamePackProps> = ({
   onLaunchRecallPractice,
   onCompleteChallenge
 }) => {
-  const { showConfetti } = useApp();
+  const { user, showConfetti, hasTierAccess, openUpgradeModal } = useApp();
+  const hasScholarAccess = hasTierAccess("Scholar");
+  const trialUserKey = user?.id || user?.email || "guest";
+  const [gamePackSessionsUsed, setGamePackSessionsUsed] = useState<number>(() =>
+    getFreeTrialSessionsUsed("scripture_game_pack", trialUserKey)
+  );
+  const activeRoundConsumedRef = useRef(false);
+  useEffect(() => {
+    setGamePackSessionsUsed(getFreeTrialSessionsUsed("scripture_game_pack", trialUserKey));
+  }, [trialUserKey]);
+  const isGamePackLocked = !hasScholarAccess && gamePackSessionsUsed >= FREE_TRIAL_SESSION_LIMIT;
+
+  const consumeGamePackRoundOrLock = useCallback((): boolean => {
+    if (hasScholarAccess) return true;
+    if (activeRoundConsumedRef.current) return true;
+    const usedNow = getFreeTrialSessionsUsed("scripture_game_pack", trialUserKey);
+    setGamePackSessionsUsed(usedNow);
+    if (usedNow >= FREE_TRIAL_SESSION_LIMIT) {
+      openUpgradeModal("Scholar", "Unlimited Scripture Game Pack Challenges");
+      return false;
+    }
+    const nextUsed = incrementFreeTrialSessionsUsed("scripture_game_pack", trialUserKey);
+    setGamePackSessionsUsed(nextUsed);
+    activeRoundConsumedRef.current = true;
+    return true;
+  }, [hasScholarAccess, openUpgradeModal, trialUserKey]);
   const [selectedGame, setSelectedGame] = useState<GameType>("jumble");
   const [gameLineup, setGameLineup] = useState<Scripture[]>(() =>
     ensureScriptureInLineup(initialScripture, loadDynamicGameLineup())
@@ -343,6 +374,7 @@ export const ScriptureGamePack: React.FC<ScriptureGamePackProps> = ({
   };
 
   useEffect(() => {
+    activeRoundConsumedRef.current = false;
     if (selectedGame === "jumble") {
       initJumbleGame();
     }
@@ -350,6 +382,7 @@ export const ScriptureGamePack: React.FC<ScriptureGamePackProps> = ({
 
   const handleJumbleWordClick = (id: number) => {
     if (jumbleCompleted || jumbleSelected.includes(id)) return;
+    if (!consumeGamePackRoundOrLock()) return;
     const expectedNextIndex = jumbleSelected.length;
     const expectedWord = originalWords[expectedNextIndex];
     const clickedItem = jumbleScrambled.find((item) => item.id === id);
@@ -484,6 +517,7 @@ export const ScriptureGamePack: React.FC<ScriptureGamePackProps> = ({
 
   const handleBlitzAnswer = (chosen: string) => {
     if (blitzFinished) return;
+    if (!consumeGamePackRoundOrLock()) return;
     if (!blitzStarted) setBlitzStarted(true);
     const q = blitzQuestions[blitzStep];
     if (!q) return;
@@ -552,7 +586,26 @@ export const ScriptureGamePack: React.FC<ScriptureGamePackProps> = ({
         </div>
 
         {/* STATS BADGES */}
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+          {!hasScholarAccess && (
+            <button
+              type="button"
+              onClick={() => openUpgradeModal("Scholar", "Unlimited Scripture Game Pack Challenges")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-mono font-bold transition-colors cursor-pointer ${
+                isGamePackLocked
+                  ? "bg-[#C9973A]/20 border-[#C9973A]/70 text-[#F3CF65]"
+                  : "bg-white/5 border-white/15 text-stone-300 hover:border-[#C9973A]/50"
+              }`}
+              title="Upgrade to Scholar for unlimited Scripture Game Pack rounds"
+            >
+              {isGamePackLocked && <Lock className="w-3.5 h-3.5 text-[#F3CF65]" />}
+              <span>
+                {isGamePackLocked
+                  ? `${FREE_TRIAL_SESSION_LIMIT}/${FREE_TRIAL_SESSION_LIMIT} Free Used • Upgrade`
+                  : `${Math.max(0, FREE_TRIAL_SESSION_LIMIT - gamePackSessionsUsed)}/${FREE_TRIAL_SESSION_LIMIT} Free Left`}
+              </span>
+            </button>
+          )}
           <div className="flex items-center gap-1.5 px-3 py-1.5 bg-[#06162c] border border-[#DFC57B]/60 rounded-xl text-xs font-mono font-bold text-[#DFC57B]" id="gamepack-xp-badge">
             <Trophy className="w-4 h-4 text-[#DFC57B]" />
             <span>{totalXp} XP</span>

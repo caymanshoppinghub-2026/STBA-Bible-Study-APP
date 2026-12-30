@@ -20,13 +20,15 @@ import {
   LayoutGrid,
   Compass,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Lock
 } from "lucide-react";
 import { useSabbathMode } from "../context/SabbathMode";
 import { useApp } from "../context/AppContext";
 import { Scripture } from "../types";
 import { logRecentStudySession, addStudySessionElapsedSeconds } from "../utils/recentStudiesTracker";
 import { hydrateRecallStateFromCloud } from "../lib/recallCloudSync";
+import { FREE_TRIAL_SESSION_LIMIT, getFreeTrialSessionsUsed, TrialSessionModule } from "../lib/freeTierLimits";
 
 // Import modules
 import { RecallSession } from "./RecallSession";
@@ -60,7 +62,7 @@ export const ActiveRecallStudio: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { sabbathMode } = useSabbathMode();
-  const { user, userTier } = useApp();
+  const { user, userTier, hasTierAccess } = useApp();
 
   // Active review scripture & queue passed from Spaced Repetition or other tabs
   const [activeScripture, setActiveScripture] = useState<Scripture | undefined>(undefined);
@@ -183,19 +185,28 @@ export const ActiveRecallStudio: React.FC = () => {
     };
   }, [activeTab, activeScripture?.reference]);
 
-  // Track tabs labels and icons
-  const tabsList = [
-    { id: "recall" as const, label: "Verbatim Recall", icon: Brain, desc: "Test active retention in 4-step gym" },
-    { id: "gamepack" as const, label: "Scripture Game Pack", icon: Gamepad2, desc: "Interactive gamified scripture challenge" },
-    { id: "plan30" as const, label: "30-Day Discipleship Track", icon: CalendarCheck, desc: "The 30-Day Discipleship Scripture Track - Day-by-day memorization journey" },
-    { id: "grid" as const, label: "Visual Memory Grid", icon: LayoutGrid, desc: "Visual progress & 28 Beliefs matrix" },
-    { id: "blueprint" as const, label: "App Blueprint", icon: Compass, desc: "Habit architecture & retention guide" },
-    { id: "gemini" as const, label: "Gemini Recall AI", icon: Sparkles, desc: "Real-time AI prompts & feedback" },
-    { id: "spaced" as const, label: "Spaced Repetition", icon: Calendar, desc: "Due reviews log" },
-    { id: "interleave" as const, label: "Interleaved Study", icon: Layers, desc: "Mix active curricula" },
-    { id: "walk" as const, label: "Walk & Talk", icon: Mic, desc: "On-the-go verbal check" },
-    { id: "reflection" as const, label: "Voice Cube Recall", icon: Sparkles, desc: "3D Scripture prism & hands-free voice recall" },
-    { id: "scholar" as const, label: "Ask the Scholar", icon: MessageSquare, desc: "SDA context Q&A with audible exegesis" }
+  const hasScholarAccess = hasTierAccess("Scholar");
+  const trialUserKey = user?.id || user?.email || "guest";
+
+  // Track tabs labels and icons (Spaced Repetition placed first in front of Verbatim Recall; Voice Cube Recall placed directly in front of Walk & Talk)
+  const tabsList: Array<{
+    id: ActiveTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    desc: string;
+    trialModule?: TrialSessionModule;
+  }> = [
+    { id: "spaced", label: "Spaced Repetition", icon: Calendar, desc: "Due reviews log" },
+    { id: "recall", label: "Verbatim Recall", icon: Brain, desc: "Test active retention in 4-step gym" },
+    { id: "gamepack", label: "Scripture Game Pack", icon: Gamepad2, desc: "Interactive gamified scripture challenge", trialModule: "scripture_game_pack" },
+    { id: "plan30", label: "30-Day Discipleship Track", icon: CalendarCheck, desc: "The 30-Day Discipleship Scripture Track - Day-by-day memorization journey" },
+    { id: "grid", label: "Visual Memory Grid", icon: LayoutGrid, desc: "Visual progress & 28 Beliefs matrix" },
+    { id: "blueprint", label: "App Blueprint", icon: Compass, desc: "Habit architecture & retention guide", trialModule: "app_blueprint" },
+    { id: "gemini", label: "Gemini Recall AI", icon: Sparkles, desc: "Real-time AI prompts & feedback", trialModule: "gemini_recall" },
+    { id: "interleave", label: "Interleaved Study", icon: Layers, desc: "Mix active curricula" },
+    { id: "reflection", label: "Voice Cube Recall", icon: Sparkles, desc: "3D Scripture prism & hands-free voice recall", trialModule: "voice_cube_recall" },
+    { id: "walk", label: "Walk & Talk", icon: Mic, desc: "On-the-go verbal check" },
+    { id: "scholar", label: "Ask the Scholar", icon: MessageSquare, desc: "SDA context Q&A with audible exegesis" }
   ];
 
   const tabsContainerRef = useRef<HTMLDivElement>(null);
@@ -469,6 +480,10 @@ export const ActiveRecallStudio: React.FC = () => {
               {tabsList.map((tab) => {
                 const Icon = tab.icon;
                 const isSelected = activeTab === tab.id;
+                const isTrialExhausted =
+                  !hasScholarAccess &&
+                  Boolean(tab.trialModule) &&
+                  getFreeTrialSessionsUsed(tab.trialModule!, trialUserKey) >= FREE_TRIAL_SESSION_LIMIT;
 
                 return (
                   <button
@@ -491,6 +506,9 @@ export const ActiveRecallStudio: React.FC = () => {
                   >
                     <Icon className="w-4 h-4 text-[#DFC57B] shrink-0 drop-shadow-[0_0_4px_rgba(223,197,123,0.4)]" />
                     <span className="whitespace-nowrap tracking-wide leading-none">{tab.label}</span>
+                    {isTrialExhausted && (
+                      <Lock className="w-3 h-3 text-[#F3CF65] shrink-0" aria-label="Upgrade required" />
+                    )}
                   </button>
                 );
               })}

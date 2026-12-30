@@ -38,9 +38,15 @@ import {
   ClipboardCheck,
   ShieldCheck,
   Eye,
-  EyeOff
+  EyeOff,
+  Lock
 } from "lucide-react";
 import { useApp } from "../../context/AppContext";
+import {
+  FREE_TRIAL_SESSION_LIMIT,
+  getFreeTrialSessionsUsed,
+  incrementFreeTrialSessionsUsed
+} from "../../lib/freeTierLimits";
 import { Scripture } from "../../types";
 import { getRecallQueue } from "../../utils/recallScheduler";
 import { getParallelVerses } from "../stba/bibleData";
@@ -342,7 +348,16 @@ export const MemorizationBlueprint: React.FC<MemorizationBlueprintProps> = ({
   onLaunchRecall,
   initialScripture
 }) => {
-  const { showConfetti } = useApp();
+  const { user, showConfetti, hasTierAccess, openUpgradeModal } = useApp();
+  const hasScholarAccess = hasTierAccess("Scholar");
+  const trialUserKey = user?.id || user?.email || "guest";
+  const [blueprintSessionsUsed, setBlueprintSessionsUsed] = useState<number>(() =>
+    getFreeTrialSessionsUsed("app_blueprint", trialUserKey)
+  );
+  useEffect(() => {
+    setBlueprintSessionsUsed(getFreeTrialSessionsUsed("app_blueprint", trialUserKey));
+  }, [trialUserKey]);
+  const isBlueprintLocked = !hasScholarAccess && blueprintSessionsUsed >= FREE_TRIAL_SESSION_LIMIT;
 
   // Audio feedback synthesizer
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
@@ -1014,6 +1029,19 @@ export const MemorizationBlueprint: React.FC<MemorizationBlueprintProps> = ({
   ];
 
   const handleOpenPillar = (pillarId: 1 | 2 | 3 | 4 | 5) => {
+    if (!hasScholarAccess) {
+      const usedNow = getFreeTrialSessionsUsed("app_blueprint", trialUserKey);
+      setBlueprintSessionsUsed(usedNow);
+      if (usedNow >= FREE_TRIAL_SESSION_LIMIT) {
+        openUpgradeModal("Scholar", "Unlimited App Blueprint Mastery Pillars");
+        return;
+      }
+      // Count launching a new pillar session from the hub (or switching pillars)
+      if (!activeGamePillar || activeGamePillar !== pillarId) {
+        const nextUsed = incrementFreeTrialSessionsUsed("app_blueprint", trialUserKey);
+        setBlueprintSessionsUsed(nextUsed);
+      }
+    }
     setActiveGamePillar(pillarId);
     if (pillarId === 1) {
       startPillar1Drill(45);
@@ -2335,8 +2363,27 @@ export const MemorizationBlueprint: React.FC<MemorizationBlueprintProps> = ({
           </p>
         </div>
 
-        {/* Daily Mastery Score & Verse Selector */}
+        {/* Daily Mastery Score & Free Trial / Upgrade Pill */}
         <div className="flex flex-wrap items-center gap-3 shrink-0">
+          {!hasScholarAccess && (
+            <button
+              type="button"
+              onClick={() => openUpgradeModal("Scholar", "Unlimited App Blueprint Mastery Pillars")}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-mono font-bold transition-colors cursor-pointer ${
+                isBlueprintLocked
+                  ? "bg-[#C9973A]/20 border-[#C9973A]/70 text-[#F3CF65]"
+                  : "bg-white/5 border-white/15 text-slate-200 hover:border-[#C9973A]/50"
+              }`}
+              title="Upgrade to Scholar for unlimited App Blueprint pillars"
+            >
+              {isBlueprintLocked && <Lock className="w-3.5 h-3.5 text-[#F3CF65]" />}
+              <span>
+                {isBlueprintLocked
+                  ? `${FREE_TRIAL_SESSION_LIMIT}/${FREE_TRIAL_SESSION_LIMIT} Free Used • Upgrade`
+                  : `${Math.max(0, FREE_TRIAL_SESSION_LIMIT - blueprintSessionsUsed)}/${FREE_TRIAL_SESSION_LIMIT} Free Left`}
+              </span>
+            </button>
+          )}
           <div className="px-4 py-2.5 rounded-2xl bg-white/[0.05] border border-amber-400/30 backdrop-blur-xl flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-amber-400/15 border border-amber-300/40 flex items-center justify-center text-amber-300 font-mono text-xs font-bold tabular-nums">
               {overallPercent}%
@@ -2560,7 +2607,10 @@ export const MemorizationBlueprint: React.FC<MemorizationBlueprintProps> = ({
                     }}
                     className={`min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-md shrink-0 cursor-pointer whitespace-nowrap ${hub.ctaClasses}`}
                   >
-                    {hub.ctaLabel}
+                    <span className="inline-flex items-center gap-1.5">
+                      {isBlueprintLocked && <Lock className="w-3.5 h-3.5" />}
+                      <span>{isBlueprintLocked ? "Upgrade" : hub.ctaLabel}</span>
+                    </span>
                   </button>
                 </motion.div>
               );

@@ -27,7 +27,7 @@ export function isFundamentalBeliefLockedForTier(
   return lessonNumber > FREE_FUNDAMENTAL_BELIEF_LIMIT;
 }
 
-export type TrialSessionModule = "teach_it" | "gemini_recall";
+export type TrialSessionModule = "teach_it" | "gemini_recall" | "voice_cube_recall" | "app_blueprint" | "scripture_game_pack";
 
 function buildTrialStorageKey(moduleKey: TrialSessionModule, userKey?: string): string {
   const safeUser = (userKey || "guest").toLowerCase().trim().replace(/[^a-z0-9@._-]/g, "_") || "guest";

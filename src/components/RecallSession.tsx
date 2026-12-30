@@ -1878,7 +1878,7 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
                   Step 4: Theological Integration & Affirmation
                 </span>
                 <h3 className="text-xl sm:text-2xl font-serif text-white font-medium mt-1">
-                  Secure Scripture in the Heart
+                  Secured {selectedScripture?.reference || "Scripture"} in the Heart
                 </h3>
               </div>
 
