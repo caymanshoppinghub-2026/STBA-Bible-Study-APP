@@ -317,6 +317,7 @@ export const ActiveRecallStudio: React.FC = () => {
   };
 
   const isSubpage = activeTab !== "spaced";
+  const isVoiceCubeAlcove = activeTab === "reflection";
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   // Scroll main content area to top whenever switching into a subpage or returning to the hub
@@ -362,15 +363,29 @@ export const ActiveRecallStudio: React.FC = () => {
     >
       <div
         ref={scrollContainerRef}
-        className="w-full overflow-y-auto scroll-smooth pt-4 pb-32 sm:pb-8 px-4 md:px-8 space-y-5"
+        className={
+          isVoiceCubeAlcove
+            ? "w-full h-full overflow-hidden p-0 m-0 relative"
+            : "w-full overflow-y-auto scroll-smooth pt-4 pb-32 sm:pb-8 px-4 md:px-8 space-y-5"
+        }
         id="recall-studio-scroll-container"
-        style={{
-          overflowY: "auto",
-          WebkitOverflowScrolling: "touch",
-          overscrollBehaviorX: "none",
-          height: "100%",
-          flex: "1 1 auto"
-        }}
+        style={
+          isVoiceCubeAlcove
+            ? {
+                overflow: "hidden",
+                overscrollBehavior: "none",
+                touchAction: "none",
+                height: "100%",
+                flex: "1 1 auto"
+              }
+            : {
+                overflowY: "auto",
+                WebkitOverflowScrolling: "touch",
+                overscrollBehaviorX: "none",
+                height: "100%",
+                flex: "1 1 auto"
+              }
+        }
       >
         {/* MAIN HUB HEADER & SCROLLABLE WORKSPACE TOOLS BAR (hidden on all subpages) */}
         {!isSubpage && (
@@ -501,19 +516,33 @@ export const ActiveRecallStudio: React.FC = () => {
         )}
 
         {/* WORKSPACE AREA VIEWS */}
-        <div className="max-w-5xl mx-auto space-y-4" id="recall-tab-display">
-          {/* Subpage Top-Left Back Button (matches existing gold-trimmed workspace button style) */}
+        <div
+          className={isVoiceCubeAlcove ? "w-full h-full max-w-none overflow-hidden relative" : "max-w-5xl mx-auto space-y-4"}
+          id="recall-tab-display"
+        >
+          {/* Subpage Top-Left Back Button (floats cleanly over alcove without pushing layout height) */}
           {isSubpage && (
-            <div className="flex items-center justify-start" id="subpage-back-bar">
+            <div
+              className={
+                isVoiceCubeAlcove
+                  ? "absolute top-2.5 left-3 z-40 flex items-center justify-start"
+                  : "flex items-center justify-start"
+              }
+              id="subpage-back-bar"
+            >
               <button
                 type="button"
                 id="btn-subpage-back-to-studio"
                 onClick={handleReturnToHub}
-                className="workspace-tool-btn inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 rounded-xl sm:rounded-2xl text-xs font-sans font-semibold transition-all duration-200 ease-out cursor-pointer border select-none bg-[#06162c] text-stone-200 border-[#DFC57B]/70 hover:border-[#F3CF65] hover:bg-[#0d3060]/70 hover:text-white hover:-translate-y-[1px] hover:shadow-[0_4px_16px_rgba(223,197,123,0.3)] active:translate-y-0 active:scale-[0.98]"
+                className={
+                  isVoiceCubeAlcove
+                    ? "inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-sans font-semibold transition-all duration-200 cursor-pointer border select-none bg-[#071428]/70 backdrop-blur-md text-[#EBD9B2]/85 border-[#DFC57B]/40 hover:border-[#F3CF65] hover:bg-[#0d2244]/85 hover:text-white active:scale-95"
+                    : "workspace-tool-btn inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 rounded-xl sm:rounded-2xl text-xs font-sans font-semibold transition-all duration-200 ease-out cursor-pointer border select-none bg-[#06162c] text-stone-200 border-[#DFC57B]/70 hover:border-[#F3CF65] hover:bg-[#0d3060]/70 hover:text-white hover:-translate-y-[1px] hover:shadow-[0_4px_16px_rgba(223,197,123,0.3)] active:translate-y-0 active:scale-[0.98]"
+                }
                 title="Back to Active Learning Studio"
                 aria-label="Back to Active Learning Studio"
               >
-                <ChevronLeft className="w-4 h-4 text-[#DFC57B] shrink-0" />
+                <ChevronLeft className="w-3.5 h-3.5 text-[#DFC57B] shrink-0" />
                 <span className="whitespace-nowrap tracking-wide leading-none">Back</span>
               </button>
             </div>
@@ -613,7 +642,7 @@ export const ActiveRecallStudio: React.FC = () => {
           )}
 
           {activeTab === "reflection" && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="w-full h-full overflow-hidden">
               <VoiceCubeRecall />
             </motion.div>
           )}
