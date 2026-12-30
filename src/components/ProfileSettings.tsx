@@ -39,7 +39,13 @@ import {
   TrendingUp,
   BarChart2,
   RefreshCw,
-  ArrowUpRight
+  ArrowUpRight,
+  AlertCircle,
+  Copy,
+  Database,
+  KeyRound,
+  Loader2,
+  Share2
 } from "lucide-react";
 import { useSabbathMode } from "../context/SabbathMode";
 import { TeacherRoleGuideModal } from "./sabbathSchool/TeacherRoleGuideModal";
@@ -58,6 +64,26 @@ import { saveProfileToSupabase, uploadProfileAvatarToSupabase } from "../lib/not
 import { supabase } from "../lib/supabase";
 import { triggerAutoUpdate } from "../api/sabbathSchoolApi";
 import { useSabbathSchoolStore } from "../store/useSabbathSchoolStore";
+import {
+  getAuthenticatedSupabaseUser,
+  fetchUserClassContext,
+  validateJoinCode,
+  listClassMembers,
+  createClassWithCode,
+  updateClassAndCode,
+  joinClassByCode,
+  leaveClass,
+  migrateLocalClassStateToSupabase,
+  generateEnrollmentCode,
+  normalizeJoinCode,
+  isClassroomSchemaMissingError,
+  formatClassroomError,
+  formatRelativeLastActive,
+  PHASE1_CLASSROOM_MIGRATION_SQL,
+  type UserClassContext,
+  type ClassMemberRecord,
+  type ValidatedJoinCodeResult
+} from "../services/classService";
 
 interface ProfileSettingsProps {
   onNavigate?: (tab: "home" | "tracks" | "vault" | "profile") => void;
@@ -458,11 +484,7 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
       try {
         const scraped = await triggerAutoUpdate(true);
         if (scraped && 'quarterlyTitle' in scraped) {
-          sabbathSchoolStore.setQuarterlyTitle(scraped.quarterlyTitle);
-          sabbathSchoolStore.setLessonTitle(scraped.lessonTitle);
-          sabbathSchoolStore.setMemoryVerse(scraped.memoryVerse);
-          sabbathSchoolStore.setDailyLessons(scraped.dailyLessons);
-          sabbathSchoolStore.setDeckCards(scraped.deckCards);
+          sabbathSchoolStore.applyScrapedLessonPayload(scraped);
         }
       } catch (err) {
         console.error("Auto-update scraper trigger error:", err);
@@ -527,18 +549,27 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
     return localStorage.getItem("stba_sabbath_selected_date") || new Date().toISOString().split("T")[0];
   });
   const [isFetchingDateData, setIsFetchingDateData] = useState<boolean>(false);
-  const [classCodeInput, setClassCodeInput] = useState<string>(() => {
-    return localStorage.getItem("stba_sabbath_class_code") || "";
-  });
-  const [classNameInput, setClassNameInput] = useState<string>(() => {
-    return localStorage.getItem("stba_sabbath_class_name") || "";
-  });
-  const [isEnrolledInClass, setIsEnrolledInClass] = useState<boolean>(() => {
-    return localStorage.getItem("stba_sabbath_enrolled") === "true";
-  });
+  // Phase 1 Supabase Shared Persistence Classroom State (replaces localStorage classroom keys)
+  const [classCodeInput, setClassCodeInput] = useState<string>("");
+  const [classNameInput, setClassNameInput] = useState<string>("");
+  const [isEnrolledInClass, setIsEnrolledInClass] = useState<boolean>(false);
+  const [activeClassContext, setActiveClassContext] = useState<UserClassContext | null>(null);
+  const [isLoadingClass, setIsLoadingClass] = useState<boolean>(true);
+  const [isSubmittingClass, setIsSubmittingClass] = useState<boolean>(false);
+  const [isValidatingCode, setIsValidatingCode] = useState<boolean>(false);
+  const [isRefreshingRoster, setIsRefreshingRoster] = useState<boolean>(false);
+  const [codeValidationResult, setCodeValidationResult] = useState<ValidatedJoinCodeResult | null>(null);
+  const [classError, setClassError] = useState<string | null>(null);
+  const [classMigrationNotice, setClassMigrationNotice] = useState<string | null>(null);
+  const [isSchemaMigrationRequired, setIsSchemaMigrationRequired] = useState<boolean>(false);
+  const [showMigrationSqlPanel, setShowMigrationSqlPanel] = useState<boolean>(false);
+  const [copiedMigrationSql, setCopiedMigrationSql] = useState<boolean>(false);
+  const [copiedClassCode, setCopiedClassCode] = useState<boolean>(false);
+  const [isSupabaseAuthed, setIsSupabaseAuthed] = useState<boolean>(true);
+  const migratedSupabaseUserIdRef = useRef<string | null>(null);
+
   const [isTeacherGuideOpen, setIsTeacherGuideOpen] = useState<boolean>(false);
-  const [classRosterList, setClassRosterList] = useState<any[]>([]);
-  const [liveAnalyticsData, setLiveAnalyticsData] = useState<any>(null);
+  const [classRosterList, setClassRosterList] = useState<ClassMemberRecord[]>([]);
   const [isReturnToDesktopGlowing, setIsReturnToDesktopGlowing] = useState<boolean>(() => {
     return (
       localStorage.getItem("stba_profile_tour_completed") === "true" &&
@@ -547,21 +578,140 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
     );
   });
 
-  // Sync live classroom analytics and roster on mount
-  React.useEffect(() => {
-    const loadAnalytics = async () => {
-      try {
-        const data = await sabbathSchoolStore.syncClassroomAnalytics();
-        if (data) {
-          setLiveAnalyticsData(data);
-          if (data.roster) setClassRosterList(data.roster);
-        }
-      } catch (e) {
-        console.error("Failed to load live analytics on profile mount:", e);
+  const applySupabaseClassContext = React.useCallback((ctx: UserClassContext | null) => {
+    setActiveClassContext(ctx);
+    if (ctx) {
+      setIsEnrolledInClass(true);
+      setClassNameInput(ctx.classRecord.name || "");
+      setClassCodeInput(ctx.activeCode?.code || "");
+      setClassRosterList(ctx.members || []);
+      const studentCount = (ctx.members || []).filter((m) => m.role === "Student").length;
+      sabbathSchoolStore.setClassroomStatsFromMembers(studentCount);
+      // Sync local Sabbath School mode with Supabase membership role if teacher owns/teaches this class
+      if (ctx.membership?.role === "Teacher" && userRole !== "Teacher") {
+        setUserRole("Teacher");
       }
-    };
-    loadAnalytics();
+    } else {
+      setIsEnrolledInClass(false);
+      setClassRosterList([]);
+      sabbathSchoolStore.setClassroomStatsFromMembers(0);
+    }
+  }, [userRole]);
 
+  const loadSupabaseClassroomState = React.useCallback(async (runOneTimeMigration: boolean = false) => {
+    setIsLoadingClass(true);
+    setClassError(null);
+    setIsSchemaMigrationRequired(false);
+    try {
+      const authUser = await getAuthenticatedSupabaseUser();
+      if (!authUser) {
+        setIsSupabaseAuthed(false);
+        applySupabaseClassContext(null);
+        return;
+      }
+      setIsSupabaseAuthed(true);
+
+      let resolvedContext: UserClassContext | null = null;
+
+      if (runOneTimeMigration && migratedSupabaseUserIdRef.current !== authUser.id) {
+        const migration = await migrateLocalClassStateToSupabase({
+          activeName,
+          activeEmail,
+          userRole
+        });
+
+        if (migration.status === "schema_missing") {
+          // Do NOT mark migrated yet so retrying right after running SQL executes the migration cleanly
+          setIsSchemaMigrationRequired(true);
+          setClassError(migration.message || formatClassroomError({ code: "42P01" }));
+          if (migration.legacyClassName) setClassNameInput(migration.legacyClassName);
+          if (migration.legacyCode) setClassCodeInput(migration.legacyCode);
+          return;
+        }
+
+        if (migration.status !== "unauthenticated") {
+          migratedSupabaseUserIdRef.current = authUser.id;
+        }
+
+        if (migration.status === "migrated_teacher_class" || migration.status === "migrated_student_enrollment") {
+          resolvedContext = migration.context || null;
+          if (migration.message) setClassMigrationNotice(migration.message);
+        } else if (migration.status === "already_in_supabase") {
+          resolvedContext = migration.context || null;
+        } else if (migration.status === "pending_teacher_class") {
+          if (migration.legacyCode) setClassCodeInput(migration.legacyCode);
+          if (migration.legacyClassName) setClassNameInput(migration.legacyClassName);
+          if (migration.message) setClassMigrationNotice(migration.message);
+        } else if (migration.status === "error" && migration.message) {
+          setClassError(migration.message);
+        }
+      }
+
+      if (!resolvedContext) {
+        resolvedContext = await fetchUserClassContext();
+      }
+      applySupabaseClassContext(resolvedContext);
+    } catch (err: any) {
+      if (isClassroomSchemaMissingError(err)) {
+        setIsSchemaMigrationRequired(true);
+      }
+      setClassError(formatClassroomError(err));
+    } finally {
+      setIsLoadingClass(false);
+    }
+  }, [activeName, activeEmail, userRole, applySupabaseClassContext]);
+
+  // Load Supabase classroom persistence, run safe one-time migration, and stay synced on auth session hydration
+  React.useEffect(() => {
+    void loadSupabaseClassroomState(true);
+    const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION") {
+        void loadSupabaseClassroomState(true);
+      } else if (event === "SIGNED_OUT") {
+        migratedSupabaseUserIdRef.current = null;
+        setIsSupabaseAuthed(false);
+        applySupabaseClassContext(null);
+      }
+    });
+    return () => {
+      authListener?.subscription?.unsubscribe();
+    };
+  }, [user?.email, user?.id, loadSupabaseClassroomState, applySupabaseClassContext]);
+
+  // Live Supabase Realtime roster sync when enrolled in a classroom
+  React.useEffect(() => {
+    const classId = activeClassContext?.classRecord?.id;
+    if (!classId || !isEnrolledInClass) return;
+
+    const channel = supabase
+      .channel(`stba-class-members-${classId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "class_members",
+          filter: `class_id=eq.${classId}`
+        },
+        async () => {
+          try {
+            const members = await listClassMembers(classId);
+            setClassRosterList(members);
+            setActiveClassContext((prev) => (prev ? { ...prev, members } : prev));
+            const studentCount = members.filter((m) => m.role === "Student").length;
+            sabbathSchoolStore.setClassroomStatsFromMembers(studentCount);
+          } catch {}
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [activeClassContext?.classRecord?.id, isEnrolledInClass]);
+
+  // Profile tab & tour window event listeners
+  React.useEffect(() => {
     const handleEnsureSettings = () => {
       setActiveSubTab("settings");
     };
@@ -619,33 +769,156 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
     }
   };
 
-  const handleEnrollmentToggle = async () => {
+  const handleValidateCodeClick = async () => {
+    const clean = normalizeJoinCode(classCodeInput);
+    setClassCodeInput(clean);
+    setClassError(null);
+    setCodeValidationResult(null);
+    if (clean.length < 4) {
+      setClassError("Enter a classroom code of at least 4 characters to validate.");
+      return;
+    }
+    setIsValidatingCode(true);
     try {
-      if (isEnrolledInClass) {
-        await sabbathSchoolStore.enrollInClass({
-          action: "leave",
-          userName: activeName
-        });
-        setIsEnrolledInClass(false);
-        localStorage.setItem("stba_sabbath_enrolled", "false");
-        displayMessage("Successfully unenrolled from Sabbath School class.");
-      } else {
-        const res = await sabbathSchoolStore.enrollInClass({
-          action: "enroll",
-          userName: activeName,
-          role: userRole,
-          classCode: classCodeInput,
-          className: classNameInput
-        });
-        setIsEnrolledInClass(true);
-        localStorage.setItem("stba_sabbath_enrolled", "true");
-        localStorage.setItem("stba_sabbath_class_code", classCodeInput);
-        localStorage.setItem("stba_sabbath_class_name", classNameInput);
-        if (res.roster) setClassRosterList(res.roster);
-        displayMessage(`Successfully enrolled in ${classNameInput} (${classCodeInput}) as ${userRole}.`);
+      const result = await validateJoinCode(clean);
+      setCodeValidationResult(result);
+      if (result.isValid && result.className) {
+        setClassNameInput(result.className);
+      } else if (!result.isValid) {
+        setClassError(result.reason);
       }
     } catch (err: any) {
-      displayMessage(`Enrollment action failed: ${err.message || 'Server error'}`);
+      if (isClassroomSchemaMissingError(err)) setIsSchemaMigrationRequired(true);
+      setClassError(formatClassroomError(err));
+    } finally {
+      setIsValidatingCode(false);
+    }
+  };
+
+  const handleRefreshRoster = async () => {
+    if (!activeClassContext?.classRecord?.id) {
+      await loadSupabaseClassroomState(false);
+      return;
+    }
+    setIsRefreshingRoster(true);
+    setClassError(null);
+    try {
+      const members = await listClassMembers(activeClassContext.classRecord.id);
+      setClassRosterList(members);
+      setActiveClassContext((prev) => (prev ? { ...prev, members } : prev));
+      const studentCount = members.filter((m) => m.role === "Student").length;
+      sabbathSchoolStore.setClassroomStatsFromMembers(studentCount);
+      displayMessage("Classroom roster synced from Supabase.");
+    } catch (err: any) {
+      if (isClassroomSchemaMissingError(err)) setIsSchemaMigrationRequired(true);
+      setClassError(formatClassroomError(err));
+    } finally {
+      setIsRefreshingRoster(false);
+    }
+  };
+
+  const handleSaveTeacherClassUpdates = async () => {
+    if (!activeClassContext?.classRecord?.id) return;
+    setIsSubmittingClass(true);
+    setClassError(null);
+    try {
+      const updated = await updateClassAndCode({
+        classId: activeClassContext.classRecord.id,
+        className: classNameInput,
+        customCode: classCodeInput
+      });
+      applySupabaseClassContext(updated);
+      displayMessage(`Saved classroom "${updated.classRecord.name}" (${updated.activeCode?.code || classCodeInput}) to Supabase.`);
+    } catch (err: any) {
+      if (isClassroomSchemaMissingError(err)) setIsSchemaMigrationRequired(true);
+      setClassError(formatClassroomError(err));
+    } finally {
+      setIsSubmittingClass(false);
+    }
+  };
+
+  const handleCopyActiveCode = () => {
+    const code = activeClassContext?.activeCode?.code || classCodeInput;
+    if (!code) return;
+    navigator.clipboard.writeText(code).catch(() => {});
+    setCopiedClassCode(true);
+    displayMessage(`Copied classroom code ${code}`);
+    setTimeout(() => setCopiedClassCode(false), 2000);
+  };
+
+  const handleCopyMigrationSql = () => {
+    navigator.clipboard.writeText(PHASE1_CLASSROOM_MIGRATION_SQL).catch(() => {});
+    setCopiedMigrationSql(true);
+    displayMessage("Phase 1 Supabase migration SQL copied to clipboard.");
+    setTimeout(() => setCopiedMigrationSql(false), 2500);
+  };
+
+  const handleEnrollmentToggle = async () => {
+    setClassError(null);
+    setCodeValidationResult(null);
+    setIsSubmittingClass(true);
+    try {
+      if (isEnrolledInClass && activeClassContext?.classRecord?.id) {
+        const wasTeacherOwner = activeClassContext.membership?.role === "Teacher";
+        await leaveClass(activeClassContext.classRecord.id);
+        applySupabaseClassContext(null);
+        setClassNameInput("");
+        setClassCodeInput("");
+        setCodeValidationResult(null);
+        setClassMigrationNotice(null);
+        displayMessage(
+          wasTeacherOwner
+            ? "Closed classroom and removed active enrollment."
+            : "Successfully left the Sabbath School classroom."
+        );
+      } else if (userRole === "Teacher") {
+        const targetName = classNameInput.trim();
+        if (targetName.length < 2) {
+          setClassError("Please enter a Classroom Name (at least 2 characters) before creating your class.");
+          return;
+        }
+        const created = await createClassWithCode({
+          className: targetName,
+          customCode: classCodeInput.trim() || undefined,
+          teacherDisplayName: activeName,
+          teacherEmail: activeEmail
+        });
+        applySupabaseClassContext(created);
+        setClassMigrationNotice(null);
+        displayMessage(
+          `Classroom "${created.classRecord.name}" created in Supabase with code ${created.activeCode?.code || ""}.`
+        );
+      } else {
+        const cleanCode = normalizeJoinCode(classCodeInput);
+        if (cleanCode.length < 4) {
+          setClassError("Please enter the Classroom Code provided by your teacher.");
+          return;
+        }
+        setClassCodeInput(cleanCode);
+        const validation = await validateJoinCode(cleanCode);
+        setCodeValidationResult(validation);
+        if (!validation.isValid) {
+          setClassError(validation.reason);
+          return;
+        }
+        const joined = await joinClassByCode({
+          code: cleanCode,
+          displayName: activeName,
+          email: activeEmail
+        });
+        applySupabaseClassContext(joined);
+        setClassMigrationNotice(null);
+        displayMessage(`Joined "${joined.classRecord.name}" (${joined.activeCode?.code || cleanCode}) via Supabase.`);
+      }
+    } catch (err: any) {
+      if (isClassroomSchemaMissingError(err)) {
+        setIsSchemaMigrationRequired(true);
+      }
+      const friendly = formatClassroomError(err);
+      setClassError(friendly);
+      displayMessage(friendly);
+    } finally {
+      setIsSubmittingClass(false);
     }
   };
 
@@ -1069,90 +1342,300 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
                 </div>
               </div>
 
-              {/* Class Enrollment Form & Status */}
+              {/* Class Enrollment Form & Status (Phase 1 Supabase Shared Persistence) */}
               <div className="pt-3 border-t border-stone-200/60 space-y-3">
-                <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-                  <div className="flex-1 space-y-1">
-                    <label className="text-[11px] font-bold text-stone-700 uppercase tracking-wider block">
-                      Class Room Name & Code
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={classNameInput}
-                        onChange={(e) => setClassNameInput(e.target.value)}
-                        placeholder="Classroom Name (e.g. Berean Adult Class)"
-                        className="px-3 py-1.5 text-xs font-medium bg-stone-50 border border-stone-200 rounded-lg text-stone-800 w-full focus:outline-none focus:ring-1 focus:ring-[#C9973A]"
-                      />
-                      <input
-                        type="text"
-                        value={classCodeInput}
-                        onChange={(e) => setClassCodeInput(e.target.value)}
-                        placeholder="Class Code"
-                        className="px-3 py-1.5 text-xs font-mono font-bold bg-stone-50 border border-stone-200 rounded-lg text-[#C9973A] w-36 focus:outline-none focus:ring-1 focus:ring-[#C9973A]"
-                      />
+                {/* One-time migration status banner */}
+                {classMigrationNotice && (
+                  <div className="flex items-start justify-between gap-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs">
+                    <div className="flex items-start gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                      <span className="leading-relaxed">{classMigrationNotice}</span>
                     </div>
-                  </div>
-
-                  <div className="self-end md:self-center">
                     <button
                       type="button"
-                      onClick={handleEnrollmentToggle}
-                      className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
-                        isEnrolledInClass
-                          ? "bg-stone-200 hover:bg-stone-300 text-stone-800"
-                          : "bg-[#C9973A] hover:bg-[#B3832F] text-white shadow-sm"
-                      }`}
+                      onClick={() => setClassMigrationNotice(null)}
+                      className="text-emerald-700 hover:text-emerald-950 p-0.5 cursor-pointer"
+                      aria-label="Dismiss migration notice"
                     >
-                      <Users className="w-4 h-4" />
-                      <span>{isEnrolledInClass ? "Leave Class" : "Enroll / Join Class"}</span>
+                      <X className="w-3.5 h-3.5" />
                     </button>
                   </div>
-                </div>
+                )}
 
-                {/* Enrolled Roster Accordion Preview */}
-                {isEnrolledInClass && (
-                  <div className="bg-stone-50/80 rounded-xl p-3 border border-stone-200/80 space-y-2">
-                    <div className="flex items-center justify-between text-xs font-bold text-stone-700">
-                      <span className="flex items-center gap-1.5">
-                        <Users className="w-3.5 h-3.5 text-[#C9973A]" />
-                        <span>Enrolled Roster ({classRosterList.length} members)</span>
-                      </span>
-                      <span className="text-[10px] text-emerald-600 font-mono font-bold">
-                        Live Analytics Synced
-                      </span>
+                {/* Error & optional Supabase Migration SQL Helper */}
+                {classError && (
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start gap-2">
+                        <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                        <span className="leading-relaxed font-medium">{classError}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void loadSupabaseClassroomState(true)}
+                        disabled={isLoadingClass}
+                        className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-rose-200 hover:bg-rose-100 text-rose-800 font-bold text-[11px] cursor-pointer"
+                      >
+                        <RefreshCw className={`w-3 h-3 ${isLoadingClass ? "animate-spin" : ""}`} />
+                        <span>Retry</span>
+                      </button>
                     </div>
 
-                    {classRosterList.length > 0 ? (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-36 overflow-y-auto pr-1 text-xs">
-                        {classRosterList.map((student, idx) => (
-                          <div
-                            key={student.id || idx}
-                            className="bg-white p-2 rounded-lg border border-stone-200/70 flex items-center justify-between"
-                          >
-                            <div>
-                              <div className="font-bold text-stone-800 flex items-center gap-1">
-                                <span>{student.name}</span>
-                                <span className={`text-[9px] px-1.5 py-0.2 rounded font-mono font-bold ${
-                                  student.role === "Teacher" ? "bg-amber-100 text-amber-800" : "bg-stone-100 text-stone-600"
-                                }`}>
-                                  {student.role}
-                                </span>
-                              </div>
-                              <div className="text-[10px] text-stone-500">{student.status} • {student.lastActive}</div>
-                            </div>
-                            <div className="text-right">
-                              <span className="text-xs font-mono font-bold text-emerald-600">{student.progress}%</span>
-                            </div>
+                    {isSchemaMigrationRequired && (
+                      <div className="pt-2 border-t border-rose-200/80 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[11px] text-rose-800 flex items-center gap-1.5 font-semibold">
+                            <Database className="w-3.5 h-3.5 text-rose-600" />
+                            <span>Run Phase 1 SQL in Supabase Dashboard → SQL Editor</span>
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={handleCopyMigrationSql}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#C9973A] hover:bg-[#B3832F] text-white font-bold text-[11px] cursor-pointer"
+                            >
+                              {copiedMigrationSql ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                              <span>{copiedMigrationSql ? "Copied SQL" : "Copy Migration SQL"}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setShowMigrationSqlPanel((v) => !v)}
+                              className="px-2 py-1 rounded-lg bg-white border border-rose-200 text-rose-800 text-[11px] font-semibold cursor-pointer"
+                            >
+                              {showMigrationSqlPanel ? "Hide SQL" : "Preview SQL"}
+                            </button>
                           </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="p-3 text-center text-xs text-stone-500 italic bg-white rounded-lg border border-stone-200/60">
-                        No students enrolled yet. Share your classroom code ({classCodeInput}) to invite students to join.
+                        </div>
+                        {showMigrationSqlPanel && (
+                          <pre className="w-full max-h-48 overflow-auto p-2.5 rounded-lg bg-stone-900 text-stone-100 text-[10px] font-mono leading-relaxed border border-stone-700">
+                            {PHASE1_CLASSROOM_MIGRATION_SQL}
+                          </pre>
+                        )}
                       </div>
                     )}
                   </div>
+                )}
+
+                {/* Sign-in notice when viewing offline / unauthenticated */}
+                {!isLoadingClass && !isSupabaseAuthed && !classError && (
+                  <div className="flex items-start gap-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
+                    <AlertCircle className="w-4 h-4 text-[#C9973A] shrink-0 mt-0.5" />
+                    <span className="leading-relaxed">
+                      Sign in with your STBA account to create a classroom, validate join codes, and sync your class roster with Supabase.
+                    </span>
+                  </div>
+                )}
+
+                {/* Initial Supabase Sync Loading State */}
+                {isLoadingClass ? (
+                  <div className="flex items-center justify-center gap-2.5 py-4 px-3 rounded-xl bg-stone-50 border border-stone-200/80 text-xs text-stone-600">
+                    <Loader2 className="w-4 h-4 text-[#C9973A] animate-spin" />
+                    <span>Syncing Sabbath School classroom with Supabase...</span>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex flex-col md:flex-row items-stretch md:items-end justify-between gap-3">
+                      <div className="flex-1 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="text-[11px] font-bold text-stone-700 uppercase tracking-wider block">
+                            {userRole === "Teacher"
+                              ? "Classroom Name & Join Code"
+                              : "Enter Teacher's Classroom Code"}
+                          </label>
+                          {userRole === "Teacher" && !isEnrolledInClass && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setClassCodeInput(generateEnrollmentCode(classNameInput));
+                                setClassError(null);
+                              }}
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-[#B3832F] hover:text-[#8E6520] cursor-pointer"
+                            >
+                              <KeyRound className="w-3 h-3" />
+                              <span>Generate Code</span>
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                          {(userRole === "Teacher" || isEnrolledInClass) && (
+                            <input
+                              type="text"
+                              value={classNameInput}
+                              onChange={(e) => setClassNameInput(e.target.value)}
+                              disabled={isSubmittingClass || (userRole === "Student" && isEnrolledInClass)}
+                              placeholder="Classroom Name (e.g. Berean Adult Class)"
+                              className="px-3 py-1.5 text-xs font-medium bg-stone-50 border border-stone-200 rounded-lg text-stone-800 w-full focus:outline-none focus:ring-1 focus:ring-[#C9973A] disabled:opacity-60"
+                            />
+                          )}
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <input
+                              type="text"
+                              value={classCodeInput}
+                              onChange={(e) => {
+                                setClassCodeInput(e.target.value.toUpperCase());
+                                setCodeValidationResult(null);
+                              }}
+                              disabled={isSubmittingClass || (userRole === "Student" && isEnrolledInClass)}
+                              placeholder={userRole === "Teacher" ? "Code (auto if blank)" : "e.g. SDA-BEREAN-4829"}
+                              className={`px-3 py-1.5 text-xs font-mono font-bold bg-stone-50 border border-stone-200 rounded-lg text-[#C9973A] focus:outline-none focus:ring-1 focus:ring-[#C9973A] disabled:opacity-60 ${
+                                userRole === "Student" && !isEnrolledInClass ? "w-full sm:w-56" : "w-full sm:w-44"
+                              }`}
+                            />
+                            {userRole === "Student" && !isEnrolledInClass && (
+                              <button
+                                type="button"
+                                onClick={handleValidateCodeClick}
+                                disabled={isValidatingCode || isSubmittingClass || classCodeInput.trim().length < 4}
+                                className="px-3 py-1.5 rounded-lg text-xs font-bold border border-stone-300 bg-white hover:bg-stone-100 text-stone-700 transition cursor-pointer disabled:opacity-50 shrink-0"
+                              >
+                                {isValidatingCode ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C9973A]" />
+                                ) : (
+                                  "Verify"
+                                )}
+                              </button>
+                            )}
+                            {isEnrolledInClass && classCodeInput && (
+                              <button
+                                type="button"
+                                onClick={handleCopyActiveCode}
+                                title="Copy classroom code"
+                                className="p-1.5 rounded-lg border border-stone-200 bg-white hover:bg-stone-100 text-stone-600 hover:text-[#C9973A] transition cursor-pointer shrink-0"
+                              >
+                                {copiedClassCode ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Verified join code preview for Students before clicking Join */}
+                        {codeValidationResult?.isValid && !isEnrolledInClass && (
+                          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                            <span>
+                              Verified: <strong>{codeValidationResult.className}</strong>
+                              {codeValidationResult.teacherName ? ` • Teacher: ${codeValidationResult.teacherName}` : ""}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {isEnrolledInClass && userRole === "Teacher" && activeClassContext?.membership?.role === "Teacher" && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={handleSaveTeacherClassUpdates}
+                              disabled={isSubmittingClass}
+                              className="px-3 py-2 rounded-xl text-xs font-bold bg-[#C9973A] hover:bg-[#B3832F] text-white shadow-sm transition cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-60"
+                            >
+                              {isSubmittingClass ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                              <span>Save</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setIsTeacherGuideOpen(true)}
+                              className="px-3 py-2 rounded-xl text-xs font-bold border border-[#C9973A]/40 bg-amber-50 hover:bg-amber-100 text-amber-900 transition cursor-pointer inline-flex items-center gap-1.5"
+                            >
+                              <Share2 className="w-3.5 h-3.5 text-[#C9973A]" />
+                              <span>Invite</span>
+                            </button>
+                          </>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={handleEnrollmentToggle}
+                          disabled={isSubmittingClass}
+                          className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 disabled:opacity-60 ${
+                            isEnrolledInClass
+                              ? "bg-stone-200 hover:bg-stone-300 text-stone-800"
+                              : "bg-[#C9973A] hover:bg-[#B3832F] text-white shadow-sm"
+                          }`}
+                        >
+                          {isSubmittingClass ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <Users className="w-4 h-4" />
+                          )}
+                          <span>
+                            {isEnrolledInClass
+                              ? "Leave Class"
+                              : userRole === "Teacher"
+                              ? "Create & Enroll Class"
+                              : "Join Class"}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Enrolled Roster Accordion Preview (Backed by Supabase public.class_members) */}
+                    {isEnrolledInClass && activeClassContext && (
+                      <div className="bg-stone-50/80 rounded-xl p-3 border border-stone-200/80 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-stone-700">
+                          <span className="flex items-center gap-1.5">
+                            <Users className="w-3.5 h-3.5 text-[#C9973A]" />
+                            <span>
+                              {activeClassContext.classRecord.name} • Enrolled Roster ({classRosterList.length}{" "}
+                              {classRosterList.length === 1 ? "member" : "members"})
+                            </span>
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className="inline-flex items-center gap-1 text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full font-mono font-bold">
+                              <Database className="w-3 h-3 text-emerald-600" />
+                              <span>Supabase Synced</span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={handleRefreshRoster}
+                              disabled={isRefreshingRoster}
+                              className="p-1 rounded-md hover:bg-stone-200/70 text-stone-500 hover:text-stone-800 transition cursor-pointer"
+                              title="Refresh live classroom roster"
+                            >
+                              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingRoster ? "animate-spin text-[#C9973A]" : ""}`} />
+                            </button>
+                          </div>
+                        </div>
+
+                        {classRosterList.length > 0 ? (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto pr-1 text-xs">
+                            {classRosterList.map((member) => (
+                              <div
+                                key={member.id}
+                                className="bg-white p-2.5 rounded-lg border border-stone-200/70 flex items-center justify-between gap-2"
+                              >
+                                <div className="min-w-0">
+                                  <div className="font-bold text-stone-800 flex items-center gap-1.5 truncate">
+                                    <span className="truncate">{member.display_name}</span>
+                                    <span
+                                      className={`text-[9px] px-1.5 py-0.5 rounded font-mono font-bold shrink-0 ${
+                                        member.role === "Teacher"
+                                          ? "bg-amber-100 text-amber-800"
+                                          : "bg-stone-100 text-stone-600"
+                                      }`}
+                                    >
+                                      {member.role}
+                                    </span>
+                                  </div>
+                                  <div className="text-[10px] text-stone-500">
+                                    {member.status} • {formatRelativeLastActive(member.last_active_at)}
+                                  </div>
+                                </div>
+                                <div className="text-right shrink-0">
+                                  <span className="text-xs font-mono font-bold text-emerald-600">{member.progress}%</span>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="p-3 text-center text-xs text-stone-500 italic bg-white rounded-lg border border-stone-200/60">
+                            No students enrolled yet. Share your classroom code ({activeClassContext.activeCode?.code || classCodeInput}) to invite students to join.
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             </section>

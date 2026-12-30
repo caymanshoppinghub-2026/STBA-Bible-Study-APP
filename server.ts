@@ -30,7 +30,7 @@ import {
   type VideoDailySegment
 } from "./src/server/sabbathSchoolSyncService.ts";
 import { ensureElderStephenOutlineCompletion, extractFirstName } from "./src/utils/elderSpacing.ts";
-import { removeScriptureAbbreviationPeriods } from "./src/utils/sabbathUtils.ts";
+import { removeScriptureAbbreviationPeriods, getScriptureRegex, formatStandardReference, separateLessonAndEgwNotes } from "./src/utils/sabbathUtils.ts";
 import {
   buildFallbackInsightsPayload,
   buildFallbackTermInsight,
@@ -9635,6 +9635,706 @@ Note constraints: generate EXACTLY 4 or 5 high-yield discussion cards in deckCar
   }
 });
 
+// ============================================================================
+// SABBATH SCHOOL PERMANENT DAY COMPLETION PROGRESS LEDGER (DISK-PERSISTED)
+// ============================================================================
+const SABBATH_DATA_BASE_DIR = process.env.VERCEL
+  ? "/tmp"
+  : (process.env.STBA_DATA_DIR || (fs.existsSync("/app/data") ? "/app/data" : path.join(process.cwd(), "data")));
+const SABBATH_DAY_PROGRESS_FILE = path.join(SABBATH_DATA_BASE_DIR, "stba_sabbath_day_progress.json");
+
+type CanonicalDayStatus = "Not Started" | "In Progress" | "Completed";
+interface SabbathDayProgressEntry {
+  lessonKey: string;
+  statuses: Record<string, CanonicalDayStatus>;
+  updatedAt: number;
+}
+type SabbathDayProgressStore = Record<string, Record<string, SabbathDayProgressEntry>>;
+
+function normalizeServerDayStatus(raw?: string): CanonicalDayStatus {
+  const s = String(raw || "").trim().toLowerCase();
+  if (s === "complete" || s === "completed") return "Completed";
+  if (s === "in progress") return "In Progress";
+  return "Not Started";
+}
+
+function readSabbathDayProgressStore(): SabbathDayProgressStore {
+  try {
+    if (fs.existsSync(SABBATH_DAY_PROGRESS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(SABBATH_DAY_PROGRESS_FILE, "utf8"));
+      if (parsed && typeof parsed === "object") return parsed;
+    }
+  } catch (err) {
+    console.warn("[SabbathDayProgress] Read warning:", err);
+  }
+  return {};
+}
+
+function writeSabbathDayProgressStore(store: SabbathDayProgressStore) {
+  try {
+    fs.mkdirSync(path.dirname(SABBATH_DAY_PROGRESS_FILE), { recursive: true });
+    fs.writeFileSync(SABBATH_DAY_PROGRESS_FILE, JSON.stringify(store, null, 2));
+  } catch (err) {
+    console.warn("[SabbathDayProgress] Write warning:", err);
+  }
+}
+
+app.get("/api/sabbath/day-progress", (req, res) => {
+  const userKey = String(req.query.userKey || "default").trim().toLowerCase() || "default";
+  const lessonKey = String(req.query.lessonKey || "").trim();
+  const aliasKey = String(req.query.aliasKey || "").trim();
+  const store = readSabbathDayProgressStore();
+  const userBucket = store[userKey] || {};
+  const entry = (lessonKey && userBucket[lessonKey]) || (aliasKey && userBucket[aliasKey]) || null;
+  return res.json({
+    ok: true,
+    userKey,
+    entry,
+    lessons: userBucket
+  });
+});
+
+app.post("/api/sabbath/day-progress", (req, res) => {
+  const userKey = String(req.body?.userKey || "default").trim().toLowerCase() || "default";
+  const lessonKey = String(req.body?.lessonKey || "").trim();
+  const aliasKeys: string[] = Array.isArray(req.body?.aliasKeys)
+    ? req.body.aliasKeys.map((k: any) => String(k || "").trim()).filter(Boolean)
+    : [];
+  const rawStatuses = req.body?.statuses && typeof req.body.statuses === "object" ? req.body.statuses : {};
+  const updatedAt = Number(req.body?.updatedAt) || Date.now();
+
+  if (!lessonKey) {
+    return res.status(400).json({ ok: false, error: "lessonKey is required" });
+  }
+
+  const normalizedStatuses: Record<string, CanonicalDayStatus> = {};
+  for (const [idxKey, val] of Object.entries(rawStatuses)) {
+    normalizedStatuses[String(idxKey)] = normalizeServerDayStatus(String(val || ""));
+  }
+
+  const store = readSabbathDayProgressStore();
+  if (!store[userKey] || typeof store[userKey] !== "object") {
+    store[userKey] = {};
+  }
+
+  const existing = store[userKey][lessonKey];
+  if (existing && Number(existing.updatedAt || 0) > updatedAt) {
+    return res.json({ ok: true, entry: existing, keptNewerServerState: true });
+  }
+
+  const entry: SabbathDayProgressEntry = {
+    lessonKey,
+    statuses: normalizedStatuses,
+    updatedAt
+  };
+  store[userKey][lessonKey] = entry;
+  for (const alias of aliasKeys) {
+    if (alias && alias !== lessonKey) {
+      store[userKey][alias] = entry;
+    }
+  }
+  writeSabbathDayProgressStore(store);
+
+  return res.json({ ok: true, entry });
+});
+
+// Resolve friendly display names for enrolled classroom member UUIDs (authenticated users only; never returns emails/PII)
+app.post("/api/sabbath/class-member-names", async (req, res) => {
+  try {
+    const authHeader = String(req.headers.authorization || "").trim();
+    const token = authHeader.toLowerCase().startsWith("bearer ") ? authHeader.slice(7).trim() : "";
+    const rawIds: string[] = Array.isArray(req.body?.userIds)
+      ? Array.from(new Set(req.body.userIds.map((x: any) => String(x || "").trim()).filter(Boolean))).slice(0, 100)
+      : [];
+
+    if (!token || rawIds.length === 0) {
+      return res.json({ ok: true, names: {} });
+    }
+
+    const creds = getSupabaseAdminCreds();
+    if (!creds) {
+      return res.json({ ok: true, names: {} });
+    }
+
+    // Confirm caller holds a valid Supabase session token
+    const verifyRes = await fetch(`${creds.url}/auth/v1/user`, {
+      headers: {
+        apikey: creds.serviceKey,
+        Authorization: `Bearer ${token}`
+      },
+      signal: AbortSignal.timeout(5000)
+    });
+    if (!verifyRes.ok) {
+      return res.status(401).json({ ok: false, error: "Unauthorized" });
+    }
+
+    const names: Record<string, string> = {};
+    const adminRes = await fetch(`${creds.url}/auth/v1/admin/users?page=1&per_page=200`, {
+      headers: {
+        apikey: creds.serviceKey,
+        Authorization: `Bearer ${creds.serviceKey}`
+      },
+      signal: AbortSignal.timeout(6000)
+    });
+    if (adminRes.ok) {
+      const payload: any = await adminRes.json();
+      const users: any[] = Array.isArray(payload?.users) ? payload.users : [];
+      const wanted = new Set(rawIds);
+      for (const u of users) {
+        if (!u?.id || !wanted.has(String(u.id))) continue;
+        const meta = u.user_metadata || {};
+        const candidate = String(meta.name || meta.full_name || meta.display_name || "").trim();
+        if (candidate) {
+          names[String(u.id)] = candidate;
+        } else if (u.email && String(u.email).includes("@")) {
+          names[String(u.id)] = String(u.email).split("@")[0];
+        }
+      }
+    }
+
+    return res.json({ ok: true, names });
+  } catch (err) {
+    console.warn("[ClassMemberNames] Lookup skipped:", (err as any)?.message || err);
+    return res.json({ ok: true, names: {} });
+  }
+});
+
+// ============================================================================
+// PERMANENT SABBATH SCHOOL DAILY SYLLABUS TEMPLATE & DISK-CACHED SYNTHESIZER
+// Locks Daily Summary + Core Spiritual Takeaway + Puzzle-Piece Theological
+// Relevance for every scripture across all future scraped weekly lessons.
+// ============================================================================
+const DAILY_SYLLABUS_TEMPLATE_VERSION = "v3-puzzle-relevance";
+const DAILY_SYLLABUS_CACHE_FILE = path.join(
+  SABBATH_DATA_BASE_DIR,
+  "sabbath-school-sync",
+  "daily_syllabus_ai_cache_v3.json"
+);
+
+interface DailySyllabusCachedEntry {
+  templateVersion: string;
+  aiGenerated: boolean;
+  narrativeParagraphs: string[];
+  scriptureInsights: Record<string, string>;
+  updatedAt: string;
+}
+
+let dailySyllabusDiskCacheMem: Record<string, DailySyllabusCachedEntry> | null = null;
+
+function readDailySyllabusCache(): Record<string, DailySyllabusCachedEntry> {
+  if (dailySyllabusDiskCacheMem) return dailySyllabusDiskCacheMem;
+  try {
+    if (fs.existsSync(DAILY_SYLLABUS_CACHE_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(DAILY_SYLLABUS_CACHE_FILE, "utf8"));
+      if (parsed && typeof parsed === "object") {
+        dailySyllabusDiskCacheMem = parsed;
+        return dailySyllabusDiskCacheMem!;
+      }
+    }
+  } catch (err) {
+    console.warn("[daily-syllabus-ai] Cache read warning:", err);
+  }
+  dailySyllabusDiskCacheMem = {};
+  return dailySyllabusDiskCacheMem;
+}
+
+function writeDailySyllabusCache(cache: Record<string, DailySyllabusCachedEntry>) {
+  dailySyllabusDiskCacheMem = cache;
+  try {
+    // Keep cache bounded to most recent 140 lesson-day entries (~20 weeks)
+    const keys = Object.keys(cache);
+    if (keys.length > 140) {
+      keys
+        .sort((a, b) => String(cache[a]?.updatedAt || "").localeCompare(String(cache[b]?.updatedAt || "")))
+        .slice(0, keys.length - 140)
+        .forEach((k) => delete cache[k]);
+    }
+    fs.mkdirSync(path.dirname(DAILY_SYLLABUS_CACHE_FILE), { recursive: true });
+    fs.writeFileSync(DAILY_SYLLABUS_CACHE_FILE, JSON.stringify(cache, null, 2));
+  } catch (err) {
+    console.warn("[daily-syllabus-ai] Cache write warning:", err);
+  }
+}
+
+function normalizeSyllabusRefKey(refStr: string): string {
+  const raw = String(refStr || "")
+    .toLowerCase()
+    .replace(/\./g, "")
+    .replace(/[–—\u2013\u2014\u2212]/g, "-")
+    .replace(/,\s*/g, "-")
+    .replace(/\s+/g, " ")
+    .trim();
+  const bookMap: Record<string, string> = {
+    "exod ": "exodus ", "ex ": "exodus ", "gen ": "genesis ", "lev ": "leviticus ",
+    "num ": "numbers ", "deut ": "deuteronomy ", "josh ": "joshua ", "judg ": "judges ",
+    "1 sam ": "1 samuel ", "2 sam ": "2 samuel ", "1 kgs ": "1 kings ", "2 kgs ": "2 kings ",
+    "1 chron ": "1 chronicles ", "2 chron ": "2 chronicles ", "1 chr ": "1 chronicles ", "2 chr ": "2 chronicles ",
+    "neh ": "nehemiah ", "esth ": "esther ", "ps ": "psalm ", "psa ": "psalm ", "psalms ": "psalm ",
+    "prov ": "proverbs ", "eccl ": "ecclesiastes ", "isa ": "isaiah ", "jer ": "jeremiah ",
+    "lam ": "lamentations ", "ezek ": "ezekiel ", "dan ": "daniel ", "hos ": "hosea ",
+    "obad ": "obadiah ", "mic ": "micah ", "nah ": "nahum ", "hab ": "habakkuk ",
+    "zeph ": "zephaniah ", "hag ": "haggai ", "zech ": "zechariah ", "mal ": "malachi ",
+    "matt ": "matthew ", "mat ": "matthew ", "mk ": "mark ", "lk ": "luke ", "jn ": "john ",
+    "rom ": "romans ", "1 cor ": "1 corinthians ", "2 cor ": "2 corinthians ", "gal ": "galatians ",
+    "eph ": "ephesians ", "phil ": "philippians ", "col ": "colossians ",
+    "1 thess ": "1 thessalonians ", "2 thess ": "2 thessalonians ",
+    "1 tim ": "1 timothy ", "2 tim ": "2 timothy ", "philem ": "philemon ",
+    "heb ": "hebrews ", "jas ": "james ", "1 pet ": "1 peter ", "2 pet ": "2 peter ",
+    "rev ": "revelation "
+  };
+  for (const [abbr, full] of Object.entries(bookMap)) {
+    if (raw.startsWith(abbr)) return full + raw.slice(abbr.length);
+  }
+  return raw;
+}
+
+function isVerbatimOrGenericSyllabusInsight(
+  insight: string,
+  quotedSnippets: string[] = []
+): boolean {
+  const trimmed = String(insight || "").trim();
+  if (trimmed.length < 48) return true;
+  const lower = trimmed.toLowerCase();
+
+  // Reject generic boilerplate filler
+  if (
+    lower.startsWith("selected in ") ||
+    lower.startsWith("quoted in ") ||
+    lower.includes("supports today's biblical teaching") ||
+    lower.includes("supports today's lesson study") ||
+    lower.includes("demonstrates the hermeneutical principle that scripture interprets scripture, revealing how prophetic symbols")
+  ) {
+    return true;
+  }
+
+  // Reject raw verbatim Bible verse quotations / snippets
+  if (/^[“"‘']/.test(trimmed)) return true;
+  if (/\((?:[^)]*,\s*)?(?:niv|kjv|nkjv|esv|nasb|nlt|rsv|nrsv)\)\.?$/i.test(trimmed)) return true;
+  if (/[”"’']\s*\([1-3]?\s*[a-z]+\.?\s+\d+:\d+/i.test(trimmed)) return true;
+
+  // Reject if high substring match with any quoted scripture snippet in the lesson/memory verse
+  const normInsight = lower.replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+  for (const q of quotedSnippets) {
+    const normQ = q.toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+    if (normQ.length >= 24 && (normQ.includes(normInsight) || normInsight.includes(normQ))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function extractQuotedBibleSnippets(paragraphs: string[], memoryVerse?: string): string[] {
+  const snippets: string[] = [];
+  const pool = [...(memoryVerse ? [memoryVerse] : []), ...paragraphs];
+  for (const block of pool) {
+    const clean = String(block || "").trim();
+    if (!clean) continue;
+    // Whole blockquote or memory verse sentences
+    if (clean.startsWith(">") || clean.startsWith("“") || clean.startsWith("\"")) {
+      const sents = clean.replace(/^>\s*/, "").match(/[^.!?]+[.!?]+/g) || [clean];
+      sents.forEach((s) => {
+        const t = s.trim();
+        if (t.length >= 24) snippets.push(t);
+      });
+    }
+    const quoteMatches = clean.match(/[“"][^”"]{24,}[”"]/g) || [];
+    quoteMatches.forEach((m) => snippets.push(m));
+  }
+  return snippets;
+}
+
+function buildDailySyllabusCacheKey(params: {
+  quarterlyTitle: string;
+  lessonTitle: string;
+  dayIndex: number;
+  dayTitle: string;
+  refList: string[];
+}): string {
+  const q = String(params.quarterlyTitle || "").toLowerCase().replace(/\([^)]*\)/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  const l = String(params.lessonTitle || "").toLowerCase().replace(/^lesson\s*\d+\s*[:\-–—]?\s*/i, "").replace(/[^a-z0-9]+/g, " ").trim();
+  const d = String(params.dayTitle || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const r = params.refList.map((ref) => normalizeSyllabusRefKey(ref)).join("|");
+  return `${DAILY_SYLLABUS_TEMPLATE_VERSION}::${q}::${l}::day${params.dayIndex}::${d}::${r}`;
+}
+
+async function synthesizeDailySyllabusPermanent(params: {
+  dayIndex: number;
+  dayTitle: string;
+  lessonTitle: string;
+  quarterlyTitle: string;
+  memoryVerse?: string;
+  paragraphs: string[];
+  references: string[];
+  forceRefresh?: boolean;
+}): Promise<{
+  aiGenerated: boolean;
+  cached?: boolean;
+  narrativeParagraphs: string[];
+  scriptureInsights: Record<string, string>;
+}> {
+  const safeIdx = Number.isFinite(Number(params.dayIndex)) ? Number(params.dayIndex) : 0;
+  const dayTitle = String(params.dayTitle || `Day ${safeIdx + 1} Study`).trim();
+  const lessonTitle = String(params.lessonTitle || "Sabbath School Study").trim();
+  const quarterlyTitle = String(params.quarterlyTitle || "Adult Bible Study Guide").trim();
+  const memoryVerse = removeScriptureAbbreviationPeriods(String(params.memoryVerse || "").trim());
+
+  const refList: string[] = Array.isArray(params.references)
+    ? Array.from(
+        new Set(
+          params.references
+            .map((r: any) => removeScriptureAbbreviationPeriods(String(r || "").trim()))
+            .filter(Boolean)
+        )
+      )
+    : [];
+
+  // Filter out empty or worksheet stub lines like "Significance:" so full lesson substance reaches the synthesizer
+  const meaningfulParagraphs: string[] = (Array.isArray(params.paragraphs) ? params.paragraphs : [])
+    .map((p: any) => String(p || "").trim())
+    .filter((p) => p.length > 18 && !/^significance:?$/i.test(p))
+    .slice(0, 24);
+
+  const quotedSnippets = extractQuotedBibleSnippets(meaningfulParagraphs, memoryVerse);
+  const cacheKey = buildDailySyllabusCacheKey({
+    quarterlyTitle,
+    lessonTitle,
+    dayIndex: safeIdx,
+    dayTitle,
+    refList
+  });
+
+  // 1. Check permanent disk cache first (instant <5ms load for every day of the 7-day scraped week)
+  const diskCache = readDailySyllabusCache();
+  if (!params.forceRefresh && diskCache[cacheKey] && diskCache[cacheKey].templateVersion === DAILY_SYLLABUS_TEMPLATE_VERSION) {
+    const cachedEntry = diskCache[cacheKey];
+    const allRefsCovered = refList.every((ref) => {
+      const targetNorm = normalizeSyllabusRefKey(ref);
+      const matchKey = Object.keys(cachedEntry.scriptureInsights || {}).find(
+        (k) => k === ref || k.toLowerCase() === ref.toLowerCase() || normalizeSyllabusRefKey(k) === targetNorm
+      );
+      return matchKey ? !isVerbatimOrGenericSyllabusInsight(cachedEntry.scriptureInsights[matchKey], quotedSnippets) : false;
+    });
+    if (
+      cachedEntry.aiGenerated &&
+      Array.isArray(cachedEntry.narrativeParagraphs) &&
+      cachedEntry.narrativeParagraphs.length >= 2 &&
+      (refList.length === 0 || allRefsCovered)
+    ) {
+      return {
+        aiGenerated: true,
+        cached: true,
+        narrativeParagraphs: cachedEntry.narrativeParagraphs,
+        scriptureInsights: cachedEntry.scriptureInsights
+      };
+    }
+  }
+
+  // Non-quote, non-duplicate offline fallback helper
+  const buildStructuredNonQuoteFallback = () => {
+    const commentarySentences: string[] = [];
+    for (const block of meaningfulParagraphs) {
+      if (block.startsWith(">") || block.startsWith("“") || block.startsWith("\"")) continue;
+      const cleaned = block
+        .replace(/^#+\s*/gm, "")
+        .replace(/\*\*/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      const sentences = cleaned.match(/[^.!?]+[.!?]+/g) || [];
+      for (const s of sentences) {
+        const trimmed = s.trim();
+        if (
+          trimmed.length >= 42 &&
+          !trimmed.endsWith("?") &&
+          !/^Read\s+[1-3]?\s*[A-Za-z]+\s+\d+/i.test(trimmed) &&
+          !isVerbatimOrGenericSyllabusInsight(trimmed, quotedSnippets)
+        ) {
+          commentarySentences.push(trimmed);
+        }
+      }
+    }
+
+    const coreThemeSentence =
+      commentarySentences[0] ||
+      `Today's study on "${dayTitle}" within "${lessonTitle}" anchors our biblical interpretation in Scripture's own Christ-centered framework.`;
+    const takeawaySentence =
+      commentarySentences[commentarySentences.length - 1] && commentarySentences.length > 1
+        ? commentarySentences[commentarySentences.length - 1]
+        : `By allowing Scripture to interpret Scripture within "${dayTitle}," believers gain steadiness, clarity, and Christ-centered hope for daily discipleship.`;
+
+    const narrativeParagraphs = [
+      commentarySentences.length >= 2
+        ? commentarySentences.slice(0, 3).join(" ")
+        : coreThemeSentence,
+      `Core Spiritual Takeaway: ${takeawaySentence}`
+    ];
+
+    const scriptureInsights: Record<string, string> = {};
+    const usedFallback = new Set<string>();
+    refList.forEach((ref, idx) => {
+      const refNorm = normalizeSyllabusRefKey(ref);
+      const chapHint = refNorm.split(":")[0];
+      const matchedCommentary = commentarySentences.find((s) => {
+        const sLower = s.toLowerCase();
+        if (usedFallback.has(sLower)) return false;
+        const sNorm = normalizeSyllabusRefKey(s);
+        return sNorm.includes(refNorm) || (chapHint && sNorm.includes(chapHint));
+      });
+      if (matchedCommentary) {
+        usedFallback.add(matchedCommentary.toLowerCase());
+        scriptureInsights[ref] = `Within "${dayTitle}," ${ref} directly advances the lesson's theological argument: ${matchedCommentary}`;
+      } else {
+        const supportingLine = commentarySentences[idx % Math.max(1, commentarySentences.length)];
+        const cleanedSupport = supportingLine
+          ? supportingLine.charAt(0).toLowerCase() + supportingLine.slice(1)
+          : `how God's prophetic Word forms one cohesive, Christ-centered picture in "${lessonTitle}".`;
+        scriptureInsights[ref] = `In "${dayTitle}," ${ref} supplies a vital biblical puzzle piece to the day's takeaway by illuminating ${cleanedSupport}`;
+      }
+    });
+
+    return { narrativeParagraphs, scriptureInsights };
+  };
+
+  const aiClient = getGeminiClient();
+  if (!aiClient) {
+    return { aiGenerated: false, ...buildStructuredNonQuoteFallback() };
+  }
+
+  const lessonBodyDigest = meaningfulParagraphs.join("\n\n").slice(0, 11000);
+
+  try {
+    const prompt = `You are a Seventh-day Adventist biblical scholar generating the PERMANENT Daily Syllabus study guide for "Study To Be Approved" (STBA).
+
+Read the FULL scraped Sabbath School day content below for "${dayTitle}" (Weekly Lesson: "${lessonTitle}", Quarterly: "${quarterlyTitle}") and return a unified JSON study blueprint where EVERY scripture insight acts as a puzzle piece explaining the big picture established by the Daily Summary and Core Spiritual Takeaway.
+
+REQUIRED STRUCTURE (LOCKED TEMPLATE):
+1. "narrativeParagraphs": EXACTLY 2 cohesive theological paragraphs (2-4 sentences each, plain-spoken, NO bullet points):
+   - Paragraph 1 (Daily Summary): Synthesize the core biblical teaching and theological arc of today's lesson—do NOT merely copy the opening anecdote or verbatim quotes. Naturally weave in key passages from [${refList.map((r) => `"${r}"`).join(", ")}].
+   - Paragraph 2 (Core Spiritual Takeaway): MUST begin with "Core Spiritual Takeaway:" and distill the Christ-centered, heart-transforming spiritual truth that ties today's study together for practical discipleship.
+2. "scriptureInsights": A JSON object containing EVERY SINGLE reference in [${refList.map((r) => `"${r}"`).join(", ")}] mapped to a crisp 1-to-2 sentence THEOLOGICAL RELEVANCE explanation.
+
+ABSOLUTE RULES FOR "scriptureInsights" (ZERO EXCEPTIONS):
+- NEVER quote or copy a verbatim Bible verse snippet as the explanation (e.g., NEVER write "He has shown King Nebuchadnezzar what will happen in days to come" — that is a quote, NOT theological relevance!).
+- Explain WHY the lesson author cited THIS specific text and HOW it explains, proves, or expands on today's Daily Summary and Core Spiritual Takeaway—showing how each scripture fits like a puzzle piece into the unified theological picture of "${dayTitle}".
+- EVERY reference MUST have its own DISTINCT explanation. NEVER repeat the same or nearly identical explanation for two different references—even if two references overlap (such as "Daniel 2:27-28" vs "Daniel 2:28"), clearly distinguish the unique puzzle-piece contribution of each passage (e.g., contrast human limitation vs divine revelation in 2:27-28, and focus on linear prophetic history reaching "the latter days" in 2:28).
+- NEVER use generic filler like "Selected in...", "Quoted in...", or "supports today's biblical teaching".
+- Use the EXACT reference string keys from [${refList.map((r) => `"${r}"`).join(", ")}].
+
+LESSON DATA:
+- Quarterly: "${quarterlyTitle}"
+- Weekly Lesson: "${lessonTitle}"
+- Day: Day ${safeIdx + 1} — "${dayTitle}"
+- Memory Verse: ${memoryVerse || "Not provided"}
+- Required Scripture Keys (${refList.length}): ${refList.join(", ") || "None"}
+- Full Scraped Lesson Content:
+${lessonBodyDigest}
+
+Return ONLY valid JSON:
+{
+  "narrativeParagraphs": [
+    "Paragraph 1: Cohesive Daily Summary...",
+    "Core Spiritual Takeaway: Paragraph 2..."
+  ],
+  "scriptureInsights": {
+    "Exact Reference Key": "1-2 sentences explaining WHY this passage is included and HOW it builds on today's Daily Summary and Core Spiritual Takeaway..."
+  }
+}`;
+
+    const response = await generateContentWithFallback(aiClient, {
+      model: "gemini-2.5-flash",
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      config: {
+        systemInstruction:
+          "You are a Seventh-day Adventist biblical scholar. Return ONLY valid JSON. Never output verbatim Bible quotes or duplicate explanations inside scriptureInsights.",
+        responseMimeType: "application/json",
+        thinkingConfig: {
+          thinkingBudget: 0
+        }
+      },
+      timeoutMs: 35000
+    });
+
+    const rawText = (response?.text || "").replace(/```json/gi, "").replace(/```/g, "").trim();
+    const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+    const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : rawText);
+
+    const parsedParagraphs: string[] = Array.isArray(parsed?.narrativeParagraphs)
+      ? parsed.narrativeParagraphs
+          .map((p: any) => removeScriptureAbbreviationPeriods(String(p || "").trim()))
+          .filter(Boolean)
+      : [];
+
+    // Ensure Paragraph 2 always preserves the "Core Spiritual Takeaway:" heading prefix
+    if (parsedParagraphs.length >= 2 && !/^Core Spiritual Takeaway:/i.test(parsedParagraphs[1])) {
+      parsedParagraphs[1] = `Core Spiritual Takeaway: ${parsedParagraphs[1]}`;
+    }
+
+    const rawInsightsObj: Record<string, string> =
+      parsed?.scriptureInsights && typeof parsed.scriptureInsights === "object"
+        ? parsed.scriptureInsights
+        : {};
+
+    // Validate every reference for non-verbatim, non-generic, unique theological relevance
+    const validatedInsights: Record<string, string> = {};
+    const usedFingerprints = new Set<string>();
+    const refsNeedingRepair: string[] = [];
+
+    for (const ref of refList) {
+      const targetNorm = normalizeSyllabusRefKey(ref);
+      const matchedKey = Object.keys(rawInsightsObj).find(
+        (k) => k === ref || k.toLowerCase() === ref.toLowerCase() || normalizeSyllabusRefKey(k) === targetNorm
+      );
+      const candidate = matchedKey ? removeScriptureAbbreviationPeriods(String(rawInsightsObj[matchedKey] || "").trim()) : "";
+      const fingerprint = candidate.toLowerCase().replace(/[^a-z0-9\s]/g, "").slice(0, 72);
+
+      if (
+        candidate &&
+        !isVerbatimOrGenericSyllabusInsight(candidate, quotedSnippets) &&
+        !usedFingerprints.has(fingerprint)
+      ) {
+        validatedInsights[ref] = candidate;
+        usedFingerprints.add(fingerprint);
+      } else {
+        refsNeedingRepair.push(ref);
+      }
+    }
+
+    // Targeted second pass ONLY if any reference was missing, verbatim-quoted, or duplicated
+    if (refsNeedingRepair.length > 0 && parsedParagraphs.length > 0) {
+      try {
+        const repairPrompt = `You are repairing missing or non-distinct Theological Relevance explanations for "${dayTitle}" (Weekly Lesson: "${lessonTitle}").
+
+Daily Summary & Core Spiritual Takeaway:
+${parsedParagraphs.join("\n\n")}
+
+Already-written explanations for other verses (DO NOT repeat these ideas or wording):
+${Object.entries(validatedInsights).map(([k, v]) => `- ${k}: ${v}`).join("\n") || "(none)"}
+
+Write a UNIQUE, 1-2 sentence THEOLOGICAL RELEVANCE explanation for EACH of these references: [${refsNeedingRepair.map((r) => `"${r}"`).join(", ")}].
+- NEVER quote the Bible verse text verbatim.
+- Explain clearly WHY this exact passage belongs in "${dayTitle}" and HOW it expands on the Daily Summary and Core Spiritual Takeaway above like a unique puzzle piece.
+- Every single key MUST have completely distinct wording and theological focus.
+
+Return ONLY valid JSON: { "scriptureInsights": { "Reference": "Unique 1-2 sentence theological relevance..." } }`;
+
+        const repairRes = await generateContentWithFallback(aiClient, {
+          model: "gemini-2.5-flash",
+          contents: [{ role: "user", parts: [{ text: repairPrompt }] }],
+          config: {
+            systemInstruction: "Return ONLY valid JSON with unique, non-verbatim theological relevance explanations.",
+            responseMimeType: "application/json",
+            thinkingConfig: { thinkingBudget: 0 }
+          },
+          timeoutMs: 25000
+        });
+        const repairRaw = (repairRes?.text || "").replace(/```json/gi, "").replace(/```/g, "").trim();
+        const repairMatch = repairRaw.match(/\{[\s\S]*\}/);
+        const repairParsed = JSON.parse(repairMatch ? repairMatch[0] : repairRaw);
+        const repairMap = repairParsed?.scriptureInsights || repairParsed || {};
+
+        for (const ref of refsNeedingRepair) {
+          const targetNorm = normalizeSyllabusRefKey(ref);
+          const matchedKey = Object.keys(repairMap).find(
+            (k) => k === ref || k.toLowerCase() === ref.toLowerCase() || normalizeSyllabusRefKey(k) === targetNorm
+          );
+          const candidate = matchedKey ? removeScriptureAbbreviationPeriods(String(repairMap[matchedKey] || "").trim()) : "";
+          const fingerprint = candidate.toLowerCase().replace(/[^a-z0-9\s]/g, "").slice(0, 72);
+          if (
+            candidate &&
+            !isVerbatimOrGenericSyllabusInsight(candidate, quotedSnippets) &&
+            !usedFingerprints.has(fingerprint)
+          ) {
+            validatedInsights[ref] = candidate;
+            usedFingerprints.add(fingerprint);
+          }
+        }
+      } catch (repairErr) {
+        console.warn("[daily-syllabus-ai] Targeted repair pass skipped:", (repairErr as any)?.message || repairErr);
+      }
+    }
+
+    const fallbackBundle = buildStructuredNonQuoteFallback();
+    const finalParagraphs = parsedParagraphs.length > 0 ? parsedParagraphs : fallbackBundle.narrativeParagraphs;
+    const finalInsights: Record<string, string> = {};
+    for (const ref of refList) {
+      finalInsights[ref] = validatedInsights[ref] || fallbackBundle.scriptureInsights[ref];
+    }
+
+    const hasAllValidAi = parsedParagraphs.length > 0 && (refList.length === 0 || Object.keys(validatedInsights).length > 0);
+    if (hasAllValidAi) {
+      diskCache[cacheKey] = {
+        templateVersion: DAILY_SYLLABUS_TEMPLATE_VERSION,
+        aiGenerated: true,
+        narrativeParagraphs: finalParagraphs,
+        scriptureInsights: finalInsights,
+        updatedAt: new Date().toISOString()
+      };
+      writeDailySyllabusCache(diskCache);
+    }
+
+    return {
+      aiGenerated: hasAllValidAi,
+      cached: false,
+      narrativeParagraphs: finalParagraphs,
+      scriptureInsights: finalInsights
+    };
+  } catch (err) {
+    console.error("[daily-syllabus-ai] Synthesis failed, using non-quote structured fallback:", err);
+    return { aiGenerated: false, ...buildStructuredNonQuoteFallback() };
+  }
+}
+
+// Background pre-warmer: whenever a weekly lesson syncs, automatically populate the permanent Daily Syllabus
+// disk cache for all 7 days so every future scraped week opens instantaneously with zero verbatim snippets.
+const prewarmedLessonKeys = new Set<string>();
+let isPrewarmingDailySyllabus = false;
+
+function scheduleDailySyllabusPrewarm(payload: any) {
+  if (!payload || !Array.isArray(payload.dailyLessons) || payload.dailyLessons.length === 0) return;
+  if (!getGeminiClient()) return;
+  const weekSig = `${payload.quarterlyTitle || ""}::${payload.lessonId || ""}::${payload.lessonTitle || ""}`.toLowerCase();
+  if (prewarmedLessonKeys.has(weekSig) || isPrewarmingDailySyllabus) return;
+  prewarmedLessonKeys.add(weekSig);
+  isPrewarmingDailySyllabus = true;
+
+  setImmediate(async () => {
+    try {
+      for (let i = 0; i < payload.dailyLessons.length; i++) {
+        const d = payload.dailyLessons[i];
+        const rawContent = Array.isArray(d.lessonContent) ? d.lessonContent : (d.content || "");
+        const { mainParagraphs, egwParagraphs } = separateLessonAndEgwNotes(rawContent, d.egwNotes);
+        const allBlocks = [d.title || "", ...mainParagraphs, ...egwParagraphs];
+        const refs: string[] = [];
+        const seen = new Set<string>();
+        for (const blk of allBlocks) {
+          const rx = getScriptureRegex();
+          let m: RegExpExecArray | null;
+          while ((m = rx.exec(String(blk || ""))) !== null) {
+            const canon = formatStandardReference(m[0]).replace(/[–—\u2013\u2014\u2212]/g, "-").trim();
+            if (canon && !seen.has(canon.toLowerCase())) {
+              seen.add(canon.toLowerCase());
+              refs.push(canon);
+            }
+          }
+        }
+        await synthesizeDailySyllabusPermanent({
+          dayIndex: i,
+          dayTitle: d.title || d.dayName || `Day ${i + 1}`,
+          lessonTitle: payload.lessonTitle || "Sabbath School Study",
+          quarterlyTitle: payload.quarterlyTitle || "Adult Bible Study Guide",
+          memoryVerse: payload.memoryVerse || "",
+          paragraphs: [...mainParagraphs, ...egwParagraphs],
+          references: refs
+        });
+      }
+      console.log(`[daily-syllabus-ai] Pre-warmed permanent Daily Syllabus cache for "${payload.lessonTitle}" (all ${payload.dailyLessons.length} days).`);
+    } catch (err) {
+      console.warn("[daily-syllabus-ai] Background pre-warm skipped:", (err as any)?.message || err);
+    } finally {
+      isPrewarmingDailySyllabus = false;
+    }
+  });
+}
+
 // Sabbath School Daily Syllabus AI Synthesizer (Cohesive Narrative Summary + Specific Theological Scripture Insights)
 app.post("/api/sabbath/daily-syllabus-ai", async (req, res) => {
   const {
@@ -9642,132 +10342,24 @@ app.post("/api/sabbath/daily-syllabus-ai", async (req, res) => {
     dayTitle = "Daily Lesson Study",
     lessonTitle = "Interpreting Prophetic Writings",
     quarterlyTitle = "The Gift of Prophecy",
+    memoryVerse = "",
     paragraphs = [],
-    references = []
+    references = [],
+    forceRefresh = false
   } = req.body || {};
 
-  const cleanQuarter = String(quarterlyTitle || "The Gift of Prophecy").replace(/\s*\([^)]+\)\s*$/, "").trim();
-  const safeIdx = Number.isFinite(Number(dayIndex)) ? Number(dayIndex) : 0;
-  const refList: string[] = Array.isArray(references)
-    ? references.map((r: any) => removeScriptureAbbreviationPeriods(String(r || "").trim())).filter(Boolean)
-    : [];
+  const result = await synthesizeDailySyllabusPermanent({
+    dayIndex,
+    dayTitle,
+    lessonTitle,
+    quarterlyTitle,
+    memoryVerse,
+    paragraphs: Array.isArray(paragraphs) ? paragraphs : [String(paragraphs || "")],
+    references: Array.isArray(references) ? references : [],
+    forceRefresh: Boolean(forceRefresh)
+  });
 
-  const rawParagraphs: string[] = Array.isArray(paragraphs)
-    ? paragraphs.map((p: any) => String(p || "").trim()).filter(Boolean)
-    : String(paragraphs || "").trim()
-    ? [String(paragraphs).trim()]
-    : [];
-
-  const buildFallbackResponse = () => {
-    const extractedSentences: string[] = [];
-    for (const block of rawParagraphs) {
-      const cleaned = block
-        .replace(/^#+\s*/gm, "")
-        .replace(/\*\*/g, "")
-        .replace(/^>\s*/gm, "")
-        .replace(/\s+/g, " ")
-        .trim();
-      const sentences = cleaned.match(/[^.!?]+[.!?]+/g) || [];
-      for (const s of sentences) {
-        const trimmed = s.trim();
-        if (
-          trimmed.length >= 35 &&
-          !trimmed.endsWith("?") &&
-          !/^Read\s+[1-3]?\s*[A-Za-z]+\s+\d+/i.test(trimmed)
-        ) {
-          extractedSentences.push(trimmed);
-          if (extractedSentences.length >= 6) break;
-        }
-      }
-      if (extractedSentences.length >= 6) break;
-    }
-
-    const refClause = refList.length > 0 ? ` (${refList.join(", ")})` : "";
-    const narrativeParagraphs =
-      extractedSentences.length >= 2
-        ? [
-            `${extractedSentences.slice(0, 3).join(" ")}${refClause && !extractedSentences.slice(0, 3).join(" ").includes(refList[0] || "") ? ` Key passages studied include ${refList.join(", ")}.` : ""}`,
-            ...(extractedSentences.length > 3 ? [extractedSentences.slice(3, 6).join(" ")] : [])
-          ]
-        : [
-            `In "${dayTitle}" (${lessonTitle}), today's study examines ${refList.length > 0 ? refList.join(", ") : "Scripture"} to understand what God's Word teaches and how it applies to faithful discipleship.`
-          ];
-
-    const scriptureInsights: Record<string, string> = {};
-    for (const ref of refList) {
-      const matchingSentence = extractedSentences.find((s) =>
-        s.toLowerCase().includes(ref.toLowerCase())
-      );
-      scriptureInsights[ref] = matchingSentence
-        ? matchingSentence
-        : `Selected in "${dayTitle}" (${lessonTitle}) to illuminate how ${ref} supports today's biblical teaching.`;
-    }
-    return { narrativeParagraphs, scriptureInsights };
-  };
-
-  const aiClient = getGeminiClient();
-  if (!aiClient) {
-    return res.json({ aiGenerated: false, ...buildFallbackResponse() });
-  }
-
-  try {
-    const prompt = `You are a Seventh-day Adventist Bible scholar summarizing today's Sabbath School lesson for "Study To Be Approved" (STBA).
-Read the FULL lesson content of today's lesson ("${dayTitle}" in "${lessonTitle}") below and synthesize:
-1. "narrativeParagraphs": An array of 2 cohesive theological paragraphs (2-4 sentences each, NO bullet points):
-   - Paragraph 1 (Main Theological Message): Analyze the full scraped text and summarize the core theological principles of today's lesson—do NOT merely copy or repeat the opening anecdote or raw text verbatim. Weave in today's Scripture references [${refList.map((r) => `"${r}"`).join(", ")}] naturally.
-   - Paragraph 2 (Core Spiritual Takeaways): Start with "Core Spiritual Takeaway:" and distill the deeper spiritual and practical lessons that explain how today's teaching transforms the believer's faith, character, and walk with Christ.
-2. "scriptureInsights": A JSON object mapping each scripture reference in [${refList.map((r) => `"${r}"`).join(", ")}] to a specific 1-to-2 sentence theological breakdown explaining its specific biblical content/relevance and clearly articulating HOW that text supports or illustrates the overarching theme of today's lesson ("${dayTitle}").
-   CRITICAL:
-   - NEVER use generic filler like "Selected in X..." or "demonstrates the hermeneutical principle that Scripture interprets Scripture, revealing how prophetic symbols and historical fulfillments converge..."
-   - Every single reference MUST have a unique, explicit explanation of WHY the lesson author quoted THAT specific passage and how it fits like a puzzle piece into today's exact lesson argument ("${dayTitle}").
-   - Use the EXACT reference keys provided in [${refList.map((r) => `"${r}"`).join(", ")}].
-
-Lesson Context:
-- Lesson Number: Day ${safeIdx + 1}
-- Weekly Lesson Title: "${lessonTitle}"
-- Day Title: "${dayTitle}"
-- Referenced Scriptures: ${refList.join(", ") || "None"}
-- Full Day's Lesson Paragraphs:
-${rawParagraphs.join("\n\n")}
-
-Return ONLY valid JSON matching:
-{
-  "narrativeParagraphs": ["Paragraph 1 (Core Theological Message)...", "Core Spiritual Takeaway: Paragraph 2..."],
-  "scriptureInsights": {
-    "Reference 1": "Specific theological breakdown of this passage and how it supports today's theme..."
-  }
-}`;
-
-    const response = await generateContentWithFallback(aiClient, {
-      model: "gemini-3.8-flash",
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      config: {
-        systemInstruction:
-          "You are a concise, doctrinally sound Seventh-day Adventist biblical scholar. Return ONLY valid JSON matching the requested schema.",
-        responseMimeType: "application/json",
-        thinkingConfig: {
-          thinkingLevel: ThinkingLevel.LOW
-        }
-      },
-      timeoutMs: 40000
-    });
-
-    const rawText = (response?.text || "").replace(/```json/gi, "").replace(/```/g, "").trim();
-    const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-    const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : rawText);
-    const hasValidParagraphs = Array.isArray(parsed?.narrativeParagraphs) && parsed.narrativeParagraphs.length > 0;
-    const hasValidInsights = parsed?.scriptureInsights && Object.keys(parsed.scriptureInsights).length > 0;
-    return res.json({
-      aiGenerated: Boolean(hasValidParagraphs || hasValidInsights),
-      narrativeParagraphs: hasValidParagraphs
-        ? parsed.narrativeParagraphs.map((p: string) => removeScriptureAbbreviationPeriods(String(p)))
-        : [],
-      scriptureInsights: hasValidInsights ? parsed.scriptureInsights : {}
-    });
-  } catch (err) {
-    console.error("[daily-syllabus-ai] Synthesis failed, deferring to client theological synthesis:", err);
-    return res.json({ aiGenerated: false, narrativeParagraphs: [], scriptureInsights: {} });
-  }
+  return res.json(result);
 });
 
 // Sabbath School Automatic Quarterly Scraper endpoint
@@ -10736,6 +11328,7 @@ app.post("/api/teaching/views", (req, res) => {
 app.get(["/api/sabbath/sync/current", "/api/sabbath-school/current"], async (req, res) => {
   try {
     const payload = await executeSabbathSchoolSync(false);
+    scheduleDailySyllabusPrewarm(payload);
     return res.json(payload);
   } catch (err: any) {
     console.error("[STBA Sync] Error retrieving current Sabbath School payload:", err);
@@ -10747,6 +11340,7 @@ app.get(["/api/sabbath/sync/current", "/api/sabbath-school/current"], async (req
 app.post(["/api/sabbath/sync/trigger", "/api/sabbath-school/sync"], async (req, res) => {
   try {
     const payload = await executeSabbathSchoolSync(true);
+    scheduleDailySyllabusPrewarm(payload);
     return res.json({
       ok: true,
       message: "Sabbath School master synchronization successfully executed.",

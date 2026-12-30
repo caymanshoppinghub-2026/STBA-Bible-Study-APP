@@ -32,8 +32,7 @@ export const SabbathSchoolPage: React.FC = () => {
     setQuarterlyTitle,
     setLessonTitle,
     setMemoryVerse,
-    setDailyLessons,
-    setDeckCards,
+    applyScrapedLessonPayload,
     readingFontSize,
     setReadingFontSize,
     readingTheme,
@@ -95,11 +94,8 @@ export const SabbathSchoolPage: React.FC = () => {
         triggerAutoUpdate(true)
           .then((res: any) => {
             if (res && res.quarterlyTitle) {
-              setQuarterlyTitle(res.quarterlyTitle);
-              setLessonTitle(res.lessonTitle);
-              setMemoryVerse(res.memoryVerse);
-              setDailyLessons(res.dailyLessons);
-              setDeckCards(res.deckCards);
+              // Atomically apply scraped lesson while permanently preserving active-week day completion statuses
+              applyScrapedLessonPayload(res);
               localStorage.setItem("stba_last_auto_scrape", today);
             }
           })

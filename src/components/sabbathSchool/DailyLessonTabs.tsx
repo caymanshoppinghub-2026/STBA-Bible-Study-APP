@@ -5,23 +5,18 @@
 
 import React from "react";
 import { CheckCircle2, Circle, Clock } from "lucide-react";
-import { useSabbathSchoolStore } from "../../store/useSabbathSchoolStore";
+import { useSabbathSchoolStore, normalizeSabbathDayStatus } from "../../store/useSabbathSchoolStore";
 
 export const DailyLessonTabs: React.FC = () => {
-  const { dailyLessons, selectedDayIndex, setSelectedDayIndex, updateDailyLessonStatus } = useSabbathSchoolStore();
+  const { dailyLessons, selectedDayIndex, setSelectedDayIndex, updateDailyLessonStatus, markDayInProgressIfNotStarted } = useSabbathSchoolStore();
 
-  const normalizeStatus = (status?: string): "Not Started" | "In Progress" | "Complete" => {
-    if (!status) return "Not Started";
-    const s = status.trim().toLowerCase();
-    if (s === "complete" || s === "completed") return "Complete";
-    if (s === "in progress") return "In Progress";
-    return "Not Started";
-  };
+  const normalizeStatus = (status?: string): "Not Started" | "In Progress" | "Completed" =>
+    normalizeSabbathDayStatus(status);
 
   const getStatusIcon = (status: string) => {
     const norm = normalizeStatus(status);
     switch (norm) {
-      case "Complete":
+      case "Completed":
         return <CheckCircle2 size={14} className="text-emerald-500" />;
       case "In Progress":
         return <Clock size={14} className="text-amber-500" />;
@@ -33,7 +28,7 @@ export const DailyLessonTabs: React.FC = () => {
   const getStatusClass = (status: string) => {
     const norm = normalizeStatus(status);
     switch (norm) {
-      case "Complete":
+      case "Completed":
         return "border-emerald-900/30 bg-emerald-950/10 text-emerald-400";
       case "In Progress":
         return "border-amber-900/30 bg-amber-950/10 text-amber-400";
@@ -50,7 +45,7 @@ export const DailyLessonTabs: React.FC = () => {
           <button
             key={index}
             id={`tab-day-${index}`}
-            onClick={() => setSelectedDayIndex(index)}
+            onClick={() => { setSelectedDayIndex(index); markDayInProgressIfNotStarted(index); }}
             className={`flex flex-col items-center justify-between p-3 border rounded-xl transition text-center relative ${
               isActive
                 ? "border-amber-500 bg-neutral-850 shadow-md ring-1 ring-amber-500/20"
@@ -75,7 +70,7 @@ export const DailyLessonTabs: React.FC = () => {
                 const current = normalizeStatus(day.status);
                 const nextStatus = 
                   current === "Not Started" ? "In Progress" : 
-                  current === "In Progress" ? "Complete" : "Not Started";
+                  current === "In Progress" ? "Completed" : "In Progress";
                 updateDailyLessonStatus(index, nextStatus);
               }}
               title={`Click to cycle study status. Current: ${normalizeStatus(day.status)}`}

@@ -6,7 +6,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { BookOpen, CheckSquare, Sparkles, RefreshCw, Quote, Volume2, Pause, Play, Square, CheckCircle2 } from "lucide-react";
-import { useSabbathSchoolStore } from "../../store/useSabbathSchoolStore";
+import { useSabbathSchoolStore, normalizeSabbathDayStatus } from "../../store/useSabbathSchoolStore";
 import { WeeklyNotebookDrawer } from "./WeeklyNotebookDrawer";
 import { VerseModal } from "../VerseModal";
 import { separateLessonAndEgwNotes, reformatParagraphText, getScriptureRegex, formatStandardReference } from "../../utils/sabbathUtils";
@@ -244,7 +244,7 @@ export const DailyLessonView: React.FC = () => {
 
           {/* Mark as Complete button */}
           {(() => {
-            const isCompleted = activeDay?.status?.toLowerCase() === "complete";
+            const isCompleted = normalizeSabbathDayStatus(activeDay?.status) === "Completed";
             const isCurrentlyReading = narrator.activeDayIndex === selectedDayIndex && (narrator.isSpeaking || narrator.isLoading || narrator.isPaused);
 
             return (
@@ -253,7 +253,7 @@ export const DailyLessonView: React.FC = () => {
                   type="button"
                   id="btn-daily-view-mark-complete"
                   onClick={() => {
-                    const next = isCompleted ? "Not Started" : "Complete";
+                    const next = isCompleted ? "In Progress" : "Completed";
                     updateDailyLessonStatus(selectedDayIndex, next);
                   }}
                   className={`flex items-center gap-1.5 px-3 py-2 border rounded-xl text-xs font-semibold transition cursor-pointer ${
@@ -265,12 +265,12 @@ export const DailyLessonView: React.FC = () => {
                   {isCompleted ? (
                     <>
                       <CheckCircle2 size={13} className="text-emerald-400" />
-                      <span>Completed (Click to unmark)</span>
+                      <span>Completed</span>
                     </>
                   ) : (
                     <>
                       <CheckSquare size={13} className="text-amber-500" />
-                      <span>Mark as Complete</span>
+                      <span>Mark Complete</span>
                     </>
                   )}
                 </button>

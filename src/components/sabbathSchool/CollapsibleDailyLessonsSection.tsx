@@ -7,7 +7,7 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { BookOpen, CheckCircle2, Clock, Circle, Sparkles, ChevronDown, ChevronUp, CheckSquare, RefreshCw, Quote, Volume2, Pause, Play, Square } from "lucide-react";
 import { CollapsibleContainer } from "./CollapsibleContainer";
-import { useSabbathSchoolStore } from "../../store/useSabbathSchoolStore";
+import { useSabbathSchoolStore, normalizeSabbathDayStatus } from "../../store/useSabbathSchoolStore";
 import { WeeklyNotebookDrawer } from "./WeeklyNotebookDrawer";
 import { VerseModal } from "../VerseModal";
 import { separateLessonAndEgwNotes, reformatParagraphText, getScriptureRegex, formatStandardReference } from "../../utils/sabbathUtils";
@@ -21,6 +21,7 @@ export const CollapsibleDailyLessonsSection: React.FC = () => {
     setSelectedDayIndex,
     memoryVerse,
     updateDailyLessonStatus,
+    markDayInProgressIfNotStarted,
     chatWithElderStephen,
     isElderLoading,
     readingFontSize,
@@ -157,6 +158,7 @@ export const CollapsibleDailyLessonsSection: React.FC = () => {
 
   const handleStudyDeeperDay = (dayIdx: number) => {
     setSelectedDayIndex(dayIdx);
+    markDayInProgressIfNotStarted(dayIdx);
     localStorage.setItem("stba_pending_day_index", String(dayIdx));
 
     const day = dailyLessons[dayIdx];
@@ -265,13 +267,8 @@ export const CollapsibleDailyLessonsSection: React.FC = () => {
     });
   };
 
-  const normalizeStatus = (status?: string): "Not Started" | "In Progress" | "Complete" => {
-    if (!status) return "Not Started";
-    const s = status.trim().toLowerCase();
-    if (s === "complete" || s === "completed") return "Complete";
-    if (s === "in progress") return "In Progress";
-    return "Not Started";
-  };
+  const normalizeStatus = (status?: string): "Not Started" | "In Progress" | "Completed" =>
+    normalizeSabbathDayStatus(status);
 
   const getLessonDateDisplay = (day: { label?: string; date?: string }, index: number): string => {
     const sabbathDayNames = [
@@ -353,17 +350,17 @@ export const CollapsibleDailyLessonsSection: React.FC = () => {
 
   const handleStatusClick = (index: number, currentRawStatus?: string) => {
     const status = normalizeStatus(currentRawStatus);
-    if (status === "Complete") {
+    if (status === "Completed") {
       updateDailyLessonStatus(index, "In Progress");
     } else {
-      updateDailyLessonStatus(index, "Complete");
+      updateDailyLessonStatus(index, "Completed");
     }
   };
 
   const getStatusIcon = (status: string) => {
     const normalized = normalizeStatus(status);
     switch (normalized) {
-      case "Complete":
+      case "Completed":
         return <CheckCircle2 size={13} className={isLight ? "text-emerald-600 shrink-0" : "text-emerald-400 shrink-0"} />;
       case "In Progress":
         return <Clock size={13} className={isLight ? "text-amber-600 shrink-0 animate-pulse" : "text-amber-400 shrink-0 animate-pulse"} />;
@@ -376,7 +373,7 @@ export const CollapsibleDailyLessonsSection: React.FC = () => {
     const normalized = normalizeStatus(status);
     if (isLight) {
       switch (normalized) {
-        case "Complete":
+        case "Completed":
           return "bg-emerald-100/90 border-emerald-400/80 text-emerald-800 hover:bg-emerald-200/90";
         case "In Progress":
           return "bg-amber-100/90 border-amber-400/80 text-amber-900 hover:bg-amber-200/90";
@@ -385,7 +382,7 @@ export const CollapsibleDailyLessonsSection: React.FC = () => {
       }
     } else {
       switch (normalized) {
-        case "Complete":
+        case "Completed":
           return "bg-emerald-500/25 border-emerald-400/60 text-emerald-300 hover:bg-emerald-500/35 hover:border-emerald-300";
         case "In Progress":
           return "bg-amber-500/25 border-amber-400/60 text-amber-300 hover:bg-amber-500/35 hover:border-amber-300";
@@ -403,7 +400,7 @@ export const CollapsibleDailyLessonsSection: React.FC = () => {
     chatWithElderStephen(prompt, `Discussing ${day.label}: "${day.title}"`, "velocity", dayIndex);
   };
 
-  const completedCount = dailyLessons.filter((d) => normalizeStatus(d.status) === "Complete").length;
+  const completedCount = dailyLessons.filter((d) => normalizeStatus(d.status) === "Completed").length;
 
   return (
     <>
@@ -420,7 +417,7 @@ export const CollapsibleDailyLessonsSection: React.FC = () => {
           {dailyLessons.map((day, index) => {
             const isDayOpen = !!openDays[index];
             const currentStatus = normalizeStatus(day.status);
-            const isCompleted = currentStatus === "Complete";
+            const isCompleted = currentStatus === "Completed";
             const formattedDate = getLessonDateDisplay(day, index);
             const isCurrentlyReadingThisDay = narrator.activeDayIndex === index && (narrator.isSpeaking || narrator.isLoading || narrator.isPaused);
 
@@ -482,8 +479,8 @@ export const CollapsibleDailyLessonsSection: React.FC = () => {
                         }}
                         title={
                           isCompleted
-                            ? "Marked Complete (Click to set In Progress)"
-                            : "Click to mark as Complete"
+                            ? "Completed for this week's lesson (Synced with Daily Syllabus)"
+                            : "Click to mark Complete"
                         }
                         className={`flex items-center gap-1.5 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg border text-xs font-mono font-semibold transition-all cursor-pointer shadow-xs ${getStatusBadgeClass(
                           day.status
@@ -593,12 +590,12 @@ export const CollapsibleDailyLessonsSection: React.FC = () => {
                         {isCompleted ? (
                           <>
                             <CheckCircle2 size={12} className="text-emerald-400" />
-                            <span>Completed (Click to unmark)</span>
+                            <span>Completed</span>
                           </>
                         ) : (
                           <>
                             <CheckSquare size={12} className="text-amber-500" />
-                            <span>Mark as Complete</span>
+                            <span>Mark Complete</span>
                           </>
                         )}
                       </button>

@@ -55,7 +55,7 @@ import {
 import { StrongsHoverTrigger } from "./StrongsHoverTrigger";
 import { stbaStorage } from "../../lib/storage/indexedDbClient";
 import { panelSyncBus } from "../../lib/storage/panelSyncChannel";
-import { useSabbathSchoolStore } from "../../store/useSabbathSchoolStore";
+import { useSabbathSchoolStore, normalizeSabbathDayStatus } from "../../store/useSabbathSchoolStore";
 import { getScriptureRegex, formatStandardReference, separateLessonAndEgwNotes } from "../../utils/sabbathUtils";
 import type {
   CsmsCoachProfile,
@@ -7942,7 +7942,87 @@ const SPECIFIC_SCRIPTURE_THEOLOGICAL_INSIGHTS: Record<string, string> = {
   "joel 2:31":
     "Anchors Joel's promise that the outpouring of the prophetic Spirit on God's sons and daughters will occur specially before the coming of the great and awesome day of the Lord.",
   "2 samuel 12:7-14":
-    "Illustrates the unmistakable divine authority of a noncanonical prophet: when Nathan confronted David, the king immediately bowed to God's word in repentance without questioning Nathan's noncanonical status."
+    "Illustrates the unmistakable divine authority of a noncanonical prophet: when Nathan confronted David, the king immediately bowed to God's word in repentance without questioning Nathan's noncanonical status.",
+  "daniel 2:27-28":
+    "Establishes the core theological premise of this week's study by contrasting the helplessness of human wisdom with the sovereign God of heaven, proving that apocalyptic mysteries can only be unlocked through divine revelation rather than human speculation.",
+  "daniel 2:28":
+    "Anchors the biblical model of linear prophetic history reaching into the 'latter days,' demonstrating that God purposefully unveils the future sweep of world empires so His people can trust His sovereignty across time.",
+  "daniel 2:38":
+    "Demonstrates Scripture's self-interpreting historicist method: Daniel explicitly identifies Nebuchadnezzar's Babylon as the head of gold, proving that apocalyptic symbols correspond to real historical kingdoms rather than arbitrary human guesses.",
+  "daniel 2:44":
+    "Reveals the triumphant climax of apocalyptic prophecy—the indestructible kingdom of God replacing every earthly empire—grounding today's takeaway that human history moves steadily toward Christ's eternal reign.",
+  "daniel 7:17":
+    "Supplies the Bible's own decoding key for prophetic beasts, showing that the four great beasts represent sequential earthly kingdoms and reinforcing the historicist principle that Scripture interprets its own symbols.",
+  "daniel 8:20":
+    "Provides direct intra-biblical historical identification by naming the two-horned ram as the kings of Media and Persia, validating that Daniel's visions map onto verifiable empires in linear world history.",
+  "daniel 8:20-21":
+    "Confirms that the angel Gabriel explicitly decoded Daniel's animal symbols as Media-Persia and Greece, proving that apocalyptic prophecy follows a clear, historically anchored timeline rather than vague spiritual allegory.",
+  "daniel 8:21":
+    "Identifies the shaggy male goat as the kingdom of Greece and its notable horn as its first king, illustrating how Scripture itself supplies exact historical definitions for prophetic imagery.",
+  "daniel 9:27":
+    "Provides the Old Testament prophetic anchor cited by Jesus in His Olivet Discourse regarding the 'abomination of desolation,' showing how Christ affirmed Daniel's literal historical-prophetic reliability.",
+  "daniel 11:31":
+    "Connects Daniel's warning about forces defiling the sanctuary and setting up the abomination of desolation directly to Christ's interpretive framework in Matthew 24.",
+  "daniel 12:11":
+    "Links the 'abomination that makes desolate' to a specific prophetic time period, reinforcing Jesus' call to read Daniel with careful historicist discernment as world history unfolds.",
+  "matthew 24:15":
+    "Showcases Jesus' own historicist method of interpreting Daniel: Christ pointed to Daniel's prophecy of the abomination of desolation as a concrete coming event in Roman-era Jerusalem and beyond, calling readers to understand Scripture literally in context.",
+  "matthew 24:15-16":
+    "Demonstrates that Christ treated Daniel's apocalyptic prophecy as practical, urgent guidance for His followers—providing a clear sign to flee Judea before Jerusalem's destruction and proving prophecy is given to protect and prepare believers.",
+  "luke 21:20-22":
+    "Illuminates Matthew 24:15 by comparing Scripture with Scripture: Luke explicitly identifies the 'abomination of desolation' as Jerusalem surrounded by Roman armies, validating the historicist link between prophecy and real history.",
+  "2 thessalonians 2:3-8":
+    "Expands on Paul's historicist understanding of prophecy by tracing a continuous sequence of events—apostasy, the rise of the 'man of sin,' and his destruction at Christ's Second Coming—bridging the apostolic era directly to the end of time.",
+  "2 thessalonians 2:7":
+    "Confirms that the 'mystery of lawlessness' was already actively at work in Paul's own day, proving that prophetic fulfillment unfolds continuously across Christian history rather than jumping solely to a distant future.",
+  "2 peter 2:1":
+    "Warns that false teachers would subtly introduce destructive heresies alongside God's sure word of prophecy, reinforcing today's takeaway that believers must anchor their faith in Scripture's own interpretive method.",
+  "2 peter 3:12":
+    "Connects sound prophetic understanding to earnest spiritual readiness, calling believers to live holy, watchful lives as they look forward to and hasten the coming day of God.",
+  "colossians 1:23":
+    "Highlights the global reach of the gospel proclaimed throughout creation, underscoring how Paul anchored prophetic expectation in steadfast perseverance in the faith of Jesus Christ.",
+  "acts 17:31":
+    "Declares that God has appointed a definite day of righteous judgment through the risen Christ, grounding the biblical concept of linear time moving purposefully toward divine accountability.",
+  "john 5:39":
+    "Establishes the ultimate Christ-centered hermeneutical key for apocalyptic prophecy: all Scriptures—including Daniel and Revelation—exist to testify of Jesus Christ and lead believers into eternal life in Him.",
+  "john 4:10-14":
+    "Illuminates the biblical symbol of 'living water' as Christ's life-giving Spirit, demonstrating how Scripture explains its own prophetic metaphors with spiritual clarity.",
+  "revelation 1:5":
+    "Introduces Jesus at the opening of Revelation as the faithful witness and Ruler of earth's kings, establishing that Christ—not hostile earthly powers—holds sovereign authority over history.",
+  "revelation 1:20":
+    "Provides a textbook example of Scripture decoding its own apocalyptic imagery, directly defining the seven stars as messengers and the seven lampstands as the seven churches.",
+  "revelation 2:18":
+    "Exalts Jesus as the Son of God with eyes like blazing fire, underscoring His piercing discernment and sovereign lordship over His church in the midst of spiritual compromise.",
+  "revelation 4:5":
+    "Decodes the prophetic symbol of the seven lamps of fire burning before God's throne as the seven Spirits of God, reinforcing the rule that the Bible provides its own symbolic glossary.",
+  "revelation 5:5":
+    "Presents Christ as the conquering Lion of the tribe of Judah and Root of David, showing that only He holds the covenant authority to unseal history's prophetic scroll.",
+  "revelation 5:6":
+    "Pairs Christ's majesty with His sacrificial humility as the Lamb who was slain, revealing that His victory over evil in the Great Controversy was secured through self-giving love at the Cross.",
+  "revelation 5:9":
+    "Celebrates Christ's universal redemptive triumph—purchasing people from every tribe and nation by His blood—anchoring today's takeaway that apocalyptic prophecy centers on salvation through the Lamb.",
+  "revelation 7:14":
+    "Shows that God's end-time remnant overcome great tribulation solely by washing their robes white in the blood of the Lamb, centering prophetic endurance on Christ's cleansing righteousness.",
+  "revelation 12:11":
+    "Defines the believer's victory formula in the final cosmic conflict—the blood of the Lamb and the word of their testimony—proving that prophecy empowers faithful courage rather than fear.",
+  "revelation 14:6":
+    "Proclaims the everlasting gospel carried to every nation, tribe, language, and people, tying apocalyptic prophecy directly to God's global mission of saving grace before Christ returns.",
+  "revelation 17:5":
+    "Portrays spiritual Babylon as a counterfeit religious system, illustrating why discerning prophetic symbols through Scripture protects believers from end-time deception.",
+  "revelation 17:9":
+    "Demonstrates how the angel interprets the seven heads of the beast as seven mountains and kings, underscoring that Revelation consistently supplies textual keys for its symbolic visions.",
+  "revelation 17:12":
+    "Explains the symbolic meaning of the ten horns as ten earthly kings who briefly align with the beast, confirming that apocalyptic symbols denote real political powers acting in history.",
+  "revelation 17:14":
+    "Assures believers of the guaranteed outcome of the final conflict: opposing powers will make war against the Lamb, yet the Lamb will decisively conquer them as Lord of lords and King of kings.",
+  "revelation 17:15":
+    "Gives one of the clearest intra-biblical symbol definitions in Scripture—identifying prophetic 'waters' as peoples, multitudes, nations, and languages—validating Scripture-interprets-Scripture exegesis.",
+  "revelation 19:13":
+    "Names the returning Christ as 'The Word of God' robed in blood-dipped majesty, uniting the written prophetic Scriptures with the living conquering Savior.",
+  "revelation 19:16":
+    "Crowns the Christ-centered arc of apocalyptic prophecy by declaring Jesus 'King of kings and Lord of lords,' assuring every struggling believer that God's kingdom triumphs forever.",
+  "revelation 21:6":
+    "Closes Revelation's symbolic tapestry with Christ's gracious invitation to drink freely from the spring of the water of life, highlighting eternal redemption as the ultimate goal of all prophecy."
 };
 
 function normalizeLookupRefKey(refStr: string): string {
@@ -8022,55 +8102,161 @@ function normalizeLookupRefKey(refStr: string): string {
   return raw;
 }
 
+function isVerbatimScriptureSnippet(
+  candidate: string,
+  quotedSnippets: string[] = []
+): boolean {
+  const trimmed = String(candidate || "").trim();
+  if (trimmed.length < 40) return true;
+  const lower = trimmed.toLowerCase();
+
+  // Reject generic fallback filler
+  if (
+    lower.startsWith("selected in ") ||
+    lower.startsWith("quoted in ") ||
+    lower.includes("supports today's biblical teaching") ||
+    lower.includes("supports today's lesson study") ||
+    lower.includes("demonstrates the hermeneutical principle that scripture interprets scripture, revealing how prophetic symbols")
+  ) {
+    return true;
+  }
+
+  // Reject raw verbatim Bible verse quotes (e.g., "He has shown King Nebuchadnezzar what will happen in days to come")
+  if (/^[“"‘']/.test(trimmed)) return true;
+  if (/\((?:[^)]*,\s*)?(?:niv|kjv|nkjv|esv|nasb|nlt|rsv|nrsv)\)\.?$/i.test(trimmed)) return true;
+  if (/[”"’']\s*\([1-3]?\s*[a-z]+\.?\s+\d+:\d+/i.test(trimmed)) return true;
+
+  const normCand = lower.replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+  for (const q of quotedSnippets) {
+    const normQ = q.toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+    if (normQ.length >= 24 && (normQ.includes(normCand) || normCand.includes(normQ))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function collectQuotedSnippetsFromDay(blocks: string[], memoryVerse?: string): string[] {
+  const snippets: string[] = [];
+  const pool = [...(memoryVerse ? [memoryVerse] : []), ...blocks];
+  for (const raw of pool) {
+    const clean = String(raw || "").trim();
+    if (!clean) continue;
+    if (clean.startsWith(">") || clean.startsWith("“") || clean.startsWith("\"")) {
+      const sents = clean.replace(/^>\s*/, "").match(/[^.!?]+[.!?]+/g) || [clean];
+      sents.forEach((s) => {
+        const t = s.trim();
+        if (t.length >= 24) snippets.push(t);
+      });
+    }
+    const quoted = clean.match(/[“"][^”"]{24,}[”"]/g) || [];
+    quoted.forEach((q) => snippets.push(q));
+  }
+  return snippets;
+}
+
 function buildSpecificScriptureInsight(
   canonicalRef: string,
   dayTitle: string,
   lessonTitle: string,
   quarterlyTitle: string,
   surroundingParagraph: string,
-  allDayParagraphs: string[] = []
+  allDayParagraphs: string[] = [],
+  options?: {
+    dailySummaryParagraphs?: string[];
+    memoryVerse?: string;
+    usedExplanations?: Set<string>;
+    quotedSnippets?: string[];
+  }
 ): string {
   const normalizedKey = normalizeLookupRefKey(canonicalRef);
+  const used = options?.usedExplanations;
+  const quotedSnippets =
+    options?.quotedSnippets || collectQuotedSnippetsFromDay(allDayParagraphs, options?.memoryVerse);
 
+  const tryRegister = (text: string): string | null => {
+    const clean = String(text || "").trim();
+    if (!clean) return null;
+    const fp = clean.toLowerCase().replace(/[^a-z0-9\s]/g, "").slice(0, 72);
+    if (used && used.has(fp)) return null;
+    if (used) used.add(fp);
+    return clean;
+  };
+
+  // 1. Exact curated match first (distinct per reference, never matches Daniel 2:27-28 to Daniel 2:28 via prefix!)
   if (SPECIFIC_SCRIPTURE_THEOLOGICAL_INSIGHTS[normalizedKey]) {
-    return SPECIFIC_SCRIPTURE_THEOLOGICAL_INSIGHTS[normalizedKey];
+    const accepted = tryRegister(SPECIFIC_SCRIPTURE_THEOLOGICAL_INSIGHTS[normalizedKey]);
+    if (accepted) return accepted;
   }
 
-  // Check prefix/base match (e.g. "Luke 24:25" or "Matthew 7:28")
+  // 2. Prefix/base match ONLY if it is NOT already used by another reference in the same day
   for (const [knownRef, insight] of Object.entries(SPECIFIC_SCRIPTURE_THEOLOGICAL_INSIGHTS)) {
     if (normalizedKey.startsWith(knownRef) || knownRef.startsWith(normalizedKey)) {
-      return insight;
+      const accepted = tryRegister(insight);
+      if (accepted) return accepted;
     }
   }
 
-  // Search ALL paragraphs of today's lesson for the explanatory sentence discussing this passage
+  // 3. Search ONLY non-quote lesson commentary sentences discussing this passage (NEVER return verbatim Bible quotes!)
   const candidatePool = [surroundingParagraph, ...allDayParagraphs];
   for (const block of candidatePool) {
     if (!block || isPureScriptureReadingList(block)) continue;
-    const sentences = block.replace(/[#*`>]/g, "").match(/[^.!?]+[.!?]+/g) || [];
+    const trimmedBlock = block.trim();
+    if (trimmedBlock.startsWith(">") || trimmedBlock.startsWith("“") || trimmedBlock.startsWith("\"")) continue;
+    const sentences = trimmedBlock.replace(/[#*`>]/g, "").match(/[^.!?]+[.!?]+/g) || [];
     for (const rawS of sentences) {
       const s = rawS.trim();
-      if (s.length < 35 || s.endsWith("?") || /^Read\s+/i.test(s) || /^See\s+/i.test(s)) continue;
+      if (s.length < 40 || s.endsWith("?") || /^Read\s+/i.test(s) || /^See\s+/i.test(s)) continue;
       if (isPureScriptureReadingList(s)) continue;
+      if (isVerbatimScriptureSnippet(s, quotedSnippets)) continue;
       const sNorm = normalizeLookupRefKey(s);
       const chapHint = normalizedKey.split(":")[0];
       if (sNorm.includes(normalizedKey) || (chapHint && sNorm.includes(chapHint))) {
-        return s;
+        const cleanDay = (dayTitle || lessonTitle || "today's study").trim();
+        const framed = `In "${cleanDay}," ${canonicalRef} directly illuminates today's lesson point: ${s}`;
+        const accepted = tryRegister(framed);
+        if (accepted) return accepted;
       }
     }
   }
 
-  // Extract the actual surrounding lesson context (never repeat generic boilerplate across verses)
+  // 4. Tie directly to today's Daily Summary / Core Spiritual Takeaway + surrounding commentary (zero verbatim quotes, zero duplicates)
   const cleanLesson = (dayTitle || lessonTitle || "today's study").trim();
+  const cleanWeekly = (lessonTitle || quarterlyTitle || "this week's study").trim();
+  const takeawayBlock = (options?.dailySummaryParagraphs || []).find((p) =>
+    /^Core Spiritual Takeaway:/i.test(p.trim())
+  );
+  const takeawayCore = takeawayBlock
+    ? takeawayBlock.replace(/^Core Spiritual Takeaway:\s*/i, "").trim()
+    : (options?.dailySummaryParagraphs?.[0] || "").trim();
+  const takeawayFirstSentence =
+    (takeawayCore.match(/[^.!?]+[.!?]+/)?.[0] || "").trim();
+
   const cleanPara = (surroundingParagraph || "").replace(/[#*`>]/g, "").replace(/\s+/g, " ").trim();
-  const sentences = cleanPara.match(/[^.!?]+[.!?]+/g) || [];
-  const usefulSentence = sentences
+  const paraSentences = (cleanPara.match(/[^.!?]+[.!?]+/g) || [])
     .map((s) => s.trim())
-    .find((s) => s.length >= 28 && !/^Read\s+[1-3]?\s*[A-Za-z]+\s+\d+/i.test(s) && !s.endsWith("?"));
-  if (usefulSentence) {
-    return `Quoted in "${cleanLesson}" to ground this point: ${usefulSentence}`;
+    .filter(
+      (s) =>
+        s.length >= 36 &&
+        !/^Read\s+[1-3]?\s*[A-Za-z]+\s+\d+/i.test(s) &&
+        !s.endsWith("?") &&
+        !isVerbatimScriptureSnippet(s, quotedSnippets)
+    );
+
+  for (const usefulSentence of paraSentences) {
+    const candidate = `Within "${cleanLesson}," ${canonicalRef} provides a crucial scriptural link to today's summary by demonstrating how ${usefulSentence.charAt(0).toLowerCase()}${usefulSentence.slice(1)}`;
+    const accepted = tryRegister(candidate);
+    if (accepted) return accepted;
   }
-  return `Quoted in "${cleanLesson}" to support today's lesson study on ${canonicalRef}.`;
+
+  if (takeawayFirstSentence && !isVerbatimScriptureSnippet(takeawayFirstSentence, quotedSnippets)) {
+    const candidate = `In "${cleanLesson}" (${cleanWeekly}), ${canonicalRef} reinforces the core spiritual takeaway by grounding this truth in Scripture: ${takeawayFirstSentence}`;
+    const accepted = tryRegister(candidate);
+    if (accepted) return accepted;
+  }
+
+  const finalFallback = `In "${cleanLesson}" (${cleanWeekly}), ${canonicalRef} contributes an essential biblical witness that expands on today's Daily Summary and Core Spiritual Takeaway.`;
+  return tryRegister(finalFallback) || `${canonicalRef} anchors a distinct biblical facet of "${cleanLesson}" within "${cleanWeekly}," connecting Scripture directly to today's core spiritual takeaway.`;
 }
 
 function extractDailyScriptureBreakdown(
@@ -8080,9 +8266,12 @@ function extractDailyScriptureBreakdown(
   memoryVerseRef: string,
   lessonTitle: string,
   quarterlyTitle: string = "The Gift of Prophecy",
-  egwParagraphs: string[] = []
+  egwParagraphs: string[] = [],
+  dailySummaryParagraphs: string[] = [],
+  memoryVerseTextRaw: string = ""
 ): DailyScriptureBreakdownItem[] {
   const seen = new Set<string>();
+  const usedExplanations = new Set<string>();
   const items: DailyScriptureBreakdownItem[] = [];
 
   const fullTextBlocks = [dayTitle, ...mainParagraphs, ...egwParagraphs];
@@ -8091,6 +8280,8 @@ function extractDailyScriptureBreakdown(
   } else if (Array.isArray(rawContent)) {
     fullTextBlocks.push(...rawContent.map((x) => String(x || "")));
   }
+
+  const quotedSnippets = collectQuotedSnippetsFromDay(fullTextBlocks, memoryVerseTextRaw);
 
   for (const block of fullTextBlocks) {
     const cleanBlock = String(block || "")
@@ -8110,7 +8301,7 @@ function extractDailyScriptureBreakdown(
         .replace(/\s+/g, " ")
         .trim();
 
-      const key = canonical.toLowerCase();
+      const key = normalizeLookupRefKey(canonical);
       if (!canonical || seen.has(key)) continue;
       seen.add(key);
 
@@ -8120,7 +8311,13 @@ function extractDailyScriptureBreakdown(
         lessonTitle,
         quarterlyTitle,
         cleanBlock,
-        fullTextBlocks
+        fullTextBlocks,
+        {
+          dailySummaryParagraphs,
+          memoryVerse: memoryVerseTextRaw,
+          usedExplanations,
+          quotedSnippets
+        }
       );
 
       items.push({
@@ -8142,12 +8339,56 @@ function extractDailyScriptureBreakdown(
         dayTitle,
         lessonTitle,
         quarterlyTitle,
-        dayTitle
+        dayTitle,
+        fullTextBlocks,
+        {
+          dailySummaryParagraphs,
+          memoryVerse: memoryVerseTextRaw,
+          usedExplanations,
+          quotedSnippets
+        }
       )
     });
   }
 
   return items;
+}
+
+const DAILY_SYLLABUS_LOCAL_CACHE_KEY = "stba_daily_syllabus_ai_cache_v3";
+type DailySyllabusAiCacheMap = Record<
+  string,
+  {
+    narrativeParagraphs?: string[];
+    scriptureInsights?: Record<string, string>;
+    updatedAt?: number;
+  }
+>;
+
+function readLocalDailySyllabusCache(): DailySyllabusAiCacheMap {
+  try {
+    if (typeof localStorage === "undefined") return {};
+    const raw = localStorage.getItem(DAILY_SYLLABUS_LOCAL_CACHE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLocalDailySyllabusCache(cache: DailySyllabusAiCacheMap) {
+  try {
+    if (typeof localStorage === "undefined") return;
+    const keys = Object.keys(cache);
+    const trimmed: DailySyllabusAiCacheMap = { ...cache };
+    if (keys.length > 35) {
+      keys
+        .sort((a, b) => Number(trimmed[a]?.updatedAt || 0) - Number(trimmed[b]?.updatedAt || 0))
+        .slice(0, keys.length - 35)
+        .forEach((k) => delete trimmed[k]);
+    }
+    localStorage.setItem(DAILY_SYLLABUS_LOCAL_CACHE_KEY, JSON.stringify(trimmed));
+  } catch {}
 }
 
 export const SyllabusModeView: React.FC<ToolProps> = ({
@@ -8164,7 +8405,8 @@ export const SyllabusModeView: React.FC<ToolProps> = ({
     dailyLessons,
     selectedDayIndex,
     setSelectedDayIndex,
-    updateDailyLessonStatus
+    updateDailyLessonStatus,
+    markDayInProgressIfNotStarted
   } = useSabbathSchoolStore();
 
   const isLight = theme === "light";
@@ -8210,44 +8452,76 @@ export const SyllabusModeView: React.FC<ToolProps> = ({
         memoryVerseRef,
         lessonTitle || "Sabbath School Study",
         quarterlyTitle || "The Gift of Prophecy",
-        egwParagraphs
+        egwParagraphs,
+        baseNarrativeParagraphs,
+        memoryVerse || ""
       ),
-    [activeDay?.title, activeDay?.content, mainParagraphs, memoryVerseRef, lessonTitle, quarterlyTitle, egwParagraphs, safeDayIndex]
+    [activeDay?.title, activeDay?.content, mainParagraphs, memoryVerseRef, lessonTitle, quarterlyTitle, egwParagraphs, baseNarrativeParagraphs, memoryVerse, safeDayIndex]
   );
 
-  // Optional AI enrichment cache keyed by lessonTitle + dayIndex
-  const [aiSyllabusCache, setAiSyllabusCache] = useState<
-    Record<
-      string,
-      {
-        narrativeParagraphs?: string[];
-        scriptureInsights?: Record<string, string>;
-      }
-    >
-  >({});
+  // Automatically mark viewed day "In Progress" ONLY if currently "Not Started" (NEVER downgrades "Completed")
+  useEffect(() => {
+    if (activeDay) {
+      markDayInProgressIfNotStarted(safeDayIndex);
+    }
+  }, [safeDayIndex, lessonTitle, activeDay?.title]);
 
-  const cacheKey = `${quarterlyTitle || ""}::${lessonTitle || ""}::${safeDayIndex}::${activeDay?.title || ""}`;
+  // Persistent localStorage-backed AI synthesis cache keyed by lesson + day + references signature
+  const [aiSyllabusCache, setAiSyllabusCache] = useState<DailySyllabusAiCacheMap>(() =>
+    readLocalDailySyllabusCache()
+  );
+
+  const refsSignature = baseScriptureBreakdown.map((item) => normalizeLookupRefKey(item.reference)).join("|");
+  const cacheKey = `v3::${quarterlyTitle || ""}::${lessonTitle || ""}::${safeDayIndex}::${activeDay?.title || ""}::${refsSignature}`;
   const [isAiSyllabusLoading, setIsAiSyllabusLoading] = useState(false);
+
+  // Keep latest lesson arrays in a ref so day-status updates NEVER cancel an in-flight AI synthesis request
+  const latestPayloadRef = React.useRef({
+    dayIndex: safeDayIndex,
+    dayTitle: activeDay?.title || `Day ${safeDayIndex + 1}`,
+    lessonTitle: lessonTitle || "Sabbath School Study",
+    quarterlyTitle: quarterlyTitle || "Sabbath School Quarterly",
+    memoryVerse: memoryVerse || "",
+    paragraphs: [...mainParagraphs, ...egwParagraphs],
+    references: baseScriptureBreakdown.map((item) => item.reference)
+  });
+  latestPayloadRef.current = {
+    dayIndex: safeDayIndex,
+    dayTitle: activeDay?.title || `Day ${safeDayIndex + 1}`,
+    lessonTitle: lessonTitle || "Sabbath School Study",
+    quarterlyTitle: quarterlyTitle || "Sabbath School Quarterly",
+    memoryVerse: memoryVerse || "",
+    paragraphs: [...mainParagraphs, ...egwParagraphs],
+    references: baseScriptureBreakdown.map((item) => item.reference)
+  };
 
   useEffect(() => {
     let cancelled = false;
-    if (aiSyllabusCache[cacheKey]) {
+    const existing = aiSyllabusCache[cacheKey];
+    if (existing && Array.isArray(existing.narrativeParagraphs) && existing.narrativeParagraphs.length > 0) {
       return;
     }
 
     const fetchAiSyllabusSynthesis = async () => {
       setIsAiSyllabusLoading(true);
       try {
+        const snap = latestPayloadRef.current;
+        const cleanParagraphs = snap.paragraphs
+          .map((p) => String(p || "").trim())
+          .filter((p) => p.length > 18 && !/^significance:?$/i.test(p))
+          .slice(0, 24);
+
         const response = await apiFetch("/api/sabbath/daily-syllabus-ai", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            dayIndex: safeDayIndex,
-            dayTitle: activeDay?.title || `Day ${safeDayIndex + 1}`,
-            lessonTitle: lessonTitle || "Sabbath School Study",
-            quarterlyTitle: quarterlyTitle || "Sabbath School Quarterly",
-            paragraphs: [...mainParagraphs, ...egwParagraphs].slice(0, 8),
-            references: baseScriptureBreakdown.map((item) => item.reference)
+            dayIndex: snap.dayIndex,
+            dayTitle: snap.dayTitle,
+            lessonTitle: snap.lessonTitle,
+            quarterlyTitle: snap.quarterlyTitle,
+            memoryVerse: snap.memoryVerse,
+            paragraphs: cleanParagraphs,
+            references: snap.references
           })
         });
         if (!response.ok) return;
@@ -8257,10 +8531,18 @@ export const SyllabusModeView: React.FC<ToolProps> = ({
           scriptureInsights?: Record<string, string>;
         }>(response);
         if (!cancelled && data && data.aiGenerated && (Array.isArray(data.narrativeParagraphs) || data.scriptureInsights)) {
-          setAiSyllabusCache((prev) => ({
-            ...prev,
-            [cacheKey]: data
-          }));
+          setAiSyllabusCache((prev) => {
+            const next: DailySyllabusAiCacheMap = {
+              ...prev,
+              [cacheKey]: {
+                narrativeParagraphs: data.narrativeParagraphs,
+                scriptureInsights: data.scriptureInsights,
+                updatedAt: Date.now()
+              }
+            };
+            writeLocalDailySyllabusCache(next);
+            return next;
+          });
         }
       } catch {} finally {
         if (!cancelled) setIsAiSyllabusLoading(false);
@@ -8271,7 +8553,7 @@ export const SyllabusModeView: React.FC<ToolProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [cacheKey, safeDayIndex, activeDay?.title, lessonTitle, quarterlyTitle, mainParagraphs, egwParagraphs, baseScriptureBreakdown]);
+  }, [cacheKey]);
 
   const dailyNarrativeParagraphs = React.useMemo(() => {
     const aiParagraphs = aiSyllabusCache[cacheKey]?.narrativeParagraphs;
@@ -8281,9 +8563,15 @@ export const SyllabusModeView: React.FC<ToolProps> = ({
     return baseNarrativeParagraphs;
   }, [aiSyllabusCache, cacheKey, baseNarrativeParagraphs]);
 
+  const quotedDaySnippets = React.useMemo(
+    () => collectQuotedSnippetsFromDay([...mainParagraphs, ...egwParagraphs], memoryVerse || ""),
+    [mainParagraphs, egwParagraphs, memoryVerse]
+  );
+
   const scriptureBreakdown = React.useMemo(() => {
     const aiInsights = aiSyllabusCache[cacheKey]?.scriptureInsights;
     if (!aiInsights) return baseScriptureBreakdown;
+    const usedFingerprints = new Set<string>();
     return baseScriptureBreakdown.map((item) => {
       const targetNorm = normalizeLookupRefKey(item.reference);
       const matchedKey = Object.keys(aiInsights).find(
@@ -8293,17 +8581,20 @@ export const SyllabusModeView: React.FC<ToolProps> = ({
           normalizeLookupRefKey(k) === targetNorm
       );
       const candidate = (matchedKey ? aiInsights[matchedKey] : "") || "";
+      const fp = candidate.toLowerCase().replace(/[^a-z0-9\s]/g, "").slice(0, 72);
       const isValidAiInsight =
         typeof candidate === "string" &&
-        candidate.trim().length >= 45 &&
-        !candidate.includes("Selected in ") &&
-        !candidate.includes("supports today's biblical teaching");
+        !isVerbatimScriptureSnippet(candidate, quotedDaySnippets) &&
+        !usedFingerprints.has(fp);
+      if (isValidAiInsight) {
+        usedFingerprints.add(fp);
+      }
       return {
         ...item,
         contextualExplanation: isValidAiInsight ? candidate.trim() : item.contextualExplanation
       };
     });
-  }, [aiSyllabusCache, cacheKey, baseScriptureBreakdown]);
+  }, [aiSyllabusCache, cacheKey, baseScriptureBreakdown, quotedDaySnippets]);
 
   const handleLocateVerseInBible = (ref: string) => {
     const cleanRef = formatStandardReference(ref);
@@ -8320,9 +8611,7 @@ export const SyllabusModeView: React.FC<ToolProps> = ({
     }
   };
 
-  const isDayCompleted =
-    (activeDay?.status || "").toLowerCase() === "complete" ||
-    (activeDay?.status || "").toLowerCase() === "completed";
+  const isDayCompleted = normalizeSabbathDayStatus(activeDay?.status) === "Completed";
 
   return (
     <div
@@ -8356,7 +8645,7 @@ export const SyllabusModeView: React.FC<ToolProps> = ({
             onClick={() =>
               updateDailyLessonStatus(
                 safeDayIndex,
-                isDayCompleted ? "In Progress" : "Complete"
+                isDayCompleted ? "In Progress" : "Completed"
               )
             }
             style={{ fontFamily: "'Lato', sans-serif" }}
@@ -8390,21 +8679,32 @@ export const SyllabusModeView: React.FC<ToolProps> = ({
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 custom-scroll">
           {(dailyLessons || []).map((day, idx) => {
             const isSelected = idx === safeDayIndex;
+            const isThisDayDone = normalizeSabbathDayStatus(day?.status) === "Completed";
             return (
               <button
                 key={`syllabus-day-tab-${idx}`}
                 type="button"
-                onClick={() => setSelectedDayIndex(idx)}
+                onClick={() => {
+                  setSelectedDayIndex(idx);
+                  markDayInProgressIfNotStarted(idx);
+                }}
                 style={{ fontFamily: "'Lato', sans-serif" }}
-                className={`px-3 py-1.5 rounded-xl border text-xs font-bold not-italic shrink-0 transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold not-italic shrink-0 transition-all cursor-pointer ${
                   isSelected
                     ? "bg-[#C9973A] text-stone-950 border-[#F3CF65] shadow-xs"
+                    : isThisDayDone
+                    ? isLight
+                      ? "bg-emerald-50 text-emerald-800 border-emerald-300 hover:border-emerald-500"
+                      : "bg-emerald-950/40 text-emerald-300 border-emerald-500/40 hover:border-emerald-400"
                     : isLight
                     ? "bg-white text-stone-700 border-stone-300 hover:border-[#C9973A]"
                     : "bg-[#161B22] text-stone-300 border-stone-800 hover:border-[#C9973A]/50 hover:text-white"
                 }`}
               >
-                Day {idx + 1}
+                {isThisDayDone && (
+                  <CheckCircle2 className={`w-3 h-3 shrink-0 ${isSelected ? "text-stone-950" : "text-emerald-400"}`} />
+                )}
+                <span>Day {idx + 1}</span>
               </button>
             );
           })}
@@ -8597,6 +8897,12 @@ export const SyllabusModeView: React.FC<ToolProps> = ({
               Scripture Breakdown ({scriptureBreakdown.length} {scriptureBreakdown.length === 1 ? "Passage" : "Passages"})
             </h3>
           </div>
+          {isAiSyllabusLoading && !aiSyllabusCache[cacheKey] && (
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#C9973A] animate-pulse">
+              <Sparkles className="w-3 h-3 shrink-0" />
+              <span>Synthesizing theological connections...</span>
+            </span>
+          )}
         </div>
 
         <div className="space-y-4">

@@ -21,6 +21,7 @@ import { TheologicalTakeawayItem } from "../utils/sabbathLessonTheology";
 import { askElderStephen, ElderStephenMessage } from "../api/elderStephenApi";
 import { notifyLiveSectionUpdate, checkAndNotifyNewSabbathSchoolSync } from "../utils/contentUpdatesWatcher";
 import { separateLessonAndEgwNotes, removeScriptureAbbreviationPeriods } from "../utils/sabbathUtils";
+import { apiFetch, safeParseResponseJson } from "../lib/apiFetch";
 
 export interface EGWDayTimestamp {
   dayIndex: number;
@@ -250,42 +251,245 @@ Reflect on how your spiritual gifts can be used this week to encourage your Sabb
   }
 };
 
-// LocalStorage key helper
+// LocalStorage key helpers (Permanent lesson-scoped progress ledger)
 const STORAGE_KEY = "stba_sabbath_school_state";
 const DAY_STATUS_STORAGE_KEY = "stba_sabbath_day_statuses_v1";
+const DAY_STATUS_LEDGER_KEY = "stba_sabbath_day_statuses_v2";
 
-const normalizeLessonKey = (title?: string, id?: string) => {
-  const cleanTitle = String(title || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  if (cleanTitle) return cleanTitle;
-  return String(id || "").replace(/^0+/, "").trim() || "default";
+export type CanonicalSabbathDayStatus = "Not Started" | "In Progress" | "Completed";
+
+export function normalizeSabbathDayStatus(status?: string): CanonicalSabbathDayStatus {
+  if (!status) return "Not Started";
+  const s = String(status).trim().toLowerCase();
+  if (s === "complete" || s === "completed") return "Completed";
+  if (s === "in progress") return "In Progress";
+  return "Not Started";
+}
+
+interface LessonStatusLedgerEntry {
+  statuses: Record<number, CanonicalSabbathDayStatus>;
+  updatedAt: number;
+}
+
+const getActiveSabbathUserKey = (): string => {
+  try {
+    if (typeof localStorage === "undefined") return "default";
+    const raw = localStorage.getItem("stba_user_profile");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      const id = String(parsed?.email || parsed?.id || "").trim().toLowerCase();
+      if (id) return id;
+    }
+  } catch {}
+  return "default";
 };
 
-const loadSavedDayStatuses = (lessonTitle?: string, lessonId?: string): Record<number, string> => {
+const getCanonicalLessonKeys = (
+  quarterlyTitle?: string,
+  lessonTitle?: string,
+  lessonId?: string
+): { primaryKey: string; titleKey: string; allKeys: string[] } => {
+  const cleanQuarter = String(quarterlyTitle || "")
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+  const cleanTitle = String(lessonTitle || "")
+    .toLowerCase()
+    .replace(/^lesson\s*\d+\s*[:\-–—]?\s*/i, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+  const cleanId = String(lessonId || "").replace(/^0+/, "").trim();
+
+  const titleKey = cleanTitle || cleanId || "default";
+  const primaryKey = cleanQuarter
+    ? `${cleanQuarter}::${cleanId || "0"}::${titleKey}`
+    : `${cleanId || "0"}::${titleKey}`;
+  const allKeys = Array.from(new Set([primaryKey, `title::${titleKey}`, titleKey].filter(Boolean)));
+  return { primaryKey, titleKey, allKeys };
+};
+
+const readDayStatusLedger = (): Record<string, LessonStatusLedgerEntry> => {
   try {
-    const raw = localStorage.getItem(DAY_STATUS_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    const targetKey = normalizeLessonKey(lessonTitle, lessonId);
-    if (parsed?.lessonKey === targetKey && parsed?.statuses && typeof parsed.statuses === "object") {
-      return parsed.statuses;
+    if (typeof localStorage === "undefined") return {};
+    const raw = localStorage.getItem(DAY_STATUS_LEDGER_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") return parsed;
     }
   } catch {}
   return {};
 };
 
-const saveLessonDayStatuses = (lessonTitle: string | undefined, lessonId: string | undefined, lessons: DailyLesson[]) => {
+const writeDayStatusLedger = (ledger: Record<string, LessonStatusLedgerEntry>) => {
   try {
-    const statuses: Record<number, string> = {};
+    if (typeof localStorage === "undefined") return;
+    // Retain up to 60 lesson keys (~20 recent weeks with aliases)
+    const keys = Object.keys(ledger);
+    if (keys.length > 60) {
+      keys
+        .sort((a, b) => Number(ledger[a]?.updatedAt || 0) - Number(ledger[b]?.updatedAt || 0))
+        .slice(0, keys.length - 60)
+        .forEach((k) => delete ledger[k]);
+    }
+    localStorage.setItem(DAY_STATUS_LEDGER_KEY, JSON.stringify(ledger));
+  } catch {}
+};
+
+const loadSavedDayStatuses = (
+  lessonTitle?: string,
+  lessonId?: string,
+  quarterlyTitle?: string
+): { statuses: Record<number, CanonicalSabbathDayStatus>; updatedAt: number; hasSaved: boolean } => {
+  try {
+    if (typeof localStorage === "undefined") return { statuses: {}, updatedAt: 0, hasSaved: false };
+    const { allKeys, titleKey } = getCanonicalLessonKeys(quarterlyTitle, lessonTitle, lessonId);
+    const ledger = readDayStatusLedger();
+
+    let bestEntry: LessonStatusLedgerEntry | null = null;
+    for (const k of allKeys) {
+      const candidate = ledger[k];
+      if (candidate && candidate.statuses && typeof candidate.statuses === "object") {
+        if (!bestEntry || Number(candidate.updatedAt || 0) >= Number(bestEntry.updatedAt || 0)) {
+          bestEntry = candidate;
+        }
+      }
+    }
+
+    if (bestEntry) {
+      const normalized: Record<number, CanonicalSabbathDayStatus> = {};
+      for (const [idxStr, val] of Object.entries(bestEntry.statuses)) {
+        const idx = Number(idxStr);
+        if (Number.isInteger(idx) && idx >= 0 && idx < 7) {
+          normalized[idx] = normalizeSabbathDayStatus(String(val));
+        }
+      }
+      if (Object.keys(normalized).length > 0) {
+        return { statuses: normalized, updatedAt: Number(bestEntry.updatedAt || 0), hasSaved: true };
+      }
+    }
+
+    // Seamless fallback / migration from legacy v1 single-slot storage
+    const rawV1 = localStorage.getItem(DAY_STATUS_STORAGE_KEY);
+    if (rawV1) {
+      const parsedV1 = JSON.parse(rawV1);
+      if (parsedV1?.lessonKey === titleKey && parsedV1?.statuses && typeof parsedV1.statuses === "object") {
+        const normalized: Record<number, CanonicalSabbathDayStatus> = {};
+        for (const [idxStr, val] of Object.entries(parsedV1.statuses)) {
+          const idx = Number(idxStr);
+          if (Number.isInteger(idx) && idx >= 0 && idx < 7) {
+            normalized[idx] = normalizeSabbathDayStatus(String(val));
+          }
+        }
+        if (Object.keys(normalized).length > 0) {
+          return { statuses: normalized, updatedAt: 1, hasSaved: true };
+        }
+      }
+    }
+  } catch {}
+  return { statuses: {}, updatedAt: 0, hasSaved: false };
+};
+
+const saveLessonDayStatuses = (
+  lessonTitle: string | undefined,
+  lessonId: string | undefined,
+  lessons: DailyLesson[],
+  quarterlyTitle?: string,
+  explicitUpdatedAt?: number
+) => {
+  try {
+    if (typeof localStorage === "undefined") return;
+    const { primaryKey, titleKey, allKeys } = getCanonicalLessonKeys(quarterlyTitle, lessonTitle, lessonId);
+    const statuses: Record<number, CanonicalSabbathDayStatus> = {};
     lessons.forEach((d, idx) => {
-      if (d?.status) statuses[idx] = d.status;
+      statuses[idx] = normalizeSabbathDayStatus(d?.status);
     });
+    const updatedAt = explicitUpdatedAt || Date.now();
+    const entry: LessonStatusLedgerEntry = { statuses, updatedAt };
+
+    const ledger = readDayStatusLedger();
+    for (const k of allKeys) {
+      ledger[k] = entry;
+    }
+    writeDayStatusLedger(ledger);
+
+    // Keep legacy v1 key updated for backward compatibility
     localStorage.setItem(
       DAY_STATUS_STORAGE_KEY,
-      JSON.stringify({
-        lessonKey: normalizeLessonKey(lessonTitle, lessonId),
-        statuses
-      })
+      JSON.stringify({ lessonKey: titleKey, statuses, updatedAt })
     );
+  } catch {}
+};
+
+const applyPreservedStatusesToLessons = (
+  incomingLessons: DailyLesson[],
+  targetMeta: { quarterlyTitle?: string; lessonTitle?: string; lessonId?: string },
+  currentState?: { quarterlyTitle?: string; lessonTitle?: string; lessonId?: string; dailyLessons?: DailyLesson[] }
+): { lessons: DailyLesson[]; isSameLesson: boolean } => {
+  const incomingKeys = getCanonicalLessonKeys(
+    targetMeta.quarterlyTitle,
+    targetMeta.lessonTitle,
+    targetMeta.lessonId
+  );
+  const currentKeys = currentState
+    ? getCanonicalLessonKeys(currentState.quarterlyTitle, currentState.lessonTitle, currentState.lessonId)
+    : null;
+
+  const { statuses: savedStatuses, hasSaved } = loadSavedDayStatuses(
+    targetMeta.lessonTitle,
+    targetMeta.lessonId,
+    targetMeta.quarterlyTitle
+  );
+
+  const isSameLesson =
+    hasSaved ||
+    Boolean(
+      currentKeys &&
+        (incomingKeys.primaryKey === currentKeys.primaryKey ||
+          (incomingKeys.titleKey !== "default" && incomingKeys.titleKey === currentKeys.titleKey))
+    );
+
+  const merged = incomingLessons.map((d, idx) => {
+    const existingStatus =
+      isSameLesson && currentState?.dailyLessons?.[idx]?.status
+        ? normalizeSabbathDayStatus(currentState.dailyLessons[idx].status)
+        : null;
+    const savedStatus = savedStatuses[idx] ? normalizeSabbathDayStatus(savedStatuses[idx]) : null;
+    const resolvedStatus: CanonicalSabbathDayStatus =
+      savedStatus || existingStatus || (isSameLesson ? normalizeSabbathDayStatus(d?.status) : "Not Started");
+    return {
+      ...d,
+      status: resolvedStatus
+    };
+  });
+
+  return { lessons: merged, isSameLesson };
+};
+
+const pushLessonStatusesToServer = (
+  quarterlyTitle: string | undefined,
+  lessonTitle: string | undefined,
+  lessonId: string | undefined,
+  lessons: DailyLesson[],
+  updatedAt: number
+) => {
+  try {
+    const { primaryKey, allKeys } = getCanonicalLessonKeys(quarterlyTitle, lessonTitle, lessonId);
+    const statuses: Record<string, CanonicalSabbathDayStatus> = {};
+    lessons.forEach((d, idx) => {
+      statuses[String(idx)] = normalizeSabbathDayStatus(d?.status);
+    });
+    void apiFetch("/api/sabbath/day-progress", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        userKey: getActiveSabbathUserKey(),
+        lessonKey: primaryKey,
+        aliasKeys: allKeys,
+        statuses,
+        updatedAt
+      })
+    }).catch(() => {});
   } catch {}
 };
 
@@ -379,10 +583,26 @@ const loadPersistedState = (): SabbathSchoolState => {
         }
       }
 
+      const rawDailyLessons =
+        parsed.dailyLessons && parsed.dailyLessons.length === 7
+          ? parsed.dailyLessons
+          : DEFAULT_STATE.dailyLessons;
+      const { statuses: ledgerStatuses, hasSaved } = loadSavedDayStatuses(
+        parsed.lessonTitle,
+        parsed.lessonId,
+        parsed.quarterlyTitle
+      );
+      const hydratedDailyLessons = rawDailyLessons.map((day: DailyLesson, idx: number) => ({
+        ...day,
+        status: hasSaved && ledgerStatuses[idx]
+          ? ledgerStatuses[idx]
+          : normalizeSabbathDayStatus(day?.status)
+      }));
+
       return {
         ...DEFAULT_STATE,
         ...parsed,
-        dailyLessons: (parsed.dailyLessons && parsed.dailyLessons.length === 7) ? parsed.dailyLessons : DEFAULT_STATE.dailyLessons,
+        dailyLessons: hydratedDailyLessons,
         deckCards: parsed.deckCards || DEFAULT_STATE.deckCards,
         elderDiscussion: cleanDiscussion,
         classroomStats: cleanStats
@@ -397,7 +617,42 @@ const loadPersistedState = (): SabbathSchoolState => {
 // Global store state container
 let globalStateStore: SabbathSchoolState = loadPersistedState();
 let hasInitialWeeklySyncRun = false;
+let hasServerProgressHydrated = false;
 const globalListeners = new Set<(state: SabbathSchoolState) => void>();
+
+const computeWeeklyComplianceRate = (lessons: DailyLesson[]): number => {
+  const completedCount = lessons.filter((d) => normalizeSabbathDayStatus(d.status) === "Completed").length;
+  const inProgressCount = lessons.filter((d) => normalizeSabbathDayStatus(d.status) === "In Progress").length;
+  return Math.min(100, Math.round(((completedCount * 100) + (inProgressCount * 50)) / 7));
+};
+
+// Cross-tab & cross-view live synchronization for permanent Sabbath School status
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e: StorageEvent) => {
+    if (e.key === DAY_STATUS_LEDGER_KEY || e.key === DAY_STATUS_STORAGE_KEY || e.key === STORAGE_KEY) {
+      const { statuses, hasSaved } = loadSavedDayStatuses(
+        globalStateStore.lessonTitle,
+        globalStateStore.lessonId,
+        globalStateStore.quarterlyTitle
+      );
+      if (hasSaved && Array.isArray(globalStateStore.dailyLessons)) {
+        const syncedLessons = globalStateStore.dailyLessons.map((d, idx) => ({
+          ...d,
+          status: statuses[idx] || normalizeSabbathDayStatus(d.status)
+        }));
+        globalStateStore = {
+          ...globalStateStore,
+          dailyLessons: syncedLessons,
+          classroomStats: {
+            ...globalStateStore.classroomStats,
+            complianceRate: computeWeeklyComplianceRate(syncedLessons)
+          }
+        };
+        globalListeners.forEach((listener) => listener(globalStateStore));
+      }
+    }
+  });
+}
 
 const saveStateAndNotify = (nextState: SabbathSchoolState) => {
   globalStateStore = nextState;
@@ -423,6 +678,11 @@ export const useSabbathSchoolStore = () => {
       hasInitialWeeklySyncRun = true;
       fetchWeeklySyncData(false);
     }
+    // Hydrate permanent lesson-scoped day completion progress from server disk once per session
+    if (!hasServerProgressHydrated) {
+      hasServerProgressHydrated = true;
+      void syncServerDayProgress();
+    }
 
     return () => {
       globalListeners.delete(setState);
@@ -443,7 +703,121 @@ export const useSabbathSchoolStore = () => {
   };
 
   const setDailyLessons = (lessons: DailyLesson[]) => {
-    saveStateAndNotify({ ...globalStateStore, dailyLessons: lessons });
+    const { lessons: preservedLessons } = applyPreservedStatusesToLessons(
+      lessons,
+      {
+        quarterlyTitle: globalStateStore.quarterlyTitle,
+        lessonTitle: globalStateStore.lessonTitle,
+        lessonId: globalStateStore.lessonId
+      },
+      globalStateStore
+    );
+    saveStateAndNotify({
+      ...globalStateStore,
+      dailyLessons: preservedLessons,
+      classroomStats: {
+        ...globalStateStore.classroomStats,
+        complianceRate: computeWeeklyComplianceRate(preservedLessons)
+      }
+    });
+  };
+
+  // Atomic update for auto-scraped / fetched lesson payloads (NEVER wipes active lesson progress;
+  // resets to "Not Started" ONLY when a genuinely new weekly lesson arrives)
+  const applyScrapedLessonPayload = (payload: any) => {
+    if (!payload) return;
+    const nextQuarter = payload.quarterlyTitle
+      ? formatQuarterTitle(payload.quarterlyTitle)
+      : globalStateStore.quarterlyTitle;
+    const nextLessonTitle = payload.lessonTitle || globalStateStore.lessonTitle;
+    const nextLessonId = payload.lessonId || globalStateStore.lessonId;
+    const incomingLessons: DailyLesson[] =
+      Array.isArray(payload.dailyLessons) && payload.dailyLessons.length === 7
+        ? payload.dailyLessons.map((d: any, idx: number) => {
+            const rawContent = Array.isArray(d.lessonContent)
+              ? d.lessonContent.join("\n\n")
+              : (Array.isArray(d.content) ? d.content.join("\n\n") : (d.lessonContent || d.content || ""));
+            const { mainParagraphs, egwParagraphs } = separateLessonAndEgwNotes(rawContent, d.egwNotes);
+            return {
+              ...d,
+              label: d.label || (d.dayName ? `${d.dayName} (${d.dateString || ""})` : `Day ${idx + 1}`),
+              title: d.title || d.dayName || `Day ${idx + 1}`,
+              content: mainParagraphs.join("\n\n"),
+              egwNotes: egwParagraphs
+            };
+          })
+        : globalStateStore.dailyLessons;
+
+    const { lessons: mergedLessons } = applyPreservedStatusesToLessons(
+      incomingLessons,
+      { quarterlyTitle: nextQuarter, lessonTitle: nextLessonTitle, lessonId: nextLessonId },
+      globalStateStore
+    );
+
+    const cleanMem = payload.memoryVerse
+      ? removeScriptureAbbreviationPeriods(
+          String(payload.memoryVerse).replace(/^Memory\s*Text\s*:\s*/i, "").trim()
+        )
+      : globalStateStore.memoryVerse;
+
+    saveStateAndNotify({
+      ...globalStateStore,
+      quarterlyTitle: nextQuarter,
+      lessonId: nextLessonId,
+      lessonTitle: nextLessonTitle,
+      memoryVerse: cleanMem,
+      readForThisWeek: removeScriptureAbbreviationPeriods(
+        payload.read_for_this_weeks_study || payload.readForThisWeek || globalStateStore.readForThisWeek || ""
+      ),
+      dailyLessons: mergedLessons,
+      deckCards: Array.isArray(payload.deckCards) && payload.deckCards.length > 0
+        ? payload.deckCards
+        : globalStateStore.deckCards,
+      classroomStats: {
+        ...globalStateStore.classroomStats,
+        complianceRate: computeWeeklyComplianceRate(mergedLessons)
+      }
+    });
+  };
+
+  const syncServerDayProgress = async (overrideMeta?: { quarterlyTitle?: string; lessonTitle?: string; lessonId?: string }) => {
+    try {
+      const q = overrideMeta?.quarterlyTitle ?? globalStateStore.quarterlyTitle;
+      const t = overrideMeta?.lessonTitle ?? globalStateStore.lessonTitle;
+      const id = overrideMeta?.lessonId ?? globalStateStore.lessonId;
+      const { primaryKey, titleKey } = getCanonicalLessonKeys(q, t, id);
+      const userKey = getActiveSabbathUserKey();
+      const res = await apiFetch(
+        `/api/sabbath/day-progress?userKey=${encodeURIComponent(userKey)}&lessonKey=${encodeURIComponent(primaryKey)}&aliasKey=${encodeURIComponent(`title::${titleKey}`)}`
+      );
+      if (!res.ok) return;
+      const data = await safeParseResponseJson<{ ok?: boolean; entry?: { statuses?: Record<string, string>; updatedAt?: number } | null }>(res);
+      const serverEntry = data?.entry;
+      if (!serverEntry?.statuses) return;
+
+      const localSaved = loadSavedDayStatuses(t, id, q);
+      const serverTs = Number(serverEntry.updatedAt || 0);
+
+      // Only apply server state if local has no saved record yet OR server record is strictly newer
+      if (!localSaved.hasSaved || serverTs > localSaved.updatedAt) {
+        const updatedLessons = globalStateStore.dailyLessons.map((day, idx) => {
+          const s = serverEntry.statuses?.[String(idx)];
+          return {
+            ...day,
+            status: s ? normalizeSabbathDayStatus(s) : normalizeSabbathDayStatus(day.status)
+          };
+        });
+        saveLessonDayStatuses(t, id, updatedLessons, q, serverTs || Date.now());
+        saveStateAndNotify({
+          ...globalStateStore,
+          dailyLessons: updatedLessons,
+          classroomStats: {
+            ...globalStateStore.classroomStats,
+            complianceRate: computeWeeklyComplianceRate(updatedLessons)
+          }
+        });
+      }
+    } catch {}
   };
 
   const setDeckCards = (cards: SabbathClassCard[]) => {
@@ -491,21 +865,27 @@ export const useSabbathSchoolStore = () => {
   };
 
   const updateDailyLessonStatus = (index: number, status: string) => {
+    const canonicalStatus = normalizeSabbathDayStatus(status);
     const updatedLessons = [...globalStateStore.dailyLessons];
     if (updatedLessons[index]) {
-      updatedLessons[index] = { ...updatedLessons[index], status };
+      updatedLessons[index] = { ...updatedLessons[index], status: canonicalStatus };
     }
-    saveLessonDayStatuses(globalStateStore.lessonTitle, globalStateStore.lessonId, updatedLessons);
-    // Calculate student activity metrics
-    const completedCount = updatedLessons.filter((d) => {
-      const s = d.status?.toLowerCase();
-      return s === "completed" || s === "complete";
-    }).length;
-    const inProgressCount = updatedLessons.filter((d) => {
-      const s = d.status?.toLowerCase();
-      return s === "in progress";
-    }).length;
-    const newCompliance = Math.min(100, Math.round(((completedCount * 100) + (inProgressCount * 50)) / 7));
+    const updatedAt = Date.now();
+    saveLessonDayStatuses(
+      globalStateStore.lessonTitle,
+      globalStateStore.lessonId,
+      updatedLessons,
+      globalStateStore.quarterlyTitle,
+      updatedAt
+    );
+    pushLessonStatusesToServer(
+      globalStateStore.quarterlyTitle,
+      globalStateStore.lessonTitle,
+      globalStateStore.lessonId,
+      updatedLessons,
+      updatedAt
+    );
+    const newCompliance = computeWeeklyComplianceRate(updatedLessons);
     
     saveStateAndNotify({
       ...globalStateStore,
@@ -515,6 +895,23 @@ export const useSabbathSchoolStore = () => {
         complianceRate: newCompliance
       }
     });
+
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("stba-sabbath-status-updated", {
+          detail: { index, status: canonicalStatus, lessonTitle: globalStateStore.lessonTitle }
+        })
+      );
+    }
+  };
+
+  // Safely transitions "Not Started" -> "In Progress" on lesson open without EVER downgrading "Completed"
+  const markDayInProgressIfNotStarted = (index: number) => {
+    const day = globalStateStore.dailyLessons?.[index];
+    if (!day) return;
+    if (normalizeSabbathDayStatus(day.status) === "Not Started") {
+      updateDailyLessonStatus(index, "In Progress");
+    }
   };
 
   const recordTakeawayEngagement = () => {
@@ -588,14 +985,26 @@ export const useSabbathSchoolStore = () => {
     saveStateAndNotify({ ...globalStateStore, isParsing: true });
     try {
       const parsed = await scrapeQuarterlyLesson(targetUrl || "");
+      const nextQuarterTitle = formatQuarterTitle(parsed.quarterlyTitle);
+      const nextLessonTitle = parsed.lessonTitle || "Spiritual Gifts";
+      const rawScrapedDays = parsed.dailyLessons && parsed.dailyLessons.length ? parsed.dailyLessons : globalStateStore.dailyLessons;
+      const { lessons: mergedScrapedDays } = applyPreservedStatusesToLessons(
+        rawScrapedDays,
+        { quarterlyTitle: nextQuarterTitle, lessonTitle: nextLessonTitle, lessonId: (parsed as any).lessonId },
+        globalStateStore
+      );
       saveStateAndNotify({
         ...globalStateStore,
         isParsing: false,
-        quarterlyTitle: formatQuarterTitle(parsed.quarterlyTitle),
-        lessonTitle: parsed.lessonTitle || "Spiritual Gifts",
+        quarterlyTitle: nextQuarterTitle,
+        lessonTitle: nextLessonTitle,
         memoryVerse: parsed.memoryVerse || "“Pursue love, and earnestly desire the spiritual gifts, especially that you may prophesy” (1 Corinthians 14:1, ESV).",
-        dailyLessons: parsed.dailyLessons && parsed.dailyLessons.length ? parsed.dailyLessons : globalStateStore.dailyLessons,
-        deckCards: parsed.deckCards && parsed.deckCards.length ? parsed.deckCards : globalStateStore.deckCards
+        dailyLessons: mergedScrapedDays,
+        deckCards: parsed.deckCards && parsed.deckCards.length ? parsed.deckCards : globalStateStore.deckCards,
+        classroomStats: {
+          ...globalStateStore.classroomStats,
+          complianceRate: computeWeeklyComplianceRate(mergedScrapedDays)
+        }
       });
 
       // Automatically generate live notification for online quarterly update
@@ -619,28 +1028,24 @@ export const useSabbathSchoolStore = () => {
     try {
       const payload = await getSabbathSchoolSyncData(forceRefresh);
       if (payload && (payload.dailyLessons || payload.quarterlyTitle)) {
-        const incomingKey = normalizeLessonKey(payload.lessonTitle, payload.lessonId);
-        const currentKey = normalizeLessonKey(globalStateStore.lessonTitle, globalStateStore.lessonId);
-        const savedStatuses = loadSavedDayStatuses(payload.lessonTitle, payload.lessonId);
-        const isSameLesson =
-          incomingKey === currentKey ||
-          Object.keys(savedStatuses).length > 0;
+        const nextQuarterTitle = payload.quarterlyTitle
+          ? formatQuarterTitle(payload.quarterlyTitle)
+          : globalStateStore.quarterlyTitle;
+        const nextLessonTitle = payload.lessonTitle || globalStateStore.lessonTitle;
+        const nextLessonId = payload.lessonId || globalStateStore.lessonId || "08";
 
         let mappedDailyLessons: DailyLesson[] = globalStateStore.dailyLessons;
+        let isSameLesson = true;
         if (Array.isArray(payload.dailyLessons) && payload.dailyLessons.length > 0) {
-          mappedDailyLessons = payload.dailyLessons.map((d: any, idx: number) => {
+          const formattedDays: DailyLesson[] = payload.dailyLessons.map((d: any) => {
             const rawContent = Array.isArray(d.lessonContent)
               ? d.lessonContent.join("\n\n")
               : (d.lessonContent || d.content || "");
             const { mainParagraphs, egwParagraphs } = separateLessonAndEgwNotes(rawContent, d.egwNotes);
-            const existingDay = globalStateStore.dailyLessons[idx];
-            const preservedStatus =
-              savedStatuses[idx] ||
-              (isSameLesson && existingDay?.status ? existingDay.status : "Not Started");
             return {
               label: `${d.dayName} (${d.dateString})`,
               title: d.title || d.dayName,
-              status: preservedStatus,
+              status: "Not Started",
               content: mainParagraphs.join("\n\n"),
               egwNotes: egwParagraphs,
               egwVideoUrl: d.egwVideoUrl || "",
@@ -648,6 +1053,13 @@ export const useSabbathSchoolStore = () => {
               egwTimestampSeconds: d.egwTimestampSeconds || 0
             };
           });
+          const mergedResult = applyPreservedStatusesToLessons(
+            formattedDays,
+            { quarterlyTitle: nextQuarterTitle, lessonTitle: nextLessonTitle, lessonId: nextLessonId },
+            globalStateStore
+          );
+          mappedDailyLessons = mergedResult.lessons;
+          isSameLesson = mergedResult.isSameLesson;
         }
 
         let upcomingSabbathDate = "2026-11-14";
@@ -687,6 +1099,11 @@ export const useSabbathSchoolStore = () => {
             localStorage.setItem("stba_sabbath_selected_date", upcomingSabbathDate);
           } catch (e) {}
         }
+        void syncServerDayProgress({
+          quarterlyTitle: nextQuarterTitle,
+          lessonTitle: nextLessonTitle,
+          lessonId: nextLessonId
+        });
 
         // Notify Notification Bell automatically whenever a newly scraped weekly lesson arrives (or on manual forceRefresh)
         await checkAndNotifyNewSabbathSchoolSync(payload, forceRefresh);
@@ -901,19 +1318,37 @@ ${contextSummary ? `Special Context: ${contextSummary}` : ""}`;
             }
           : undefined;
 
+      const resolvedQuarter = formatQuarterTitle(res.quarterlyTitle);
+      const rawDateLessons =
+        res.dailyLessons && res.dailyLessons.length === 7 ? res.dailyLessons : globalStateStore.dailyLessons;
+      const { lessons: mergedDateLessons } = applyPreservedStatusesToLessons(
+        rawDateLessons,
+        { quarterlyTitle: resolvedQuarter, lessonTitle: res.lessonTitle, lessonId: resolvedLessonId },
+        globalStateStore
+      );
+
       saveStateAndNotify({
         ...globalStateStore,
         isParsing: false,
         activeLessonDate: dateStr,
-        quarterlyTitle: formatQuarterTitle(res.quarterlyTitle),
+        quarterlyTitle: resolvedQuarter,
         lessonId: resolvedLessonId,
         lessonTitle: res.lessonTitle,
         memoryVerse: cleanMem,
         readForThisWeek: removeScriptureAbbreviationPeriods(res.read_for_this_weeks_study || res.readForThisWeek || globalStateStore.readForThisWeek || ""),
-        dailyLessons: res.dailyLessons && res.dailyLessons.length === 7 ? res.dailyLessons : globalStateStore.dailyLessons,
+        dailyLessons: mergedDateLessons,
         weeklyVideos: updatedVideos,
         ...(res.egwVideo ? { egwDailyBreakdown: res.egwVideo } : {}),
-        deckCards: res.deckCards || globalStateStore.deckCards
+        deckCards: res.deckCards || globalStateStore.deckCards,
+        classroomStats: {
+          ...globalStateStore.classroomStats,
+          complianceRate: computeWeeklyComplianceRate(mergedDateLessons)
+        }
+      });
+      void syncServerDayProgress({
+        quarterlyTitle: resolvedQuarter,
+        lessonTitle: res.lessonTitle,
+        lessonId: resolvedLessonId
       });
       return res;
     } catch (e) {
@@ -1018,6 +1453,17 @@ ${contextSummary ? `Special Context: ${contextSummary}` : ""}`;
     return null;
   };
 
+  // Additive helper for Phase 1 Supabase classroom sync (updates ONLY totalStudents, never touches dailyLessons)
+  const setClassroomStatsFromMembers = (studentCount: number) => {
+    saveStateAndNotify({
+      ...globalStateStore,
+      classroomStats: {
+        ...globalStateStore.classroomStats,
+        totalStudents: Math.max(0, Number(studentCount) || 0)
+      }
+    });
+  };
+
   const resetStore = () => {
     saveStateAndNotify(DEFAULT_STATE);
   };
@@ -1037,6 +1483,9 @@ ${contextSummary ? `Special Context: ${contextSummary}` : ""}`;
     addDeckCard,
     deleteDeckCard,
     updateDailyLessonStatus,
+    markDayInProgressIfNotStarted,
+    applyScrapedLessonPayload,
+    syncServerDayProgress,
     recordTakeawayEngagement,
     recordDiscussionAttempt,
     importLessonText,
@@ -1045,6 +1494,7 @@ ${contextSummary ? `Special Context: ${contextSummary}` : ""}`;
     activeLessonDate: state.activeLessonDate,
     setActiveLessonDate,
     syncClassroomAnalytics,
+    setClassroomStatsFromMembers,
     enrollInClass,
     recordActivity,
     chatWithElderStephen,
