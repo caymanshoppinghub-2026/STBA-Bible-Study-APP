@@ -689,11 +689,11 @@ function describeRoundedWedgePath(
 
 // Staggered fan geometry for the overlapping 3D frosted/white cards on the left
 const CARD_FAN_STYLES = [
-  { offsetX: 6, rotateZ: -4.5 },
-  { offsetX: 46, rotateZ: 3.5 },
-  { offsetX: 12, rotateZ: -3.0 },
-  { offsetX: 42, rotateZ: 4.0 },
-  { offsetX: 8, rotateZ: -5.0 }
+  { offsetX: 4, rotateZ: -4.0 },
+  { offsetX: 34, rotateZ: 3.0 },
+  { offsetX: 8, rotateZ: -3.2 },
+  { offsetX: 30, rotateZ: 3.5 },
+  { offsetX: 4, rotateZ: -4.5 }
 ];
 
 // Organic natural walnut wood grain CSS backdrop for Day Mode (horizontal grain, zero vertical plank seams)
@@ -740,7 +740,7 @@ export const VoiceCubeRecall: React.FC = () => {
     if (w < 1024) {
       return Math.max(220, Math.min(266, Math.floor((h - 350) * 0.68)));
     }
-    return Math.max(226, Math.min(296, Math.floor((h - 325) * 0.70), Math.floor((w - 770) * 0.54)));
+    return Math.max(220, Math.min(284, Math.floor((h - 355) * 0.68), Math.floor((w - 770) * 0.52)));
   };
 
   const [faceSize, setFaceSize] = useState<number>(computeFaceSize);
@@ -1464,32 +1464,32 @@ export const VoiceCubeRecall: React.FC = () => {
 
   const halfSize = faceSize / 2;
 
-  // Centered, subtly tilted frontal 3D lock (-12deg X, -10deg Y):
-  // Preserves glowing 3D glass depth, top bevel, and right crystal wall shading while locking text squarely centered for effortless reading!
-  const outerPitchX = verticalFace !== "none" ? 0 : -12;
+  // Centered frontal 3D crystal lock (-16deg X, -16deg Y):
+  // Keeps text 96% straight-on and effortlessly readable while showcasing clear glowing 3D top & right crystal glass depth!
+  const outerPitchX = verticalFace !== "none" ? 0 : -16;
   const cubeRotateX =
     verticalFace === "top" ? -90 : verticalFace === "bottom" ? 90 : 0;
   const cubeRotateY =
-    verticalFace === "none" ? -10 - turnIndex * 90 + dragOffsetX * 0.28 : 0;
+    verticalFace === "none" ? -16 - turnIndex * 90 + dragOffsetX * 0.28 : 0;
 
   const renderFaceContent = (face: CubeFaceId) => {
-    // FRONT FACE: Centered frosted pearl-white crystal pane with crisp, spacious KJV Scripture
+    // FRONT FACE: Luminous translucent frosted pearl-crystal pane (dark alcove softly breathes through glass!)
     if (face === "front") {
       return (
         <div
-          className="h-full w-full rounded-[16px] sm:rounded-[20px] px-4 sm:px-6 py-3.5 sm:py-5 flex flex-col items-center justify-center text-center relative overflow-hidden"
+          className="h-full w-full rounded-[18px] sm:rounded-[22px] px-4 sm:px-5 py-3.5 sm:py-4 flex flex-col items-center justify-center text-center relative overflow-hidden"
           style={{
             background:
-              "linear-gradient(155deg, rgba(242, 244, 248, 0.90) 0%, rgba(214, 222, 234, 0.84) 56%, rgba(176, 190, 210, 0.78) 100%)",
-            border: "1px solid rgba(255, 255, 255, 0.76)",
+              "linear-gradient(158deg, rgba(232, 238, 246, 0.84) 0%, rgba(196, 208, 224, 0.73) 56%, rgba(148, 168, 196, 0.58) 100%)",
+            border: "1.2px solid rgba(255, 255, 255, 0.68)",
             boxShadow:
-              "inset 0 1px 10px rgba(255,255,255,0.65), inset 0 -10px 22px rgba(24,46,82,0.16)"
+              "inset 0 1px 12px rgba(255,255,255,0.58), inset 0 -14px 26px rgba(18,38,72,0.22)"
           }}
         >
-          <h3 className="font-serif text-[15px] sm:text-[20px] font-bold tracking-tight mb-2 text-[#12161E] shrink-0">
+          <h3 className="font-serif text-[15px] sm:text-[19px] font-bold tracking-tight mb-1.5 sm:mb-2 text-[#10141C] shrink-0">
             {passage.shortTitle || passage.reference}
           </h3>
-          <p className="font-bible text-[11.5px] sm:text-[14.5px] leading-[1.48] sm:leading-[1.54] text-left text-[#161B24] overflow-y-auto stba-no-scrollbar">
+          <p className="font-bible text-[11.5px] sm:text-[14px] leading-[1.46] sm:leading-[1.52] text-left text-[#141923] overflow-y-auto stba-no-scrollbar">
             {passage.kjvText}
           </p>
         </div>
@@ -1731,6 +1731,7 @@ export const VoiceCubeRecall: React.FC = () => {
         .stba-alcove-scroll::-webkit-scrollbar-track { background: transparent; }
         .stba-no-scrollbar::-webkit-scrollbar { display: none; }
         .stba-no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .stba-wheel-svg g:focus, .stba-wheel-svg g:focus-visible { outline: none !important; }
       `}</style>
 
       {/* Subtle Ambient Alcove Top Rim & Fine Texture */}
@@ -1826,9 +1827,9 @@ export const VoiceCubeRecall: React.FC = () => {
 
       {/* MAIN FULL-VIEWPORT 3-COLUMN WIDESCREEN ALCOVE */}
       <div className="w-full flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[330px_1fr_320px] xl:grid-cols-[370px_1fr_355px] items-center relative z-10 overflow-hidden">
-        {/* LEFT PANEL (Desktop): Overlapping 3D Tilted Frosted/White Scripture Cards with Double Gold Borders */}
+        {/* LEFT PANEL (Desktop): Taller Portrait Frosted-Glass Cards Strictly Sequenced Bottom-Frontmost -> Top-Backmost (Every Label Visible!) */}
         <div
-          className="hidden lg:flex flex-col justify-center h-full min-h-0 pl-5 xl:pl-8 pr-2 pt-12 pb-6"
+          className="hidden lg:flex flex-col justify-center h-full min-h-0 pl-6 xl:pl-10 pr-2 pt-10 pb-4"
           style={{ perspective: "1100px" }}
         >
           <div
@@ -1842,39 +1843,40 @@ export const VoiceCubeRecall: React.FC = () => {
               {topicPassages.map((card, idx) => {
                 const isSelected = idx === passageIdx;
                 const fan = CARD_FAN_STYLES[idx % CARD_FAN_STYLES.length];
+                // Strict sequential z-order: top card is furthest back (10), each card below sits cleanly in front of the one above it, bottom card frontmost!
+                const sequentialZ = 10 + idx * 10;
                 return (
                   <motion.button
                     key={`${selectedTopic}-${card.id}`}
                     type="button"
                     layout
-                    initial={{ opacity: 0, x: -34, scale: 0.94 }}
+                    initial={{ opacity: 0, x: -30 }}
                     animate={{
                       opacity: 1,
-                      x: fan.offsetX,
-                      rotate: isSelected ? 0 : fan.rotateZ,
-                      scale: isSelected ? 1.03 : 0.98
+                      x: fan.offsetX + (isSelected ? 10 : 0),
+                      rotate: fan.rotateZ
                     }}
-                    exit={{ opacity: 0, x: -34, scale: 0.94 }}
+                    exit={{ opacity: 0, x: -30 }}
                     transition={{ duration: 0.34, delay: idx * 0.045 }}
-                    whileHover={{ x: fan.offsetX + 10, scale: 1.04, zIndex: 40 }}
-                    whileTap={{ scale: 0.98 }}
+                    whileHover={{ x: fan.offsetX + 16, y: -4 }}
+                    whileTap={{ scale: 0.99 }}
                     onClick={() => handleSelectCard(idx)}
-                    className={`block w-[224px] xl:w-[240px] text-left rounded-[16px] p-3.5 cursor-pointer relative transition-shadow ${
-                      idx > 0 ? "-mt-7" : ""
+                    className={`block w-[178px] xl:w-[192px] h-[206px] xl:h-[220px] text-left rounded-[16px] px-3.5 pt-3 pb-4 cursor-pointer relative flex flex-col justify-start overflow-hidden transition-shadow focus:outline-none ${
+                      idx > 0 ? "-mt-[146px] xl:-mt-[156px]" : ""
                     }`}
                     style={{
-                      zIndex: isSelected ? 30 : 10 + idx,
+                      zIndex: sequentialZ,
                       background: isSelected
-                        ? "linear-gradient(158deg, rgba(246, 244, 238, 0.96) 0%, rgba(224, 228, 236, 0.89) 58%, rgba(186, 198, 214, 0.84) 100%)"
-                        : "linear-gradient(158deg, rgba(232, 236, 244, 0.84) 0%, rgba(192, 204, 220, 0.72) 58%, rgba(140, 158, 182, 0.56) 100%)",
-                      backdropFilter: "blur(14px) saturate(135%)",
-                      WebkitBackdropFilter: "blur(14px) saturate(135%)",
+                        ? "linear-gradient(162deg, rgba(242, 244, 248, 0.92) 0%, rgba(210, 218, 232, 0.80) 56%, rgba(154, 172, 198, 0.62) 100%)"
+                        : "linear-gradient(162deg, rgba(228, 234, 242, 0.82) 0%, rgba(186, 198, 216, 0.68) 56%, rgba(124, 144, 172, 0.48) 100%)",
+                      backdropFilter: "blur(14px) saturate(130%)",
+                      WebkitBackdropFilter: "blur(14px) saturate(130%)",
                       border: isSelected
-                        ? "1.5px solid rgba(248, 216, 126, 0.98)"
-                        : "1px solid rgba(228, 208, 162, 0.72)",
+                        ? "1.5px solid rgba(248, 218, 128, 0.98)"
+                        : "1px solid rgba(226, 206, 160, 0.72)",
                       boxShadow: isSelected
-                        ? "0 18px 34px rgba(0,0,0,0.58), 0 0 26px rgba(245, 206, 108, 0.45), inset 0 1px 0 rgba(255,255,255,0.85)"
-                        : "0 14px 28px rgba(0,0,0,0.48), inset 0 1px 0 rgba(255,255,255,0.55)"
+                        ? "0 16px 30px rgba(0,0,0,0.58), 0 0 24px rgba(245, 206, 108, 0.48), inset 0 1px 0 rgba(255,255,255,0.82)"
+                        : "0 14px 26px rgba(0,0,0,0.50), inset 0 1px 0 rgba(255,255,255,0.52)"
                     }}
                   >
                     {/* Signature Inner Thin Warm-Gold Double Frame */}
@@ -1882,14 +1884,14 @@ export const VoiceCubeRecall: React.FC = () => {
                       className="pointer-events-none absolute inset-[5px] rounded-[11px]"
                       style={{
                         border: isSelected
-                          ? "1px solid rgba(212, 168, 72, 0.85)"
-                          : "1px solid rgba(214, 184, 118, 0.58)"
+                          ? "1px solid rgba(218, 174, 78, 0.90)"
+                          : "1px solid rgba(214, 184, 118, 0.56)"
                       }}
                     />
-                    <p className="relative z-10 font-serif font-bold text-[14.5px] text-[#141820] tracking-tight mb-1 text-center">
+                    <p className="relative z-10 font-serif font-bold text-[14px] xl:text-[15px] text-[#12161E] tracking-tight mb-1.5 text-center shrink-0">
                       {card.shortTitle || card.reference}
                     </p>
-                    <p className="relative z-10 font-bible text-[11px] leading-[1.44] text-[#1C222D] line-clamp-4">
+                    <p className="relative z-10 font-bible text-[11px] xl:text-[11.5px] leading-[1.45] text-[#1A202B] line-clamp-7">
                       {card.kjvText}
                     </p>
                   </motion.button>
@@ -2076,8 +2078,8 @@ export const VoiceCubeRecall: React.FC = () => {
             </button>
           </div>
 
-          {/* BOTTOM: Equally Spaced Larger Downward Arrow + CONTEXT & EXEGESIS Label + Two Dark Glass Pill Buttons */}
-          <div className="flex flex-col items-center gap-3 sm:gap-4 mt-5 sm:mt-7 z-20 w-full">
+          {/* BOTTOM: Symmetrically Spaced Larger Downward Arrow + CONTEXT & EXEGESIS Label + Two Dark Glass Pill Buttons */}
+          <div className="flex flex-col items-center gap-3 sm:gap-4 mt-10 sm:mt-12 z-20 w-full">
             <button
               type="button"
               onClick={() => jumpToFace("bottom")}
@@ -2193,7 +2195,7 @@ export const VoiceCubeRecall: React.FC = () => {
             <svg
               ref={wheelSvgRef}
               viewBox="74 0 266 480"
-              className="w-full h-full overflow-visible drop-shadow-[0_18px_32px_rgba(0,0,0,0.72)]"
+              className="stba-wheel-svg w-full h-full overflow-visible drop-shadow-[0_18px_32px_rgba(0,0,0,0.72)]"
             >
               <defs>
                 {/* Radiant Champagne-Gold Active Frosted Wedge */}
@@ -2285,8 +2287,9 @@ export const VoiceCubeRecall: React.FC = () => {
 
                   const screenAngle = ((((midAngle + wheelRotation) % 360) + 360) % 360);
                   const distFromFront = Math.abs(screenAngle - 180);
-                  const depthOpacity = Math.max(0, Math.min(1, 1 - (distFromFront - 72) / 34));
-                  const isInteractive = depthOpacity > 0.15;
+                  // Show ONLY the clean 7-wedge front crescent (Hope -> Peace -> Prayer) with zero ghostly duplicate wedges peeking at top/bottom
+                  const depthOpacity = distFromFront > 88 ? 0 : Math.max(0, Math.min(1, 1 - (distFromFront - 78) / 10));
+                  const isInteractive = depthOpacity > 0.2;
 
                   return (
                     <g
@@ -2301,7 +2304,11 @@ export const VoiceCubeRecall: React.FC = () => {
                           rotateToWheelSlot(slot);
                         }
                       }}
-                      className={isInteractive ? "cursor-pointer group" : "pointer-events-none"}
+                      className={
+                        isInteractive
+                          ? "cursor-pointer group outline-none focus:outline-none focus-visible:outline-none"
+                          : "pointer-events-none outline-none"
+                      }
                       filter={isActive ? "url(#stbaActiveGlow)" : undefined}
                       style={{
                         opacity: depthOpacity,
