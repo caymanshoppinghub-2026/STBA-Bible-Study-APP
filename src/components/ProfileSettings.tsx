@@ -77,6 +77,7 @@ import {
   generateEnrollmentCode,
   normalizeJoinCode,
   isClassroomSchemaMissingError,
+  isClassroomRlsOrPolicyError,
   formatClassroomError,
   formatRelativeLastActive,
   PHASE1_CLASSROOM_MIGRATION_SQL,
@@ -567,6 +568,10 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
   const [copiedClassCode, setCopiedClassCode] = useState<boolean>(false);
   const [isSupabaseAuthed, setIsSupabaseAuthed] = useState<boolean>(true);
   const migratedSupabaseUserIdRef = useRef<string | null>(null);
+  const userRoleRef = useRef(userRole);
+  React.useEffect(() => {
+    userRoleRef.current = userRole;
+  }, [userRole]);
 
   const [isTeacherGuideOpen, setIsTeacherGuideOpen] = useState<boolean>(false);
   const [classRosterList, setClassRosterList] = useState<ClassMemberRecord[]>([]);
@@ -588,7 +593,7 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
       const studentCount = (ctx.members || []).filter((m) => m.role === "Student").length;
       sabbathSchoolStore.setClassroomStatsFromMembers(studentCount);
       // Sync local Sabbath School mode with Supabase membership role if teacher owns/teaches this class
-      if (ctx.membership?.role === "Teacher" && userRole !== "Teacher") {
+      if (ctx.membership?.role === "Teacher" && userRoleRef.current !== "Teacher") {
         setUserRole("Teacher");
       }
     } else {
@@ -596,7 +601,7 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
       setClassRosterList([]);
       sabbathSchoolStore.setClassroomStatsFromMembers(0);
     }
-  }, [userRole]);
+  }, [setUserRole]);
 
   const loadSupabaseClassroomState = React.useCallback(async (runOneTimeMigration: boolean = false) => {
     setIsLoadingClass(true);
@@ -617,7 +622,7 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
         const migration = await migrateLocalClassStateToSupabase({
           activeName,
           activeEmail,
-          userRole
+          userRole: userRoleRef.current
         });
 
         if (migration.status === "schema_missing") {
@@ -652,14 +657,14 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
       }
       applySupabaseClassContext(resolvedContext);
     } catch (err: any) {
-      if (isClassroomSchemaMissingError(err)) {
+      if (isClassroomSchemaMissingError(err) || isClassroomRlsOrPolicyError(err)) {
         setIsSchemaMigrationRequired(true);
       }
       setClassError(formatClassroomError(err));
     } finally {
       setIsLoadingClass(false);
     }
-  }, [activeName, activeEmail, userRole, applySupabaseClassContext]);
+  }, [activeName, activeEmail, applySupabaseClassContext]);
 
   // Load Supabase classroom persistence, run safe one-time migration, and stay synced on auth session hydration
   React.useEffect(() => {
@@ -788,7 +793,7 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
         setClassError(result.reason);
       }
     } catch (err: any) {
-      if (isClassroomSchemaMissingError(err)) setIsSchemaMigrationRequired(true);
+      if (isClassroomSchemaMissingError(err) || isClassroomRlsOrPolicyError(err)) setIsSchemaMigrationRequired(true);
       setClassError(formatClassroomError(err));
     } finally {
       setIsValidatingCode(false);
@@ -810,7 +815,7 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
       sabbathSchoolStore.setClassroomStatsFromMembers(studentCount);
       displayMessage("Classroom roster synced from Supabase.");
     } catch (err: any) {
-      if (isClassroomSchemaMissingError(err)) setIsSchemaMigrationRequired(true);
+      if (isClassroomSchemaMissingError(err) || isClassroomRlsOrPolicyError(err)) setIsSchemaMigrationRequired(true);
       setClassError(formatClassroomError(err));
     } finally {
       setIsRefreshingRoster(false);
@@ -830,7 +835,7 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
       applySupabaseClassContext(updated);
       displayMessage(`Saved classroom "${updated.classRecord.name}" (${updated.activeCode?.code || classCodeInput}) to Supabase.`);
     } catch (err: any) {
-      if (isClassroomSchemaMissingError(err)) setIsSchemaMigrationRequired(true);
+      if (isClassroomSchemaMissingError(err) || isClassroomRlsOrPolicyError(err)) setIsSchemaMigrationRequired(true);
       setClassError(formatClassroomError(err));
     } finally {
       setIsSubmittingClass(false);
@@ -911,7 +916,7 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
         displayMessage(`Joined "${joined.classRecord.name}" (${joined.activeCode?.code || cleanCode}) via Supabase.`);
       }
     } catch (err: any) {
-      if (isClassroomSchemaMissingError(err)) {
+      if (isClassroomSchemaMissingError(err) || isClassroomRlsOrPolicyError(err)) {
         setIsSchemaMigrationRequired(true);
       }
       const friendly = formatClassroomError(err);
@@ -1386,7 +1391,7 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-[11px] text-rose-800 flex items-center gap-1.5 font-semibold">
                             <Database className="w-3.5 h-3.5 text-rose-600" />
-                            <span>Run Phase 1 SQL in Supabase Dashboard → SQL Editor</span>
+                            <span>Run Classroom Schema & RLS Repair SQL in Supabase Dashboard → SQL Editor</span>
                           </span>
                           <div className="flex items-center gap-1.5">
                             <button
@@ -1473,7 +1478,7 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
                               type="text"
                               value={classCodeInput}
                               onChange={(e) => {
-                                setClassCodeInput(e.target.value.toUpperCase());
+                                setClassCodeInput(e.target.value.replace(/[\u2010-\u2015\u2212]/g, "-").toUpperCase());
                                 setCodeValidationResult(null);
                               }}
                               disabled={isSubmittingClass || (userRole === "Student" && isEnrolledInClass)}

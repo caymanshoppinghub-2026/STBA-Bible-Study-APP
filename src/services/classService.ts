@@ -6,7 +6,7 @@
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabase";
 import { apiFetch, safeParseResponseJson } from "../lib/apiFetch";
-import PHASE1_CLASSROOM_MIGRATION_SQL from "../../supabase/migrations/20261230120000_phase1_sabbath_classrooms.sql?raw";
+import PHASE1_CLASSROOM_MIGRATION_SQL from "../../supabase/migrations/20261230135000_fix_phase1_classroom_rls_and_constraints.sql?raw";
 
 export { PHASE1_CLASSROOM_MIGRATION_SQL };
 
@@ -110,6 +110,46 @@ export function normalizeClassroomRole(raw?: string | null): ClassroomRole {
   return String(raw || "").trim().toLowerCase() === "teacher" ? "Teacher" : "Student";
 }
 
+const UUID_V4_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isValidUuid(value?: string | null): boolean {
+  return Boolean(value && UUID_V4_REGEX.test(String(value).trim()));
+}
+
+function generateClientUuid(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === "x" ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+function buildDefaultCodeExpiryIso(): string {
+  // 1 year ahead satisfies both nullable and NOT NULL timestamptz columns
+  return new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
+}
+
+function withClassroomErrorStep(error: any, step: string, extra?: Record<string, any>): any {
+  const normalized =
+    error && typeof error === "object"
+      ? {
+          code: error.code ?? "",
+          message: error.message ?? String(error),
+          details: error.details ?? null,
+          hint: error.hint ?? null,
+          status: error.status ?? null,
+          __step: step,
+          ...(extra || {})
+        }
+      : { code: "", message: String(error || "Unknown error"), details: null, hint: null, __step: step };
+
+  console.error(`[STBA Classroom Sync Error] step=${step}`, normalized);
+  return normalized;
+}
+
 /**
  * Detects whether a Supabase/PostgREST error indicates the Phase 1 tables haven't been created yet.
  */
@@ -126,25 +166,83 @@ export function isClassroomSchemaMissingError(error: any): boolean {
 }
 
 /**
- * Translates raw Supabase/Postgres errors into clear, actionable UI messages.
+ * Detects whether a Supabase/Postgres error indicates an RLS policy or grant failure
+ * that can be resolved by running the live-schema RLS repair SQL.
+ */
+export function isClassroomRlsOrPolicyError(error: any): boolean {
+  if (!error) return false;
+  const code = String(error.code || "").toUpperCase();
+  const msg = String(error.message || "").toLowerCase();
+  return (
+    code === "42501" ||
+    code === "42P17" ||
+    msg.includes("row-level security") ||
+    msg.includes("infinite recursion detected in policy") ||
+    msg.includes("permission denied for table")
+  );
+}
+
+/**
+ * Translates raw Supabase/Postgres errors into clear, actionable UI messages
+ * while preserving exact diagnostic details (code, step, details, hint).
  */
 export function formatClassroomError(error: any): string {
   if (!error) return "An unexpected classroom error occurred.";
   if (isClassroomSchemaMissingError(error)) {
-    return "Classroom tables are not initialized in Supabase yet. Run the Phase 1 migration SQL in your Supabase SQL Editor and click Retry.";
+    return "Classroom tables are not initialized in Supabase yet. Run the Classroom SQL in your Supabase SQL Editor and click Retry.";
   }
   const code = String(error.code || "").toUpperCase();
   const msg = String(error.message || "").trim();
+  const details = String(error.details || "").trim();
+  const hint = String(error.hint || "").trim();
+  const step = String(error.__step || "").trim();
+  const stepTag = step ? ` [${step}]` : "";
+
   if (code === "23505") {
     return "That classroom code is already taken. Choose a different code or click Generate.";
   }
+  if (code === "42P17") {
+    return `Supabase RLS policy recursion detected${stepTag}. Run the Classroom RLS Repair SQL in Supabase SQL Editor and click Retry.`;
+  }
   if (code === "42501") {
-    return msg || "Permission denied by Supabase Row Level Security. Please sign in and verify your classroom permissions.";
+    return `Permission denied by Supabase Row Level Security${stepTag}: ${msg || "policy blocked the request"}. Run the Classroom RLS Repair SQL in Supabase SQL Editor and click Retry.`;
+  }
+  if (code === "23502") {
+    return `Missing required database field${stepTag}: ${msg || details || "NOT NULL constraint violated"}.`;
   }
   if (code === "23503") {
-    return "The referenced classroom could not be found. Please verify the classroom code with your teacher.";
+    const detailLower = `${msg} ${details}`.toLowerCase();
+    if (detailLower.includes("owner_id") || detailLower.includes("user_id") || detailLower.includes("profile")) {
+      return `Foreign key constraint failed on user account reference${stepTag}: ${details || msg}`;
+    }
+    return `Referenced classroom constraint failed${stepTag}: ${details || msg || "Please verify the classroom code with your teacher."}`;
   }
-  return msg || "Unable to complete classroom sync with Supabase.";
+  if (code === "23514") {
+    return `Database check constraint rejected the value${stepTag}: ${details || msg}.`;
+  }
+  if (code === "22P02") {
+    return `Invalid field format${stepTag}: ${msg || details}.`;
+  }
+  if (code === "PGRST204") {
+    return `Supabase schema cache mismatch${stepTag}: ${msg}. Run NOTIFY pgrst, 'reload schema'; in Supabase SQL Editor.`;
+  }
+
+  // Never leave an opaque bare "Bad Request" without Postgres code/details/step context
+  if (!msg || msg.toLowerCase() === "bad request") {
+    const parts = [
+      msg || "Bad Request",
+      step ? `step=${step}` : "",
+      code ? `code=${code}` : "",
+      details ? `details=${details}` : "",
+      hint ? `hint=${hint}` : ""
+    ].filter(Boolean);
+    return parts.join(" • ");
+  }
+
+  const extra = [code ? `(${code})` : "", details && !msg.includes(details) ? details : "", hint ? `Hint: ${hint}` : ""]
+    .filter(Boolean)
+    .join(" — ");
+  return extra ? `${msg}${stepTag} ${extra}` : `${msg}${stepTag}`;
 }
 
 /**
@@ -167,8 +265,17 @@ export function formatRelativeLastActive(isoDate?: string | null): string {
 export async function getAuthenticatedSupabaseUser(): Promise<User | null> {
   try {
     const { data: sessionData } = await supabase.auth.getSession();
-    if (sessionData?.session?.user) {
-      return sessionData.session.user;
+    const session = sessionData?.session;
+    if (session?.user) {
+      const expiresAtSec = Number(session.expires_at || 0);
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (expiresAtSec > 0 && expiresAtSec - nowSec < 60) {
+        const { data: refreshed } = await supabase.auth.refreshSession();
+        if (refreshed?.session?.user) {
+          return refreshed.session.user;
+        }
+      }
+      return session.user;
     }
     const { data: userData } = await supabase.auth.getUser();
     return userData?.user || null;
@@ -244,8 +351,12 @@ async function insertClassMemberRow(params: {
   userId: string;
   role: ClassroomRole;
 }): Promise<{ id: string; class_id: string; user_id: string; role: string; enrolled_at: string }> {
-  const preferredRole = params.role.toLowerCase(); // 'teacher' | 'student'
-  const alternateRole = params.role; // 'Teacher' | 'Student'
+  if (!isValidUuid(params.classId) || !isValidUuid(params.userId)) {
+    throw withClassroomErrorStep(
+      { code: "22P02", message: "Invalid UUID for class_id or user_id." },
+      "class_members.validate"
+    );
+  }
 
   // First check if membership already exists to prevent unique constraint errors
   const { data: existing } = await supabase
@@ -259,32 +370,37 @@ async function insertClassMemberRow(params: {
     return existing as any;
   }
 
-  let { data, error } = await supabase
-    .from("class_members")
-    .insert({
-      class_id: params.classId,
-      user_id: params.userId,
-      role: preferredRole
-    })
-    .select("id, class_id, user_id, role, enrolled_at")
-    .single();
+  const rowId = generateClientUuid();
+  const enrolledAt = new Date().toISOString();
+  const roleCandidates = Array.from(
+    new Set([params.role.toLowerCase(), params.role, params.role.toUpperCase()])
+  );
 
-  if (error && String(error.code || "") === "23514") {
-    // Retry with Title Case if DB CHECK constraint enforces ('Teacher', 'Student')
-    const retry = await supabase
+  let lastError: any = null;
+  for (const roleCandidate of roleCandidates) {
+    // Insert with return=minimal (no .select().single()) so SELECT RLS policies cannot abort RETURNING
+    const { error } = await supabase
       .from("class_members")
       .insert({
+        id: rowId,
         class_id: params.classId,
         user_id: params.userId,
-        role: alternateRole
-      })
-      .select("id, class_id, user_id, role, enrolled_at")
-      .single();
-    data = retry.data;
-    error = retry.error;
-  }
+        role: roleCandidate,
+        enrolled_at: enrolledAt
+      });
 
-  if (error) {
+    if (!error) {
+      return {
+        id: rowId,
+        class_id: params.classId,
+        user_id: params.userId,
+        role: roleCandidate,
+        enrolled_at: enrolledAt
+      };
+    }
+
+    lastError = error;
+
     // Handle race where row was inserted concurrently
     if (String(error.code || "") === "23505") {
       const { data: afterRace } = await supabase
@@ -293,12 +409,24 @@ async function insertClassMemberRow(params: {
         .eq("class_id", params.classId)
         .eq("user_id", params.userId)
         .maybeSingle();
-      if (afterRace) return afterRace as any;
+      return (
+        (afterRace as any) || {
+          id: rowId,
+          class_id: params.classId,
+          user_id: params.userId,
+          role: roleCandidate,
+          enrolled_at: enrolledAt
+        }
+      );
     }
-    throw error;
+
+    // Only retry alternate role casing on CHECK constraint violation (23514)
+    if (String(error.code || "") !== "23514") {
+      break;
+    }
   }
 
-  return data as any;
+  throw withClassroomErrorStep(lastError, "class_members.insert");
 }
 
 /**
@@ -315,7 +443,7 @@ export async function fetchClassDetails(classId: string): Promise<{
     .eq("id", classId)
     .maybeSingle();
 
-  if (classError) throw classError;
+  if (classError) throw withClassroomErrorStep(classError, "classes.select");
   if (!classData) return null;
 
   const { data: codesData, error: codesError } = await supabase
@@ -324,7 +452,7 @@ export async function fetchClassDetails(classId: string): Promise<{
     .eq("class_id", classId)
     .order("created_at", { ascending: false });
 
-  if (codesError) throw codesError;
+  if (codesError) throw withClassroomErrorStep(codesError, "enrollment_codes.select");
 
   const classRecord = classData as ClassRecord;
   const codes = (codesData || []) as EnrollmentCodeRecord[];
@@ -357,7 +485,7 @@ export async function listClassMembers(classId: string): Promise<ClassMemberReco
     .eq("class_id", classId)
     .order("enrolled_at", { ascending: true });
 
-  if (error) throw error;
+  if (error) throw withClassroomErrorStep(error, "class_members.select_roster");
 
   const rawRows = (data || []) as Array<{
     id: string;
@@ -435,7 +563,7 @@ export async function validateJoinCode(rawCode: string): Promise<ValidatedJoinCo
     .ilike("code", normalized)
     .maybeSingle();
 
-  if (codeErr) throw codeErr;
+  if (codeErr) throw withClassroomErrorStep(codeErr, "enrollment_codes.validate");
 
   if (codeRow) {
     if (codeRow.expires_at && new Date(codeRow.expires_at).getTime() <= Date.now()) {
@@ -475,7 +603,7 @@ export async function validateJoinCode(rawCode: string): Promise<ValidatedJoinCo
     .ilike("join_code", normalized)
     .maybeSingle();
 
-  if (classErr) throw classErr;
+  if (classErr) throw withClassroomErrorStep(classErr, "classes.validate_code");
 
   if (classRow) {
     const ownerNames = classRow.owner_id
@@ -517,7 +645,7 @@ export async function fetchUserClassContext(): Promise<UserClassContext | null> 
     .order("enrolled_at", { ascending: false })
     .limit(5);
 
-  if (memError) throw memError;
+  if (memError) throw withClassroomErrorStep(memError, "class_members.select_self");
 
   const activeRow = ((memberships || []) as Array<{
     id: string;
@@ -588,44 +716,90 @@ export async function createClassWithCode(params: {
     throw new Error("Classroom code must be at least 4 characters (letters, numbers, or hyphens).");
   }
 
-  // 1. Insert into public.classes
-  const { data: classRow, error: classErr } = await supabase
+  if (!isValidUuid(authUser.id)) {
+    throw withClassroomErrorStep(
+      { code: "22P02", message: "Authenticated user ID is not a valid UUID. Please sign out and sign back in." },
+      "classes.validate_owner"
+    );
+  }
+
+  const newClassId = generateClientUuid();
+  const nowIso = new Date().toISOString();
+  const defaultExpiresAt = buildDefaultCodeExpiryIso();
+
+  const createdClass: ClassRecord = {
+    id: newClassId,
+    name: trimmedName,
+    owner_id: authUser.id,
+    join_code: normalizedCode,
+    created_at: nowIso
+  };
+
+  // 1. Insert into public.classes without .select().single() (return=minimal prevents SELECT-RLS failures before membership row exists)
+  const { error: classErr } = await supabase
     .from("classes")
     .insert({
-      name: trimmedName,
-      owner_id: authUser.id,
-      join_code: normalizedCode
-    })
-    .select("id, name, owner_id, join_code, created_at")
-    .single();
+      id: createdClass.id,
+      name: createdClass.name,
+      owner_id: createdClass.owner_id,
+      join_code: createdClass.join_code,
+      created_at: createdClass.created_at
+    });
 
-  if (classErr) throw classErr;
-  const createdClass = classRow as ClassRecord;
+  if (classErr) {
+    throw withClassroomErrorStep(classErr, "classes.insert", {
+      payloadKeys: ["id", "name", "owner_id", "join_code", "created_at"]
+    });
+  }
 
-  // 2. Insert unique join code into public.enrollment_codes (rollback class if code collides)
-  const { data: codeRow, error: codeErr } = await supabase
+  // 2. Enroll creator as Teacher in public.class_members FIRST so teacher-membership RLS policies on enrollment_codes pass
+  try {
+    await insertClassMemberRow({
+      classId: createdClass.id,
+      userId: authUser.id,
+      role: "Teacher"
+    });
+  } catch (memberErr) {
+    await supabase.from("classes").delete().eq("id", createdClass.id);
+    throw memberErr;
+  }
+
+  // 3. Insert unique join code into public.enrollment_codes with explicit expires_at & created_at (rollback class + membership on error)
+  const createdCode: EnrollmentCodeRecord = {
+    code: normalizedCode,
+    class_id: createdClass.id,
+    expires_at: defaultExpiresAt,
+    created_at: nowIso
+  };
+
+  const { error: codeErr } = await supabase
     .from("enrollment_codes")
     .insert({
-      code: normalizedCode,
-      class_id: createdClass.id
-    })
-    .select("code, class_id, expires_at, created_at")
-    .single();
+      code: createdCode.code,
+      class_id: createdCode.class_id,
+      expires_at: createdCode.expires_at,
+      created_at: createdCode.created_at
+    });
 
   if (codeErr) {
+    await supabase
+      .from("class_members")
+      .delete()
+      .eq("class_id", createdClass.id)
+      .eq("user_id", authUser.id);
     await supabase.from("classes").delete().eq("id", createdClass.id);
-    throw codeErr;
+    throw withClassroomErrorStep(codeErr, "enrollment_codes.insert", {
+      payloadKeys: ["code", "class_id", "expires_at", "created_at"]
+    });
   }
-  const createdCode = codeRow as EnrollmentCodeRecord;
 
-  // 3. Enroll creator as Teacher in public.class_members
-  await insertClassMemberRow({
-    classId: createdClass.id,
-    userId: authUser.id,
-    role: "Teacher"
-  });
-
-  const members = await listClassMembers(createdClass.id);
+  // 4. Hydrate member roster safely (non-fatal fallback to self teacher record if immediate read is delayed)
+  let members: ClassMemberRecord[] = [];
+  try {
+    members = await listClassMembers(createdClass.id);
+  } catch (rosterErr) {
+    console.warn("[STBA Classroom] Post-create roster read fell back to local teacher membership:", rosterErr);
+  }
   const membership =
     members.find((m) => m.user_id === authUser.id) || {
       id: `self-${authUser.id}`,
@@ -643,7 +817,7 @@ export async function createClassWithCode(params: {
     classRecord: createdClass,
     activeCode: createdCode,
     codes: [createdCode],
-    members,
+    members: members.length > 0 ? members : [membership],
     membership
   };
 }
@@ -681,10 +855,12 @@ export async function updateClassAndCode(params: {
       .from("enrollment_codes")
       .insert({
         code: nextCode,
-        class_id: params.classId
+        class_id: params.classId,
+        expires_at: buildDefaultCodeExpiryIso(),
+        created_at: new Date().toISOString()
       });
 
-    if (insertCodeErr) throw insertCodeErr;
+    if (insertCodeErr) throw withClassroomErrorStep(insertCodeErr, "enrollment_codes.rotate");
 
     if (currentActiveCode) {
       await supabase
@@ -706,7 +882,7 @@ export async function updateClassAndCode(params: {
     .eq("id", params.classId)
     .eq("owner_id", authUser.id);
 
-  if (updateErr) throw updateErr;
+  if (updateErr) throw withClassroomErrorStep(updateErr, "classes.update");
 
   const refreshed = await fetchUserClassContext();
   if (!refreshed) {
@@ -783,7 +959,7 @@ export async function leaveClass(classId: string): Promise<void> {
     .eq("class_id", classId)
     .eq("user_id", authUser.id);
 
-  if (memberErr) throw memberErr;
+  if (memberErr) throw withClassroomErrorStep(memberErr, "class_members.delete");
 
   if (isOwner) {
     // Cleanly remove the closed class row if owner DELETE policy permits it (non-fatal if restricted)
