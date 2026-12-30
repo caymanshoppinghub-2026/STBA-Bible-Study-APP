@@ -5,14 +5,15 @@
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
+import confetti from "canvas-confetti";
 import {
   Mic,
   MicOff,
   Volume2,
   VolumeX,
-  Sun,
-  Moon,
-  Play,
+  Brain,
+  ChevronLeft,
+  ChevronRight,
   Square
 } from "lucide-react";
 import { useCardSoundEffects } from "../hooks/useCardSoundEffects";
@@ -23,18 +24,17 @@ import {
   unlockGeminiSpeechAudio
 } from "../utils/geminiSpeechPlayer";
 import { stitchDictatedFragments, recombineFragmentedTranscript } from "../utils/dictationBuffer";
-import confetti from "canvas-confetti";
 import { apiFetch } from "../lib/apiFetch";
 import { playHooraySound, playApplauseCheerSound, playCorrectAnswerSound } from "../utils/audioFeedback";
 
 type CubeFaceId = "front" | "right" | "back" | "left" | "bottom" | "top";
+type TopicId = "Hope" | "Faith" | "Strength" | "Peace" | "Wisdom" | "Grace" | "Prayer";
 
 interface CubePassage {
   id: string;
+  topic: TopicId;
   reference: string;
-  refMatchTokens: string[];
   kjvText: string;
-  clozeParts: { text: string; blank?: string }[];
   applicationCue: string;
   contextText: string;
   exegesisText: string;
@@ -43,204 +43,395 @@ interface CubePassage {
   keywords: string[];
 }
 
-const CUBE_PASSAGES: CubePassage[] = [
-  {
-    id: "psalm-23",
-    reference: "Psalm 23:1–3",
-    refMatchTokens: ["psalm", "psalms", "23", "twenty three"],
-    kjvText:
-      "The LORD is my shepherd; I shall not want. He maketh me to lie down in green pastures: he leadeth me beside the still waters. He restoreth my soul: he leadeth me in the paths of righteousness for his name's sake.",
-    clozeParts: [
-      { text: "The LORD is my " },
-      { text: "", blank: "shepherd" },
-      { text: "; I shall not " },
-      { text: "", blank: "want" },
-      { text: ". He maketh me to lie down in " },
-      { text: "", blank: "green" },
-      { text: " pastures: he leadeth me beside the " },
-      { text: "", blank: "still" },
-      { text: " waters. He " },
-      { text: "", blank: "restoreth" },
-      { text: " my soul." }
-    ],
-    applicationCue:
-      "Surrender today's anxieties to the Good Shepherd and walk peacefully in His paths of righteousness.",
-    contextText:
-      "David writes from his years as a shepherd in Bethlehem's hills, portraying the LORD as our personal covenant Guardian.",
-    exegesisText:
-      "Hebrew ro'eh (shepherd) and ma'gelei-tsedeq (paths of righteousness) point directly to Christ the Good Shepherd (John 10:11).",
-    ellenWhiteQuote:
-      "The Lord is our Shepherd; we shall not want. He leads us beside the still waters of His grace and restores the weary soul.",
-    ellenWhiteSource: "The Desire of Ages, p. 480",
-    keywords: ["lord", "shepherd", "want", "pastures", "still", "waters", "restoreth", "soul", "righteousness"]
-  },
-  {
-    id: "exodus-20-8",
-    reference: "Exodus 20:8–11",
-    refMatchTokens: ["exodus", "20", "twenty"],
-    kjvText:
-      "Remember the sabbath day, to keep it holy. Six days shalt thou labour, and do all thy work: But the seventh day is the sabbath of the LORD thy God: in it thou shalt not do any work.",
-    clozeParts: [
-      { text: "" },
-      { text: "", blank: "Remember" },
-      { text: " the sabbath day, to keep it " },
-      { text: "", blank: "holy" },
-      { text: ". Six days shalt thou " },
-      { text: "", blank: "labour" },
-      { text: ", and do all thy work: But the " },
-      { text: "", blank: "seventh" },
-      { text: " day is the sabbath of the LORD thy God." }
-    ],
-    applicationCue:
-      "Prepare intentionally on Friday so sunset ushers in unhurried worship, rest, and delight in our Creator.",
-    contextText:
-      "Spoken by God from Mount Sinai at the heart of the Ten Commandments, anchoring Israel in Creation week.",
-    exegesisText:
-      "Hebrew zakor (remember) establishes the seventh day as a perpetual sign of creation and sanctification (Gen 2:1–3; Ezek 20:12).",
-    ellenWhiteQuote:
-      "The Sabbath was given to all mankind to commemorate the work of creation.",
-    ellenWhiteSource: "Patriarchs and Prophets, p. 48",
-    keywords: ["remember", "sabbath", "holy", "six", "labour", "seventh", "lord", "work"]
-  },
-  {
-    id: "rev-14-12",
-    reference: "Revelation 14:12",
-    refMatchTokens: ["revelation", "14", "fourteen"],
-    kjvText:
-      "Here is the patience of the saints: here are they that keep the commandments of God, and the faith of Jesus.",
-    clozeParts: [
-      { text: "Here is the " },
-      { text: "", blank: "patience" },
-      { text: " of the saints: here are they that keep the " },
-      { text: "", blank: "commandments" },
-      { text: " of God, and the " },
-      { text: "", blank: "faith" },
-      { text: " of Jesus." }
-    ],
-    applicationCue:
-      "Hold fast to loving obedience to God's law and complete reliance on Christ's indwelling faith.",
-    contextText:
-      "The climax of the Three Angels' Messages in Revelation 14, identifying God's faithful end-time remnant.",
-    exegesisText:
-      "Greek hypomone (steadfast endurance) unites loving obedience to God's law with pistis Iesou—the indwelling faith of Jesus.",
-    ellenWhiteQuote:
-      "The commandments of God and the faith of Jesus are both important, immensely important, and must not be separated.",
-    ellenWhiteSource: "Selected Messages, Book 3, p. 184",
-    keywords: ["patience", "saints", "keep", "commandments", "god", "faith", "jesus"]
-  },
-  {
-    id: "2-tim-2-15",
-    reference: "2 Timothy 2:15",
-    refMatchTokens: ["timothy", "2 timothy", "second timothy", "2 15", "two fifteen"],
-    kjvText:
-      "Study to shew thyself approved unto God, a workman that needeth not to be ashamed, rightly dividing the word of truth.",
-    clozeParts: [
-      { text: "" },
-      { text: "", blank: "Study" },
-      { text: " to shew thyself " },
-      { text: "", blank: "approved" },
-      { text: " unto God, a workman that needeth not to be " },
-      { text: "", blank: "ashamed" },
-      { text: ", rightly " },
-      { text: "", blank: "dividing" },
-      { text: " the word of truth." }
-    ],
-    applicationCue:
-      "Let Scripture interpret Scripture with prayerful discipline rather than imposing personal bias onto the text.",
-    contextText:
-      "Paul's final letter from a Roman prison urging young Timothy to handle Scripture faithfully amidst doctrinal error.",
-    exegesisText:
-      "Greek orthotomeo (to cut straight) calls every student to honest exegesis, letting Scripture interpret Scripture.",
-    ellenWhiteQuote:
-      "We should diligently study the Bible, comparing scripture with scripture, that we may become workmen that need not to be ashamed.",
-    ellenWhiteSource: "Counsels to Writers and Editors, p. 37",
-    keywords: ["study", "approved", "god", "workman", "ashamed", "rightly", "dividing", "truth"]
-  },
-  {
-    id: "john-14-1-3",
-    reference: "John 14:1–3",
-    refMatchTokens: ["john", "14", "fourteen"],
-    kjvText:
-      "Let not your heart be troubled: ye believe in God, believe also in me. In my Father's house are many mansions: if it were not so, I would have told you. I go to prepare a place for you. And if I go and prepare a place for you, I will come again, and receive you unto myself.",
-    clozeParts: [
-      { text: "Let not your heart be " },
-      { text: "", blank: "troubled" },
-      { text: ": ye believe in God, believe also in me. I go to " },
-      { text: "", blank: "prepare" },
-      { text: " a place for you. I will " },
-      { text: "", blank: "come" },
-      { text: " again, and receive you unto " },
-      { text: "", blank: "myself" },
-      { text: "." }
-    ],
-    applicationCue:
-      "Anchor your peace in Christ's personal, literal return rather than the shifting uncertainties of this world.",
-    contextText:
-      "Spoken by Jesus in the Upper Room before His crucifixion to comfort His disciples with the promise of His return.",
-    exegesisText:
-      "Greek erchomai palin (I am coming again) uses the present tense of absolute certainty for Christ's literal Second Advent.",
-    ellenWhiteQuote:
-      "One of the most solemn and yet most glorious truths revealed in the Bible is that of Christ's second coming.",
-    ellenWhiteSource: "The Great Controversy, p. 299",
-    keywords: ["heart", "troubled", "believe", "mansions", "prepare", "come", "again", "receive"]
-  },
-  {
-    id: "hebrews-8-1-2",
-    reference: "Hebrews 8:1–2",
-    refMatchTokens: ["hebrews", "hebrew", "8", "eight"],
-    kjvText:
-      "Now of the things which we have spoken this is the sum: We have such an high priest, who is set on the right hand of the throne of the Majesty in the heavens; A minister of the sanctuary, and of the true tabernacle, which the Lord pitched, and not man.",
-    clozeParts: [
-      { text: "We have such an " },
-      { text: "", blank: "high" },
-      { text: " priest, who is set on the right hand of the " },
-      { text: "", blank: "throne" },
-      { text: " of the Majesty in the heavens; A minister of the " },
-      { text: "", blank: "sanctuary" },
-      { text: ", and of the true " },
-      { text: "", blank: "tabernacle" },
-      { text: "." }
-    ],
-    applicationCue:
-      "Come boldly to the throne of grace today knowing Jesus ministers for you in the true heavenly sanctuary.",
-    contextText:
-      "The centerpiece of Hebrews, showing that the earthly tabernacle was a shadow of Christ's ministry in heaven.",
-    exegesisText:
-      "Greek leitourgos (minister) reveals Jesus actively interceding for believers in the true heavenly sanctuary (Dan 8:14).",
-    ellenWhiteQuote:
-      "The sanctuary in heaven is the very center of Christ's work in behalf of men.",
-    ellenWhiteSource: "The Great Controversy, p. 488",
-    keywords: ["high", "priest", "throne", "majesty", "heavens", "minister", "sanctuary", "tabernacle"]
-  },
-  {
-    id: "isaiah-8-20",
-    reference: "Isaiah 8:20",
-    refMatchTokens: ["isaiah", "8", "eight", "20", "twenty"],
-    kjvText:
-      "To the law and to the testimony: if they speak not according to this word, it is because there is no light in them.",
-    clozeParts: [
-      { text: "To the " },
-      { text: "", blank: "law" },
-      { text: " and to the " },
-      { text: "", blank: "testimony" },
-      { text: ": if they speak not according to this " },
-      { text: "", blank: "word" },
-      { text: ", it is because there is no " },
-      { text: "", blank: "light" },
-      { text: " in them." }
-    ],
-    applicationCue:
-      "Test every teaching, impression, and spiritual claim strictly against the written Word of God.",
-    contextText:
-      "Delivered during Judah's crisis under King Ahaz when people turned to spiritism instead of God's Word.",
-    exegesisText:
-      "Hebrew torah (law) and te'udah (prophetic testimony) establish Sola Scriptura as the sole safeguard of truth.",
-    ellenWhiteQuote:
-      "The people of God are directed to the Scriptures as their safeguard against false teachers.",
-    ellenWhiteSource: "The Great Controversy, p. 593",
-    keywords: ["law", "testimony", "speak", "according", "word", "light"]
-  }
-];
+const TOPICS: TopicId[] = ["Hope", "Faith", "Strength", "Peace", "Wisdom", "Grace", "Prayer"];
+
+const TOPIC_PASSAGES: Record<TopicId, CubePassage[]> = {
+  Peace: [
+    {
+      id: "psalm-23",
+      topic: "Peace",
+      reference: "Psalm 23:1–3",
+      kjvText:
+        "The LORD is my shepherd; I shall not want. He maketh me to lie down in green pastures: he leadeth me beside the still waters. He restoreth my soul: he leadeth me in the paths of righteousness for his name's sake.",
+      applicationCue:
+        "Surrender today's anxieties to the Good Shepherd and walk peacefully in His paths of righteousness.",
+      contextText:
+        "David writes from his years as a shepherd in Bethlehem's hills, portraying the LORD as our personal covenant Guardian.",
+      exegesisText:
+        "Hebrew ro'eh (shepherd) and ma'gelei-tsedeq (paths of righteousness) point directly to Christ the Good Shepherd (John 10:11).",
+      ellenWhiteQuote:
+        "The Lord is our Shepherd; we shall not want. He leads us beside the still waters of His grace and restores the weary soul.",
+      ellenWhiteSource: "The Desire of Ages, p. 480",
+      keywords: ["lord", "shepherd", "want", "pastures", "still", "waters", "restoreth", "soul", "righteousness"]
+    },
+    {
+      id: "phil-4-13",
+      topic: "Peace",
+      reference: "Philippians 4:13",
+      kjvText: "I can do all things through Christ which strengtheneth me.",
+      applicationCue:
+        "Face today's hardest task not in self-reliance, but anchored in Christ's indwelling strength.",
+      contextText:
+        "Written by Paul from Roman imprisonment, declaring learned contentment in both abundance and want.",
+      exegesisText:
+        "Greek endynamoo ('to empower from within') describes continuous spiritual vitality supplied by union with Christ.",
+      ellenWhiteQuote:
+        "Through Christ we may be more than conquerors; His strength is made perfect in our weakness.",
+      ellenWhiteSource: "Steps to Christ, p. 70",
+      keywords: ["all", "things", "through", "christ", "strengtheneth"]
+    },
+    {
+      id: "matt-28-19",
+      topic: "Peace",
+      reference: "Matthew 28:19–20",
+      kjvText:
+        "Go ye therefore, and teach all nations, baptizing them in the name of the Father, and of the Son, and of the Holy Ghost: Teaching them to observe all things whatsoever I have commanded you: and, lo, I am with you alway, even unto the end of the world.",
+      applicationCue:
+        "Carry the gospel with quiet assurance knowing Christ personally walks beside you to the very end.",
+      contextText:
+        "Christ's Great Commission on a mountain in Galilee just before His ascension to the heavenly sanctuary.",
+      exegesisText:
+        "Greek matheteuo ('make disciples') is anchored by the unbroken promise ego meth' hymon eimi ('I Myself am with you always').",
+      ellenWhiteQuote:
+        "The Saviour's promise, 'Lo, I am with you alway,' is our unfailing pledge of peace and power in service.",
+      ellenWhiteSource: "The Desire of Ages, p. 822",
+      keywords: ["teach", "nations", "baptizing", "father", "son", "holy", "commanded", "alway", "world"]
+    },
+    {
+      id: "isa-26-3",
+      topic: "Peace",
+      reference: "Isaiah 26:3",
+      kjvText:
+        "Thou wilt keep him in perfect peace, whose mind is stayed on thee: because he trusteth in thee.",
+      applicationCue:
+        "Anchor your thoughts deliberately on God's character whenever worry tries to crowd your heart.",
+      contextText:
+        "Part of Judah's song of deliverance celebrating the unshakable city of God's salvation.",
+      exegesisText:
+        "Hebrew shalom shalom ('peace, peace') doubles the noun to express complete, unbroken wholeness of mind.",
+      ellenWhiteQuote:
+        "When the mind is stayed upon God, the peace of Christ guards the heart like a garrison.",
+      ellenWhiteSource: "Thoughts From the Mount of Blessing, p. 16",
+      keywords: ["keep", "perfect", "peace", "mind", "stayed", "trusteth"]
+    }
+  ],
+  Hope: [
+    {
+      id: "john-14-1-3",
+      topic: "Hope",
+      reference: "John 14:1–3",
+      kjvText:
+        "Let not your heart be troubled: ye believe in God, believe also in me. In my Father's house are many mansions: if it were not so, I would have told you. I go to prepare a place for you. And if I go and prepare a place for you, I will come again, and receive you unto myself.",
+      applicationCue:
+        "Anchor your hope in Christ's personal, literal return rather than the shifting uncertainties of this world.",
+      contextText:
+        "Spoken by Jesus in the Upper Room before His crucifixion to comfort His disciples with the promise of His return.",
+      exegesisText:
+        "Greek erchomai palin ('I am coming again') uses the present tense of absolute certainty for Christ's literal Second Advent.",
+      ellenWhiteQuote:
+        "One of the most solemn and yet most glorious truths revealed in the Bible is that of Christ's second coming.",
+      ellenWhiteSource: "The Great Controversy, p. 299",
+      keywords: ["heart", "troubled", "believe", "mansions", "prepare", "come", "again", "receive"]
+    },
+    {
+      id: "titus-2-13",
+      topic: "Hope",
+      reference: "Titus 2:13",
+      kjvText:
+        "Looking for that blessed hope, and the glorious appearing of the great God and our Saviour Jesus Christ.",
+      applicationCue:
+        "Live each day with joyful expectancy, letting the Blessed Hope shape your priorities and speech.",
+      contextText:
+        "Paul instructs Titus on Crete how saving grace trains believers to live soberly while awaiting Christ's return.",
+      exegesisText:
+        "Greek prosdechomai ('eagerly awaiting') pairs makarian elpida ('blessed hope') directly with Christ's visible epiphaneia.",
+      ellenWhiteQuote:
+        "The coming of the Lord has been in all ages the hope of His true followers.",
+      ellenWhiteSource: "The Great Controversy, p. 302",
+      keywords: ["looking", "blessed", "hope", "glorious", "appearing", "saviour", "jesus", "christ"]
+    },
+    {
+      id: "jer-29-11",
+      topic: "Hope",
+      reference: "Jeremiah 29:11",
+      kjvText:
+        "For I know the thoughts that I think toward you, saith the LORD, thoughts of peace, and not of evil, to give you an expected end.",
+      applicationCue:
+        "Trust God's long-range covenant faithfulness even when present circumstances feel like exile.",
+      contextText:
+        "God's letter through Jeremiah to the Judean exiles in Babylon promising restoration after seventy years.",
+      exegesisText:
+        "Hebrew acharit vetiqvah ('a future and a hope') guarantees God's redemptive purpose outlasts every trial.",
+      ellenWhiteQuote:
+        "God never leads His children otherwise than they would choose to be led, if they could see the end from the beginning.",
+      ellenWhiteSource: "The Desire of Ages, p. 224",
+      keywords: ["know", "thoughts", "lord", "peace", "evil", "expected", "end"]
+    }
+  ],
+  Faith: [
+    {
+      id: "rev-14-12",
+      topic: "Faith",
+      reference: "Revelation 14:12",
+      kjvText:
+        "Here is the patience of the saints: here are they that keep the commandments of God, and the faith of Jesus.",
+      applicationCue:
+        "Hold fast to loving obedience to God's law united with complete reliance on Christ's indwelling faith.",
+      contextText:
+        "The climax of the Three Angels' Messages in Revelation 14, identifying God's faithful end-time remnant.",
+      exegesisText:
+        "Greek hypomone ('steadfast endurance') unites loving obedience to God's law with pistis Iesou—the faith of Jesus.",
+      ellenWhiteQuote:
+        "The commandments of God and the faith of Jesus are both important, immensely important, and must not be separated.",
+      ellenWhiteSource: "Selected Messages, Book 3, p. 184",
+      keywords: ["patience", "saints", "keep", "commandments", "god", "faith", "jesus"]
+    },
+    {
+      id: "heb-11-1",
+      topic: "Faith",
+      reference: "Hebrews 11:1",
+      kjvText:
+        "Now faith is the substance of things hoped for, the evidence of things not seen.",
+      applicationCue:
+        "Step forward in obedience on God's written promise even before your eyes see the visible outcome.",
+      contextText:
+        "Opening definition of the great 'Hall of Faith' encouraging weary Jewish Christians not to cast away their confidence.",
+      exegesisText:
+        "Greek hypostasis ('title-deed / solid foundation') and elenchos ('conviction / proof') show biblical faith is grounded reality, not blind wish.",
+      ellenWhiteQuote:
+        "Faith is trusting God—believing that He loves us and knows best what is for our good.",
+      ellenWhiteSource: "Education, p. 253",
+      keywords: ["faith", "substance", "things", "hoped", "evidence", "seen"]
+    },
+    {
+      id: "rom-10-17",
+      topic: "Faith",
+      reference: "Romans 10:17",
+      kjvText: "So then faith cometh by hearing, and hearing by the word of God.",
+      applicationCue:
+        "Nourish your faith daily by listening to and meditating upon Scripture rather than relying on passing feelings.",
+      contextText:
+        "Paul explains how the gospel proclamation awakens saving trust in both Jew and Gentile.",
+      exegesisText:
+        "Greek rhema Christou ('the spoken word of Christ') teaches that genuine faith is born directly from Scripture.",
+      ellenWhiteQuote:
+        "The creative energy that called the worlds into existence is in the word of God.",
+      ellenWhiteSource: "Education, p. 126",
+      keywords: ["faith", "cometh", "hearing", "word", "god"]
+    }
+  ],
+  Strength: [
+    {
+      id: "isa-40-31",
+      topic: "Strength",
+      reference: "Isaiah 40:31",
+      kjvText:
+        "But they that wait upon the LORD shall renew their strength; they shall mount up with wings as eagles; they shall run, and not be weary; and they shall walk, and not faint.",
+      applicationCue:
+        "Exchange your exhaustion for God's quiet power by waiting upon Him in prayer and Scripture today.",
+      contextText:
+        "Isaiah comforts weary Israel by contrasting human frailty with the tireless Creator of the universe.",
+      exegesisText:
+        "Hebrew qavah ('to wait / entwine like strands of a rope') paired with chalaph ('exchange/renew') promises fresh strength.",
+      ellenWhiteQuote:
+        "Those who wait upon the Lord shall renew their strength; in every crisis His grace is sufficient.",
+      ellenWhiteSource: "Prophets and Kings, p. 316",
+      keywords: ["wait", "lord", "renew", "strength", "wings", "eagles", "weary", "faint"]
+    },
+    {
+      id: "josh-1-9",
+      topic: "Strength",
+      reference: "Joshua 1:9",
+      kjvText:
+        "Have not I commanded thee? Be strong and of a good courage; be not afraid, neither be thou dismayed: for the LORD thy God is with thee whithersoever thou goest.",
+      applicationCue:
+        "Move forward courageously into God's calling, knowing His presence goes before and beside you.",
+      contextText:
+        "God commissions Joshua on the banks of the Jordan after Moses' death to lead Israel into Canaan.",
+      exegesisText:
+        "Hebrew chazaq ('hold fast / be strong') and amats ('be resolute') rest on the covenant presence of YHWH.",
+      ellenWhiteQuote:
+        "We have nothing to fear for the future, except as we shall forget the way the Lord has led us.",
+      ellenWhiteSource: "Life Sketches, p. 196",
+      keywords: ["commanded", "strong", "courage", "afraid", "dismayed", "lord", "god", "goest"]
+    },
+    {
+      id: "psalm-46-1",
+      topic: "Strength",
+      reference: "Psalm 46:1",
+      kjvText: "God is our refuge and strength, a very present help in trouble.",
+      applicationCue:
+        "Run immediately to God as your shelter the moment pressure or trouble strikes.",
+      contextText:
+        "A triumphal song of Zion celebrating God's protection even when mountains shake and nations roar.",
+      exegesisText:
+        "Hebrew machseh ('shelter from storm') and nimtsa me'od ('abundantly proved/found') declare God's tested nearness.",
+      ellenWhiteQuote:
+        "In the darkest days, when appearances seem most forbidding, have faith in God.",
+      ellenWhiteSource: "Prophets and Kings, p. 164",
+      keywords: ["god", "refuge", "strength", "present", "help", "trouble"]
+    }
+  ],
+  Wisdom: [
+    {
+      id: "2-tim-2-15",
+      topic: "Wisdom",
+      reference: "2 Timothy 2:15",
+      kjvText:
+        "Study to shew thyself approved unto God, a workman that needeth not to be ashamed, rightly dividing the word of truth.",
+      applicationCue:
+        "Let Scripture interpret Scripture with prayerful discipline rather than imposing personal bias onto the text.",
+      contextText:
+        "Paul's final letter from a Roman prison urging young Timothy to handle Scripture faithfully amidst doctrinal error.",
+      exegesisText:
+        "Greek orthotomeo ('to cut straight') calls every student to honest exegesis, letting Scripture interpret Scripture.",
+      ellenWhiteQuote:
+        "We should diligently study the Bible, comparing scripture with scripture, that we may become workmen that need not to be ashamed.",
+      ellenWhiteSource: "Counsels to Writers and Editors, p. 37",
+      keywords: ["study", "approved", "god", "workman", "ashamed", "rightly", "dividing", "truth"]
+    },
+    {
+      id: "james-1-5",
+      topic: "Wisdom",
+      reference: "James 1:5",
+      kjvText:
+        "If any of you lack wisdom, let him ask of God, that giveth to all men liberally, and upbraideth not; and it shall be given him.",
+      applicationCue:
+        "Ask God directly for clarity on today's decisions without hesitation, trusting His generous heart.",
+      contextText:
+        "James encourages scattered believers enduring trials to seek heavenly discernment rather than human cleverness.",
+      exegesisText:
+        "Greek haplos ('generously, with single-hearted goodness') assures God never scolds a sincere seeker.",
+      ellenWhiteQuote:
+        "The Lord is more willing to give the Holy Spirit to them that ask Him than parents are to give good gifts to their children.",
+      ellenWhiteSource: "Christ's Object Lessons, p. 145",
+      keywords: ["lack", "wisdom", "ask", "god", "giveth", "liberally", "upbraideth", "given"]
+    },
+    {
+      id: "isa-8-20",
+      topic: "Wisdom",
+      reference: "Isaiah 8:20",
+      kjvText:
+        "To the law and to the testimony: if they speak not according to this word, it is because there is no light in them.",
+      applicationCue:
+        "Test every teaching, impression, and spiritual claim strictly against the written Word of God.",
+      contextText:
+        "Delivered during Judah's crisis under King Ahaz when people turned to spiritism instead of God's Word.",
+      exegesisText:
+        "Hebrew torah (law) and te'udah (prophetic testimony) establish Sola Scriptura as the sole safeguard of truth.",
+      ellenWhiteQuote:
+        "The people of God are directed to the Scriptures as their safeguard against false teachers.",
+      ellenWhiteSource: "The Great Controversy, p. 593",
+      keywords: ["law", "testimony", "speak", "according", "word", "light"]
+    }
+  ],
+  Grace: [
+    {
+      id: "eph-2-8-9",
+      topic: "Grace",
+      reference: "Ephesians 2:8–9",
+      kjvText:
+        "For by grace are ye saved through faith; and that not of yourselves: it is the gift of God: Not of works, lest any man should boast.",
+      applicationCue:
+        "Rest in Christ's finished righteousness as a free gift today, letting gratitude—not fear—inspire your obedience.",
+      contextText:
+        "Paul celebrates how God's rich mercy raises sinners from spiritual death into new life in Christ.",
+      exegesisText:
+        "Greek chariti este sesosmenoi ('by grace you have been saved') highlights both Christ's completed gift and its continuing power.",
+      ellenWhiteQuote:
+        "We have no righteousness of our own with which to meet the claims of the law of God. But Christ has made a way of escape for us.",
+      ellenWhiteSource: "Steps to Christ, p. 62",
+      keywords: ["grace", "saved", "through", "faith", "yourselves", "gift", "god", "works", "boast"]
+    },
+    {
+      id: "hebrews-8-1-2",
+      topic: "Grace",
+      reference: "Hebrews 8:1–2",
+      kjvText:
+        "Now of the things which we have spoken this is the sum: We have such an high priest, who is set on the right hand of the throne of the Majesty in the heavens; A minister of the sanctuary, and of the true tabernacle, which the Lord pitched, and not man.",
+      applicationCue:
+        "Come boldly to the throne of grace today knowing Jesus ministers for you in the true heavenly sanctuary.",
+      contextText:
+        "The centerpiece of Hebrews, showing that the earthly tabernacle was a shadow of Christ's ministry in heaven.",
+      exegesisText:
+        "Greek leitourgos (minister) reveals Jesus actively interceding for believers in the true heavenly sanctuary (Dan 8:14).",
+      ellenWhiteQuote:
+        "The sanctuary in heaven is the very center of Christ's work in behalf of men.",
+      ellenWhiteSource: "The Great Controversy, p. 488",
+      keywords: ["high", "priest", "throne", "majesty", "heavens", "minister", "sanctuary", "tabernacle"]
+    },
+    {
+      id: "2-cor-12-9",
+      topic: "Grace",
+      reference: "2 Corinthians 12:9",
+      kjvText:
+        "And he said unto me, My grace is sufficient for thee: for my strength is made perfect in weakness.",
+      applicationCue:
+        "Bring your acknowledged weakness honestly to Jesus so His sufficiency can shine through your life.",
+      contextText:
+        "Christ's direct answer to Paul's threefold prayer regarding his 'thorn in the flesh.'",
+      exegesisText:
+        "Greek arkei ('is continually enough') paired with teleitai ('reaches full perfection') shows grace thrives where human pride ends.",
+      ellenWhiteQuote:
+        "Christ's grace is sufficient for every trial; we need never yield to discouragement.",
+      ellenWhiteSource: "The Ministry of Healing, p. 250",
+      keywords: ["grace", "sufficient", "strength", "made", "perfect", "weakness"]
+    }
+  ],
+  Prayer: [
+    {
+      id: "phil-4-6-7",
+      topic: "Prayer",
+      reference: "Philippians 4:6–7",
+      kjvText:
+        "Be careful for nothing; but in every thing by prayer and supplication with thanksgiving let your requests be made known unto God. And the peace of God, which passeth all understanding, shall keep your hearts and minds through Christ Jesus.",
+      applicationCue:
+        "Turn every anxious thought into a specific prayer of thanksgiving before worry takes root.",
+      contextText:
+        "Paul's joyous prison counsel teaching believers how prayer exchanges anxiety for Christ's peace.",
+      exegesisText:
+        "Greek phroureo ('to guard like a sentinel') pictures God's peace standing watch over your heart and thoughts.",
+      ellenWhiteQuote:
+        "Prayer is the opening of the heart to God as to a friend.",
+      ellenWhiteSource: "Steps to Christ, p. 93",
+      keywords: ["careful", "nothing", "prayer", "supplication", "thanksgiving", "requests", "peace", "hearts", "minds"]
+    },
+    {
+      id: "exodus-20-8",
+      topic: "Prayer",
+      reference: "Exodus 20:8–11",
+      kjvText:
+        "Remember the sabbath day, to keep it holy. Six days shalt thou labour, and do all thy work: But the seventh day is the sabbath of the LORD thy God: in it thou shalt not do any work.",
+      applicationCue:
+        "Set aside unhurried communion with your Creator each Sabbath as a sanctuary in time.",
+      contextText:
+        "Spoken by God from Mount Sinai at the heart of the Ten Commandments, anchoring Israel in Creation week.",
+      exegesisText:
+        "Hebrew zakor (remember) establishes the seventh day as a perpetual sign of creation and sanctification (Gen 2:1–3; Ezek 20:12).",
+      ellenWhiteQuote:
+        "The Sabbath was given to all mankind to commemorate the work of creation.",
+      ellenWhiteSource: "Patriarchs and Prophets, p. 48",
+      keywords: ["remember", "sabbath", "holy", "six", "labour", "seventh", "lord", "work"]
+    },
+    {
+      id: "1-thess-5-17",
+      topic: "Prayer",
+      reference: "1 Thessalonians 5:16–18",
+      kjvText:
+        "Rejoice evermore. Pray without ceasing. In every thing give thanks: for this is the will of God in Christ Jesus concerning you.",
+      applicationCue:
+        "Cultivate an unbroken spirit of quiet conversation with God throughout every hour of your day.",
+      contextText:
+        "Paul's closing exhortations to the young Thessalonian church awaiting the Second Coming.",
+      exegesisText:
+        "Greek adialeiptos ('constantly, without dropping out') portrays prayer as the steady breathing of the soul.",
+      ellenWhiteQuote:
+        "Keep your wants, your joys, your sorrows, your cares, and your fears before God.",
+      ellenWhiteSource: "Steps to Christ, p. 100",
+      keywords: ["rejoice", "evermore", "pray", "without", "ceasing", "thanks", "will", "god"]
+    }
+  ]
+};
 
 const RING_FACES: ("front" | "right" | "back" | "left")[] = ["front", "right", "back", "left"];
 
@@ -250,15 +441,25 @@ const KJV_SPEECH_ALIASES: Record<string, string[]> = {
   restoreth: ["restoreth", "restores", "restore", "restore it", "restore if", "restore of", "restored"],
   needeth: ["needeth", "needs", "need", "need it", "need if", "needed"],
   speaketh: ["speaketh", "speaks", "speak", "speak it", "speak if", "speaking"],
+  strengtheneth: ["strengtheneth", "strengthens", "strengthen", "strengthen it", "strengthen if"],
+  trusteth: ["trusteth", "trusts", "trust", "trust it", "trust if"],
+  cometh: ["cometh", "comes", "come", "come it", "come if"],
+  giveth: ["giveth", "gives", "give", "give it", "give if"],
+  upbraideth: ["upbraideth", "upbraids", "upbraid"],
+  passeth: ["passeth", "passes", "pass", "pass it"],
+  goest: ["goest", "goes", "go"],
   shew: ["shew", "show"],
   shalt: ["shalt", "shall", "shout", "shot"],
+  wilt: ["wilt", "will"],
   thou: ["thou", "though", "you"],
   thy: ["thy", "the", "your", "die"],
+  thee: ["thee", "the", "you"],
   thyself: ["thyself", "yourself", "thy self"],
   ye: ["ye", "you", "yeah"],
   unto: ["unto", "into", "onto", "to"],
-  sabbath: ["sabbath", "sabbath", "sabath"],
+  alway: ["alway", "always"],
   labour: ["labour", "labor"],
+  saviour: ["saviour", "savior"],
   righteousness: ["righteousness", "righteous", "rightness"]
 };
 
@@ -278,7 +479,6 @@ function matchesKjvWord(targetRaw: string, spokenSet: Set<string>, normalizedTra
     }
   }
 
-  // Generic KJV -eth rule (e.g. maketh, leadeth, restoreth, speaketh, walketh, keepeth)
   if (target.endsWith("eth") && target.length > 4) {
     const stem = target.slice(0, -3);
     const stemE = stem.endsWith("e") ? stem : stem + "e";
@@ -295,9 +495,7 @@ function matchesKjvWord(targetRaw: string, spokenSet: Set<string>, normalizedTra
       stem + " if",
       stemE + " if",
       stem + " of",
-      stemE + " of",
-      stem + "eth",
-      stemE + "th"
+      stemE + " of"
     ];
     for (const c of candidates) {
       if (c.includes(" ")) {
@@ -308,7 +506,6 @@ function matchesKjvWord(targetRaw: string, spokenSet: Set<string>, normalizedTra
     }
   }
 
-  // Handle possessive apostrophes like "name's" / "father's"
   if (targetRaw.includes("'")) {
     const base = targetRaw.toLowerCase().split("'")[0].replace(/[^a-z0-9]/g, "");
     if (base && (spokenSet.has(base) || spokenSet.has(base + "s"))) return true;
@@ -317,96 +514,43 @@ function matchesKjvWord(targetRaw: string, spokenSet: Set<string>, normalizedTra
   return false;
 }
 
-function computeVoiceAlignment(spoken: string, targetText: string, keywords: string[]) {
-  const clean = (s: string) =>
-    s
-      .toLowerCase()
-      .replace(/[^a-z0-9\s]/g, "")
-      .split(/\s+/)
-      .filter(Boolean);
-  const spokenWords = new Set(clean(spoken));
-  if (spokenWords.size === 0) return { score: 0, matchedKeywords: 0, totalKeywords: keywords.length };
-  const targetWords = clean(targetText);
-  let matched = 0;
-  for (const w of targetWords) {
-    if (spokenWords.has(w)) matched++;
-  }
-  const matchedKw = keywords.filter((k) => spokenWords.has(k.toLowerCase())).length;
-  const score = Math.min(100, Math.round((matched / Math.max(1, targetWords.length)) * 100));
-  return { score, matchedKeywords: matchedKw, totalKeywords: keywords.length };
+/** Generate SVG annular wedge path for the curved 3D radial topic wheel */
+function describeWedgePath(
+  cx: number,
+  cy: number,
+  rInner: number,
+  rOuter: number,
+  startDeg: number,
+  endDeg: number
+): string {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const x1 = cx + rOuter * Math.cos(toRad(startDeg));
+  const y1 = cy + rOuter * Math.sin(toRad(startDeg));
+  const x2 = cx + rOuter * Math.cos(toRad(endDeg));
+  const y2 = cy + rOuter * Math.sin(toRad(endDeg));
+  const x3 = cx + rInner * Math.cos(toRad(endDeg));
+  const y3 = cy + rInner * Math.sin(toRad(endDeg));
+  const x4 = cx + rInner * Math.cos(toRad(startDeg));
+  const y4 = cy + rInner * Math.sin(toRad(startDeg));
+  return [
+    `M ${x1.toFixed(2)} ${y1.toFixed(2)}`,
+    `A ${rOuter} ${rOuter} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`,
+    `L ${x3.toFixed(2)} ${y3.toFixed(2)}`,
+    `A ${rInner} ${rInner} 0 0 0 ${x4.toFixed(2)} ${y4.toFixed(2)}`,
+    "Z"
+  ].join(" ");
 }
-
-function matchesSpokenReference(spoken: string, passage: CubePassage): boolean {
-  const norm = spoken.toLowerCase().replace(/[^a-z0-9\s]/g, " ");
-  let hits = 0;
-  for (const token of passage.refMatchTokens) {
-    if (norm.includes(token)) hits++;
-  }
-  return hits >= 2;
-}
-
-/** Sculpted pearlescent glass chevron matching the concept art */
-const SculptedChevron: React.FC<{
-  direction: "left" | "right" | "up" | "down";
-  size?: "lg" | "sm";
-  isDark: boolean;
-}> = ({ direction, size = "lg", isDark }) => {
-  const rot =
-    direction === "left"
-      ? 0
-      : direction === "right"
-        ? 180
-        : direction === "up"
-          ? 90
-          : -90;
-  const dim = size === "lg" ? 44 : 26;
-  return (
-    <svg
-      width={dim}
-      height={dim}
-      className={size === "lg" ? "w-9 h-9 sm:w-12 sm:h-12" : "w-6 h-6 sm:w-7 sm:h-7"}
-      viewBox="0 0 44 44"
-      fill="none"
-      style={{
-        transform: `rotate(${rot}deg)`,
-        filter: isDark
-          ? "drop-shadow(0 6px 14px rgba(0,0,0,0.55)) drop-shadow(0 0 10px rgba(243,207,101,0.28))"
-          : "drop-shadow(0 8px 14px rgba(126,96,58,0.3)) drop-shadow(0 -1px 2px rgba(255,255,255,0.95))"
-      }}
-    >
-      <defs>
-        <linearGradient id={`vcChev-${direction}-${size}-${isDark ? "d" : "l"}`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor={isDark ? "#FFF2CC" : "#FFFDFB"} />
-          <stop offset="42%" stopColor={isDark ? "#DEC068" : "#F0DDD0"} />
-          <stop offset="78%" stopColor={isDark ? "#B0892E" : "#D6B7A4"} />
-          <stop offset="100%" stopColor={isDark ? "#7C5E18" : "#BA9580"} />
-        </linearGradient>
-      </defs>
-      <path
-        d="M28 7.5 C29.8 7.5 31 9.6 29.7 11.2 L19.1 22 L29.7 32.8 C31 34.4 29.8 36.5 28 36.5 C26.9 36.5 26 36 25.2 35.2 L13.1 24 C11.9 22.9 11.9 21.1 13.1 20 L25.2 8.8 C26 8 26.9 7.5 28 7.5 Z"
-        fill={`url(#vcChev-${direction}-${size}-${isDark ? "d" : "l"})`}
-        stroke={isDark ? "rgba(255,246,220,0.65)" : "rgba(255,255,255,0.95)"}
-        strokeWidth="1.4"
-      />
-      <path
-        d="M27.2 10.2 L15.8 21.2 C15.2 21.7 15.2 22.3 15.8 22.8"
-        stroke={isDark ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.92)"}
-        strokeWidth="1.3"
-        strokeLinecap="round"
-        fill="none"
-      />
-    </svg>
-  );
-};
 
 export const VoiceCubeRecall: React.FC = () => {
   const { playCubeTurn, playVoiceStart, playVoiceStop, triggerHaptic } = useCardSoundEffects();
 
+  // Topic & Passage state (Right Radial Wheel swaps Left Card Stack & loads Center Cube)
+  const [selectedTopic, setSelectedTopic] = useState<TopicId>("Peace");
+  const topicPassages = TOPIC_PASSAGES[selectedTopic];
   const [passageIdx, setPassageIdx] = useState(0);
-  const passage = CUBE_PASSAGES[passageIdx];
-  const [stageTheme, setStageTheme] = useState<"light" | "dark">("dark");
+  const passage = topicPassages[passageIdx] || topicPassages[0];
 
-  // Horizontal turntable (0=Reference, 1=Scripture, 2=Fill in the Blank, 3=Ellen White)
+  // Cube orientation: Front (0) = Verbatim Scripture, Right (1) = Reference, Back (2) = Speak Verse, Left (3) = Ellen White
   // Top = Application, Bottom = Context & Exegesis
   const [turnIndex, setTurnIndex] = useState(0);
   const [verticalFace, setVerticalFace] = useState<"none" | "top" | "bottom">("none");
@@ -419,16 +563,33 @@ export const VoiceCubeRecall: React.FC = () => {
         ? "bottom"
         : RING_FACES[ringIdx];
 
-  // Interactive Fill-in-the-Blank inputs (pure memory test — no Peek/Hide)
-  const [blankInputs, setBlankInputs] = useState<Record<number, string>>({});
+  // Responsive cube size
+  const [faceSize, setFaceSize] = useState<number>(() => {
+    if (typeof window === "undefined") return 284;
+    if (window.innerWidth < 520) return 226;
+    if (window.innerWidth < 1100) return 256;
+    return 290;
+  });
+  useEffect(() => {
+    const onResize = () => {
+      if (window.innerWidth < 520) setFaceSize(226);
+      else if (window.innerWidth < 1100) setFaceSize(256);
+      else setFaceSize(290);
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
-  // Sequential Memorization Timer (Right side Start button):
-  // Default = Front (Reference) -> Click Start -> turns Right to Verbatim Text for 5s -> flips to Fill in the Blank
-  const [drillTimerPhase, setDrillTimerPhase] = useState<"idle" | "reading" | "fillBlank">("idle");
-  const [drillSecondsLeft, setDrillSecondsLeft] = useState<number>(5);
+  // Memorization Drill Timer
+  const verseWords = useMemo(() => passage.kjvText.trim().split(/\s+/), [passage.kjvText]);
+  const readingDurationSec = useMemo(
+    () => Math.max(6, Math.min(10, Math.ceil(verseWords.length / 4))),
+    [verseWords.length]
+  );
+  const [drillTimerPhase, setDrillTimerPhase] = useState<"idle" | "reading" | "readyToSpeak">("idle");
+  const [drillSecondsLeft, setDrillSecondsLeft] = useState<number>(8);
 
-  // Two-stage Voice Cube Recall + Word-by-Word Speak Verse Evaluation
-  const [voiceStage, setVoiceStage] = useState<"idle" | "reference" | "verbatim">("idle");
+  // Word-by-word Speak Verse state
   const [matchedWordIndices, setMatchedWordIndices] = useState<Set<number>>(() => new Set());
   const [gradedResult, setGradedResult] = useState<"none" | "perfect" | "needsRetry">("none");
   const [retryWordIdx, setRetryWordIdx] = useState<number | null>(null);
@@ -437,22 +598,22 @@ export const VoiceCubeRecall: React.FC = () => {
     retryWordIdxRef.current = retryWordIdx;
   }, [retryWordIdx]);
   const celebratedRef = useRef(false);
-  const voiceStageRef = useRef<"idle" | "reference" | "verbatim">("idle");
-  useEffect(() => {
-    voiceStageRef.current = voiceStage;
-  }, [voiceStage]);
 
-  // Responsive prism size
-  const [faceSize, setFaceSize] = useState<number>(() =>
-    typeof window !== "undefined" && window.innerWidth < 520 ? 248 : 364
-  );
-  useEffect(() => {
-    const onResize = () => setFaceSize(window.innerWidth < 520 ? 248 : 364);
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
+  // Voice & TTS state
+  const [isListening, setIsListening] = useState(false);
+  const [isSpeakingTts, setIsSpeakingTts] = useState(false);
+  const [isTranscribingFallback, setIsTranscribingFallback] = useState(false);
+  const [transcript, setTranscript] = useState("");
+  const recognitionRef = useRef<any>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const recordedChunksRef = useRef<Blob[]>([]);
 
-  // Pre-warm/cache active passage audio immediately so clicking the speaker button plays instantaneously
+  // Swipe drag tracking
+  const dragStartRef = useRef<{ x: number; time: number } | null>(null);
+  const [dragOffsetX, setDragOffsetX] = useState(0);
+
+  // Pre-warm audio for active passage
   useEffect(() => {
     prefetchGeminiSpeech(`${passage.reference}. ${passage.kjvText}`, {
       voice: "Jenny",
@@ -460,38 +621,29 @@ export const VoiceCubeRecall: React.FC = () => {
     });
   }, [passage]);
 
-  // Swipe drag tracking (horizontal only — clean predictable turntable turn)
-  const dragStartRef = useRef<{ x: number; time: number } | null>(null);
-  const [dragOffsetX, setDragOffsetX] = useState(0);
-
-  // Reduced motion preference
-  const [reducedMotion, setReducedMotion] = useState(false);
+  // Reset recitation progress when passage changes
   useEffect(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return;
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReducedMotion(mq.matches);
-    const onChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
-    mq.addEventListener?.("change", onChange);
-    return () => mq.removeEventListener?.("change", onChange);
+    setMatchedWordIndices(new Set());
+    setGradedResult("none");
+    setRetryWordIdx(null);
+    celebratedRef.current = false;
+    setTranscript("");
+  }, [passage.id]);
+
+  // Dark alcove page background
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const mainEl = document.querySelector("main") as HTMLElement | null;
+    const prevBodyBg = document.body.style.background;
+    const prevMainBg = mainEl ? mainEl.style.backgroundColor : "";
+    document.body.style.background =
+      "radial-gradient(ellipse at 50% 42%, #0E1F3D 0%, #071124 52%, #030712 100%)";
+    if (mainEl) mainEl.style.backgroundColor = "transparent";
+    return () => {
+      document.body.style.background = prevBodyBg;
+      if (mainEl) mainEl.style.backgroundColor = prevMainBg;
+    };
   }, []);
-
-  // Voice Cube Recall (Web Speech API + JennyNeural TTS)
-  const [isListening, setIsListening] = useState(false);
-  const [isSpeakingTts, setIsSpeakingTts] = useState(false);
-  const [transcript, setTranscript] = useState("");
-  const [voiceError, setVoiceError] = useState<string | null>(null);
-  const [isTranscribingFallback, setIsTranscribingFallback] = useState(false);
-  const recognitionRef = useRef<any>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const mediaStreamRef = useRef<MediaStream | null>(null);
-  const recordedChunksRef = useRef<Blob[]>([]);
-
-  const verseWords = useMemo(() => passage.kjvText.trim().split(/\s+/), [passage.kjvText]);
-
-  const alignment = useMemo(
-    () => computeVoiceAlignment(transcript, passage.kjvText, passage.keywords),
-    [transcript, passage]
-  );
 
   const triggerPerfectCelebration = useCallback(() => {
     if (celebratedRef.current) return;
@@ -504,24 +656,15 @@ export const VoiceCubeRecall: React.FC = () => {
       confetti({
         particleCount: 85,
         spread: 75,
-        origin: { y: 0.6 },
-        colors: ["#B8952A", "#F3CF65", "#1A6B72", "#10B981", "#FFFFFF"]
+        origin: { y: 0.58 },
+        colors: ["#B8952A", "#F3CF65", "#8ED6FF", "#10B981", "#FFFFFF"]
       });
     } catch {}
   }, []);
 
-  // Reset word tracking when switching passages
-  useEffect(() => {
-    setMatchedWordIndices(new Set());
-    setGradedResult("none");
-    setRetryWordIdx(null);
-    celebratedRef.current = false;
-  }, [passage.id]);
-
-  // Live fill-in of spoken words + targeted retry word check + completion trigger on reaching the last word
+  // Live KJV word-by-word fill & grading
   useEffect(() => {
     if (!transcript.trim()) return;
-    const cleanWord = (w: string) => w.toLowerCase().replace(/[^a-z0-9]/g, "");
     const spokenTokens = transcript
       .toLowerCase()
       .replace(/[^a-z0-9\s]/g, " ")
@@ -529,10 +672,8 @@ export const VoiceCubeRecall: React.FC = () => {
       .filter(Boolean);
     if (spokenTokens.length === 0) return;
     const spokenSet = new Set(spokenTokens);
-
     const normalizedTranscript = ` ${spokenTokens.join(" ")} `;
 
-    // If user clicked a specific red-strikethrough word to re-say it
     if (retryWordIdxRef.current !== null) {
       const targetIdx = retryWordIdxRef.current;
       if (matchesKjvWord(verseWords[targetIdx] || "", spokenSet, normalizedTranscript)) {
@@ -540,7 +681,6 @@ export const VoiceCubeRecall: React.FC = () => {
         setMatchedWordIndices((prev) => {
           const next = new Set(prev);
           next.add(targetIdx);
-          // Check if all interior words are now filled!
           let allDone = true;
           for (let i = 1; i < verseWords.length - 1; i++) {
             if (!next.has(i)) {
@@ -548,9 +688,7 @@ export const VoiceCubeRecall: React.FC = () => {
               break;
             }
           }
-          if (allDone) {
-            setTimeout(() => triggerPerfectCelebration(), 120);
-          }
+          if (allDone) setTimeout(() => triggerPerfectCelebration(), 120);
           return next;
         });
         setRetryWordIdx(null);
@@ -558,7 +696,6 @@ export const VoiceCubeRecall: React.FC = () => {
       return;
     }
 
-    // Normal verbatim recitation: fill every matched interior word live
     setMatchedWordIndices((prev) => {
       const next = new Set(prev);
       for (let i = 1; i < verseWords.length - 1; i++) {
@@ -567,29 +704,28 @@ export const VoiceCubeRecall: React.FC = () => {
         }
       }
 
-      const lastWordClean = cleanWord(verseWords[verseWords.length - 1] || "");
-      const reachedLastWord = lastWordClean && spokenSet.has(lastWordClean) && spokenTokens.length >= Math.max(3, Math.floor(verseWords.length * 0.35));
-      let missedCount = 0;
+      const lastWord = verseWords[verseWords.length - 1] || "";
+      const reachedLast =
+        matchesKjvWord(lastWord, spokenSet, normalizedTranscript) &&
+        spokenTokens.length >= Math.max(3, Math.floor(verseWords.length * 0.35));
+
+      let missed = 0;
       for (let i = 1; i < verseWords.length - 1; i++) {
-        if (!next.has(i)) missedCount++;
+        if (!next.has(i)) missed++;
       }
 
-      if (missedCount === 0) {
+      if (missed === 0) {
         setTimeout(() => triggerPerfectCelebration(), 120);
-      } else if (reachedLastWord) {
+      } else if (reachedLast) {
         setGradedResult("needsRetry");
       }
       return next;
     });
   }, [transcript, verseWords, triggerPerfectCelebration]);
 
-  // Bouncy spring physics (smooth & predictable, zero wild tumbling)
   const turntableTransition = useMemo(
-    () =>
-      reducedMotion
-        ? { duration: 0.15 }
-        : { type: "spring" as const, stiffness: 230, damping: 24, mass: 0.9 },
-    [reducedMotion]
+    () => ({ type: "spring" as const, stiffness: 220, damping: 24, mass: 0.9 }),
+    []
   );
 
   const turnNext = useCallback(() => {
@@ -608,12 +744,12 @@ export const VoiceCubeRecall: React.FC = () => {
     (target: CubeFaceId) => {
       if (target === "top") {
         playCubeTurn("x", 1);
-        setVerticalFace("top");
+        setVerticalFace((prev) => (prev === "top" ? "none" : "top"));
         return;
       }
       if (target === "bottom") {
         playCubeTurn("x", -1);
-        setVerticalFace("bottom");
+        setVerticalFace((prev) => (prev === "bottom" ? "none" : "bottom"));
         return;
       }
       setVerticalFace("none");
@@ -633,27 +769,47 @@ export const VoiceCubeRecall: React.FC = () => {
     [playCubeTurn]
   );
 
-  // Start / Stop Sequential Memorization Drill Timer:
-  // Front (Reference) -> turns Right to Verbatim Text for 5 seconds -> flips automatically to Fill in the Blank
-  const readingDurationSec = useMemo(
-    () => Math.max(6, Math.min(10, Math.ceil(verseWords.length / 4))),
-    [verseWords.length]
+  // Select topic from right radial wheel
+  const handleSelectTopic = useCallback(
+    (topic: TopicId) => {
+      if (topic === selectedTopic) return;
+      playCubeTurn("y", 1);
+      setSelectedTopic(topic);
+      setPassageIdx(0);
+      setDrillTimerPhase("idle");
+      setVerticalFace("none");
+      setTurnIndex(0);
+    },
+    [playCubeTurn, selectedTopic]
   );
 
+  // Select card from left 3D stack
+  const handleSelectCard = useCallback(
+    (idx: number) => {
+      if (idx === passageIdx && verticalFace === "none" && ringIdx === 0) return;
+      playCubeTurn("y", idx > passageIdx ? 1 : -1);
+      setPassageIdx(idx);
+      setDrillTimerPhase("idle");
+      setVerticalFace("none");
+      setTurnIndex(0);
+    },
+    [passageIdx, playCubeTurn, ringIdx, verticalFace]
+  );
+
+  // Memory Drill Start: Read Verbatim on Front face -> flips to Speak Verse -> pulses Voice Cube Recall
   const handleToggleDrillTimer = useCallback(() => {
     if (drillTimerPhase !== "idle") {
       setDrillTimerPhase("idle");
       setDrillSecondsLeft(readingDurationSec);
       return;
     }
-    setBlankInputs({});
     setMatchedWordIndices(new Set());
     setGradedResult("none");
     setRetryWordIdx(null);
     celebratedRef.current = false;
     setDrillSecondsLeft(readingDurationSec);
     setDrillTimerPhase("reading");
-    jumpToFace("right");
+    jumpToFace("front");
   }, [drillTimerPhase, jumpToFace, readingDurationSec]);
 
   useEffect(() => {
@@ -662,7 +818,7 @@ export const VoiceCubeRecall: React.FC = () => {
       setDrillSecondsLeft((prev) => {
         if (prev <= 1) {
           window.clearInterval(interval);
-          setDrillTimerPhase("fillBlank");
+          setDrillTimerPhase("readyToSpeak");
           jumpToFace("back");
           return 0;
         }
@@ -672,56 +828,7 @@ export const VoiceCubeRecall: React.FC = () => {
     return () => window.clearInterval(interval);
   }, [drillTimerPhase, jumpToFace]);
 
-  // Arrow-key navigation
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-      if (e.key === "ArrowRight") {
-        e.preventDefault();
-        turnNext();
-      } else if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        turnPrev();
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        jumpToFace(verticalFace === "bottom" ? RING_FACES[ringIdx] : "top");
-      } else if (e.key === "ArrowDown") {
-        e.preventDefault();
-        jumpToFace(verticalFace === "top" ? RING_FACES[ringIdx] : "bottom");
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [turnNext, turnPrev, jumpToFace, verticalFace, ringIdx]);
-
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement)?.closest?.("button, input, textarea, select")) return;
-    dragStartRef.current = { x: e.clientX, time: performance.now() };
-    triggerHaptic(8);
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragStartRef.current) return;
-    const dx = Math.max(-90, Math.min(90, e.clientX - dragStartRef.current.x));
-    setDragOffsetX(dx);
-  };
-
-  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    const start = dragStartRef.current;
-    dragStartRef.current = null;
-    setDragOffsetX(0);
-    if (!start) return;
-    const dx = e.clientX - start.x;
-    const dt = Math.max(1, performance.now() - start.time);
-    const vx = Math.abs(dx) / dt;
-    if (Math.abs(dx) >= 55 || vx >= 0.45) {
-      if (dx < 0) turnNext();
-      else turnPrev();
-    }
-  };
-
-  // Instantaneous crystal-clear playback using pre-warmed JennyNeural TTS buffer (with instant SpeechSynthesis fallback)
+  // Instant Listen to Verse (with 2.5s browser SpeechSynthesis watchdog)
   const handleToggleTts = useCallback(() => {
     unlockGeminiSpeechAudio();
     if (isSpeakingTts) {
@@ -732,15 +839,7 @@ export const VoiceCubeRecall: React.FC = () => {
       setIsSpeakingTts(false);
       return;
     }
-    const textToRead =
-      activeFace === "bottom"
-        ? `${passage.reference}. ${passage.contextText} ${passage.exegesisText}`
-        : activeFace === "left"
-          ? `${passage.ellenWhiteQuote} ${passage.ellenWhiteSource}`
-          : activeFace === "top"
-            ? `${passage.reference}. ${passage.applicationCue}`
-            : `${passage.reference}. ${passage.kjvText}`;
-
+    const textToRead = `${passage.reference}. ${passage.kjvText}`;
     setIsSpeakingTts(true);
     let started = false;
     const speakBrowserFallback = () => {
@@ -779,12 +878,12 @@ export const VoiceCubeRecall: React.FC = () => {
         speakBrowserFallback();
       }
     });
-  }, [activeFace, isSpeakingTts, passage]);
+  }, [isSpeakingTts, passage]);
 
+  // Server MediaRecorder fallback when Web Speech API hits network/service error
   const startServerAudioRecorder = useCallback(async () => {
     try {
       if (!navigator.mediaDevices?.getUserMedia) {
-        setVoiceError("Microphone access is not available in this browser.");
         setIsListening(false);
         return;
       }
@@ -822,28 +921,22 @@ export const VoiceCubeRecall: React.FC = () => {
             const data = await res.json();
             if (data?.transcript) {
               setTranscript(String(data.transcript).trim());
-              setVoiceStage("verbatim");
             }
           }
-        } catch {
-          setVoiceError("Could not transcribe recording. Please try again.");
-        } finally {
+        } catch {} finally {
           setIsTranscribingFallback(false);
         }
       };
       mediaRecorderRef.current = recorder;
       recorder.start();
-      setVoiceError(null);
       setIsListening(true);
-      setVoiceStage("verbatim");
     } catch {
-      setVoiceError("Please allow microphone permissions to use Voice Cube Recall.");
       setIsListening(false);
     }
   }, []);
 
+  // Voice Cube Recall button: rotates straight to Speak Verse and activates speech-to-text silently
   const handleToggleVoiceRecall = useCallback(() => {
-    setVoiceError(null);
     if (isListening) {
       try {
         recognitionRef.current?.stop();
@@ -883,72 +976,42 @@ export const VoiceCubeRecall: React.FC = () => {
     }
 
     try {
-      setVoiceStage("verbatim");
       const rec = new SpeechRecognitionClass();
       rec.continuous = true;
       rec.interimResults = true;
       rec.lang = "en-US";
       let accumulated = "";
-      let verbatimAccumulated = "";
-      let fellBackToRecorder = false;
+      let fellBack = false;
 
       rec.onresult = (event: any) => {
         let interim = "";
         for (let i = event.resultIndex; i < event.results.length; i++) {
           const piece = event.results[i][0]?.transcript || "";
           if (event.results[i].isFinal) {
-            if (voiceStageRef.current === "verbatim") {
-              verbatimAccumulated = stitchDictatedFragments(verbatimAccumulated, piece);
-            } else {
-              accumulated = stitchDictatedFragments(accumulated, piece);
-            }
+            accumulated = stitchDictatedFragments(accumulated, piece);
           } else {
             interim += piece;
           }
         }
-
-        if (voiceStageRef.current === "reference") {
-          const spokenRef = recombineFragmentedTranscript(accumulated, interim);
-          setTranscript(spokenRef);
-          if (matchesSpokenReference(spokenRef, passage)) {
-            voiceStageRef.current = "verbatim";
-            setVoiceStage("verbatim");
-            setVerticalFace("none");
-            setTurnIndex((prev) => prev + 1);
-            playCubeTurn("y", 1);
-            triggerHaptic(16);
-            accumulated = "";
-            verbatimAccumulated = "";
-            setTranscript("");
-          }
-        } else {
-          setTranscript(recombineFragmentedTranscript(verbatimAccumulated, interim));
-        }
+        setTranscript(recombineFragmentedTranscript(accumulated, interim));
       };
 
       rec.onerror = (evt: any) => {
-        const errCode = evt?.error || "";
-        // Automatically fall back to server-side transcription if browser Web Speech API hits network/service error
-        if (errCode === "network" || errCode === "service-not-allowed") {
-          fellBackToRecorder = true;
+        const code = evt?.error || "";
+        if (code === "network" || code === "service-not-allowed") {
+          fellBack = true;
           try {
             rec.abort();
           } catch {}
           recognitionRef.current = null;
-          setVoiceError(null);
           startServerAudioRecorder();
           return;
-        }
-        if (errCode !== "no-speech" && errCode !== "aborted") {
-          setVoiceError(`Microphone notice: ${errCode || "could not listen"}.`);
         }
         setIsListening(false);
       };
 
       rec.onend = () => {
-        if (!fellBackToRecorder) {
-          setIsListening(false);
-        }
+        if (!fellBack) setIsListening(false);
       };
 
       recognitionRef.current = rec;
@@ -959,106 +1022,156 @@ export const VoiceCubeRecall: React.FC = () => {
       playVoiceStart();
       startServerAudioRecorder();
     }
-  }, [gradedResult, isListening, jumpToFace, matchedWordIndices, passage, playCubeTurn, playVoiceStart, playVoiceStop, startServerAudioRecorder, transcript, triggerHaptic, triggerPerfectCelebration, verseWords]);
+  }, [
+    gradedResult,
+    isListening,
+    jumpToFace,
+    matchedWordIndices,
+    playVoiceStart,
+    playVoiceStop,
+    startServerAudioRecorder,
+    transcript,
+    triggerPerfectCelebration,
+    verseWords
+  ]);
 
   useEffect(() => {
     return () => {
       try {
         recognitionRef.current?.stop();
       } catch {}
-      try { mediaRecorderRef.current?.stop(); } catch {}
-      try { mediaStreamRef.current?.getTracks().forEach((t) => t.stop()); } catch {}
+      try {
+        mediaRecorderRef.current?.stop();
+      } catch {}
+      try {
+        mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
+      } catch {}
       stopActiveGeminiSpeech();
     };
   }, []);
 
-  const isDark = stageTheme === "dark";
+  // Arrow-key cube navigation
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        turnNext();
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        turnPrev();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        jumpToFace("top");
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        jumpToFace("bottom");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [turnNext, turnPrev, jumpToFace]);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement)?.closest?.("button, input")) return;
+    dragStartRef.current = { x: e.clientX, time: performance.now() };
+    triggerHaptic(8);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragStartRef.current) return;
+    const dx = Math.max(-90, Math.min(90, e.clientX - dragStartRef.current.x));
+    setDragOffsetX(dx);
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const start = dragStartRef.current;
+    dragStartRef.current = null;
+    setDragOffsetX(0);
+    if (!start) return;
+    const dx = e.clientX - start.x;
+    const dt = Math.max(1, performance.now() - start.time);
+    const vx = Math.abs(dx) / dt;
+    if (Math.abs(dx) >= 55 || vx >= 0.45) {
+      if (dx < 0) turnNext();
+      else turnPrev();
+    }
+  };
+
   const halfSize = faceSize / 2;
 
-  // Apply natural horizontal wood grain cleanly behind Active Recall header & Back button in Day Mode
-  useEffect(() => {
-    if (typeof document === "undefined") return;
-    const mainEl = document.querySelector("main") as HTMLElement | null;
-    if (!isDark) {
-      document.body.style.backgroundColor = "#9A6E43";
-      document.body.style.backgroundImage =
-        "radial-gradient(circle at 22% 14%, rgba(248, 218, 172, 0.45) 0%, transparent 55%), repeating-linear-gradient(180deg, rgba(72, 42, 18, 0.06) 0px, rgba(72, 42, 18, 0.06) 3px, transparent 3px, transparent 18px, rgba(255, 228, 188, 0.05) 18px, rgba(255, 228, 188, 0.05) 22px, transparent 22px, transparent 48px), linear-gradient(180deg, #BA8E5E 0%, #9E7246 45%, #845B35 80%, #6F4B2A 100%)";
-      if (mainEl) mainEl.style.backgroundColor = "transparent";
-    } else {
-      document.body.style.backgroundColor = "";
-      document.body.style.backgroundImage = "";
-      if (mainEl) mainEl.style.backgroundColor = "";
-    }
-    return () => {
-      document.body.style.backgroundColor = "";
-      document.body.style.backgroundImage = "";
-      if (mainEl) mainEl.style.backgroundColor = "";
-    };
-  }, [isDark]);
+  // Isometric alcove angle: shows glowing APPLICATION top face + Front-Left KJV face + Front-Right frosted glass face!
+  const cubeRotateX =
+    verticalFace === "top" ? -90 : verticalFace === "bottom" ? 90 : 0;
+  const cubeRotateY =
+    verticalFace === "none" ? 32 - turnIndex * 90 + dragOffsetX * 0.25 : 0;
 
-
-
-  // Clean, dedicated 6-sided flashcard content
   const renderFaceContent = (face: CubeFaceId) => {
-    const inkClass = isDark ? "text-[#F7F3EC]" : "text-[#231C16]";
-
-    // Front: Bold, centered Scripture reference only
+    // Front-Left (Default primary): Crisp KJV Scripture on frosted parchment-white crystal pane
     if (face === "front") {
       return (
-        <div className={`flex flex-col items-center justify-center h-full w-full text-center px-2 ${inkClass}`}>
-          <h2 className="font-serif text-[19px] sm:text-[42px] font-bold tracking-tight leading-tight whitespace-nowrap">
+        <div className="flex flex-col items-center justify-center h-full w-full text-center px-3 py-2 text-[#1A1612]">
+          <h3 className="font-serif text-base sm:text-xl font-bold tracking-tight mb-2 text-[#16120E]">
             {passage.reference}
-          </h2>
-        </div>
-      );
-    }
-
-    // Right: Clean centered Verbatim Scripture text (2D Listen button sits outside preserve-3d for 100% reliable taps)
-    if (face === "right") {
-      return (
-        <div className={`flex flex-col items-center justify-center h-full w-full text-center px-1 ${inkClass}`}>
-          <p className="font-bible text-[11.5px] sm:text-[22px] leading-[1.5] sm:leading-[1.54] text-center my-auto sm:px-2">
+          </h3>
+          <p className="font-bible text-[11.5px] sm:text-[14.5px] leading-[1.52] sm:leading-[1.58] text-left text-[#1E1A15]">
             {passage.kjvText}
           </p>
         </div>
       );
     }
 
-    // Back: Speak Verse — shows first & last word anchors, fills words live as spoken, celebrates with confetti/audio, or highlights missed words in clickable red strikethrough
+    // Right face (Visible blurred/frosted glass side with glowing Listen to Verse aesthetic)
+    if (face === "right") {
+      const isRightActive = activeFace === "right";
+      return (
+        <div className="flex flex-col items-center justify-center h-full w-full text-center px-3 py-2 relative">
+          <p
+            className={`font-bible text-[11.5px] sm:text-[14px] leading-[1.55] text-center transition-all duration-300 ${
+              isRightActive
+                ? "text-[#F4EFE6] opacity-95 blur-0"
+                : "text-[#D9EEFF]/55 blur-[1.8px] select-none"
+            }`}
+          >
+            {passage.kjvText}
+          </p>
+        </div>
+      );
+    }
+
+    // Back face: Speak Verse (first & last word anchors, live emerald fill, clickable red strikethrough retry)
     if (face === "back") {
       return (
-        <div className={`flex flex-col items-center justify-between h-full w-full text-center px-1 py-0.5 ${inkClass}`}>
+        <div className="flex flex-col items-center justify-between h-full w-full text-center px-3 py-2 text-[#F7F3EC]">
           <div className="flex items-center justify-center gap-2">
-            <p className="text-[9.5px] sm:text-[10.5px] font-mono uppercase tracking-widest font-bold text-[#B8952A]">
+            <p className="text-[10px] font-mono uppercase tracking-widest font-bold text-[#F3CF65]">
               Speak Verse
             </p>
             {gradedResult === "perfect" && (
-              <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-400/40">
+              <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/25 text-emerald-300 border border-emerald-400/50">
                 Great Job!
               </span>
             )}
           </div>
 
-          <div className="my-auto flex flex-wrap items-center justify-center gap-x-1 gap-y-1 font-bible text-[10.5px] sm:text-[17.5px] leading-[1.45] sm:leading-[1.62] max-h-[68%] overflow-y-auto px-0.5">
+          <div className="my-auto flex flex-wrap items-center justify-center gap-x-1 gap-y-1 font-bible text-[11.5px] sm:text-[14.5px] leading-[1.52] max-h-[75%] overflow-y-auto px-1">
             {verseWords.map((word, idx) => {
-              const isEdgeAnchor = idx === 0 || idx === verseWords.length - 1;
-              const isMatched = isEdgeAnchor || matchedWordIndices.has(idx);
+              const isEdge = idx === 0 || idx === verseWords.length - 1;
+              const isMatched = isEdge || matchedWordIndices.has(idx);
               const isMissed = !isMatched && gradedResult === "needsRetry";
               const isRetrying = retryWordIdx === idx;
 
-              if (isEdgeAnchor) {
+              if (isEdge) {
                 return (
-                  <span key={idx} className="font-bold">
+                  <span key={idx} className="font-bold text-white">
                     {word}
                   </span>
                 );
               }
               if (isMatched) {
                 return (
-                  <span
-                    key={idx}
-                    className="font-semibold text-emerald-500 dark:text-emerald-400 transition-colors"
-                  >
+                  <span key={idx} className="font-semibold text-emerald-400 transition-colors">
                     {word}
                   </span>
                 );
@@ -1075,12 +1188,11 @@ export const VoiceCubeRecall: React.FC = () => {
                       setTranscript("");
                       if (!isListening) handleToggleVoiceRecall();
                     }}
-                    className={`relative z-30 pointer-events-auto px-1 rounded font-semibold cursor-pointer transition-all ${
+                    className={`relative z-30 pointer-events-auto px-1 rounded font-semibold cursor-pointer ${
                       isRetrying
-                        ? "bg-amber-500/25 text-amber-300 ring-1 ring-amber-400 animate-pulse"
-                        : "text-rose-500 line-through decoration-2 hover:bg-rose-500/15"
+                        ? "bg-amber-500/30 text-amber-200 ring-1 ring-amber-300 animate-pulse"
+                        : "text-rose-400 line-through decoration-2 hover:bg-rose-500/20"
                     }`}
-                    title={`Click and re-say "${word}"`}
                   >
                     {word}
                   </button>
@@ -1089,9 +1201,7 @@ export const VoiceCubeRecall: React.FC = () => {
               return (
                 <span
                   key={idx}
-                  className={`inline-block w-5 sm:w-7 border-b ${
-                    isDark ? "border-[#F3CF65]/45" : "border-[#B8952A]/55"
-                  }`}
+                  className="inline-block w-5 sm:w-6 border-b border-[#F3CF65]/50"
                   aria-hidden="true"
                 >
                   &nbsp;
@@ -1100,59 +1210,51 @@ export const VoiceCubeRecall: React.FC = () => {
             })}
           </div>
 
-          {(retryWordIdx !== null || isTranscribingFallback || gradedResult === "needsRetry") && (
-            <p className="text-[10px] font-mono opacity-80 pt-1">
-              {retryWordIdx !== null
-                ? `Re-say "${verseWords[retryWordIdx]}"`
-                : isTranscribingFallback
-                  ? "Checking..."
-                  : "Tap any red word to retry"}
-            </p>
-          )}
+          <p className="text-[10px] font-mono text-[#D9EEFF]/80">
+            {retryWordIdx !== null
+              ? `Re-say "${verseWords[retryWordIdx]}"`
+              : isTranscribingFallback
+                ? "Checking..."
+                : gradedResult === "needsRetry"
+                  ? "Tap any red word to retry"
+                  : passage.reference}
+          </p>
         </div>
       );
     }
 
-    // Left: Ellen White centered header, larger refined quote, bold distinct-color citation with NO hyphen
+    // Left face: Ellen White quote
     if (face === "left") {
       return (
-        <div className={`flex flex-col items-center justify-between h-full w-full text-center px-2 py-1 ${inkClass}`}>
-          <p className="text-[10.5px] font-mono uppercase tracking-widest font-bold text-[#B8952A]">
+        <div className="flex flex-col items-center justify-between h-full w-full text-center px-3 py-2 text-[#FFF9EC]">
+          <p className="text-[10.5px] font-mono uppercase tracking-widest font-bold text-[#F3CF65]">
             Ellen White
           </p>
-          <p
-            className={`font-serif italic text-[12.5px] sm:text-[21px] leading-[1.5] sm:leading-[1.58] text-center my-auto ${
-              isDark ? "text-[#FFF9EC]" : "text-[#1A355E]"
-            }`}
-          >
+          <p className="font-serif italic text-[13px] sm:text-[16px] leading-[1.58] my-auto">
             “{passage.ellenWhiteQuote}”
           </p>
-          <p
-            className={`text-[10.5px] sm:text-[14px] font-serif font-bold tracking-wide ${
-              isDark ? "text-[#F3CF65]" : "text-[#1A6B72]"
-            }`}
-          >
+          <p className="text-[11px] sm:text-[12.5px] font-serif font-bold text-[#8ED6FF]">
             {passage.ellenWhiteSource}
           </p>
         </div>
       );
     }
 
-    // Bottom: Context & Exegesis (approved layout)
+    // Bottom face: Context & Exegesis
     if (face === "bottom") {
       return (
-        <div className={`flex flex-col items-center justify-center h-full w-full text-center px-2 ${inkClass}`}>
-          <p className="text-[10px] font-mono uppercase tracking-widest font-bold text-[#1A6B72] mb-1">
+        <div className="flex flex-col items-center justify-center h-full w-full text-center px-3 py-2 text-[#F7F3EC]">
+          <p className="text-[10px] font-mono uppercase tracking-widest font-bold text-[#8ED6FF] mb-1">
             Context &amp; Exegesis
           </p>
-          <h3 className="font-serif text-sm sm:text-xl font-bold tracking-tight mb-2 sm:mb-2">
+          <h3 className="font-serif text-base sm:text-lg font-bold mb-2 text-[#F3CF65]">
             {passage.reference}
           </h3>
-          <div className="space-y-2 sm:space-y-3.5 text-center">
-            <p className="font-bible text-[10.5px] sm:text-[18px] leading-[1.45] sm:leading-[1.5] sm:px-1">
+          <div className="space-y-2.5 text-center">
+            <p className="font-bible text-[11px] sm:text-[13.5px] leading-[1.5]">
               {passage.contextText}
             </p>
-            <p className="font-bible text-[10.5px] sm:text-[18px] leading-[1.45] sm:leading-[1.5] opacity-90 sm:px-1">
+            <p className="font-bible text-[11px] sm:text-[13.5px] leading-[1.5] opacity-90">
               {passage.exegesisText}
             </p>
           </div>
@@ -1160,112 +1262,132 @@ export const VoiceCubeRecall: React.FC = () => {
       );
     }
 
-    // Top: Application face (high-contrast, dedicated daily application)
+    // Top face: APPLICATION (glows cleanly in isometric view & expands when clicked)
     return (
-      <div className={`flex flex-col items-center justify-between h-full w-full text-center px-3 py-1 ${inkClass}`}>
-        <p className="text-[10.5px] font-mono uppercase tracking-widest font-bold text-[#1A6B72]">
-          Application
+      <div className="flex flex-col items-center justify-center h-full w-full text-center px-4 py-3 text-[#FFF8E6]">
+        <p className="text-[12px] sm:text-[14px] font-sans uppercase tracking-[0.22em] font-semibold text-[#F5D78E] drop-shadow-[0_0_10px_rgba(243,207,101,0.55)]">
+          APPLICATION
         </p>
-        <p
-          className={`font-serif text-[12.5px] sm:text-[21px] leading-[1.52] sm:leading-[1.58] font-medium text-center my-auto ${
-            isDark ? "text-[#FFFFFF]" : "text-[#0F1F3D]"
-          }`}
-        >
-          {passage.applicationCue}
-        </p>
-        <p className="text-[11px] font-mono font-semibold text-[#B8952A]">
-          {passage.reference}
-        </p>
+        {verticalFace === "top" && (
+          <p className="font-serif text-[13.5px] sm:text-[16.5px] leading-[1.6] mt-3 text-white">
+            {passage.applicationCue}
+          </p>
+        )}
       </div>
     );
   };
 
-  // Straight-on slightly tilted down (-12deg) for all 4 horizontal faces;
-  // Clean single-axis 90deg tilt when viewing Application (top) or Context & Exegesis (bottom).
-  const cubeRotateX =
-    verticalFace === "top" ? -90 : verticalFace === "bottom" ? 90 : 0;
+  // Radial Topic Wheel SVG geometry (7 curved segments fanning around right hub)
+  const wheelCx = 250;
+  const wheelCy = 200;
+  const wheelInnerR = 76;
+  const wheelOuterR = 178;
+  const wheelSpanStart = 104;
+  const wheelSpanEnd = 256;
+  const wedgeStep = (wheelSpanEnd - wheelSpanStart) / TOPICS.length;
 
   return (
-    <>
-      {/* True Full-Viewport Natural Horizontal Wood Grain Backdrop in Day Mode (behind Active Recall Back button & header, zero vertical lines) */}
-      {!isDark && (
-        <div
-          className="pointer-events-none fixed inset-0 -z-10 transition-opacity duration-500"
-          style={{
-            backgroundColor: "#9A6E43",
-            backgroundImage:
-              "radial-gradient(circle at 22% 14%, rgba(248, 218, 172, 0.45) 0%, transparent 55%), repeating-linear-gradient(180deg, rgba(72, 42, 18, 0.06) 0px, rgba(72, 42, 18, 0.06) 3px, transparent 3px, transparent 18px, rgba(255, 228, 188, 0.05) 18px, rgba(255, 228, 188, 0.05) 22px, transparent 22px, transparent 48px), linear-gradient(180deg, #BA8E5E 0%, #9E7246 45%, #845B35 80%, #6F4B2A 100%)"
-          }}
-        >
-          {/* Natural Horizontal Organic Wood Grain Texture */}
-          <div
-            className="pointer-events-none absolute inset-0 opacity-[0.34] mix-blend-multiply"
-            style={{
-              backgroundImage:
-                "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 600 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='wg'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.006 0.14' numOctaves='5' seed='11' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23wg)' opacity='0.9'/%3E%3C/svg%3E\")",
-              backgroundRepeat: "repeat",
-              backgroundSize: "600px 180px"
-            }}
-          />
-        </div>
-      )}
-
+    <div className="w-full min-h-[calc(100dvh-120px)] flex flex-col items-center justify-between px-3 sm:px-6 lg:px-10 py-3 sm:py-5 relative select-none overflow-x-clip text-[#F7F3EC]">
+      {/* Soft Radial Alcove Glow Behind Center Cube */}
       <div
-        className="w-full min-h-[calc(100dvh-148px)] sm:min-h-[82vh] px-2 pt-1 pb-3 sm:px-8 sm:py-6 flex flex-col items-center justify-start sm:justify-between transition-colors duration-500 relative z-10 bg-transparent select-none overflow-x-clip"
+        className="pointer-events-none fixed inset-0 -z-10"
         style={{
-          color: isDark ? "#F7F3EC" : "#261E18"
+          background:
+            "radial-gradient(ellipse at 50% 42%, rgba(28, 62, 114, 0.34) 0%, rgba(10, 22, 46, 0.85) 48%, rgba(4, 9, 20, 0.98) 100%)"
         }}
-      >
-        {/* Top Bar: Minimalist Right-Side Day/Night Moon Toggle */}
-        <div className="w-full max-w-5xl flex items-center justify-end z-10">
-          <button
-            type="button"
-            onClick={() => setStageTheme((t) => (t === "light" ? "dark" : "light"))}
-            className={`p-2 rounded-full border cursor-pointer shrink-0 transition-transform hover:scale-105 active:scale-95 ${
-              isDark
-                ? "border-white/15 bg-white/8 text-[#F3CF65]"
-                : "border-[#C6A77D]/45 bg-white/85 text-[#231C16] shadow-xs"
-            }`}
-            aria-label="Toggle Day / Night reading theme"
-            title={isDark ? "Switch to Parchment Day Mode" : "Switch to Deep Navy Night Mode"}
-          >
-            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          </button>
-        </div>
+      />
 
-        {/* Center Straight-On Slightly-Tilted Frosted Glass Cube Stage with 4-Way Navigation */}
-        <div className="w-full max-w-4xl sm:flex-1 flex flex-col items-center justify-center py-0 mt-1 sm:-mt-10 relative">
-          {/* Top Directional Trigger: Application */}
-          <button
-            type="button"
-            onClick={() => jumpToFace(verticalFace === "top" ? RING_FACES[ringIdx] : "top")}
-            className="mb-6 sm:mb-12 flex flex-col items-center gap-1 cursor-pointer transition-transform duration-200 hover:scale-110 active:scale-95 z-10 group"
-            aria-label="Rotate cube to top Application face"
-          >
-            <span
-              className={`text-[10.5px] font-mono uppercase tracking-widest font-semibold transition-opacity ${
-                verticalFace === "top"
-                  ? "opacity-100 text-[#F3CF65]"
-                  : isDark ? "opacity-75 group-hover:opacity-100" : "text-[#FFF6E5] opacity-90 group-hover:opacity-100 drop-shadow-xs"
+      {/* Mobile Compact Topic Selector (visible on < lg screens only; widescreen uses the Right Curved Radial Wheel) */}
+      <div className="flex lg:hidden items-center justify-center flex-wrap gap-1.5 w-full pb-2 z-20">
+        {TOPICS.map((topic) => {
+          const active = topic === selectedTopic;
+          return (
+            <button
+              key={topic}
+              type="button"
+              onClick={() => handleSelectTopic(topic)}
+              className={`px-3 py-1 rounded-full text-[11px] font-medium cursor-pointer transition-all border ${
+                active
+                  ? "bg-[#3A2D18]/85 text-[#F7DC88] border-[#F3CF65] shadow-[0_0_12px_rgba(243,207,101,0.45)]"
+                  : "bg-[#0F203A]/70 text-[#CFE6FA]/85 border-[#8AC4EA]/35 hover:border-[#8AC4EA]/70"
               }`}
             >
-              Application
-            </span>
-            <SculptedChevron direction="up" size="sm" isDark={isDark} />
-          </button>
+              {topic}
+            </button>
+          );
+        })}
+      </div>
 
-          <div className="w-full flex items-center justify-center gap-1.5 sm:gap-14 relative">
-            {/* Left Sculpted Pearlescent Chevron */}
+      {/* MAIN 3-COLUMN WIDESCREEN ALCOVE: Left 3D Card Stack | Center Glowing Cube | Right Curved 3D Radial Wheel */}
+      <div className="w-full max-w-[1380px] flex-1 grid grid-cols-1 lg:grid-cols-[290px_1fr_310px] items-center gap-6 lg:gap-4 my-auto z-10">
+        {/* LEFT LAYER: Overlapping Frosted/White 3D-Tilted Scripture Card Stack */}
+        <div
+          className="hidden lg:flex flex-col items-center justify-center relative h-[430px]"
+          style={{ perspective: "1000px" }}
+        >
+          <div
+            className="relative w-[240px] h-[390px]"
+            style={{
+              transform: "rotateY(16deg) rotateX(2deg)",
+              transformStyle: "preserve-3d"
+            }}
+          >
+            {topicPassages.map((card, idx) => {
+              const isSelected = idx === passageIdx;
+              const offsetTop = idx * 66;
+              const offsetLeft = idx % 2 === 0 ? 0 : 28;
+              const tiltDeg = idx % 2 === 0 ? -4 + idx : 4 - idx * 0.5;
+              return (
+                <motion.button
+                  key={card.id}
+                  type="button"
+                  onClick={() => handleSelectCard(idx)}
+                  whileHover={{ scale: 1.04, y: -6, zIndex: 40 }}
+                  whileTap={{ scale: 0.98 }}
+                  className="absolute w-[184px] text-left rounded-2xl p-3.5 cursor-pointer transition-shadow duration-300"
+                  style={{
+                    top: `${offsetTop}px`,
+                    left: `${offsetLeft}px`,
+                    zIndex: isSelected ? 35 : 10 + idx,
+                    transform: `rotate(${tiltDeg}deg)`,
+                    background: isSelected
+                      ? "linear-gradient(155deg, rgba(255,253,248,0.96) 0%, rgba(235,230,222,0.92) 65%, rgba(212,208,214,0.86) 100%)"
+                      : "linear-gradient(155deg, rgba(242,240,236,0.84) 0%, rgba(212,216,224,0.72) 100%)",
+                    backdropFilter: "blur(10px)",
+                    WebkitBackdropFilter: "blur(10px)",
+                    border: isSelected
+                      ? "1.5px solid rgba(243, 207, 101, 0.95)"
+                      : "1px solid rgba(214, 188, 128, 0.58)",
+                    boxShadow: isSelected
+                      ? "0 16px 34px rgba(0,0,0,0.55), 0 0 20px rgba(243,207,101,0.42), inset 0 1px 1px rgba(255,255,255,0.95)"
+                      : "0 12px 26px rgba(0,0,0,0.42), inset 0 1px 0 rgba(255,255,255,0.8)"
+                  }}
+                >
+                  <p className="font-serif font-bold text-[13px] text-[#171410] mb-1.5 tracking-tight">
+                    {card.reference}
+                  </p>
+                  <p className="font-bible text-[10.5px] leading-[1.42] text-[#28231D] line-clamp-5">
+                    {card.kjvText}
+                  </p>
+                </motion.button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* CENTER STAGE: Large Glowing Translucent 3D Glass Cube + Listen Pill + Context & Exegesis + Dual CTAs */}
+        <div className="flex flex-col items-center justify-center relative py-2">
+          {/* Subtle Side Turn Arrows + 3D Cube Viewport */}
+          <div className="flex items-center justify-center gap-3 sm:gap-10 relative">
             <button
               type="button"
               onClick={turnPrev}
-              className="p-2 cursor-pointer transition-transform duration-200 hover:scale-115 active:scale-95 z-10"
+              className="p-2 rounded-full text-[#D9EEFF]/60 hover:text-[#F3CF65] hover:bg-white/5 transition-all cursor-pointer z-20"
               aria-label="Rotate cube left"
             >
-              <SculptedChevron direction="left" size="lg" isDark={isDark} />
+              <ChevronLeft className="w-6 h-6 sm:w-7 sm:h-7" />
             </button>
 
-            {/* 3D PERSPECTIVE VIEWPORT — Straight-On Camera Tilted Slightly Down (-12deg) */}
             <div
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
@@ -1274,339 +1396,362 @@ export const VoiceCubeRecall: React.FC = () => {
                 dragStartRef.current = null;
                 setDragOffsetX(0);
               }}
-              className="relative flex items-center justify-center touch-pan-y cursor-grab active:cursor-grabbing"
+              className="relative flex items-center justify-center touch-pan-y cursor-grab active:cursor-grabbing my-6 sm:my-8"
               style={{
                 width: `${faceSize}px`,
                 height: `${faceSize}px`,
                 perspective: "1200px"
               }}
             >
-              {/* Warm Luminous Crystal Halo Behind the Cube */}
+              {/* Radiant Cyan-White-Gold Bloom Behind Glowing Glass Cube */}
               <div
-                className="pointer-events-none absolute -inset-8 rounded-full blur-2xl"
+                className="pointer-events-none absolute -inset-12 rounded-full blur-3xl"
                 style={{
-                  background: isDark
-                    ? "radial-gradient(circle, rgba(243,207,101,0.20) 0%, rgba(26,107,114,0.18) 45%, transparent 72%)"
-                    : "radial-gradient(circle, rgba(255,244,224,0.92) 0%, rgba(236,204,174,0.40) 48%, transparent 72%)"
+                  background:
+                    "radial-gradient(circle, rgba(190, 232, 255, 0.28) 0%, rgba(243, 207, 101, 0.16) 42%, transparent 72%)"
                 }}
               />
 
-              {/* Soft Elliptical Shadow Anchoring the Floating Glass Cube */}
+              {/* OUTER ISOMETRIC ALCOVE CAMERA (-24deg X tilt shows APPLICATION top face cleanly!) */}
               <div
-                className="pointer-events-none absolute -bottom-10 left-1/2 -translate-x-1/2 rounded-full blur-xl"
                 style={{
-                  width: `${faceSize * 0.92}px`,
-                  height: "30px",
-                  background: isDark
-                    ? "radial-gradient(ellipse, rgba(0,0,0,0.68) 0%, transparent 72%)"
-                    : "radial-gradient(ellipse, rgba(126, 94, 58, 0.28) 0%, transparent 72%)"
+                  width: `${faceSize}px`,
+                  height: `${faceSize}px`,
+                  transformStyle: "preserve-3d",
+                  transform: verticalFace === "none" ? "rotateX(-24deg)" : "rotateX(0deg)",
+                  transition: "transform 380ms cubic-bezier(0.22, 1, 0.36, 1)"
                 }}
-              />
-
-              {reducedMotion ? (
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={activeFace}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.15 }}
-                    className="w-full h-full rounded-xl p-6 shadow-2xl border"
-                    style={{
-                      background: isDark
-                        ? "linear-gradient(145deg, rgba(25,48,88,0.92), rgba(15,31,61,0.88))"
-                        : "linear-gradient(145deg, rgba(255,253,249,0.94), rgba(242,230,218,0.88))",
-                      borderColor: isDark ? "rgba(243,207,101,0.5)" : "rgba(218,186,162,0.85)"
-                    }}
-                  >
-                    {renderFaceContent(activeFace)}
-                  </motion.div>
-                </AnimatePresence>
-              ) : (
-                /* OUTER CAMERA: straight-on, tilted slightly down (-14deg) so you see the luminous translucent crystal top rim */
-                <div
+              >
+                {/* INNER 6-SIDED GLOWING CRYSTAL CUBE */}
+                <motion.div
+                  animate={{
+                    rotateX: cubeRotateX,
+                    rotateY: cubeRotateY
+                  }}
+                  transition={turntableTransition}
                   style={{
                     width: `${faceSize}px`,
                     height: `${faceSize}px`,
                     transformStyle: "preserve-3d",
-                    transform: verticalFace === "none" ? "rotateX(-14deg)" : "rotateX(0deg)",
-                    transition: "transform 350ms cubic-bezier(0.22, 1, 0.36, 1)"
+                    position: "relative"
                   }}
                 >
-                  {/* INNER 6-SIDED TRANSLUCENT CRYSTAL GLASS CUBE */}
-                  <motion.div
-                    animate={{
-                      rotateX: cubeRotateX,
-                      rotateY: verticalFace === "none" ? -turnIndex * 90 + dragOffsetX * 0.25 : 0
-                    }}
-                    transition={turntableTransition}
-                    style={{
-                      width: `${faceSize}px`,
-                      height: `${faceSize}px`,
-                      transformStyle: "preserve-3d",
-                      position: "relative"
-                    }}
-                  >
-                    {(
-                      [
-                        { id: "front" as const, transform: `rotateY(0deg) translateZ(${halfSize}px)` },
-                        { id: "right" as const, transform: `rotateY(90deg) translateZ(${halfSize}px)` },
-                        { id: "back" as const, transform: `rotateY(180deg) translateZ(${halfSize}px)` },
-                        { id: "left" as const, transform: `rotateY(270deg) translateZ(${halfSize}px)` },
-                        { id: "top" as const, transform: `rotateX(90deg) translateZ(${halfSize}px)` },
-                        { id: "bottom" as const, transform: `rotateX(-90deg) translateZ(${halfSize}px)` }
-                      ] as const
-                    ).map((wall) => {
-                      const isPrimary = wall.id === activeFace;
-                      const isTopCap = wall.id === "top" && verticalFace === "none";
-                      return (
+                  {(
+                    [
+                      { id: "front" as const, transform: `rotateY(0deg) translateZ(${halfSize}px)` },
+                      { id: "right" as const, transform: `rotateY(90deg) translateZ(${halfSize}px)` },
+                      { id: "back" as const, transform: `rotateY(180deg) translateZ(${halfSize}px)` },
+                      { id: "left" as const, transform: `rotateY(270deg) translateZ(${halfSize}px)` },
+                      { id: "top" as const, transform: `rotateX(90deg) translateZ(${halfSize}px)` },
+                      { id: "bottom" as const, transform: `rotateX(-90deg) translateZ(${halfSize}px)` }
+                    ] as const
+                  ).map((wall) => {
+                    const isFrontKjv = wall.id === "front";
+                    const isTopApp = wall.id === "top";
+                    const isPrimary = wall.id === activeFace;
+                    const isClickableWall =
+                      isPrimary || (verticalFace === "none" && (wall.id === "top" || wall.id === "right"));
+
+                    return (
+                      <div
+                        key={wall.id}
+                        onClick={
+                          isTopApp
+                            ? (e) => {
+                                e.stopPropagation();
+                                jumpToFace("top");
+                              }
+                            : undefined
+                        }
+                        className={`absolute inset-0 p-3.5 sm:p-5 overflow-hidden ${isTopApp ? "cursor-pointer" : ""}`}
+                        style={{
+                          transform: wall.transform,
+                          pointerEvents: isClickableWall ? "auto" : "none",
+                          backfaceVisibility: isTopApp ? "visible" : "hidden",
+                          WebkitBackfaceVisibility: isTopApp ? "visible" : "hidden",
+                          borderRadius: "10px",
+                          background: isFrontKjv
+                            ? "linear-gradient(150deg, rgba(242, 240, 236, 0.90) 0%, rgba(220, 224, 232, 0.82) 55%, rgba(196, 206, 220, 0.78) 100%)"
+                            : isTopApp
+                              ? "linear-gradient(180deg, rgba(164, 212, 248, 0.24) 0%, rgba(243, 207, 101, 0.14) 55%, rgba(28, 56, 98, 0.26) 100%)"
+                              : "linear-gradient(150deg, rgba(32, 68, 114, 0.42) 0%, rgba(14, 34, 68, 0.56) 55%, rgba(10, 24, 52, 0.66) 100%)",
+                          backdropFilter: isFrontKjv ? "blur(10px)" : "blur(16px) saturate(140%)",
+                          WebkitBackdropFilter: isFrontKjv ? "blur(10px)" : "blur(16px) saturate(140%)",
+                          border: isFrontKjv
+                            ? "1.5px solid rgba(255, 245, 214, 0.95)"
+                            : "1.5px solid rgba(212, 242, 255, 0.88)",
+                          boxShadow: isFrontKjv
+                            ? "0 0 22px rgba(255, 232, 178, 0.42), inset 0 0 0 1px rgba(255,255,255,0.9)"
+                            : "0 0 24px rgba(158, 224, 255, 0.42), inset 0 0 20px rgba(190, 232, 255, 0.22)"
+                        }}
+                      >
+                        {/* Crisp Glowing Rim Specular Highlight */}
                         <div
-                          key={wall.id}
-                          className="absolute inset-0 p-4 sm:p-6 overflow-hidden"
+                          className="pointer-events-none absolute inset-0"
                           style={{
-                            transform: wall.transform,
-                            pointerEvents: isPrimary ? "auto" : "none",
-                            backfaceVisibility: isTopCap ? "visible" : "hidden",
-                            WebkitBackfaceVisibility: isTopCap ? "visible" : "hidden",
-                            borderRadius: "6px",
-                            background: isTopCap
-                              ? isDark
-                                ? "linear-gradient(180deg, rgba(168, 206, 255, 0.24) 0%, rgba(44, 78, 134, 0.20) 100%)"
-                                : "linear-gradient(180deg, rgba(255, 255, 255, 0.56) 0%, rgba(244, 240, 234, 0.32) 100%)"
-                              : isDark
-                                ? "linear-gradient(148deg, rgba(72, 110, 168, 0.44) 0%, rgba(26, 52, 96, 0.52) 52%, rgba(16, 34, 68, 0.58) 100%)"
-                                : "linear-gradient(148deg, rgba(255, 255, 255, 0.66) 0%, rgba(244, 242, 240, 0.48) 50%, rgba(252, 244, 234, 0.58) 100%)",
-                            backdropFilter: isTopCap ? "blur(8px) saturate(130%)" : "blur(18px) saturate(140%)",
-                            WebkitBackdropFilter: isTopCap ? "blur(8px) saturate(130%)" : "blur(18px) saturate(140%)",
-                            border: isDark
-                              ? "1px solid rgba(255, 244, 214, 0.60)"
-                              : "1px solid rgba(255, 255, 255, 0.84)",
-                            boxShadow: isDark
-                              ? "inset 0 0 0 0.5px rgba(255,255,255,0.35), inset 0 12px 24px rgba(255,255,255,0.16), inset 0 -14px 26px rgba(243,207,101,0.18), 0 0 28px rgba(180,220,255,0.28)"
-                              : "inset 0 0 0 0.5px rgba(255,255,255,0.85), inset 0 14px 28px rgba(255,255,255,0.65), inset 0 -14px 26px rgba(255,244,220,0.48), 0 0 28px rgba(255,250,240,0.52)"
+                            background: isFrontKjv
+                              ? "linear-gradient(135deg, rgba(255,255,255,0.55) 0%, transparent 45%, rgba(243,207,101,0.14) 100%)"
+                              : "linear-gradient(135deg, rgba(214,242,255,0.24) 0%, transparent 42%, rgba(243,207,101,0.12) 100%)"
                           }}
-                        >
-                          {/* Foggy Frosted Glass Specular Sheen */}
-                          <div
-                            className="pointer-events-none absolute inset-0"
-                            style={{
-                              background: isDark
-                                ? "linear-gradient(135deg, rgba(255,255,255,0.26) 0%, rgba(255,255,255,0.06) 36%, transparent 58%, rgba(243,207,101,0.14) 100%)"
-                                : "linear-gradient(135deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.24) 34%, transparent 56%, rgba(255,248,236,0.48) 100%)"
-                            }}
-                          />
+                        />
 
-                          {/* Shiny Chrome/Crystal Top Edge Reflection */}
-                          <div
-                            className="pointer-events-none absolute top-0 left-1 right-1 h-[1px] rounded-full"
-                            style={{
-                              background: "linear-gradient(90deg, rgba(255,255,255,0.2), rgba(255,255,255,0.98), rgba(255,255,255,0.2))"
-                            }}
-                          />
+                        {/* Reading Timer Progress Bar on Front KJV Face */}
+                        {drillTimerPhase === "reading" && wall.id === "front" && (
+                          <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-1.5 bg-black/15 overflow-hidden">
+                            <div
+                              className="h-full transition-all duration-1000 ease-linear bg-[#B8952A]"
+                              style={{
+                                width: `${((readingDurationSec - drillSecondsLeft) / readingDurationSec) * 100}%`
+                              }}
+                            />
+                          </div>
+                        )}
 
-                          {/* Shiny Left & Right Bevel Glints */}
-                          <div
-                            className="pointer-events-none absolute top-2 bottom-2 left-0 w-[1px] rounded-full"
-                            style={{
-                              background: "linear-gradient(180deg, rgba(255,255,255,0.95), rgba(255,255,255,0.25), rgba(255,255,255,0.75))"
-                            }}
-                          />
-                          <div
-                            className="pointer-events-none absolute top-2 bottom-2 right-0 w-[1px] rounded-full"
-                            style={{
-                              background: "linear-gradient(180deg, rgba(255,255,255,0.75), rgba(255,255,255,0.2), rgba(255,255,255,0.95))"
-                            }}
-                          />
-
-                          {/* Shiny Bottom Edge Specular Line */}
-                          <div
-                            className="pointer-events-none absolute bottom-0 left-1 right-1 h-[1px] rounded-full"
-                            style={{
-                              background: isDark
-                                ? "linear-gradient(90deg, transparent, rgba(255,248,220,0.95), transparent)"
-                                : "linear-gradient(90deg, rgba(255,255,255,0.3), rgba(255,255,255,1), rgba(255,255,255,0.3))"
-                            }}
-                          />
-
-                          {/* 5-Second Reading Countdown Bar during Sequential Drill */}
-                          {drillTimerPhase === "reading" && isPrimary && wall.id === "right" && (
-                            <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-1.5 bg-black/5 overflow-hidden">
-                              <div
-                                className="h-full transition-all duration-1000 ease-linear"
-                                style={{
-                                  width: `${((readingDurationSec - drillSecondsLeft) / readingDurationSec) * 100}%`,
-                                  backgroundColor: isDark ? "#F3CF65" : "#1A6B72"
-                                }}
-                              />
-                            </div>
-                          )}
-
-                          {!isTopCap && (
-                            <div className="relative z-10 h-full">
-                              {renderFaceContent(wall.id)}
-                            </div>
-                          )}
+                        <div className="relative z-10 h-full">
+                          {renderFaceContent(wall.id)}
                         </div>
-                      );
-                    })}
-                  </motion.div>
-                </div>
-              )}
-            </div>
+                      </div>
+                    );
+                  })}
+                </motion.div>
+              </div>
 
-            {/* Right Sculpted Pearlescent Chevron */}
-            <button
-              type="button"
-              onClick={turnNext}
-              className="p-2 cursor-pointer transition-transform duration-200 hover:scale-115 active:scale-95 z-10"
-              aria-label="Rotate cube right"
-            >
-              <SculptedChevron direction="right" size="lg" isDark={isDark} />
-            </button>
-          </div>
-
-          {/* 2D Listen Pill (outside preserve-3d so mobile & desktop taps ALWAYS fire immediately!) */}
-          {activeFace === "right" && (
-            <div className="mt-6 z-20">
+              {/* 2D Floating "Listen to Verse" Pill anchored cleanly over the lower-right bevel (100% reliable clicks on every device!) */}
               <button
                 type="button"
                 onClick={handleToggleTts}
-                className={`inline-flex items-center gap-2 px-5 py-2 rounded-full text-xs font-serif font-semibold cursor-pointer transition-all shadow-md hover:scale-105 active:scale-95 border ${
+                className={`absolute -bottom-3 -right-2 sm:right-0 z-30 inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-serif font-semibold cursor-pointer transition-all hover:scale-105 active:scale-95 border backdrop-blur-md ${
                   isSpeakingTts
-                    ? "bg-[#1A6B72] text-white border-[#4FD1C5]"
-                    : isDark
-                      ? "bg-[#162C54]/90 text-[#F3CF65] border-[#B8952A]/70 hover:bg-[#1E3A6D]"
-                      : "bg-[#FFFDF8]/95 text-[#1A6B72] border-[#C6A77D] hover:bg-white"
+                    ? "bg-[#1A6B72]/95 text-white border-[#8ED6FF] shadow-[0_0_20px_rgba(142,214,255,0.55)]"
+                    : "bg-[#2A2620]/85 text-[#F6EBD4] border-[#E6C574]/75 shadow-[0_8px_22px_rgba(0,0,0,0.5),0_0_14px_rgba(243,207,101,0.28)]"
                 }`}
+                aria-label={isSpeakingTts ? "Stop listening" : "Listen to Verse"}
               >
-                {isSpeakingTts ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-                <span>{isSpeakingTts ? "Stop Listening" : "Listen to Verse"}</span>
+                {isSpeakingTts ? (
+                  <VolumeX className="w-3.5 h-3.5 text-[#8ED6FF]" />
+                ) : (
+                  <Volume2 className="w-3.5 h-3.5 text-[#F3CF65]" />
+                )}
+                <span>{isSpeakingTts ? "Stop Audio" : "Listen to Verse"}</span>
               </button>
             </div>
-          )}
 
-          {/* Bottom Directional Trigger — spaced cleanly further down below the cube */}
-          <button
-            type="button"
-            onClick={() => jumpToFace(verticalFace === "bottom" ? RING_FACES[ringIdx] : "bottom")}
-            className={`${activeFace === "right" ? "mt-5" : "mt-12 sm:mt-20"} flex flex-col items-center gap-1 cursor-pointer transition-transform duration-200 hover:scale-110 active:scale-95 z-10 group`}
-            aria-label="Rotate cube to bottom Context & Exegesis face"
-          >
-            <SculptedChevron direction="down" size="sm" isDark={isDark} />
-            <span
-              className={`text-[10.5px] font-mono uppercase tracking-widest font-semibold transition-opacity ${
+            <button
+              type="button"
+              onClick={turnNext}
+              className="p-2 rounded-full text-[#D9EEFF]/60 hover:text-[#F3CF65] hover:bg-white/5 transition-all cursor-pointer z-20"
+              aria-label="Rotate cube right"
+            >
+              <ChevronRight className="w-6 h-6 sm:w-7 sm:h-7" />
+            </button>
+          </div>
+
+          {/* BOTTOM: Centered CONTEXT & EXEGESIS Label + Two Matching Dark Glass Pill Buttons */}
+          <div className="flex flex-col items-center gap-4 mt-8 sm:mt-10 z-20 w-full">
+            <button
+              type="button"
+              onClick={() => jumpToFace("bottom")}
+              className={`text-xs sm:text-sm font-sans uppercase tracking-[0.22em] font-medium cursor-pointer transition-all hover:scale-105 ${
                 verticalFace === "bottom"
-                  ? "opacity-100 text-[#F3CF65]"
-                  : isDark ? "opacity-75 group-hover:opacity-100" : "text-[#FFF6E5] opacity-90 group-hover:opacity-100 drop-shadow-xs"
+                  ? "text-[#F3CF65] drop-shadow-[0_0_12px_rgba(243,207,101,0.6)]"
+                  : "text-[#F5E9CE]/90 hover:text-[#F3CF65]"
               }`}
             >
-              Context &amp; Exegesis
-            </span>
-          </button>
+              CONTEXT &amp; EXEGESIS
+            </button>
+
+            <div className="flex flex-nowrap items-center justify-center gap-3.5 sm:gap-5 w-full">
+              {/* Left Pill: Memory Drill Start */}
+              <button
+                type="button"
+                onClick={handleToggleDrillTimer}
+                className="inline-flex items-center justify-center gap-2 px-4 sm:px-7 py-2.5 sm:py-3 rounded-full font-serif font-medium text-xs sm:text-[15px] tracking-wide whitespace-nowrap cursor-pointer transition-all hover:scale-[1.03] active:scale-[0.98] backdrop-blur-md"
+                style={{
+                  background:
+                    drillTimerPhase !== "idle"
+                      ? "linear-gradient(180deg, rgba(30, 123, 131, 0.85) 0%, rgba(16, 76, 84, 0.92) 100%)"
+                      : "linear-gradient(180deg, rgba(54, 46, 36, 0.78) 0%, rgba(34, 28, 22, 0.88) 100%)",
+                  color: "#F6ECD6",
+                  border:
+                    drillTimerPhase !== "idle"
+                      ? "1.5px solid #8ED6FF"
+                      : "1.5px solid rgba(226, 188, 108, 0.65)",
+                  boxShadow:
+                    "inset 0 1px 1px rgba(255,255,255,0.2), 0 10px 26px rgba(0,0,0,0.5), 0 0 18px rgba(226,188,108,0.18)"
+                }}
+              >
+                {drillTimerPhase !== "idle" ? (
+                  <Square className="w-4 h-4 text-[#8ED6FF]" />
+                ) : (
+                  <Brain className="w-4 h-4 sm:w-5 sm:h-5 text-[#E8C57B]" />
+                )}
+                <span>
+                  {drillTimerPhase === "reading"
+                    ? `Read (${drillSecondsLeft}s) · Stop`
+                    : drillTimerPhase === "readyToSpeak"
+                      ? "Ready · Stop"
+                      : "Memory Drill Start"}
+                </span>
+              </button>
+
+              {/* Right Pill: Voice Cube Recall (pulses gold when reading finishes) */}
+              <button
+                type="button"
+                onClick={handleToggleVoiceRecall}
+                className={`inline-flex items-center justify-center gap-2 px-4 sm:px-7 py-2.5 sm:py-3 rounded-full font-serif font-medium text-xs sm:text-[15px] tracking-wide whitespace-nowrap cursor-pointer transition-all hover:scale-[1.03] active:scale-[0.98] backdrop-blur-md ${
+                  drillTimerPhase === "readyToSpeak" && !isListening
+                    ? "animate-pulse ring-2 ring-[#F3CF65] ring-offset-2 ring-offset-[#071124]"
+                    : ""
+                }`}
+                style={{
+                  background: isListening
+                    ? "linear-gradient(180deg, rgba(168, 34, 52, 0.85) 0%, rgba(112, 18, 34, 0.92) 100%)"
+                    : "linear-gradient(180deg, rgba(32, 54, 78, 0.78) 0%, rgba(18, 34, 54, 0.88) 100%)",
+                  color: "#E8F4FF",
+                  border: isListening
+                    ? "1.5px solid #FB7185"
+                    : "1.5px solid rgba(154, 206, 240, 0.62)",
+                  boxShadow: isListening
+                    ? "0 0 24px rgba(251,113,133,0.45), 0 10px 26px rgba(0,0,0,0.5)"
+                    : drillTimerPhase === "readyToSpeak"
+                      ? "0 0 26px rgba(243,207,101,0.55), 0 10px 26px rgba(0,0,0,0.5)"
+                      : "inset 0 1px 1px rgba(255,255,255,0.22), 0 10px 26px rgba(0,0,0,0.5), 0 0 18px rgba(142,214,255,0.18)"
+                }}
+              >
+                {isListening ? (
+                  <MicOff className="w-4 h-4 text-rose-200 animate-pulse" />
+                ) : (
+                  <Mic className="w-4 h-4 sm:w-5 sm:h-5 text-[#CFE8FF]" />
+                )}
+                <span>{isListening ? "Stop Reciting" : "Voice Cube Recall"}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Mobile Compact Scripture Card Switcher (visible on < lg screens only) */}
+          <div className="flex lg:hidden items-center justify-center gap-2 mt-5 flex-wrap z-20">
+            {topicPassages.map((card, idx) => (
+              <button
+                key={card.id}
+                type="button"
+                onClick={() => handleSelectCard(idx)}
+                className={`px-3 py-1 rounded-lg text-[11px] font-serif font-semibold cursor-pointer transition-all border ${
+                  idx === passageIdx
+                    ? "bg-[#F4EFE6] text-[#171410] border-[#F3CF65] shadow-sm"
+                    : "bg-white/10 text-[#E8F4FF]/80 border-white/20"
+                }`}
+              >
+                {card.reference}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* Bottom Primary CTA (Sleek, Slightly Smaller) + Clean 6-Sided Face Pills */}
-        <div className="w-full max-w-2xl flex flex-col items-center gap-3 pt-7 sm:pt-8 z-10">
-          <div className="flex flex-nowrap items-center justify-center gap-5 sm:gap-8 w-full">
-            {/* Step 1 (Left): Memory Drill Start */}
-            <button
-              type="button"
-              onClick={handleToggleDrillTimer}
-              className="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3.5 sm:px-6 py-2 sm:py-2.5 rounded-full font-serif font-semibold text-[11.5px] sm:text-sm tracking-wide whitespace-nowrap cursor-pointer transition-all hover:scale-[1.03] active:scale-[0.98]"
-              style={{
-                background: drillTimerPhase !== "idle"
-                  ? "linear-gradient(180deg, #1E7B83 0%, #14555B 100%)"
-                  : isDark
-                    ? "linear-gradient(180deg, #1B3360 0%, #0F1F3D 100%)"
-                    : "linear-gradient(180deg, #FBF4E4 0%, #EBDCBE 55%, #DEC89F 100%)",
-                color: drillTimerPhase !== "idle" ? "#FFFFFF" : isDark ? "#F3CF65" : "#2B2118",
-                border: drillTimerPhase !== "idle"
-                  ? "1.5px solid #4FD1C5"
-                  : isDark
-                    ? "1.5px solid #B8952A"
-                    : "1.5px solid rgba(255, 250, 238, 0.92)",
-                boxShadow: drillTimerPhase !== "idle"
-                  ? "inset 0 1px 0 rgba(255,255,255,0.22), 0 0 0 3px rgba(26,107,114,0.24), 0 10px 24px rgba(15,31,61,0.34)"
-                  : isDark
-                    ? "inset 0 1px 0 rgba(255,255,255,0.22), 0 10px 24px rgba(0,0,0,0.42), 0 0 16px rgba(184,149,42,0.22)"
-                    : "inset 0 2px 3px rgba(255,255,255,0.92), inset 0 -2px 4px rgba(168,136,88,0.26), 0 8px 20px rgba(118,88,46,0.22)"
-              }}
+        {/* RIGHT LAYER: Curved 3D Radial Topic Wheel / Arc ("Hope", "Faith", "Strength", "Peace", "Wisdom", "Grace", "Prayer") */}
+        <div
+          className="hidden lg:flex items-center justify-end relative h-[430px]"
+          style={{ perspective: "1000px" }}
+        >
+          <div
+            className="relative w-[290px] h-[400px]"
+            style={{
+              transform: "rotateY(-14deg)",
+              transformStyle: "preserve-3d"
+            }}
+          >
+            <svg
+              viewBox="45 10 250 380"
+              className="w-full h-full overflow-visible drop-shadow-[0_14px_28px_rgba(0,0,0,0.65)]"
             >
-              {drillTimerPhase !== "idle" ? (
-                <Square className="w-3.5 h-3.5 text-white" />
-              ) : (
-                <Play className="w-3.5 h-3.5" style={{ color: isDark ? "#F3CF65" : "#3B2B1C" }} />
-              )}
-              <span>
-                {drillTimerPhase === "reading"
-                  ? `Read (${drillSecondsLeft}s) · Stop`
-                  : drillTimerPhase === "fillBlank"
-                    ? "Ready · Stop"
-                    : "Memory Drill Start"}
-              </span>
-            </button>
+              <defs>
+                <linearGradient id="stbaWedgeActive" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="#F5D782" stopOpacity="0.62" />
+                  <stop offset="50%" stopColor="#B88E38" stopOpacity="0.48" />
+                  <stop offset="100%" stopColor="#5C4418" stopOpacity="0.72" />
+                </linearGradient>
+                <linearGradient id="stbaWedgeIdle" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="#8ED0F5" stopOpacity="0.32" />
+                  <stop offset="55%" stopColor="#264A72" stopOpacity="0.46" />
+                  <stop offset="100%" stopColor="#122642" stopOpacity="0.72" />
+                </linearGradient>
+                <filter id="stbaGoldGlow" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="4" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
 
-            {/* Step 2 (Right): Voice Cube Recall — pulses gently when reading finishes to prompt next tap */}
-            <button
-              type="button"
-              onClick={handleToggleVoiceRecall}
-              className={`inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3.5 sm:px-6 py-2 sm:py-2.5 rounded-full font-serif font-semibold text-[11.5px] sm:text-sm tracking-wide whitespace-nowrap cursor-pointer transition-all hover:scale-[1.03] active:scale-[0.98] ${
-                drillTimerPhase === "fillBlank" && !isListening
-                  ? "animate-pulse ring-2 ring-[#F3CF65] ring-offset-2 ring-offset-transparent"
-                  : ""
-              }`}
-              style={{
-                background: isListening
-                  ? "linear-gradient(180deg, #1A2F5A 0%, #0F1F3D 100%)"
-                  : drillTimerPhase === "fillBlank"
-                    ? "linear-gradient(180deg, #E7C36A 0%, #C69B36 100%)"
-                    : isDark
-                      ? "linear-gradient(180deg, #1B3360 0%, #0F1F3D 100%)"
-                      : "linear-gradient(180deg, #FBF4E4 0%, #EBDCBE 55%, #DEC89F 100%)",
-                color: isListening
-                  ? "#FFFFFF"
-                  : drillTimerPhase === "fillBlank"
-                    ? "#0F1F3D"
-                    : isDark
-                      ? "#F3CF65"
-                      : "#2B2118",
-                border: isListening
-                  ? "1.5px solid #EF4444"
-                  : drillTimerPhase === "fillBlank"
-                    ? "1.5px solid #FFF3CC"
-                    : isDark
-                      ? "1.5px solid #B8952A"
-                      : "1.5px solid rgba(255, 250, 238, 0.92)",
-                boxShadow: isListening
-                  ? "inset 0 1px 0 rgba(255,255,255,0.22), 0 0 0 4px rgba(239,68,68,0.24), 0 10px 24px rgba(15,31,61,0.34)"
-                  : drillTimerPhase === "fillBlank"
-                    ? "0 0 24px rgba(243,207,101,0.68), 0 8px 22px rgba(184,149,42,0.42)"
-                    : isDark
-                      ? "inset 0 1px 0 rgba(255,255,255,0.22), 0 10px 24px rgba(0,0,0,0.42), 0 0 16px rgba(184,149,42,0.22)"
-                      : "inset 0 2px 3px rgba(255,255,255,0.92), inset 0 -2px 4px rgba(168,136,88,0.26), 0 8px 20px rgba(118,88,46,0.22)"
-              }}
-            >
-              {isListening ? (
-                <MicOff className="w-4 h-4 text-rose-400" />
-              ) : (
-                <Mic
-                  className="w-4 h-4"
-                  style={{
-                    color:
-                      drillTimerPhase === "fillBlank"
-                        ? "#0F1F3D"
-                        : isDark
-                          ? "#F3CF65"
-                          : "#3B2B1C"
-                  }}
-                />
-              )}
-              <span>{isListening ? "Stop Voice Cube Recall" : "Voice Cube Recall"}</span>
-            </button>
+              {/* Glowing Central Hub Ring */}
+              <circle
+                cx={wheelCx}
+                cy={wheelCy}
+                r={54}
+                fill="rgba(16, 36, 66, 0.58)"
+                stroke="rgba(170, 224, 255, 0.72)"
+                strokeWidth="2.5"
+              />
+              <circle
+                cx={wheelCx}
+                cy={wheelCy}
+                r={64}
+                fill="none"
+                stroke="rgba(243, 207, 101, 0.55)"
+                strokeWidth="1.5"
+              />
+
+              {/* 7 Curved Frosted Glass Topic Wedges */}
+              {TOPICS.map((topic, i) => {
+                // Reverse order visually top-to-bottom: Hope (top) -> Prayer (bottom)
+                const visualIdx = TOPICS.length - 1 - i;
+                const a1 = wheelSpanStart + visualIdx * wedgeStep + 2.2;
+                const a2 = wheelSpanStart + (visualIdx + 1) * wedgeStep - 2.2;
+                const midAngle = (a1 + a2) / 2;
+                const midRad = (midAngle * Math.PI) / 180;
+                const labelR = (wheelInnerR + wheelOuterR) / 2 + 2;
+                const lx = wheelCx + labelR * Math.cos(midRad);
+                const ly = wheelCy + labelR * Math.sin(midRad);
+                const textRot = midAngle - 180;
+                const isActive = topic === selectedTopic;
+
+                return (
+                  <g
+                    key={topic}
+                    onClick={() => handleSelectTopic(topic)}
+                    className="cursor-pointer group"
+                    filter={isActive ? "url(#stbaGoldGlow)" : undefined}
+                  >
+                    <path
+                      d={describeWedgePath(wheelCx, wheelCy, wheelInnerR, wheelOuterR, a1, a2)}
+                      fill={isActive ? "url(#stbaWedgeActive)" : "url(#stbaWedgeIdle)"}
+                      stroke={isActive ? "#FCE6A2" : "rgba(182, 226, 255, 0.65)"}
+                      strokeWidth={isActive ? "2.4" : "1.4"}
+                      className="transition-all duration-300 group-hover:brightness-125"
+                    />
+                    <text
+                      x={lx}
+                      y={ly}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      transform={`rotate(${textRot.toFixed(1)} ${lx.toFixed(1)} ${ly.toFixed(1)})`}
+                      fill={isActive ? "#FFF7DC" : "#E4F2FF"}
+                      fontSize="14.5"
+                      fontWeight={isActive ? "700" : "500"}
+                      fontFamily="Georgia, serif"
+                      letterSpacing="0.03em"
+                      style={{ pointerEvents: "none" }}
+                    >
+                      {topic}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
           </div>
         </div>
       </div>
-    </>
+    </div>
   );
 };
 
