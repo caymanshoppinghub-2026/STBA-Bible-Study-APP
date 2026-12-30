@@ -2044,10 +2044,10 @@ export const VoiceCubeRecall: React.FC = () => {
         <div
           className={`h-full w-full rounded-[18px] sm:rounded-[22px] pt-5 sm:pt-7 pb-4 sm:pb-6 flex flex-col items-center justify-start text-center relative overflow-hidden ${
             isShortVerse
-              ? "px-7 sm:px-12"
+              ? "px-4 sm:px-6"
               : isLongVerse
-                ? "px-5 sm:px-7"
-                : "px-6 sm:px-9"
+                ? "px-3 sm:px-4"
+                : "px-3.5 sm:px-5"
           }`}
           style={{
             background:
@@ -2063,10 +2063,10 @@ export const VoiceCubeRecall: React.FC = () => {
           <p
             className={`font-bible text-center text-[#141923] overflow-y-auto stba-no-scrollbar my-auto ${
               isShortVerse
-                ? "text-[13px] sm:text-[16.5px] leading-[1.62] sm:leading-[1.7] max-w-[16ch]"
+                ? "text-[13px] sm:text-[16.5px] leading-[1.58] sm:leading-[1.65]"
                 : isLongVerse
-                  ? "text-[11px] sm:text-[13.2px] leading-[1.46] sm:leading-[1.52]"
-                  : "text-[12px] sm:text-[15px] leading-[1.54] sm:leading-[1.62]"
+                  ? "text-[11px] sm:text-[13.5px] leading-[1.46] sm:leading-[1.52]"
+                  : "text-[12px] sm:text-[15px] leading-[1.52] sm:leading-[1.6]"
             }`}
           >
             {passage.kjvText}
