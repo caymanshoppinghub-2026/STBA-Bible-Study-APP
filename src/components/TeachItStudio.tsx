@@ -3489,7 +3489,7 @@ Take all the time you need—our dialogue has no time limits. **In your own word
       {/* DEDICATED SCROLL CONTAINER FOR TEACH-IT STUDIO */}
       <div
         id="teach-it-studio-scroll-container"
-        className="flex-1 w-full overflow-y-auto scroll-smooth min-h-0"
+        className="flex-1 w-full overflow-y-auto min-h-0"
         style={{
           overflowY: "auto",
           WebkitOverflowScrolling: "touch",

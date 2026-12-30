@@ -5,7 +5,7 @@
 
 import fs from "fs";
 import path from "path";
-import { removeScriptureAbbreviationPeriods } from "../utils/sabbathUtils";
+import { removeScriptureAbbreviationPeriods, stripScriptureRefsFromLessonTitle } from "../utils/sabbathUtils";
 
 function sanitizeSyncPayloadScriptures(payload: SabbathSchoolSyncPayload): SabbathSchoolSyncPayload {
   const dynamicLessonNum = `Lesson ${parseInt(payload.lessonId || "8", 10) || 8}`;
@@ -23,7 +23,7 @@ function sanitizeSyncPayloadScriptures(payload: SabbathSchoolSyncPayload): Sabba
       : payload.videos,
     dailyLessons: (payload.dailyLessons || []).map(day => ({
       ...day,
-      title: removeScriptureAbbreviationPeriods(day.title || ""),
+      title: stripScriptureRefsFromLessonTitle(removeScriptureAbbreviationPeriods(day.title || "")),
       lessonContent: (day.lessonContent || []).map(p => removeScriptureAbbreviationPeriods(p)),
       egwNotes: (day.egwNotes || []).map(n => removeScriptureAbbreviationPeriods(n))
     })),
@@ -778,7 +778,7 @@ export async function extractVideoDailySegments(
         dayName,
         timestampText: hit.timestamp,
         startSeconds: hit.seconds,
-        lessonDayTitle: lessonDays?.[dayIndex]?.title || dayName
+        lessonDayTitle: stripScriptureRefsFromLessonTitle(lessonDays?.[dayIndex]?.title || dayName)
       };
     })
     .filter((x): x is NonNullable<typeof x> => x !== null)

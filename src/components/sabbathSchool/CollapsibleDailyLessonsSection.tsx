@@ -10,7 +10,7 @@ import { CollapsibleContainer } from "./CollapsibleContainer";
 import { useSabbathSchoolStore, normalizeSabbathDayStatus } from "../../store/useSabbathSchoolStore";
 import { WeeklyNotebookDrawer } from "./WeeklyNotebookDrawer";
 import { VerseModal } from "../VerseModal";
-import { separateLessonAndEgwNotes, reformatParagraphText, getScriptureRegex, formatStandardReference } from "../../utils/sabbathUtils";
+import { separateLessonAndEgwNotes, reformatParagraphText, getScriptureRegex, formatStandardReference, stripScriptureRefsFromLessonTitle } from "../../utils/sabbathUtils";
 import { useLessonNarrator } from "../../hooks/useLessonNarrator";
 
 export const CollapsibleDailyLessonsSection: React.FC = () => {
@@ -463,7 +463,7 @@ export const CollapsibleDailyLessonsSection: React.FC = () => {
                           isLight ? "text-stone-900" : "text-white"
                         }`}
                       >
-                        {day.title}
+                        {stripScriptureRefsFromLessonTitle(day.title)}
                       </h4>
                     </div>
 
@@ -531,7 +531,10 @@ export const CollapsibleDailyLessonsSection: React.FC = () => {
                       );
 
                       return (
-                        <div className="my-3 max-w-4xl max-h-[480px] overflow-y-auto pr-2 custom-scrollbar space-y-3 font-lato font-['Lato',sans-serif]">
+                        <div
+                          style={{ overscrollBehaviorY: "auto" }}
+                          className="my-3 max-w-4xl max-h-[480px] overflow-y-auto stba-scroll-chain pr-2 custom-scrollbar space-y-3 font-lato font-['Lato',sans-serif]"
+                        >
                           {mainParagraphs.length > 0 ? (
                             renderContentWithVerseTriggers(mainParagraphs, index)
                           ) : (

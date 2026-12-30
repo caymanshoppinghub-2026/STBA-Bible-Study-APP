@@ -26,7 +26,9 @@ import { useApp } from "../../context/AppContext";
 import { supabase } from "../../lib/supabase";
 import {
   fetchUserClassContext,
-  getAuthenticatedSupabaseUser,
+  getActiveSupabaseSession,
+  hasActiveClassAndSession,
+  isValidUuid,
   formatRelativeLastActive,
   type UserClassContext
 } from "../../services/classService";
@@ -89,10 +91,17 @@ export const StudentDiscussionDeckSection: React.FC = () => {
   };
 
   const refreshDeckData = useCallback(async (classId: string) => {
+    const activeGuard = await hasActiveClassAndSession(classId);
+    if (!activeGuard) {
+      setCards([]);
+      setResponses([]);
+      setErrorMsg(null);
+      return;
+    }
     try {
       const [fetchedCards, fetchedResponses] = await Promise.all([
-        fetchDiscussionCards(classId),
-        fetchDiscussionResponses(classId)
+        fetchDiscussionCards(activeGuard.classId),
+        fetchDiscussionResponses(activeGuard.classId)
       ]);
       // Only show published cards in Student Mode
       setCards(fetchedCards.filter((c) => c.is_published !== false));
@@ -114,19 +123,21 @@ export const StudentDiscussionDeckSection: React.FC = () => {
     setIsLoading(true);
     setErrorMsg(null);
     try {
-      const authUser = await getAuthenticatedSupabaseUser();
-      if (!authUser) {
+      const activeSession = await getActiveSupabaseSession();
+      const authUser = activeSession?.user || null;
+      if (!activeSession || !authUser) {
         setAuthUserId(null);
         setActiveClassContext(null);
         setCards([]);
         setResponses([]);
+        setErrorMsg(null);
         return;
       }
       setAuthUserId(authUser.id);
       const ctx = await fetchUserClassContext();
       setActiveClassContext(ctx);
-      if (ctx?.classRecord?.id) {
-        await refreshDeckData(ctx.classRecord.id);
+      if (isValidUuid(ctx?.classRecord?.id)) {
+        await refreshDeckData(ctx!.classRecord.id);
       } else {
         setCards([]);
         setResponses([]);
@@ -147,10 +158,10 @@ export const StudentDiscussionDeckSection: React.FC = () => {
     if (userRole !== "Student") return;
     void loadStudentClassDeck();
 
-    const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION") {
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      if ((event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION") && session?.access_token && isValidUuid(session.user?.id)) {
         void loadStudentClassDeck();
-      } else if (event === "SIGNED_OUT") {
+      } else if (event === "SIGNED_OUT" || (event === "INITIAL_SESSION" && !session)) {
         setAuthUserId(null);
         setActiveClassContext(null);
         setCards([]);
@@ -167,7 +178,7 @@ export const StudentDiscussionDeckSection: React.FC = () => {
   useEffect(() => {
     if (userRole !== "Student") return;
     const classId = activeClassContext?.classRecord?.id;
-    if (!classId || isSchemaMissing) return;
+    if (!authUserId || !isValidUuid(classId) || isSchemaMissing) return;
 
     return subscribeToDiscussionDeck(classId, {
       onCardsChange: () => {

@@ -377,7 +377,7 @@ export const ActiveRecallStudio: React.FC = () => {
         className={
           isVoiceCubeAlcove
             ? "w-full h-full overflow-hidden p-0 m-0 relative"
-            : "w-full overflow-y-auto scroll-smooth pt-4 pb-32 sm:pb-8 px-4 md:px-8 space-y-5"
+            : "w-full overflow-y-auto pt-4 pb-32 sm:pb-8 px-4 md:px-8 space-y-5"
         }
         id="recall-studio-scroll-container"
         style={

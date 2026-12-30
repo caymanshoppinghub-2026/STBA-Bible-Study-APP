@@ -1555,10 +1555,10 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
       {/* Synchronously scrolled grid elements body */}
       <div 
         onScroll={handleContainerScroll}
-        className={`flex-1 overflow-y-auto scroll-smooth divide-y transition-all ${
+        className={`flex-1 overflow-y-auto divide-y transition-colors ${
           theme === "dark" ? "divide-[#21262D]" : "divide-[#E5DFD5]"
         }`}
-        style={{ WebkitOverflowScrolling: "touch" }}
+        style={{ WebkitOverflowScrolling: "touch", touchAction: "pan-y", scrollBehavior: "auto" }}
       >
         {verses.length === 0 ? (
           (reference.toLowerCase().startsWith("search:") || reference.toLowerCase().includes("search") || (topic && topic.toLowerCase().includes("search"))) ? (

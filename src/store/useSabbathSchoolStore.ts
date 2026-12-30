@@ -20,7 +20,7 @@ import {
 import { TheologicalTakeawayItem } from "../utils/sabbathLessonTheology";
 import { askElderStephen, ElderStephenMessage } from "../api/elderStephenApi";
 import { notifyLiveSectionUpdate, checkAndNotifyNewSabbathSchoolSync } from "../utils/contentUpdatesWatcher";
-import { separateLessonAndEgwNotes, removeScriptureAbbreviationPeriods } from "../utils/sabbathUtils";
+import { separateLessonAndEgwNotes, removeScriptureAbbreviationPeriods, stripScriptureRefsFromLessonTitle } from "../utils/sabbathUtils";
 import { apiFetch, safeParseResponseJson } from "../lib/apiFetch";
 
 export interface EGWDayTimestamp {
@@ -59,6 +59,7 @@ export interface SabbathSchoolState {
   weeklyReflection: string;
   selectedDayIndex: number;
   userRole: "Teacher" | "Student";
+  isTeacherRoleConfirmed?: boolean;
   readingFontSize: "sm" | "md" | "lg" | "xl";
   readingTheme: "dark" | "light";
   isParsing: boolean;
@@ -232,6 +233,7 @@ Reflect on how your spiritual gifts can be used this week to encourage your Sabb
   weeklyReflection: "",
   selectedDayIndex: 0,
   userRole: "Student",
+  isTeacherRoleConfirmed: false,
   readingFontSize: "sm",
   readingTheme: "dark",
   isParsing: false,
@@ -459,6 +461,7 @@ const applyPreservedStatusesToLessons = (
       savedStatus || existingStatus || (isSameLesson ? normalizeSabbathDayStatus(d?.status) : "Not Started");
     return {
       ...d,
+      title: stripScriptureRefsFromLessonTitle(d?.title),
       status: resolvedStatus
     };
   });
@@ -594,14 +597,22 @@ const loadPersistedState = (): SabbathSchoolState => {
       );
       const hydratedDailyLessons = rawDailyLessons.map((day: DailyLesson, idx: number) => ({
         ...day,
+        title: stripScriptureRefsFromLessonTitle(day?.title),
         status: hasSaved && ledgerStatuses[idx]
           ? ledgerStatuses[idx]
           : normalizeSabbathDayStatus(day?.status)
       }));
 
+      const resolvedUserRole: "Teacher" | "Student" =
+        parsed.userRole === "Teacher" && parsed.isTeacherRoleConfirmed === true
+          ? "Teacher"
+          : "Student";
+
       return {
         ...DEFAULT_STATE,
         ...parsed,
+        userRole: resolvedUserRole,
+        isTeacherRoleConfirmed: resolvedUserRole === "Teacher",
         dailyLessons: hydratedDailyLessons,
         deckCards: parsed.deckCards || DEFAULT_STATE.deckCards,
         elderDiscussion: cleanDiscussion,
@@ -833,7 +844,12 @@ export const useSabbathSchoolStore = () => {
   };
 
   const setUserRole = (role: "Teacher" | "Student") => {
-    saveStateAndNotify({ ...globalStateStore, userRole: role });
+    const normalizedRole: "Teacher" | "Student" = role === "Teacher" ? "Teacher" : "Student";
+    saveStateAndNotify({
+      ...globalStateStore,
+      userRole: normalizedRole,
+      isTeacherRoleConfirmed: normalizedRole === "Teacher"
+    });
   };
 
   const setReadingFontSize = (size: "sm" | "md" | "lg" | "xl") => {

@@ -9748,12 +9748,12 @@ app.post("/api/sabbath/class-member-names", async (req, res) => {
       : [];
 
     if (!token || rawIds.length === 0) {
-      return res.json({ ok: true, names: {} });
+      return res.json({ ok: true, names: {}, avatars: {} });
     }
 
     const creds = getSupabaseAdminCreds();
     if (!creds) {
-      return res.json({ ok: true, names: {} });
+      return res.json({ ok: true, names: {}, avatars: {} });
     }
 
     // Confirm caller holds a valid Supabase session token
@@ -9769,6 +9769,7 @@ app.post("/api/sabbath/class-member-names", async (req, res) => {
     }
 
     const names: Record<string, string> = {};
+    const avatars: Record<string, string> = {};
     const adminRes = await fetch(`${creds.url}/auth/v1/admin/users?page=1&per_page=200`, {
       headers: {
         apikey: creds.serviceKey,
@@ -9789,13 +9790,23 @@ app.post("/api/sabbath/class-member-names", async (req, res) => {
         } else if (u.email && String(u.email).includes("@")) {
           names[String(u.id)] = String(u.email).split("@")[0];
         }
+        const avatarCandidate = String(meta.profilePic || meta.avatar_url || meta.picture || "").trim();
+        if (
+          avatarCandidate &&
+          avatarCandidate.length <= 200000 &&
+          (avatarCandidate.startsWith("https://") ||
+            avatarCandidate.startsWith("http://") ||
+            avatarCandidate.startsWith("data:image/"))
+        ) {
+          avatars[String(u.id)] = avatarCandidate;
+        }
       }
     }
 
-    return res.json({ ok: true, names });
+    return res.json({ ok: true, names, avatars });
   } catch (err) {
     console.warn("[ClassMemberNames] Lookup skipped:", (err as any)?.message || err);
-    return res.json({ ok: true, names: {} });
+    return res.json({ ok: true, names: {}, avatars: {} });
   }
 });
 

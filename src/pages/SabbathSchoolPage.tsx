@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { UnifiedSabbathSchoolQuarterlyPanel } from "../components/sabbathSchool/UnifiedSabbathSchoolQuarterlyPanel";
 import { CollapsibleDailyLessonsSection } from "../components/sabbathSchool/CollapsibleDailyLessonsSection";
 import { TalkingPointsSummary } from "../components/sabbathSchool/TalkingPointsSummary";
@@ -13,13 +13,13 @@ import {
   DiscussionDeckSection,
   ClassroomMetricsSection
 } from "../components/sabbathSchool/TeacherHelpsSummary";
-import { StudentDiscussionDeckSection } from "../components/sabbathSchool/StudentDiscussionDeckSection";
+import { ClassDiscussionDrawer } from "../components/sabbathSchool/ClassDiscussionDrawer";
 import { ElderStephenPanel } from "../components/mentor/ElderStephenPanel";
 import { LessonNarratorBar } from "../components/sabbathSchool/LessonNarratorBar";
 import { useSabbathSchoolStore } from "../store/useSabbathSchoolStore";
 import { triggerAutoUpdate } from "../api/sabbathSchoolApi";
 import { logRecentStudySession, addStudySessionElapsedSeconds } from "../utils/recentStudiesTracker";
-import { Sparkles, Calendar, BookOpen, RefreshCw, Sun, Moon, ChevronUp, ChevronDown } from "lucide-react";
+import { Sparkles, Calendar, BookOpen, RefreshCw, Sun, Moon, ChevronUp, ChevronDown, GraduationCap, UserCheck } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
 export const SabbathSchoolPage: React.FC = () => {
@@ -73,6 +73,10 @@ export const SabbathSchoolPage: React.FC = () => {
   }, [selectedDayIndex, lessonTitle]);
 
   const isLight = readingTheme === "light";
+  const isTeacher = userRole === "Teacher";
+  const accordionsWrapRef = useRef<HTMLDivElement | null>(null);
+  const dailyLessonRef = useRef<HTMLDivElement | null>(null);
+  const quizResultsRef = useRef<HTMLDivElement | null>(null);
 
   const [isHeaderCollapsed, setIsHeaderCollapsed] = React.useState(() => {
     return localStorage.getItem("stba_sabbath_header_collapsed") === "true";
@@ -168,11 +172,19 @@ export const SabbathSchoolPage: React.FC = () => {
                     <Sparkles size={16} className="text-amber-500 fill-amber-500/15 animate-pulse" />
                   </h1>
                   <p
-                    className={`text-[10px] font-mono uppercase tracking-wider ${
-                      isLight ? "text-stone-500" : "text-neutral-450"
+                    id="sabbath-school-role-subtitle"
+                    className={`mt-0.5 inline-flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border transition-colors ${
+                      isTeacher
+                        ? isLight
+                          ? "bg-amber-100/90 text-amber-900 border-amber-300"
+                          : "bg-amber-500/15 text-amber-300 border-amber-500/35"
+                        : isLight
+                        ? "bg-stone-100 text-stone-700 border-stone-300/80"
+                        : "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
                     }`}
                   >
-                    Syllabus & Sabbath School Hub
+                    {isTeacher ? <GraduationCap size={12} /> : <UserCheck size={12} />}
+                    <span>{isTeacher ? "Teacher Role" : "Student Role"}</span>
                   </p>
                 </div>
               </div>
@@ -307,48 +319,44 @@ export const SabbathSchoolPage: React.FC = () => {
               sessionStorage.setItem("stba_sabbath_window_y", String(window.scrollY));
             } catch {}
           }}
-          className={`flex-1 lg:overflow-y-auto p-4 md:p-8 space-y-6 custom-scroll-pane min-w-0 transition-colors ${
+          className={`flex-1 lg:overflow-y-auto pl-9 pr-4 py-4 md:pl-11 md:pr-8 md:py-8 space-y-6 custom-scroll-pane min-w-0 transition-colors ${
             isLight ? "bg-[#F4EFE6]" : "bg-[#0D1117]"
           }`}
         >
-          <UnifiedSabbathSchoolQuarterlyPanel />
+          <div ref={accordionsWrapRef} className="relative space-y-6">
+            {/* Left-edge Class Discussion Tab (starts center of Daily Lesson -> center of Quiz Results, then sticks below top bar all the way down) */}
+            <ClassDiscussionDrawer
+              accordionsWrapRef={accordionsWrapRef}
+              dailyLessonRef={dailyLessonRef}
+              quizResultsRef={quizResultsRef}
+            />
 
-          {/* STUDENT MODE LAYOUT */}
-          {userRole === "Student" && (
-            <div className="space-y-6">
-              {/* 1. Collapsible Lesson Section (Day 1 - 7) */}
+            <UnifiedSabbathSchoolQuarterlyPanel />
+
+            {/* 1. Daily Lesson Study (Collapsible Day 1 - 7) */}
+            <div ref={dailyLessonRef}>
               <CollapsibleDailyLessonsSection />
-
-              {/* 2. Ellen White Commentary Section */}
-              <FurtherThought />
-
-              {/* 3. Video Playback Quiz Results Section */}
-              <VideoQuizResultsSection />
-
-              {/* 4. Student Class Discussion Deck (Live Realtime sync when enrolled in a class with published cards) */}
-              <StudentDiscussionDeckSection />
             </div>
-          )}
 
-          {/* TEACHER MODE LAYOUT */}
-          {userRole === "Teacher" && (
-            <div className="space-y-6">
-              {/* 1. Daily Lesson Study (Collapsible Day 1 - 7) */}
-              <CollapsibleDailyLessonsSection />
+            {/* 2. Ellen White Commentary Section */}
+            <FurtherThought />
 
-              {/* 2. Ellen White Commentary Section */}
-              <FurtherThought />
-
-              {/* 3. Video Playback Quiz Results Section */}
+            {/* 3. Video Playback Quiz Results Section */}
+            <div ref={quizResultsRef}>
               <VideoQuizResultsSection />
-
-              {/* 4. Discussion Deck Cards */}
-              <DiscussionDeckSection />
-
-              {/* 5. Classroom Metrics & Intelligence */}
-              <ClassroomMetricsSection />
             </div>
-          )}
+
+            {/* TEACHER-ONLY CLASSROOM MANAGEMENT SECTIONS */}
+            {isTeacher && (
+              <>
+                {/* 4. Discussion Deck Cards */}
+                <DiscussionDeckSection />
+
+                {/* 5. Classroom Metrics & Intelligence */}
+                <ClassroomMetricsSection />
+              </>
+            )}
+          </div>
         </div>
 
         {/* Right Companion Panel: Elder Stephen Section (Seamless Layout with No Middle Divider) */}

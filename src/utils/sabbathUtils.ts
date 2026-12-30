@@ -552,3 +552,29 @@ export function parseMemoryVerseString(memoryVerse?: string | null): {
     reference: defaultRef
   };
 }
+
+
+/**
+ * Permanently removes parenthetical or bracketed biblical scripture citations from
+ * Sabbath School daily lesson titles (e.g., "Interpretation of Symbols (Dan 2:38, Dan 8:21)"
+ * -> "Interpretation of Symbols") while preserving non-scripture parentheticals.
+ */
+export function stripScriptureRefsFromLessonTitle(rawTitle?: string): string {
+  if (!rawTitle) return "";
+  const decoded = decodeHtmlEntities(String(rawTitle)).trim();
+  if (!decoded) return "";
+
+  const scriptureRefPattern = getScriptureRegex();
+  const cleaned = decoded
+    .replace(/\s*[\(\[]\s*([^\)\]]+?)\s*[\)\]]/g, (fullMatch, inner: string) => {
+      scriptureRefPattern.lastIndex = 0;
+      const hasStandardRef = scriptureRefPattern.test(inner);
+      const hasChapterVerse = /\b(?:[1-3]\s+)?[A-Za-z]{2,}\.?\s+\d+:\d+/.test(inner);
+      return hasStandardRef || hasChapterVerse ? "" : fullMatch;
+    })
+    .replace(/\s{2,}/g, " ")
+    .replace(/[\s\-–—:,;]+$/, "")
+    .trim();
+
+  return cleaned || decoded;
+}

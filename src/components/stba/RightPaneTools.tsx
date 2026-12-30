@@ -2759,7 +2759,7 @@ ${formattedNotes}
       {/* Elder Stephen Gemini Live Interactive Session Studio Card removed from active view per user specification while preserving all background logic, voice settings, and live interactions */}
 
       {/* Scrollable continuous messages and notes stream */}
-      <div className="flex-1 overflow-y-auto scroll-smooth px-4 pb-4 pt-0 space-y-4" style={{ WebkitOverflowScrolling: "touch" }}>
+      <div className="flex-1 overflow-y-auto px-4 pb-4 pt-0 space-y-4" style={{ WebkitOverflowScrolling: "touch", touchAction: "pan-y", scrollBehavior: "auto" }}>
         {messages.map((m, idx) => (
           <div key={m.id || idx} className={`flex ${idx === 0 ? "mt-3" : ""} ${m.sender === "user" ? "justify-end" : "justify-start"}`}>
             <div className={`${m.sender === "user" ? "max-w-[88%]" : "w-full"} rounded-xl px-4 py-3 leading-relaxed relative group ${
@@ -4862,7 +4862,7 @@ export const WordStudy: React.FC<ToolProps> = ({
       </AutoRetractToolbar>
 
       {/* Main scrollable body study space */}
-      <div className="flex-1 overflow-y-auto scroll-smooth p-4 pb-32 md:pb-6 space-y-4" style={{ WebkitOverflowScrolling: "touch" }}>
+      <div className="flex-1 overflow-y-auto p-4 pb-32 md:pb-6 space-y-4" style={{ WebkitOverflowScrolling: "touch", touchAction: "pan-y", scrollBehavior: "auto" }}>
         {/* Dynamic Interactive Active Verse Tags Cloud */}
         {activeVerseIndex && report && (
           <div className={`p-3 rounded-lg border flex flex-col gap-2 transition-all shrink-0 ${
@@ -5531,7 +5531,7 @@ export const CrossReferenceEngine: React.FC<ToolProps> = ({
       </AutoRetractToolbar>
 
       {/* Main interactive content space */}
-      <div className="flex-1 overflow-y-auto scroll-smooth p-4 pb-32 md:pb-6 space-y-4" style={{ WebkitOverflowScrolling: "touch" }}>
+      <div className="flex-1 overflow-y-auto p-4 pb-32 md:pb-6 space-y-4" style={{ WebkitOverflowScrolling: "touch", touchAction: "pan-y", scrollBehavior: "auto" }}>
         {/* Anchor Synced Indicator */}
         <div className={`p-3 rounded-lg border ${
           theme === "dark" ? "bg-[#0F1420] border-blue-900/10" : "bg-[#F8F8F8] border-stone-200/60"
@@ -6483,7 +6483,7 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
   };
 
   return (
-    <div className="p-4 space-y-4 h-full overflow-y-auto scroll-smooth text-left select-none pb-32 md:pb-6" style={{ WebkitOverflowScrolling: "touch" }}>
+    <div className="p-4 space-y-4 h-full overflow-y-auto text-left select-none pb-32 md:pb-6" style={{ WebkitOverflowScrolling: "touch", touchAction: "pan-y", scrollBehavior: "auto" }}>
       
       {/* 1. Header with Save Chapter Button (Voice permanently locked to Andrew US Natural) */}
       <div className="flex flex-row items-center justify-between gap-2 border-b pb-3">
@@ -6693,7 +6693,7 @@ export const VisualReaderTools: React.FC<ToolProps> = ({
           </div>
 
           {/* Verses Container — flows naturally with the outer Bible Reader scroll so the Biblical Name Pronunciation Guide docks at the top after the last verse */}
-          <div className="space-y-2.5 pr-1 scroll-smooth">
+          <div className="space-y-2.5 pr-1">
             {verses.map((v) => {
               const verseContent = v.text[selectedVersion] || v.text.NKJV;
               const isCurrentVerse = isPlaying && activeVerseNumber === v.verseNumber;
@@ -8617,7 +8617,7 @@ export const SyllabusModeView: React.FC<ToolProps> = ({
     <div
       id="daily-syllabus-panel"
       style={{ fontFamily: "'Lato', sans-serif", WebkitOverflowScrolling: "touch" }}
-      className={`p-4 sm:p-6 space-y-6 h-full overflow-y-auto scroll-smooth text-left font-['Lato',sans-serif] not-italic pb-32 md:pb-10 ${
+      className={`p-4 sm:p-6 space-y-6 h-full overflow-y-auto text-left font-['Lato',sans-serif] not-italic pb-32 md:pb-10 ${
         isLight ? "bg-[#FAF7F2] text-stone-900" : "bg-[#0D1117] text-[#E6EDF2]"
       }`}
     >

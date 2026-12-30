@@ -1322,7 +1322,7 @@ ${stepsContent}
             return (
               <div
                 key={idx}
-                className={`w-full h-full flex-shrink-0 flex flex-col overflow-y-auto scroll-smooth p-4 space-y-4 ${
+                className={`w-full h-full flex-shrink-0 flex flex-col overflow-y-auto p-4 space-y-4 ${
                   isBottomBarVisible ? "pb-20 md:pb-6" : "pb-8"
                 }`}
                 style={{ width: "100%", height: "100%", WebkitOverflowScrolling: "touch" }}

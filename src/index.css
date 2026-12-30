@@ -1116,8 +1116,16 @@ main {
   overscroll-behavior-y: contain;
 }
 
-@media (max-width: 1023px) {
-  .overflow-y-auto {
+/* Allow nested vertical containers (e.g., expanded Sabbath School lessons) to unhinge and hand off scroll to outer page at boundaries */
+.stba-scroll-chain {
+  overscroll-behavior-y: auto !important;
+}
+
+@media (max-width: 1023px), (pointer: coarse) {
+  .overflow-y-auto,
+  .overflow-auto {
+    -webkit-overflow-scrolling: touch;
+    scroll-behavior: auto !important;
     touch-action: pan-y;
   }
   button,
@@ -1128,7 +1136,6 @@ main {
   }
 }
 
-
 /* STBA Mobile Scroll-Up Protection */
 @media (max-width: 1023px) {
   html, body {
@@ -1138,7 +1145,11 @@ main {
   .overflow-auto {
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-y: contain;
+    scroll-behavior: auto !important;
     touch-action: pan-y;
+  }
+  .stba-scroll-chain {
+    overscroll-behavior-y: auto !important;
   }
 }
 

@@ -65,7 +65,10 @@ import { supabase } from "../lib/supabase";
 import { triggerAutoUpdate } from "../api/sabbathSchoolApi";
 import { useSabbathSchoolStore } from "../store/useSabbathSchoolStore";
 import {
+  getActiveSupabaseSession,
   getAuthenticatedSupabaseUser,
+  hasActiveClassAndSession,
+  isValidUuid,
   fetchUserClassContext,
   validateJoinCode,
   listClassMembers,
@@ -568,10 +571,15 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
   const [copiedClassCode, setCopiedClassCode] = useState<boolean>(false);
   const [isSupabaseAuthed, setIsSupabaseAuthed] = useState<boolean>(true);
   const migratedSupabaseUserIdRef = useRef<string | null>(null);
+  const classroomLoadInFlightRef = useRef<boolean>(false);
   const userRoleRef = useRef(userRole);
+  const setUserRoleRef = useRef(setUserRole);
+  const setClassroomStatsRef = useRef(sabbathSchoolStore.setClassroomStatsFromMembers);
   React.useEffect(() => {
     userRoleRef.current = userRole;
-  }, [userRole]);
+    setUserRoleRef.current = setUserRole;
+    setClassroomStatsRef.current = sabbathSchoolStore.setClassroomStatsFromMembers;
+  }, [userRole, setUserRole, sabbathSchoolStore.setClassroomStatsFromMembers]);
 
   const [isTeacherGuideOpen, setIsTeacherGuideOpen] = useState<boolean>(false);
   const [classRosterList, setClassRosterList] = useState<ClassMemberRecord[]>([]);
@@ -591,26 +599,31 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
       setClassCodeInput(ctx.activeCode?.code || "");
       setClassRosterList(ctx.members || []);
       const studentCount = (ctx.members || []).filter((m) => m.role === "Student").length;
-      sabbathSchoolStore.setClassroomStatsFromMembers(studentCount);
+      setClassroomStatsRef.current(studentCount);
       // Sync local Sabbath School mode with Supabase membership role if teacher owns/teaches this class
       if (ctx.membership?.role === "Teacher" && userRoleRef.current !== "Teacher") {
-        setUserRole("Teacher");
+        setUserRoleRef.current("Teacher");
       }
     } else {
       setIsEnrolledInClass(false);
       setClassRosterList([]);
-      sabbathSchoolStore.setClassroomStatsFromMembers(0);
+      setClassroomStatsRef.current(0);
     }
-  }, [setUserRole]);
+  }, []);
 
   const loadSupabaseClassroomState = React.useCallback(async (runOneTimeMigration: boolean = false) => {
+    if (classroomLoadInFlightRef.current) return;
+    classroomLoadInFlightRef.current = true;
     setIsLoadingClass(true);
     setClassError(null);
     setIsSchemaMigrationRequired(false);
     try {
-      const authUser = await getAuthenticatedSupabaseUser();
-      if (!authUser) {
+      const activeSession = await getActiveSupabaseSession();
+      const authUser = activeSession?.user || null;
+      if (!activeSession || !authUser) {
+        // Guard clause: bypass classroom sync cleanly when no active session exists
         setIsSupabaseAuthed(false);
+        setClassError(null);
         applySupabaseClassContext(null);
         return;
       }
@@ -662,6 +675,7 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
       }
       setClassError(formatClassroomError(err));
     } finally {
+      classroomLoadInFlightRef.current = false;
       setIsLoadingClass(false);
     }
   }, [activeName, activeEmail, applySupabaseClassContext]);
@@ -669,12 +683,13 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
   // Load Supabase classroom persistence, run safe one-time migration, and stay synced on auth session hydration
   React.useEffect(() => {
     void loadSupabaseClassroomState(true);
-    const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION") {
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN" && session?.access_token && isValidUuid(session.user?.id)) {
         void loadSupabaseClassroomState(true);
       } else if (event === "SIGNED_OUT") {
         migratedSupabaseUserIdRef.current = null;
         setIsSupabaseAuthed(false);
+        setUserRoleRef.current("Student");
         applySupabaseClassContext(null);
       }
     });
@@ -683,24 +698,27 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
     };
   }, [user?.email, user?.id, loadSupabaseClassroomState, applySupabaseClassContext]);
 
-  // Live Supabase Realtime roster sync when enrolled in a classroom
+  // Live Supabase Realtime roster sync when enrolled in a classroom (guarded by active session + valid classId)
   React.useEffect(() => {
     const classId = activeClassContext?.classRecord?.id;
-    if (!classId || !isEnrolledInClass) return;
+    if (!isSupabaseAuthed || !isEnrolledInClass || !isValidUuid(classId)) return;
 
+    const safeClassId = String(classId).trim();
     const channel = supabase
-      .channel(`stba-class-members-${classId}`)
+      .channel(`stba-class-members-${safeClassId}`)
       .on(
         "postgres_changes",
         {
           event: "*",
           schema: "public",
           table: "class_members",
-          filter: `class_id=eq.${classId}`
+          filter: `class_id=eq.${safeClassId}`
         },
         async () => {
           try {
-            const members = await listClassMembers(classId);
+            const activeGuard = await hasActiveClassAndSession(safeClassId);
+            if (!activeGuard) return;
+            const members = await listClassMembers(activeGuard.classId);
             setClassRosterList(members);
             setActiveClassContext((prev) => (prev ? { ...prev, members } : prev));
             const studentCount = members.filter((m) => m.role === "Student").length;
@@ -713,7 +731,7 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [activeClassContext?.classRecord?.id, isEnrolledInClass]);
+  }, [activeClassContext?.classRecord?.id, isEnrolledInClass, isSupabaseAuthed]);
 
   // Profile tab & tour window event listeners
   React.useEffect(() => {
@@ -775,6 +793,12 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
   };
 
   const handleValidateCodeClick = async () => {
+    const activeSession = await getActiveSupabaseSession();
+    if (!activeSession) {
+      setIsSupabaseAuthed(false);
+      setClassError(null);
+      return;
+    }
     const clean = normalizeJoinCode(classCodeInput);
     setClassCodeInput(clean);
     setClassError(null);
@@ -801,14 +825,15 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
   };
 
   const handleRefreshRoster = async () => {
-    if (!activeClassContext?.classRecord?.id) {
-      await loadSupabaseClassroomState(false);
+    const classId = activeClassContext?.classRecord?.id;
+    const activeGuard = await hasActiveClassAndSession(classId);
+    if (!activeGuard) {
       return;
     }
     setIsRefreshingRoster(true);
     setClassError(null);
     try {
-      const members = await listClassMembers(activeClassContext.classRecord.id);
+      const members = await listClassMembers(activeGuard.classId);
       setClassRosterList(members);
       setActiveClassContext((prev) => (prev ? { ...prev, members } : prev));
       const studentCount = members.filter((m) => m.role === "Student").length;
@@ -823,7 +848,8 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
   };
 
   const handleSaveTeacherClassUpdates = async () => {
-    if (!activeClassContext?.classRecord?.id) return;
+    const activeGuard = await hasActiveClassAndSession(activeClassContext?.classRecord?.id);
+    if (!activeGuard) return;
     setIsSubmittingClass(true);
     setClassError(null);
     try {
@@ -859,11 +885,18 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
   };
 
   const handleEnrollmentToggle = async () => {
+    const activeSession = await getActiveSupabaseSession();
+    if (!activeSession) {
+      // Bypass Supabase request cleanly when no active session exists
+      setIsSupabaseAuthed(false);
+      setClassError(null);
+      return;
+    }
     setClassError(null);
     setCodeValidationResult(null);
     setIsSubmittingClass(true);
     try {
-      if (isEnrolledInClass && activeClassContext?.classRecord?.id) {
+      if (isEnrolledInClass && isValidUuid(activeClassContext?.classRecord?.id)) {
         const wasTeacherOwner = activeClassContext.membership?.role === "Teacher";
         await leaveClass(activeClassContext.classRecord.id);
         applySupabaseClassContext(null);
@@ -1418,16 +1451,6 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
                         )}
                       </div>
                     )}
-                  </div>
-                )}
-
-                {/* Sign-in notice when viewing offline / unauthenticated */}
-                {!isLoadingClass && !isSupabaseAuthed && !classError && (
-                  <div className="flex items-start gap-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
-                    <AlertCircle className="w-4 h-4 text-[#C9973A] shrink-0 mt-0.5" />
-                    <span className="leading-relaxed">
-                      Sign in with your STBA account to create a classroom, validate join codes, and sync your class roster with Supabase.
-                    </span>
                   </div>
                 )}
 

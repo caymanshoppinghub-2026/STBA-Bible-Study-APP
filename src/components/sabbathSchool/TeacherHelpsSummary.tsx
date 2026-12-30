@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Plus,
@@ -31,6 +31,9 @@ import { CollapsibleContainer } from "./CollapsibleContainer";
 import { supabase } from "../../lib/supabase";
 import {
   fetchUserClassContext,
+  getActiveSupabaseSession,
+  hasActiveClassAndSession,
+  isValidUuid,
   formatRelativeLastActive,
   type UserClassContext
 } from "../../services/classService";
@@ -79,6 +82,10 @@ export const DiscussionDeckSection: React.FC = () => {
     }
   };
 
+  // Stabilize store setter ref so loadTeacherClassroom never loops on render
+  const setClassroomStatsRef = useRef(setClassroomStatsFromMembers);
+  setClassroomStatsRef.current = setClassroomStatsFromMembers;
+
   // Supabase class & live discussion deck state
   const [activeClassContext, setActiveClassContext] = useState<UserClassContext | null>(null);
   const [cards, setCards] = useState<DiscussionCardRecord[]>([]);
@@ -106,10 +113,17 @@ export const DiscussionDeckSection: React.FC = () => {
   };
 
   const refreshClassDeck = useCallback(async (classId: string) => {
+    const activeGuard = await hasActiveClassAndSession(classId);
+    if (!activeGuard) {
+      setCards([]);
+      setResponses([]);
+      setErrorMsg(null);
+      return;
+    }
     try {
       const [fetchedCards, fetchedResponses] = await Promise.all([
-        fetchDiscussionCards(classId),
-        fetchDiscussionResponses(classId)
+        fetchDiscussionCards(activeGuard.classId),
+        fetchDiscussionResponses(activeGuard.classId)
       ]);
       setCards(fetchedCards);
       setResponses(fetchedResponses);
@@ -128,12 +142,20 @@ export const DiscussionDeckSection: React.FC = () => {
     setErrorMsg(null);
     setIsSchemaMissing(false);
     try {
+      const activeSession = await getActiveSupabaseSession();
+      if (!activeSession) {
+        setActiveClassContext(null);
+        setCards([]);
+        setResponses([]);
+        setErrorMsg(null);
+        return;
+      }
       const ctx = await fetchUserClassContext();
       setActiveClassContext(ctx);
-      if (ctx?.classRecord?.id) {
-        const studentCount = (ctx.members || []).filter((m) => m.role === "Student").length;
-        setClassroomStatsFromMembers(studentCount);
-        await refreshClassDeck(ctx.classRecord.id);
+      if (isValidUuid(ctx?.classRecord?.id)) {
+        const studentCount = (ctx!.members || []).filter((m) => m.role === "Student").length;
+        setClassroomStatsRef.current(studentCount);
+        await refreshClassDeck(ctx!.classRecord.id);
       } else {
         setCards([]);
         setResponses([]);
@@ -146,15 +168,20 @@ export const DiscussionDeckSection: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [refreshClassDeck, setClassroomStatsFromMembers]);
+  }, [refreshClassDeck]);
 
   useEffect(() => {
     if (userRole !== "Teacher") return;
     void loadTeacherClassroom();
 
-    const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION") {
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      if ((event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION") && session?.access_token && isValidUuid(session.user?.id)) {
         void loadTeacherClassroom();
+      } else if (event === "SIGNED_OUT" || (event === "INITIAL_SESSION" && !session)) {
+        setActiveClassContext(null);
+        setCards([]);
+        setResponses([]);
+        setErrorMsg(null);
       }
     });
     return () => {
@@ -162,11 +189,11 @@ export const DiscussionDeckSection: React.FC = () => {
     };
   }, [userRole, loadTeacherClassroom]);
 
-  // Realtime subscription: live cards + student responses
+  // Realtime subscription: live cards + student responses (guarded by valid classId)
   useEffect(() => {
     if (userRole !== "Teacher") return;
     const classId = activeClassContext?.classRecord?.id;
-    if (!classId || isSchemaMissing) return;
+    if (!isValidUuid(classId) || isSchemaMissing) return;
 
     return subscribeToDiscussionDeck(classId, {
       onCardsChange: () => {
@@ -695,17 +722,32 @@ export const ClassroomMetricsSection: React.FC = () => {
   const { classroomStats, userRole, readingTheme, setClassroomStatsFromMembers } = useSabbathSchoolStore();
   const isLight = readingTheme === "light";
 
+  const setMetricsStatsRef = useRef(setClassroomStatsFromMembers);
+  setMetricsStatsRef.current = setClassroomStatsFromMembers;
+
   const [liveStudentCount, setLiveStudentCount] = useState<number | null>(null);
   const [liveResponseCount, setLiveResponseCount] = useState<number>(0);
   const [liveGaps, setLiveGaps] = useState<Array<{ topic: string; gapPercentage: number; count: number }>>([]);
 
   const refreshLiveMetrics = useCallback(async () => {
     try {
+      const activeSession = await getActiveSupabaseSession();
+      if (!activeSession) {
+        setLiveStudentCount(null);
+        setLiveResponseCount(0);
+        setLiveGaps([]);
+        return;
+      }
       const ctx = await fetchUserClassContext();
-      if (!ctx?.classRecord?.id) return;
+      if (!isValidUuid(ctx?.classRecord?.id)) {
+        setLiveStudentCount(null);
+        setLiveResponseCount(0);
+        setLiveGaps([]);
+        return;
+      }
       const students = (ctx.members || []).filter((m) => m.role === "Student").length;
       setLiveStudentCount(students);
-      setClassroomStatsFromMembers(students);
+      setMetricsStatsRef.current(students);
 
       const [cards, responses] = await Promise.all([
         fetchDiscussionCards(ctx.classRecord.id),
@@ -740,7 +782,7 @@ export const ClassroomMetricsSection: React.FC = () => {
     } catch {
       // Non-fatal if Phase 3 tables not yet migrated
     }
-  }, [setClassroomStatsFromMembers]);
+  }, []);
 
   useEffect(() => {
     if (userRole !== "Teacher") return;

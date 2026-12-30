@@ -88,6 +88,35 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   }
 })
 
+// Shared one-shot guard so oversized legacy JWT refresh runs AT MOST ONCE per page load (never loops or hits 429)
+let oversizedJwtRefreshPromise: Promise<any> | null = null;
+let hasAttemptedOversizedJwtRefresh = false;
+
+export async function refreshOversizedSessionOnce(): Promise<any | null> {
+  if (hasAttemptedOversizedJwtRefresh) {
+    return oversizedJwtRefreshPromise ? await oversizedJwtRefreshPromise : null;
+  }
+  hasAttemptedOversizedJwtRefresh = true;
+  oversizedJwtRefreshPromise = supabase.auth
+    .refreshSession()
+    .then(({ data, error }) => {
+      if (error || !data?.session?.access_token) return null;
+      return data.session;
+    })
+    .catch(() => null);
+  return await oversizedJwtRefreshPromise;
+}
+
+if (typeof window !== 'undefined') {
+  void supabase.auth.getSession().then(({ data }) => {
+    const token = data?.session?.access_token;
+    if (token && token.length > 4096) {
+      console.warn(`[Supabase Auth] Detected oversized cached JWT (${token.length} chars); refreshing clean session token once...`);
+      void refreshOversizedSessionOnce();
+    }
+  }).catch(() => {});
+}
+
 /**
  * Structured study context query parameters for the Gemini Live Bible study WebSocket session.
  */

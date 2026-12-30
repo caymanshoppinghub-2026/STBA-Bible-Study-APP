@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { User } from "@supabase/supabase-js";
-import { supabase } from "../lib/supabase";
+import type { Session, User } from "@supabase/supabase-js";
+import { supabase, refreshOversizedSessionOnce } from "../lib/supabase";
 import { apiFetch, safeParseResponseJson } from "../lib/apiFetch";
 import PHASE1_CLASSROOM_MIGRATION_SQL from "../../supabase/migrations/20261230135000_fix_phase1_classroom_rls_and_constraints.sql?raw";
 
@@ -112,7 +112,7 @@ export function normalizeClassroomRole(raw?: string | null): ClassroomRole {
 
 const UUID_V4_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function isValidUuid(value?: string | null): boolean {
+export function isValidUuid(value?: string | null): boolean {
   return Boolean(value && UUID_V4_REGEX.test(String(value).trim()));
 }
 
@@ -262,26 +262,77 @@ export function formatRelativeLastActive(isoDate?: string | null): string {
 /**
  * Resolves the currently signed-in Supabase Auth user (returns null if unauthenticated).
  */
-export async function getAuthenticatedSupabaseUser(): Promise<User | null> {
+/**
+ * Verifies that an active Supabase Auth session (access_token + valid UUID user.id) exists.
+ * Never triggers unauthenticated PostgREST calls when signed out.
+ */
+export async function getActiveSupabaseSession(): Promise<Session | null> {
   try {
     const { data: sessionData } = await supabase.auth.getSession();
-    const session = sessionData?.session;
-    if (session?.user) {
-      const expiresAtSec = Number(session.expires_at || 0);
-      const nowSec = Math.floor(Date.now() / 1000);
-      if (expiresAtSec > 0 && expiresAtSec - nowSec < 60) {
-        const { data: refreshed } = await supabase.auth.refreshSession();
-        if (refreshed?.session?.user) {
-          return refreshed.session.user;
-        }
-      }
-      return session.user;
+    let session = sessionData?.session || null;
+    if (!session || !session.access_token || !isValidUuid(session.user?.id)) {
+      return null;
     }
-    const { data: userData } = await supabase.auth.getUser();
-    return userData?.user || null;
+
+    const expiresAtSec = Number(session.expires_at || 0);
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (session.access_token.length > 4096) {
+      const refreshed = await refreshOversizedSessionOnce();
+      if (refreshed?.access_token && isValidUuid(refreshed.user?.id)) {
+        session = refreshed;
+      }
+      // If token is STILL oversized after one refresh attempt, bypass PostgREST instead of spamming 400s
+      if (session.access_token.length > 8192) {
+        return null;
+      }
+    } else if (expiresAtSec > 0 && expiresAtSec - nowSec < 60) {
+      const { data: refreshed } = await supabase.auth.refreshSession();
+      if (refreshed?.session?.access_token && isValidUuid(refreshed.session.user?.id)) {
+        session = refreshed.session;
+      } else if (expiresAtSec <= nowSec) {
+        return null;
+      }
+    }
+    // Final sanity check: verify supabase client still has an active session so it never falls back to anon
+    const { data: latestCheck } = await supabase.auth.getSession();
+    if (!latestCheck?.session?.access_token) {
+      return null;
+    }
+    return latestCheck.session;
   } catch {
     return null;
   }
+}
+
+/**
+ * Resolves the currently signed-in Supabase Auth user only when an active session exists.
+ */
+export async function getAuthenticatedSupabaseUser(): Promise<User | null> {
+  const session = await getActiveSupabaseSession();
+  return session?.user || null;
+}
+
+/**
+ * Guard helper: confirms both an active classId (valid UUID) and an active authenticated session exist.
+ */
+export async function hasActiveClassAndSession(classId?: string | null): Promise<{
+  session: Session;
+  user: User;
+  classId: string;
+} | null> {
+  const trimmedClassId = String(classId || "").trim();
+  if (!isValidUuid(trimmedClassId)) {
+    return null;
+  }
+  const session = await getActiveSupabaseSession();
+  if (!session || !session.user) {
+    return null;
+  }
+  return {
+    session,
+    user: session.user,
+    classId: trimmedClassId
+  };
 }
 
 function getAuthUserDisplayName(authUser: User | null): string {
@@ -351,10 +402,11 @@ async function insertClassMemberRow(params: {
   userId: string;
   role: ClassroomRole;
 }): Promise<{ id: string; class_id: string; user_id: string; role: string; enrolled_at: string }> {
-  if (!isValidUuid(params.classId) || !isValidUuid(params.userId)) {
+  const activeGuard = await hasActiveClassAndSession(params.classId);
+  if (!activeGuard || !isValidUuid(params.userId)) {
     throw withClassroomErrorStep(
-      { code: "22P02", message: "Invalid UUID for class_id or user_id." },
-      "class_members.validate"
+      { code: "22P02", message: "Active session and valid classroom ID are required before enrolling members." },
+      "class_members.guard"
     );
   }
 
@@ -432,15 +484,20 @@ async function insertClassMemberRow(params: {
 /**
  * Fetches full class metadata and enrollment codes for a given class ID.
  */
-export async function fetchClassDetails(classId: string): Promise<{
+export async function fetchClassDetails(classId?: string | null): Promise<{
   classRecord: ClassRecord;
   activeCode: EnrollmentCodeRecord | null;
   codes: EnrollmentCodeRecord[];
 } | null> {
+  const activeGuard = await hasActiveClassAndSession(classId);
+  if (!activeGuard) {
+    return null;
+  }
+  const safeClassId = activeGuard.classId;
   const { data: classData, error: classError } = await supabase
     .from("classes")
     .select("id, name, owner_id, join_code, created_at")
-    .eq("id", classId)
+    .eq("id", safeClassId)
     .maybeSingle();
 
   if (classError) throw withClassroomErrorStep(classError, "classes.select");
@@ -449,7 +506,7 @@ export async function fetchClassDetails(classId: string): Promise<{
   const { data: codesData, error: codesError } = await supabase
     .from("enrollment_codes")
     .select("code, class_id, expires_at, created_at")
-    .eq("class_id", classId)
+    .eq("class_id", safeClassId)
     .order("created_at", { ascending: false });
 
   if (codesError) throw withClassroomErrorStep(codesError, "enrollment_codes.select");
@@ -477,12 +534,16 @@ export async function fetchClassDetails(classId: string): Promise<{
 /**
  * Lists all enrolled members for a class (Teachers first, then students by enrollment timestamp).
  */
-export async function listClassMembers(classId: string): Promise<ClassMemberRecord[]> {
-  const authUser = await getAuthenticatedSupabaseUser();
+export async function listClassMembers(classId?: string | null): Promise<ClassMemberRecord[]> {
+  const activeGuard = await hasActiveClassAndSession(classId);
+  if (!activeGuard) {
+    return [];
+  }
+  const authUser = activeGuard.user;
   const { data, error } = await supabase
     .from("class_members")
     .select("id, class_id, user_id, role, enrolled_at")
-    .eq("class_id", classId)
+    .eq("class_id", activeGuard.classId)
     .order("enrolled_at", { ascending: true });
 
   if (error) throw withClassroomErrorStep(error, "class_members.select_roster");
@@ -655,7 +716,7 @@ export async function fetchUserClassContext(): Promise<UserClassContext | null> 
     enrolled_at: string;
   }>)[0];
 
-  if (!activeRow) {
+  if (!activeRow || !isValidUuid(activeRow.class_id)) {
     return null;
   }
 
@@ -831,10 +892,11 @@ export async function updateClassAndCode(params: {
   customCode?: string;
   description?: string;
 }): Promise<UserClassContext> {
-  const authUser = await getAuthenticatedSupabaseUser();
-  if (!authUser) {
-    throw new Error("Please sign in to update classroom settings.");
+  const activeGuard = await hasActiveClassAndSession(params.classId);
+  if (!activeGuard) {
+    throw new Error("An active classroom and signed-in session are required to update classroom settings.");
   }
+  const authUser = activeGuard.user;
 
   const trimmedName = String(params.className || "").trim();
   if (trimmedName.length < 2) {
@@ -931,16 +993,18 @@ export async function joinClassByCode(params: {
  * When the Teacher owner leaves, also removes active enrollment codes so the old code fails verification
  * and the teacher does not auto-re-enroll on reload.
  */
-export async function leaveClass(classId: string): Promise<void> {
-  const authUser = await getAuthenticatedSupabaseUser();
-  if (!authUser) {
-    throw new Error("Please sign in to leave a classroom.");
+export async function leaveClass(classId?: string | null): Promise<void> {
+  const activeGuard = await hasActiveClassAndSession(classId);
+  if (!activeGuard) {
+    return;
   }
+  const authUser = activeGuard.user;
+  const safeClassId = activeGuard.classId;
 
   const { data: classRow } = await supabase
     .from("classes")
     .select("id, owner_id")
-    .eq("id", classId)
+    .eq("id", safeClassId)
     .maybeSingle();
 
   const isOwner = Boolean(classRow && classRow.owner_id === authUser.id);
@@ -950,13 +1014,13 @@ export async function leaveClass(classId: string): Promise<void> {
     await supabase
       .from("enrollment_codes")
       .delete()
-      .eq("class_id", classId);
+      .eq("class_id", safeClassId);
   }
 
   const { error: memberErr } = await supabase
     .from("class_members")
     .delete()
-    .eq("class_id", classId)
+    .eq("class_id", safeClassId)
     .eq("user_id", authUser.id);
 
   if (memberErr) throw withClassroomErrorStep(memberErr, "class_members.delete");
@@ -966,7 +1030,7 @@ export async function leaveClass(classId: string): Promise<void> {
     await supabase
       .from("classes")
       .delete()
-      .eq("id", classId)
+      .eq("id", safeClassId)
       .eq("owner_id", authUser.id);
   }
 }

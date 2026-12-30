@@ -241,10 +241,14 @@ export function STBAStudyMode() {
     if (!isMobile || !mobileSwipeTouchRef.current) return;
     const start = mobileSwipeTouchRef.current;
     mobileSwipeTouchRef.current = null;
-    if (start.ignored || e.changedTouches.length !== 1) {
-      setMobileSwipeTransitioning(true);
-      setMobileSwipeOffsetX(0);
-      setMobileSwipePreviewLabel(null);
+    if (start.ignored || !start.lockedHorizontal || e.changedTouches.length !== 1) {
+      if (mobileSwipeOffsetX !== 0) {
+        setMobileSwipeTransitioning(true);
+        setMobileSwipeOffsetX(0);
+      }
+      if (mobileSwipePreviewLabel !== null) {
+        setMobileSwipePreviewLabel(null);
+      }
       return;
     }
 

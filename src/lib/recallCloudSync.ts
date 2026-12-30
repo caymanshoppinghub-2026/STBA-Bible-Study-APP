@@ -2,7 +2,7 @@
  * Cloud + Server Persistence for Active Learning Studio (Spaced Repetition, Verbatim Recall Sequence, Retention Chart).
  * Syncs across localhost, Railway (/app/data), and authenticated Supabase user metadata.
  */
-import { supabase } from "./supabase";
+import { supabase, refreshOversizedSessionOnce } from "./supabase";
 import { apiFetch, safeParseResponseJson } from "./apiFetch";
 
 const QUEUE_KEY = "stba_recall_queue_items_v2";
@@ -130,8 +130,14 @@ let syncTimer: ReturnType<typeof setTimeout> | null = null;
 
 async function getActiveUserId(): Promise<{ userId: string; isAuthed: boolean }> {
   try {
-    const { data } = await supabase.auth.getUser();
-    if (data?.user?.id) return { userId: data.user.id, isAuthed: true };
+    const { data } = await supabase.auth.getSession();
+    const session = data?.session;
+    if (session?.access_token && session?.user?.id) {
+      if (session.access_token.length > 4096) {
+        await refreshOversizedSessionOnce();
+      }
+      return { userId: session.user.id, isAuthed: true };
+    }
   } catch {}
   return { userId: "stba_default_user", isAuthed: false };
 }
@@ -150,12 +156,19 @@ export async function pushRecallStateToCloud(): Promise<void> {
     });
   } catch {}
 
-  // 2. Persist to Supabase user metadata so localhost <-> Railway stay in sync
+  // 2. Persist to public.user_recall_state (NEVER auth.users user_metadata, which bloats JWT headers)
   if (isAuthed) {
     try {
-      await supabase.auth.updateUser({
-        data: { stba_recall_state: snapshot },
-      });
+      await supabase
+        .from("user_recall_state")
+        .upsert(
+          {
+            user_id: userId,
+            snapshot,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "user_id" }
+        );
     } catch {}
   }
 }
@@ -179,13 +192,17 @@ export async function hydrateRecallStateFromCloud(force = false): Promise<void> 
   const { userId, isAuthed } = await getActiveUserId();
   let remote: CloudRecallSnapshot | null = null;
 
-  // 1. Check Supabase user metadata first (works across localhost & Railway)
+  // 1. Check public.user_recall_state table first (keeps JWT headers compact & works across localhost & Railway)
   if (isAuthed) {
     try {
-      const { data } = await supabase.auth.getUser();
-      const meta = data?.user?.user_metadata?.stba_recall_state;
-      if (meta && typeof meta === "object") {
-        remote = meta as CloudRecallSnapshot;
+      const { data } = await supabase
+        .from("user_recall_state")
+        .select("snapshot")
+        .eq("user_id", userId)
+        .maybeSingle();
+      const snap = data?.snapshot;
+      if (snap && typeof snap === "object") {
+        remote = snap as CloudRecallSnapshot;
       }
     } catch {}
   }

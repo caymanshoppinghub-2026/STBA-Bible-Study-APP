@@ -5,7 +5,7 @@
 
 import { supabase } from "../lib/supabase";
 import { apiFetch, safeParseResponseJson } from "../lib/apiFetch";
-import { getAuthenticatedSupabaseUser } from "./classService";
+import { getAuthenticatedSupabaseUser, hasActiveClassAndSession, isValidUuid } from "./classService";
 import PHASE3_DISCUSSION_DECK_SQL from "../../supabase/migrations/20261230131500_phase3_discussion_deck.sql?raw";
 
 export { PHASE3_DISCUSSION_DECK_SQL };
@@ -29,6 +29,7 @@ export interface DiscussionResponseRecord {
   class_id: string;
   user_id: string;
   author_name: string;
+  author_avatar?: string;
   response_text: string;
   needs_clarification: boolean;
   submitted_at: string;
@@ -63,53 +64,59 @@ export function formatDiscussionError(error: any): string {
   return msg || "Unable to sync Discussion Deck with Supabase.";
 }
 
-async function resolveResponseAuthorNames(
-  responses: DiscussionResponseRecord[],
-  currentUserId?: string | null
-): Promise<DiscussionResponseRecord[]> {
-  const missingIds = Array.from(
-    new Set(
-      responses
-        .filter((r) => !String(r.author_name || "").trim())
-        .map((r) => r.user_id)
-        .filter(Boolean)
-    )
-  );
-  if (missingIds.length === 0) return responses;
-
-  const resolvedMap: Record<string, string> = {};
+export async function fetchClassMemberProfiles(
+  userIds: string[]
+): Promise<{ names: Record<string, string>; avatars: Record<string, string> }> {
+  const uniqueIds = Array.from(new Set(userIds.map((id) => String(id || "").trim()).filter(Boolean)));
+  if (uniqueIds.length === 0) return { names: {}, avatars: {} };
   try {
     const { data: sessionData } = await supabase.auth.getSession();
     const token = sessionData?.session?.access_token;
-    if (token) {
-      const res = await apiFetch("/api/sabbath/class-member-names", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({ userIds: missingIds })
-      });
-      if (res.ok) {
-        const json = await safeParseResponseJson<{ ok?: boolean; names?: Record<string, string> }>(res);
-        if (json?.names && typeof json.names === "object") {
-          Object.assign(resolvedMap, json.names);
-        }
-      }
+    if (!token) return { names: {}, avatars: {} };
+    const res = await apiFetch("/api/sabbath/class-member-names", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ userIds: uniqueIds })
+    });
+    if (res.ok) {
+      const json = await safeParseResponseJson<{
+        ok?: boolean;
+        names?: Record<string, string>;
+        avatars?: Record<string, string>;
+      }>(res);
+      return {
+        names: json?.names && typeof json.names === "object" ? json.names : {},
+        avatars: json?.avatars && typeof json.avatars === "object" ? json.avatars : {}
+      };
     }
   } catch {
     // Non-fatal fallback
   }
+  return { names: {}, avatars: {} };
+}
+
+async function resolveResponseAuthorNames(
+  responses: DiscussionResponseRecord[],
+  currentUserId?: string | null
+): Promise<DiscussionResponseRecord[]> {
+  const allUserIds = Array.from(new Set(responses.map((r) => r.user_id).filter(Boolean)));
+  if (allUserIds.length === 0) return responses;
+
+  const { names: resolvedMap, avatars: avatarMap } = await fetchClassMemberProfiles(allUserIds);
 
   return responses.map((r, idx) => {
     const existing = String(r.author_name || "").trim();
-    if (existing) return r;
     const lookedUp = resolvedMap[r.user_id];
-    const fallback =
-      r.user_id === currentUserId ? "You" : (lookedUp || `Classmate #${idx + 1}`);
+    const resolvedName =
+      existing || (r.user_id === currentUserId ? "You" : (lookedUp || `Classmate #${idx + 1}`));
+    const resolvedAvatar = r.author_avatar || avatarMap[r.user_id] || "";
     return {
       ...r,
-      author_name: fallback
+      author_name: resolvedName,
+      author_avatar: resolvedAvatar || undefined
     };
   });
 }
@@ -118,11 +125,15 @@ async function resolveResponseAuthorNames(
  * Fetches discussion cards for a class_id (RLS automatically limits students to published cards
  * in their enrolled class and lets teachers see all cards for their class).
  */
-export async function fetchDiscussionCards(classId: string): Promise<DiscussionCardRecord[]> {
+export async function fetchDiscussionCards(classId?: string | null): Promise<DiscussionCardRecord[]> {
+  const activeGuard = await hasActiveClassAndSession(classId);
+  if (!activeGuard) {
+    return [];
+  }
   const { data, error } = await supabase
     .from("discussion_cards")
     .select("id, class_id, created_by, question, probe_question, answer_guide, category, is_published, created_at, updated_at")
-    .eq("class_id", classId)
+    .eq("class_id", activeGuard.classId)
     .order("created_at", { ascending: false });
 
   if (error) throw error;
@@ -140,10 +151,11 @@ export async function createDiscussionCard(params: {
   category?: string;
   isPublished?: boolean;
 }): Promise<DiscussionCardRecord> {
-  const authUser = await getAuthenticatedSupabaseUser();
-  if (!authUser) {
-    throw new Error("Please sign in to publish discussion cards.");
+  const activeGuard = await hasActiveClassAndSession(params.classId);
+  if (!activeGuard) {
+    throw new Error("An active classroom and signed-in session are required to publish discussion cards.");
   }
+  const authUser = activeGuard.user;
 
   const question = String(params.question || "").trim();
   const answerGuide = String(params.answerGuide || "").trim();
@@ -182,6 +194,10 @@ export async function updateDiscussionCard(
     is_published: boolean;
   }>
 ): Promise<DiscussionCardRecord> {
+  const authUser = await getAuthenticatedSupabaseUser();
+  if (!authUser || !isValidUuid(cardId)) {
+    throw new Error("An active session and valid card ID are required to update a discussion card.");
+  }
   const { data, error } = await supabase
     .from("discussion_cards")
     .update(patch)
@@ -197,6 +213,10 @@ export async function updateDiscussionCard(
  * Teacher action: Deletes a discussion card (cascades responses & syncs live via Realtime).
  */
 export async function deleteDiscussionCard(cardId: string): Promise<void> {
+  const authUser = await getAuthenticatedSupabaseUser();
+  if (!authUser || !isValidUuid(cardId)) {
+    return;
+  }
   const { error } = await supabase
     .from("discussion_cards")
     .delete()
@@ -210,17 +230,20 @@ export async function deleteDiscussionCard(cardId: string): Promise<void> {
  * - Teachers see all responses for their class
  * - Students see their own responses + classmates' responses ONLY for cards they have submitted
  */
-export async function fetchDiscussionResponses(classId: string): Promise<DiscussionResponseRecord[]> {
-  const authUser = await getAuthenticatedSupabaseUser();
+export async function fetchDiscussionResponses(classId?: string | null): Promise<DiscussionResponseRecord[]> {
+  const activeGuard = await hasActiveClassAndSession(classId);
+  if (!activeGuard) {
+    return [];
+  }
   const { data, error } = await supabase
     .from("discussion_responses")
     .select("id, card_id, class_id, user_id, author_name, response_text, needs_clarification, submitted_at, updated_at")
-    .eq("class_id", classId)
+    .eq("class_id", activeGuard.classId)
     .order("submitted_at", { ascending: true });
 
   if (error) throw error;
   const rows = (data || []) as DiscussionResponseRecord[];
-  return resolveResponseAuthorNames(rows, authUser?.id);
+  return resolveResponseAuthorNames(rows, activeGuard.user.id);
 }
 
 /**
@@ -234,10 +257,11 @@ export async function submitDiscussionResponse(params: {
   authorName: string;
   needsClarification?: boolean;
 }): Promise<DiscussionResponseRecord> {
-  const authUser = await getAuthenticatedSupabaseUser();
-  if (!authUser) {
-    throw new Error("Please sign in to submit your reflection.");
+  const activeGuard = await hasActiveClassAndSession(params.classId);
+  if (!activeGuard || !isValidUuid(params.cardId)) {
+    throw new Error("An active classroom enrollment and signed-in session are required to submit your reflection.");
   }
+  const authUser = activeGuard.user;
 
   const trimmed = String(params.responseText || "").trim();
   if (!trimmed) {
@@ -274,21 +298,25 @@ export async function submitDiscussionResponse(params: {
  * public.discussion_cards and public.discussion_responses for classId.
  */
 export function subscribeToDiscussionDeck(
-  classId: string,
+  classId: string | null | undefined,
   callbacks: {
     onCardsChange: () => void;
     onResponsesChange: () => void;
   }
 ): () => void {
+  if (!isValidUuid(classId)) {
+    return () => {};
+  }
+  const safeClassId = String(classId).trim();
   const channel = supabase
-    .channel(`stba-discussion-deck-${classId}`)
+    .channel(`stba-discussion-deck-${safeClassId}`)
     .on(
       "postgres_changes",
       {
         event: "*",
         schema: "public",
         table: "discussion_cards",
-        filter: `class_id=eq.${classId}`
+        filter: `class_id=eq.${safeClassId}`
       },
       () => {
         callbacks.onCardsChange();
@@ -300,7 +328,7 @@ export function subscribeToDiscussionDeck(
         event: "*",
         schema: "public",
         table: "discussion_responses",
-        filter: `class_id=eq.${classId}`
+        filter: `class_id=eq.${safeClassId}`
       },
       () => {
         callbacks.onResponsesChange();
