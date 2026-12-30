@@ -778,10 +778,117 @@ export const VoiceCubeRecall: React.FC = () => {
       setPassageIdx(0);
       setDrillTimerPhase("idle");
       setVerticalFace("none");
-      setTurnIndex(0);
+      setTurnIndex((prev) => prev - (((prev % 4) + 4) % 4) + 4);
     },
     [playCubeTurn, selectedTopic]
   );
+
+  // ===== Draggable 3D Topic Wheel (pointer delta + velocity inertia + snap-to-segment) =====
+  const WHEEL_SLOTS = TOPICS.length * 2; // each topic appears twice around the full drum for endless spinning
+  const WHEEL_STEP = 360 / WHEEL_SLOTS;
+  const [wheelRotation, setWheelRotation] = useState<number>(() => -TOPICS.indexOf("Peace") * (360 / (TOPICS.length * 2)));
+  const [isWheelDragging, setIsWheelDragging] = useState(false);
+  const wheelRotationRef = useRef(wheelRotation);
+  useEffect(() => {
+    wheelRotationRef.current = wheelRotation;
+  }, [wheelRotation]);
+  const wheelDragRef = useRef<{ lastY: number; lastTime: number; velocity: number; moved: number } | null>(null);
+  const suppressWheelClickRef = useRef(false);
+  const lastWheelScrollRef = useRef(0);
+
+  const slotFromRotation = useCallback(
+    (rot: number) => ((Math.round(-rot / WHEEL_STEP) % WHEEL_SLOTS) + WHEEL_SLOTS) % WHEEL_SLOTS,
+    [WHEEL_SLOTS, WHEEL_STEP]
+  );
+  const liveActiveSlot = slotFromRotation(wheelRotation);
+
+  const snapWheelTo = useCallback(
+    (rot: number) => {
+      const slot = Math.round(-rot / WHEEL_STEP);
+      const snapped = -slot * WHEEL_STEP;
+      setWheelRotation(snapped);
+      const idx = ((slot % WHEEL_SLOTS) + WHEEL_SLOTS) % WHEEL_SLOTS;
+      handleSelectTopic(TOPICS[idx % TOPICS.length]);
+    },
+    [WHEEL_SLOTS, WHEEL_STEP, handleSelectTopic]
+  );
+
+  const handleWheelPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
+    wheelDragRef.current = { lastY: e.clientY, lastTime: performance.now(), velocity: 0, moved: 0 };
+    suppressWheelClickRef.current = false;
+    setIsWheelDragging(true);
+  };
+
+  const handleWheelPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = wheelDragRef.current;
+    if (!d) return;
+    const now = performance.now();
+    const dy = e.clientY - d.lastY;
+    const dt = Math.max(1, now - d.lastTime);
+    const deltaDeg = -dy * 0.45; // dragging down rolls the segments downward along the arc
+    d.velocity = deltaDeg / dt;
+    d.moved += Math.abs(dy);
+    d.lastY = e.clientY;
+    d.lastTime = now;
+    if (d.moved > 6) suppressWheelClickRef.current = true;
+    setWheelRotation((prev) => prev + deltaDeg);
+  };
+
+  const handleWheelPointerUp = () => {
+    const d = wheelDragRef.current;
+    wheelDragRef.current = null;
+    setIsWheelDragging(false);
+    if (!d) return;
+    let finalRot = wheelRotationRef.current;
+    if (Math.abs(d.velocity) > 0.05) {
+      finalRot += d.velocity * 220; // inertia carry based on release velocity
+    }
+    if (d.moved > 6) {
+      triggerHaptic(10);
+      snapWheelTo(finalRot);
+    }
+  };
+
+  const handleWheelScroll = (e: React.WheelEvent<HTMLDivElement>) => {
+    const now = performance.now();
+    if (now - lastWheelScrollRef.current < 260 || Math.abs(e.deltaY) < 4) return;
+    lastWheelScrollRef.current = now;
+    snapWheelTo(wheelRotationRef.current + (e.deltaY > 0 ? WHEEL_STEP : -WHEEL_STEP));
+  };
+
+  const handleWheelSlotClick = (slot: number) => {
+    if (suppressWheelClickRef.current) {
+      suppressWheelClickRef.current = false;
+      return;
+    }
+    const current = wheelRotationRef.current;
+    const target = -slot * WHEEL_STEP;
+    const diff = ((((target - current + 180) % 360) + 360) % 360) - 180;
+    snapWheelTo(current + diff);
+  };
+
+  // Keep the wheel synced when a topic is chosen elsewhere (e.g. mobile topic chips)
+  useEffect(() => {
+    if (isWheelDragging) return;
+    const currentTopic = TOPICS[slotFromRotation(wheelRotationRef.current) % TOPICS.length];
+    if (currentTopic === selectedTopic) return;
+    const topicIdx = TOPICS.indexOf(selectedTopic);
+    const current = wheelRotationRef.current;
+    let best = current;
+    let bestDist = Infinity;
+    for (const slot of [topicIdx, topicIdx + TOPICS.length]) {
+      const target = -slot * WHEEL_STEP;
+      const diff = ((((target - current + 180) % 360) + 360) % 360) - 180;
+      if (Math.abs(diff) < bestDist) {
+        bestDist = Math.abs(diff);
+        best = current + diff;
+      }
+    }
+    setWheelRotation(best);
+  }, [selectedTopic, isWheelDragging, slotFromRotation, WHEEL_STEP]);
 
   // Select card from left 3D stack
   const handleSelectCard = useCallback(
@@ -791,7 +898,10 @@ export const VoiceCubeRecall: React.FC = () => {
       setPassageIdx(idx);
       setDrillTimerPhase("idle");
       setVerticalFace("none");
-      setTurnIndex(0);
+      setTurnIndex((prev) => {
+        const m = ((prev % 4) + 4) % 4;
+        return m === 0 ? prev : prev - m + (m > 2 ? 4 : 0);
+      });
     },
     [passageIdx, playCubeTurn, ringIdx, verticalFace]
   );
@@ -1277,17 +1387,15 @@ export const VoiceCubeRecall: React.FC = () => {
     );
   };
 
-  // Radial Topic Wheel SVG geometry (7 curved segments fanning around right hub)
-  const wheelCx = 250;
-  const wheelCy = 200;
-  const wheelInnerR = 76;
-  const wheelOuterR = 178;
-  const wheelSpanStart = 104;
-  const wheelSpanEnd = 256;
-  const wedgeStep = (wheelSpanEnd - wheelSpanStart) / TOPICS.length;
+  // Draggable 3D topic drum geometry (center sits on the right edge so only the left arc is visible)
+  const wheelCx = 300;
+  const wheelCy = 230;
+  const wheelInnerR = 84;
+  const wheelOuterR = 202;
 
   return (
-    <div className="w-full min-h-[calc(100dvh-120px)] flex flex-col items-center justify-between px-3 sm:px-6 lg:px-10 py-3 sm:py-5 relative select-none overflow-x-clip text-[#F7F3EC]">
+    <div className="w-full min-h-[calc(100dvh-120px)] lg:min-h-0 lg:h-[calc(100dvh-140px)] lg:overflow-hidden flex flex-col items-center justify-between px-3 sm:px-6 lg:px-8 py-3 sm:py-4 relative select-none overflow-x-clip text-[#F7F3EC]">
+      <style>{`.stba-alcove-scroll::-webkit-scrollbar{width:5px}.stba-alcove-scroll::-webkit-scrollbar-thumb{background:rgba(243,207,101,0.35);border-radius:9999px}.stba-alcove-scroll::-webkit-scrollbar-track{background:transparent}`}</style>
       {/* Soft Radial Alcove Glow Behind Center Cube */}
       <div
         className="pointer-events-none fixed inset-0 -z-10"
@@ -1319,59 +1427,54 @@ export const VoiceCubeRecall: React.FC = () => {
       </div>
 
       {/* MAIN 3-COLUMN WIDESCREEN ALCOVE: Left 3D Card Stack | Center Glowing Cube | Right Curved 3D Radial Wheel */}
-      <div className="w-full max-w-[1380px] flex-1 grid grid-cols-1 lg:grid-cols-[290px_1fr_310px] items-center gap-6 lg:gap-4 my-auto z-10">
-        {/* LEFT LAYER: Overlapping Frosted/White 3D-Tilted Scripture Card Stack */}
-        <div
-          className="hidden lg:flex flex-col items-center justify-center relative h-[430px]"
-          style={{ perspective: "1000px" }}
-        >
+      <div className="w-full max-w-[1440px] flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[300px_1fr_340px] items-center gap-6 lg:gap-4 z-10">
+        {/* LEFT PANEL: Vertical scrollable stack of standalone frosted-glass Scripture cards (warm gold text) */}
+        <div className="hidden lg:flex flex-col h-full min-h-0 py-4" style={{ perspective: "1000px" }}>
+          <p className="text-[10px] font-mono uppercase tracking-[0.24em] text-[#E8C57B]/80 mb-3 pl-1">
+            {selectedTopic} · Scriptures
+          </p>
           <div
-            className="relative w-[240px] h-[390px]"
-            style={{
-              transform: "rotateY(16deg) rotateX(2deg)",
-              transformStyle: "preserve-3d"
-            }}
+            className="stba-alcove-scroll flex-1 min-h-0 overflow-y-auto pr-2 pl-1 py-1 space-y-3.5"
+            style={{ transform: "rotateY(10deg)", transformOrigin: "left center" }}
           >
-            {topicPassages.map((card, idx) => {
-              const isSelected = idx === passageIdx;
-              const offsetTop = idx * 66;
-              const offsetLeft = idx % 2 === 0 ? 0 : 28;
-              const tiltDeg = idx % 2 === 0 ? -4 + idx : 4 - idx * 0.5;
-              return (
-                <motion.button
-                  key={card.id}
-                  type="button"
-                  onClick={() => handleSelectCard(idx)}
-                  whileHover={{ scale: 1.04, y: -6, zIndex: 40 }}
-                  whileTap={{ scale: 0.98 }}
-                  className="absolute w-[184px] text-left rounded-2xl p-3.5 cursor-pointer transition-shadow duration-300"
-                  style={{
-                    top: `${offsetTop}px`,
-                    left: `${offsetLeft}px`,
-                    zIndex: isSelected ? 35 : 10 + idx,
-                    transform: `rotate(${tiltDeg}deg)`,
-                    background: isSelected
-                      ? "linear-gradient(155deg, rgba(255,253,248,0.96) 0%, rgba(235,230,222,0.92) 65%, rgba(212,208,214,0.86) 100%)"
-                      : "linear-gradient(155deg, rgba(242,240,236,0.84) 0%, rgba(212,216,224,0.72) 100%)",
-                    backdropFilter: "blur(10px)",
-                    WebkitBackdropFilter: "blur(10px)",
-                    border: isSelected
-                      ? "1.5px solid rgba(243, 207, 101, 0.95)"
-                      : "1px solid rgba(214, 188, 128, 0.58)",
-                    boxShadow: isSelected
-                      ? "0 16px 34px rgba(0,0,0,0.55), 0 0 20px rgba(243,207,101,0.42), inset 0 1px 1px rgba(255,255,255,0.95)"
-                      : "0 12px 26px rgba(0,0,0,0.42), inset 0 1px 0 rgba(255,255,255,0.8)"
-                  }}
-                >
-                  <p className="font-serif font-bold text-[13px] text-[#171410] mb-1.5 tracking-tight">
-                    {card.reference}
-                  </p>
-                  <p className="font-bible text-[10.5px] leading-[1.42] text-[#28231D] line-clamp-5">
-                    {card.kjvText}
-                  </p>
-                </motion.button>
-              );
-            })}
+            <AnimatePresence mode="popLayout">
+              {topicPassages.map((card, idx) => {
+                const isSelected = idx === passageIdx;
+                return (
+                  <motion.button
+                    key={`${selectedTopic}-${card.id}`}
+                    type="button"
+                    layout
+                    initial={{ opacity: 0, x: -28 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -28 }}
+                    transition={{ duration: 0.32, delay: idx * 0.05 }}
+                    whileHover={{ x: 6 }}
+                    whileTap={{ scale: 0.98 }}
+                    onClick={() => handleSelectCard(idx)}
+                    className="block w-full text-left rounded-2xl p-4 cursor-pointer"
+                    style={{
+                      background: isSelected
+                        ? "linear-gradient(155deg, rgba(255,246,220,0.16) 0%, rgba(243,207,101,0.10) 55%, rgba(20,36,64,0.42) 100%)"
+                        : "linear-gradient(155deg, rgba(255,255,255,0.09) 0%, rgba(150,190,230,0.05) 55%, rgba(14,28,52,0.40) 100%)",
+                      backdropFilter: "blur(14px) saturate(140%)",
+                      WebkitBackdropFilter: "blur(14px) saturate(140%)",
+                      border: isSelected ? "1.5px solid rgba(243,207,101,0.95)" : "1px solid rgba(226,188,108,0.38)",
+                      boxShadow: isSelected
+                        ? "0 14px 30px rgba(0,0,0,0.5), 0 0 22px rgba(243,207,101,0.32), inset 0 1px 0 rgba(255,255,255,0.22)"
+                        : "0 10px 24px rgba(0,0,0,0.42), inset 0 1px 0 rgba(255,255,255,0.12)"
+                    }}
+                  >
+                    <p className="font-serif font-bold text-[14.5px] text-[#F3CF65] tracking-tight mb-1.5">
+                      {card.reference}
+                    </p>
+                    <p className="font-bible text-[11.5px] leading-[1.5] text-[#EADBB4]/90 line-clamp-4">
+                      {card.kjvText}
+                    </p>
+                  </motion.button>
+                );
+              })}
+            </AnimatePresence>
           </div>
         </div>
 
@@ -1647,22 +1750,23 @@ export const VoiceCubeRecall: React.FC = () => {
           </div>
         </div>
 
-        {/* RIGHT LAYER: Curved 3D Radial Topic Wheel / Arc ("Hope", "Faith", "Strength", "Peace", "Wisdom", "Grace", "Prayer") */}
-        <div
-          className="hidden lg:flex items-center justify-end relative h-[430px]"
-          style={{ perspective: "1000px" }}
-        >
+        {/* RIGHT DIAL: Draggable 3D curved topic wheel (preserve-3d, pointer delta + velocity inertia + snap) */}
+        <div className="hidden lg:flex flex-col items-end justify-center relative h-full min-h-0">
           <div
-            className="relative w-[290px] h-[400px]"
+            onPointerDown={handleWheelPointerDown}
+            onPointerMove={handleWheelPointerMove}
+            onPointerUp={handleWheelPointerUp}
+            onPointerCancel={handleWheelPointerUp}
+            onWheel={handleWheelScroll}
+            className={`relative w-[330px] h-[470px] touch-none ${isWheelDragging ? "cursor-grabbing" : "cursor-grab"}`}
             style={{
-              transform: "rotateY(-14deg)",
+              transform: "perspective(1000px) rotateY(-25deg)",
               transformStyle: "preserve-3d"
             }}
+            role="listbox"
+            aria-label="Drag to turn topic wheel"
           >
-            <svg
-              viewBox="45 10 250 380"
-              className="w-full h-full overflow-visible drop-shadow-[0_14px_28px_rgba(0,0,0,0.65)]"
-            >
+            <svg viewBox="70 0 250 460" className="w-full h-full overflow-hidden drop-shadow-[0_14px_28px_rgba(0,0,0,0.65)]">
               <defs>
                 <linearGradient id="stbaWedgeActive" x1="0" y1="0" x2="1" y2="1">
                   <stop offset="0%" stopColor="#F5D782" stopOpacity="0.62" />
@@ -1670,9 +1774,9 @@ export const VoiceCubeRecall: React.FC = () => {
                   <stop offset="100%" stopColor="#5C4418" stopOpacity="0.72" />
                 </linearGradient>
                 <linearGradient id="stbaWedgeIdle" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor="#8ED0F5" stopOpacity="0.32" />
+                  <stop offset="0%" stopColor="#8ED0F5" stopOpacity="0.30" />
                   <stop offset="55%" stopColor="#264A72" stopOpacity="0.46" />
-                  <stop offset="100%" stopColor="#122642" stopOpacity="0.72" />
+                  <stop offset="100%" stopColor="#122642" stopOpacity="0.74" />
                 </linearGradient>
                 <filter id="stbaGoldGlow" x="-30%" y="-30%" width="160%" height="160%">
                   <feGaussianBlur stdDeviation="4" result="blur" />
@@ -1683,72 +1787,80 @@ export const VoiceCubeRecall: React.FC = () => {
                 </filter>
               </defs>
 
-              {/* Glowing Central Hub Ring */}
-              <circle
-                cx={wheelCx}
-                cy={wheelCy}
-                r={54}
-                fill="rgba(16, 36, 66, 0.58)"
-                stroke="rgba(170, 224, 255, 0.72)"
-                strokeWidth="2.5"
-              />
-              <circle
-                cx={wheelCx}
-                cy={wheelCy}
-                r={64}
-                fill="none"
-                stroke="rgba(243, 207, 101, 0.55)"
-                strokeWidth="1.5"
-              />
+              {/* Rotating drum of frosted wedges */}
+              <g
+                style={{
+                  transform: `rotate(${wheelRotation}deg)`,
+                  transformOrigin: `${wheelCx}px ${wheelCy}px`,
+                  transformBox: "view-box",
+                  transition: isWheelDragging ? "none" : "transform 520ms cubic-bezier(0.22, 1, 0.36, 1)"
+                }}
+              >
+                {Array.from({ length: WHEEL_SLOTS }).map((_, slot) => {
+                  const topic = TOPICS[slot % TOPICS.length];
+                  const a1 = 180 + slot * WHEEL_STEP - WHEEL_STEP / 2 + 1.6;
+                  const a2 = 180 + slot * WHEEL_STEP + WHEEL_STEP / 2 - 1.6;
+                  const midAngle = 180 + slot * WHEEL_STEP;
+                  const midRad = (midAngle * Math.PI) / 180;
+                  const labelR = (wheelInnerR + wheelOuterR) / 2 + 4;
+                  const lx = wheelCx + labelR * Math.cos(midRad);
+                  const ly = wheelCy + labelR * Math.sin(midRad);
+                  const textRot = midAngle - 180;
+                  const isActive = slot === liveActiveSlot;
 
-              {/* 7 Curved Frosted Glass Topic Wedges */}
-              {TOPICS.map((topic, i) => {
-                // Reverse order visually top-to-bottom: Hope (top) -> Prayer (bottom)
-                const visualIdx = TOPICS.length - 1 - i;
-                const a1 = wheelSpanStart + visualIdx * wedgeStep + 2.2;
-                const a2 = wheelSpanStart + (visualIdx + 1) * wedgeStep - 2.2;
-                const midAngle = (a1 + a2) / 2;
-                const midRad = (midAngle * Math.PI) / 180;
-                const labelR = (wheelInnerR + wheelOuterR) / 2 + 2;
-                const lx = wheelCx + labelR * Math.cos(midRad);
-                const ly = wheelCy + labelR * Math.sin(midRad);
-                const textRot = midAngle - 180;
-                const isActive = topic === selectedTopic;
+                  // Depth fade: segments far from the cube-facing position recede
+                  const screenAngle = ((((midAngle + wheelRotation) % 360) + 360) % 360);
+                  const distFromFront = Math.abs(screenAngle - 180);
+                  const depthOpacity = Math.max(0.12, Math.min(1, 1 - (distFromFront - 55) / 55));
 
-                return (
-                  <g
-                    key={topic}
-                    onClick={() => handleSelectTopic(topic)}
-                    className="cursor-pointer group"
-                    filter={isActive ? "url(#stbaGoldGlow)" : undefined}
-                  >
-                    <path
-                      d={describeWedgePath(wheelCx, wheelCy, wheelInnerR, wheelOuterR, a1, a2)}
-                      fill={isActive ? "url(#stbaWedgeActive)" : "url(#stbaWedgeIdle)"}
-                      stroke={isActive ? "#FCE6A2" : "rgba(182, 226, 255, 0.65)"}
-                      strokeWidth={isActive ? "2.4" : "1.4"}
-                      className="transition-all duration-300 group-hover:brightness-125"
-                    />
-                    <text
-                      x={lx}
-                      y={ly}
-                      textAnchor="middle"
-                      dominantBaseline="central"
-                      transform={`rotate(${textRot.toFixed(1)} ${lx.toFixed(1)} ${ly.toFixed(1)})`}
-                      fill={isActive ? "#FFF7DC" : "#E4F2FF"}
-                      fontSize="14.5"
-                      fontWeight={isActive ? "700" : "500"}
-                      fontFamily="Georgia, serif"
-                      letterSpacing="0.03em"
-                      style={{ pointerEvents: "none" }}
+                  return (
+                    <g
+                      key={slot}
+                      onClick={() => handleWheelSlotClick(slot)}
+                      className="cursor-pointer group"
+                      filter={isActive ? "url(#stbaGoldGlow)" : undefined}
+                      style={{ opacity: depthOpacity, transition: "opacity 300ms" }}
                     >
-                      {topic}
-                    </text>
-                  </g>
-                );
-              })}
+                      <path
+                        d={describeWedgePath(wheelCx, wheelCy, wheelInnerR, wheelOuterR, a1, a2)}
+                        fill={isActive ? "url(#stbaWedgeActive)" : "url(#stbaWedgeIdle)"}
+                        stroke={isActive ? "#FCE6A2" : "rgba(226, 196, 120, 0.55)"}
+                        strokeWidth={isActive ? "2.4" : "1.3"}
+                        className="transition-all duration-300 group-hover:brightness-125"
+                      />
+                      <text
+                        x={lx}
+                        y={ly}
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        transform={`rotate(${textRot.toFixed(1)} ${lx.toFixed(1)} ${ly.toFixed(1)})`}
+                        fill={isActive ? "#FFF7DC" : "#E4F2FF"}
+                        fontSize="15"
+                        fontWeight={isActive ? "700" : "500"}
+                        fontFamily="Georgia, serif"
+                        letterSpacing="0.03em"
+                        style={{ pointerEvents: "none" }}
+                      >
+                        {topic}
+                      </text>
+                    </g>
+                  );
+                })}
+              </g>
+
+              {/* Static glowing hub & gold selector ring */}
+              <circle cx={wheelCx} cy={wheelCy} r={62} fill="rgba(14, 32, 60, 0.82)" stroke="rgba(170, 224, 255, 0.72)" strokeWidth="2.5" style={{ pointerEvents: "none" }} />
+              <circle cx={wheelCx} cy={wheelCy} r={72} fill="none" stroke="rgba(243, 207, 101, 0.55)" strokeWidth="1.5" style={{ pointerEvents: "none" }} />
+              <path
+                d={`M ${wheelCx - wheelOuterR - 10} ${wheelCy} l 8 -6 l 0 12 z`}
+                fill="#F3CF65"
+                style={{ pointerEvents: "none", filter: "drop-shadow(0 0 6px rgba(243,207,101,0.8))" }}
+              />
             </svg>
           </div>
+          <p className="mt-1 mr-10 text-[9.5px] font-mono uppercase tracking-[0.24em] text-[#CFE6FA]/50">
+            Drag to turn · {selectedTopic}
+          </p>
         </div>
       </div>
     </div>
