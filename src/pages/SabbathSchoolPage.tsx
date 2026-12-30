@@ -13,6 +13,7 @@ import {
   DiscussionDeckSection,
   ClassroomMetricsSection
 } from "../components/sabbathSchool/TeacherHelpsSummary";
+import { StudentDiscussionDeckSection } from "../components/sabbathSchool/StudentDiscussionDeckSection";
 import { ElderStephenPanel } from "../components/mentor/ElderStephenPanel";
 import { LessonNarratorBar } from "../components/sabbathSchool/LessonNarratorBar";
 import { useSabbathSchoolStore } from "../store/useSabbathSchoolStore";
@@ -323,6 +324,9 @@ export const SabbathSchoolPage: React.FC = () => {
 
               {/* 3. Video Playback Quiz Results Section */}
               <VideoQuizResultsSection />
+
+              {/* 4. Student Class Discussion Deck (Live Realtime sync when enrolled in a class with published cards) */}
+              <StudentDiscussionDeckSection />
             </div>
           )}
 
