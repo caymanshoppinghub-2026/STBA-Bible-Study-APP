@@ -54,58 +54,6 @@ const TOPICS: TopicId[] = ["Hope", "Faith", "Strength", "Peace", "Wisdom", "Grac
 const TOPIC_PASSAGES: Record<TopicId, CubePassage[]> = {
   Peace: [
     {
-      id: "psalm-23",
-      topic: "Peace",
-      reference: "Psalm 23:1–3",
-      shortTitle: "Psalm 23",
-      kjvText:
-        "The LORD is my shepherd; I shall not want. He maketh me to lie down in green pastures: he leadeth me beside the still waters. He restoreth my soul: he leadeth me in the paths of righteousness for his name's sake.",
-      applicationCue:
-        "Surrender today's anxieties to the Good Shepherd and walk peacefully in His paths of righteousness.",
-      contextText:
-        "David writes from his years as a shepherd in Bethlehem's hills, portraying the LORD as our personal covenant Guardian.",
-      exegesisText:
-        "Hebrew ro'eh (shepherd) and ma'gelei-tsedeq (paths of righteousness) point directly to Christ the Good Shepherd (John 10:11).",
-      ellenWhiteQuote:
-        "The Lord is our Shepherd; we shall not want. He leads us beside the still waters of His grace and restores the weary soul.",
-      ellenWhiteSource: "The Desire of Ages, p. 480",
-      keywords: ["lord", "shepherd", "want", "pastures", "still", "waters", "restoreth", "soul", "righteousness"]
-    },
-    {
-      id: "phil-4-13",
-      topic: "Peace",
-      reference: "Philippians 4:13",
-      kjvText: "I can do all things through Christ which strengtheneth me.",
-      applicationCue:
-        "Face today's hardest task not in self-reliance, but anchored in Christ's indwelling strength.",
-      contextText:
-        "Written by Paul from Roman imprisonment, declaring learned contentment in both abundance and want.",
-      exegesisText:
-        "Greek endynamoo ('to empower from within') describes continuous spiritual vitality supplied by union with Christ.",
-      ellenWhiteQuote:
-        "Through Christ we may be more than conquerors; His strength is made perfect in our weakness.",
-      ellenWhiteSource: "Steps to Christ, p. 70",
-      keywords: ["all", "things", "through", "christ", "strengtheneth"]
-    },
-    {
-      id: "matt-28-19",
-      topic: "Peace",
-      reference: "Matthew 28:19–20",
-      shortTitle: "Matthew 28:19",
-      kjvText:
-        "Go ye therefore, and teach all nations, baptizing them in the name of the Father, and of the Son, and of the Holy Ghost: Teaching them to observe all things whatsoever I have commanded you: and, lo, I am with you alway, even unto the end of the world.",
-      applicationCue:
-        "Carry the gospel with quiet assurance knowing Christ personally walks beside you to the very end.",
-      contextText:
-        "Christ's Great Commission on a mountain in Galilee just before His ascension to the heavenly sanctuary.",
-      exegesisText:
-        "Greek matheteuo ('make disciples') is anchored by the unbroken promise ego meth' hymon eimi ('I Myself am with you always').",
-      ellenWhiteQuote:
-        "The Saviour's promise, 'Lo, I am with you alway,' is our unfailing pledge of peace and power in service.",
-      ellenWhiteSource: "The Desire of Ages, p. 822",
-      keywords: ["teach", "nations", "baptizing", "father", "son", "holy", "commanded", "alway", "world"]
-    },
-    {
       id: "isa-26-3",
       topic: "Peace",
       reference: "Isaiah 26:3",
@@ -138,26 +86,94 @@ const TOPIC_PASSAGES: Record<TopicId, CubePassage[]> = {
         "The peace of Christ is not dependent on outward conditions; it flows from an abiding trust in God.",
       ellenWhiteSource: "The Desire of Ages, p. 664",
       keywords: ["peace", "leave", "give", "world", "heart", "troubled", "afraid"]
+    },
+    {
+      id: "psalm-4-8",
+      topic: "Peace",
+      reference: "Psalm 4:8",
+      kjvText:
+        "I will both lay me down in peace, and sleep: for thou, LORD, only makest me dwell in safety.",
+      applicationCue:
+        "Release the day's burdens into God's keeping tonight and rest under His watchful protection.",
+      contextText:
+        "David's evening psalm of calm trust even while surrounded by distress and false accusations.",
+      exegesisText:
+        "Hebrew beshalom ('in peace') paired with labetach ('in secure confidence') shows God Himself is our night watch.",
+      ellenWhiteQuote:
+        "True rest of soul comes from committing every care to the Keeper of Israel who never slumbers.",
+      ellenWhiteSource: "Steps to Christ, p. 122",
+      keywords: ["lay", "down", "peace", "sleep", "lord", "makest", "dwell", "safety"]
+    },
+    {
+      id: "psalm-29-11",
+      topic: "Peace",
+      reference: "Psalm 29:11",
+      kjvText:
+        "The LORD will give strength unto his people; the LORD will bless his people with peace.",
+      applicationCue:
+        "Look above every storm to the sovereign King who crowns His people with quiet peace.",
+      contextText:
+        "Closing benediction of David's storm psalm, shifting from thunderous majesty to serene blessing.",
+      exegesisText:
+        "Hebrew oz (strength) and shalom (peace) form God's covenant blessing upon His worshipping people.",
+      ellenWhiteQuote:
+        "Above the distractions of the earth He sits enthroned; all things are open to His divine survey.",
+      ellenWhiteSource: "The Ministry of Healing, p. 417",
+      keywords: ["lord", "give", "strength", "people", "bless", "peace"]
+    },
+    {
+      id: "rom-5-1",
+      topic: "Peace",
+      reference: "Romans 5:1",
+      kjvText:
+        "Therefore being justified by faith, we have peace with God through our Lord Jesus Christ.",
+      applicationCue:
+        "Stand confidently in Christ's justifying righteousness rather than striving to earn God's favor.",
+      contextText:
+        "Paul summarizes the priceless fruit of justification by faith after explaining Abraham's trust.",
+      exegesisText:
+        "Greek eirenen pros ton Theon ('peace toward God') declares the end of hostility through Christ's atoning blood.",
+      ellenWhiteQuote:
+        "By faith in Christ we are reconciled to God and enter into a peace that passes all understanding.",
+      ellenWhiteSource: "Steps to Christ, p. 51",
+      keywords: ["justified", "faith", "peace", "god", "lord", "jesus", "christ"]
+    },
+    {
+      id: "psalm-119-165",
+      topic: "Peace",
+      reference: "Psalm 119:165",
+      kjvText:
+        "Great peace have they which love thy law: and nothing shall offend them.",
+      applicationCue:
+        "Delight in God's law as a transcript of His love, walking steadily without stumbling.",
+      contextText:
+        "From the grand acrostic Psalm celebrating the beauty and stability of God's written Word.",
+      exegesisText:
+        "Hebrew shalom rav ('abundant peace') flows directly from loving God's torah (instruction/law).",
+      ellenWhiteQuote:
+        "True obedience to the law of God brings enduring peace and harmony to the soul.",
+      ellenWhiteSource: "Thoughts From the Mount of Blessing, p. 50",
+      keywords: ["great", "peace", "love", "law", "nothing", "offend"]
+    },
+    {
+      id: "col-3-15",
+      topic: "Peace",
+      reference: "Colossians 3:15",
+      kjvText:
+        "And let the peace of God rule in your hearts, to the which also ye are called in one body; and be ye thankful.",
+      applicationCue:
+        "Allow Christ's peace to act as the quiet umpire over your reactions and relationships today.",
+      contextText:
+        "Paul counsels believers in Colossae to clothe themselves in Christlike humility and unity.",
+      exegesisText:
+        "Greek brabeuo ('to act as umpire or arbiter') invites God's peace to settle every inward conflict.",
+      ellenWhiteQuote:
+        "When the peace of Christ rules the heart, gratitude and unity naturally follow.",
+      ellenWhiteSource: "Steps to Christ, p. 122",
+      keywords: ["peace", "god", "rule", "hearts", "called", "body", "thankful"]
     }
   ],
   Hope: [
-    {
-      id: "john-14-1-3",
-      topic: "Hope",
-      reference: "John 14:1–3",
-      kjvText:
-        "Let not your heart be troubled: ye believe in God, believe also in me. In my Father's house are many mansions: if it were not so, I would have told you. I go to prepare a place for you. And if I go and prepare a place for you, I will come again, and receive you unto myself.",
-      applicationCue:
-        "Anchor your hope in Christ's personal, literal return rather than the shifting uncertainties of this world.",
-      contextText:
-        "Spoken by Jesus in the Upper Room before His crucifixion to comfort His disciples with the promise of His return.",
-      exegesisText:
-        "Greek erchomai palin ('I am coming again') uses the present tense of absolute certainty for Christ's literal Second Advent.",
-      ellenWhiteQuote:
-        "One of the most solemn and yet most glorious truths revealed in the Bible is that of Christ's second coming.",
-      ellenWhiteSource: "The Great Controversy, p. 299",
-      keywords: ["heart", "troubled", "believe", "mansions", "prepare", "come", "again", "receive"]
-    },
     {
       id: "titus-2-13",
       topic: "Hope",
@@ -176,38 +192,106 @@ const TOPIC_PASSAGES: Record<TopicId, CubePassage[]> = {
       keywords: ["looking", "blessed", "hope", "glorious", "appearing", "saviour", "jesus", "christ"]
     },
     {
-      id: "jer-29-11",
+      id: "rom-15-13",
       topic: "Hope",
-      reference: "Jeremiah 29:11",
+      reference: "Romans 15:13",
       kjvText:
-        "For I know the thoughts that I think toward you, saith the LORD, thoughts of peace, and not of evil, to give you an expected end.",
+        "Now the God of hope fill you with all joy and peace in believing, that ye may abound in hope, through the power of the Holy Ghost.",
       applicationCue:
-        "Trust God's long-range covenant faithfulness even when present circumstances feel like exile.",
+        "Ask the Holy Spirit to overflow your heart with steady hope that encourages everyone around you.",
       contextText:
-        "God's letter through Jeremiah to the Judean exiles in Babylon promising restoration after seventy years.",
+        "Paul's benediction closing his appeal for joyful unity among Jewish and Gentile believers in Rome.",
       exegesisText:
-        "Hebrew acharit vetiqvah ('a future and a hope') guarantees God's redemptive purpose outlasts every trial.",
+        "Greek perisseuo ('to overflow abundantly') shows biblical hope is Spirit-powered confidence, not fragile optimism.",
       ellenWhiteQuote:
-        "God never leads His children otherwise than they would choose to be led, if they could see the end from the beginning.",
-      ellenWhiteSource: "The Desire of Ages, p. 224",
-      keywords: ["know", "thoughts", "lord", "peace", "evil", "expected", "end"]
+        "The Holy Spirit fills the trusting heart with joy, peace, and an unshakable hope in Christ.",
+      ellenWhiteSource: "The Acts of the Apostles, p. 51",
+      keywords: ["god", "hope", "fill", "joy", "peace", "believing", "abound", "power", "holy"]
     },
     {
-      id: "rev-21-4",
+      id: "heb-6-19",
       topic: "Hope",
-      reference: "Revelation 21:4",
+      reference: "Hebrews 6:19",
       kjvText:
-        "And God shall wipe away all tears from their eyes; and there shall be no more death, neither sorrow, nor crying, neither shall there be any more pain: for the former things are passed away.",
+        "Which hope we have as an anchor of the soul, both sure and stedfast, and which entereth into that within the veil.",
       applicationCue:
-        "Let God's promised restoration give you endurance through every present grief and trial.",
+        "Anchor your soul directly in Christ's ministry within the heavenly sanctuary whenever storms arise.",
       contextText:
-        "John's vision of the New Earth after the Great Controversy ends and sin is forever eradicated.",
+        "Hebrews points believers upward to Jesus our Forerunner ministering inside the heavenly sanctuary.",
       exegesisText:
-        "Greek exaleipho ('to blot out completely') pictures God tenderly erasing every trace of sorrow forever.",
+        "Greek ankyra ('anchor') cast 'within the veil' ties Christian hope to Christ's real intercession in heaven.",
       ellenWhiteQuote:
-        "The great controversy is ended. Sin and sinners are no more. The entire universe is clean.",
-      ellenWhiteSource: "The Great Controversy, p. 678",
-      keywords: ["wipe", "tears", "eyes", "death", "sorrow", "crying", "pain", "passed"]
+        "Our faith must enter within the veil, whither the Forerunner is for us entered.",
+      ellenWhiteSource: "The Great Controversy, p. 488",
+      keywords: ["hope", "anchor", "soul", "sure", "stedfast", "entereth", "within", "veil"]
+    },
+    {
+      id: "psalm-71-5",
+      topic: "Hope",
+      reference: "Psalm 71:5",
+      kjvText:
+        "For thou art my hope, O Lord GOD: thou art my trust from my youth.",
+      applicationCue:
+        "Trace God's past faithfulness from your earliest years and lean on Him as your lifelong hope.",
+      contextText:
+        "An aging believer's psalm looking back over decades of God's sustaining providence.",
+      exegesisText:
+        "Hebrew tiqvah ('expectant cord of hope') and mibtach ('secure refuge') unite memory with future confidence.",
+      ellenWhiteQuote:
+        "We have nothing to fear for the future, except as we shall forget the way the Lord has led us.",
+      ellenWhiteSource: "Life Sketches, p. 196",
+      keywords: ["hope", "lord", "god", "trust", "youth"]
+    },
+    {
+      id: "psalm-146-5",
+      topic: "Hope",
+      reference: "Psalm 146:5",
+      kjvText:
+        "Happy is he that hath the God of Jacob for his help, whose hope is in the LORD his God.",
+      applicationCue:
+        "Shift your reliance away from fragile human promises and place your full hope in the Creator.",
+      contextText:
+        "Opening of the final Hallel psalms contrasting mortal rulers with the eternal Creator who keeps truth forever.",
+      exegesisText:
+        "Hebrew ashrei ('deeply blessed') and seber ('watchful hope') celebrate the security of trusting YHWH.",
+      ellenWhiteQuote:
+        "Those who make the Lord their helper and hope will never be put to confusion.",
+      ellenWhiteSource: "Prophets and Kings, p. 387",
+      keywords: ["happy", "god", "jacob", "help", "hope", "lord"]
+    },
+    {
+      id: "rom-12-12",
+      topic: "Hope",
+      reference: "Romans 12:12",
+      kjvText:
+        "Rejoicing in hope; patient in tribulation; continuing instant in prayer.",
+      applicationCue:
+        "Respond to today's pressures with hopeful joy, steady endurance, and persevering prayer.",
+      contextText:
+        "Paul's practical portrait of living-sacrifice discipleship inside the Christian community.",
+      exegesisText:
+        "Greek elpidi chairontes ('rejoicing in hope') fuels hypomene (patient endurance) through present trials.",
+      ellenWhiteQuote:
+        "Let hope illuminate the pathway through every trial, lifting the soul above discouragement.",
+      ellenWhiteSource: "The Ministry of Healing, p. 241",
+      keywords: ["rejoicing", "hope", "patient", "tribulation", "continuing", "instant", "prayer"]
+    },
+    {
+      id: "lam-3-24",
+      topic: "Hope",
+      reference: "Lamentations 3:24",
+      kjvText:
+        "The LORD is my portion, saith my soul; therefore will I hope in him.",
+      applicationCue:
+        "Even when earthly supports fall away, declare that the LORD Himself is enough for your soul.",
+      contextText:
+        "Spoken by Jeremiah amid Jerusalem's ruins right after celebrating God's unfailing morning mercies.",
+      exegesisText:
+        "Hebrew cheleq ('inheritance/portion') echoes the Levites' calling—making YHWH Himself the ground of hope.",
+      ellenWhiteQuote:
+        "When every earthly stay gives way, the faithful soul finds an enduring portion in God.",
+      ellenWhiteSource: "Prophets and Kings, p. 421",
+      keywords: ["lord", "portion", "saith", "soul", "therefore", "hope"]
     }
   ],
   Faith: [
@@ -277,6 +361,56 @@ const TOPIC_PASSAGES: Record<TopicId, CubePassage[]> = {
         "The faith that works by love and purifies the soul is the lifeline of every true believer.",
       ellenWhiteSource: "Prophets and Kings, p. 386",
       keywords: ["soul", "lifted", "upright", "just", "live", "faith"]
+    },
+    {
+      id: "2-cor-5-7",
+      topic: "Faith",
+      reference: "2 Corinthians 5:7",
+      kjvText: "For we walk by faith, not by sight.",
+      applicationCue:
+        "Make today's decisions by God's unseen promises rather than fluctuating outward appearances.",
+      contextText:
+        "Paul encourages the Corinthian church to fix their confidence on eternal realities amid earthly weakness.",
+      exegesisText:
+        "Greek peripateo ('to walk as a daily way of life') contrasts trusting God's Word against living only by visible feelings.",
+      ellenWhiteQuote:
+        "We are to walk by faith, taking God at His word even when the path ahead is veiled.",
+      ellenWhiteSource: "Steps to Christ, p. 51",
+      keywords: ["walk", "faith", "not", "sight"]
+    },
+    {
+      id: "gal-2-20",
+      topic: "Faith",
+      reference: "Galatians 2:20",
+      kjvText:
+        "I am crucified with Christ: nevertheless I live; yet not I, but Christ liveth in me: and the life which I now live in the flesh I live by the faith of the Son of God, who loved me, and gave himself for me.",
+      applicationCue:
+        "Surrender self completely so Christ's own indwelling faith animates your thoughts and actions today.",
+      contextText:
+        "Paul's personal testimony of justification and daily union with the crucified and risen Saviour.",
+      exegesisText:
+        "Greek pistis tou Huiou tou Theou ('the faith of the Son of God') highlights Christ's faithful life lived within the believer.",
+      ellenWhiteQuote:
+        "When self is crucified with Christ, His own victorious life becomes our daily experience.",
+      ellenWhiteSource: "The Desire of Ages, p. 676",
+      keywords: ["crucified", "christ", "live", "liveth", "flesh", "faith", "loved", "himself"]
+    },
+    {
+      id: "heb-11-6",
+      topic: "Faith",
+      reference: "Hebrews 11:6",
+      kjvText:
+        "But without faith it is impossible to please him: for he that cometh to God must believe that he is, and that he is a rewarder of them that diligently seek him.",
+      applicationCue:
+        "Draw near to God earnestly today, confident that He welcomes and rewards every sincere seeker.",
+      contextText:
+        "Spoken right after Enoch's testimony of walking with God before his translation to heaven.",
+      exegesisText:
+        "Greek ekzeteo ('to seek out diligently') describes active, wholehearted communion that honors God's goodness.",
+      ellenWhiteQuote:
+        "God delights to honor the faith that takes Him at His word and seeks Him with the whole heart.",
+      ellenWhiteSource: "Patriarchs and Prophets, p. 85",
+      keywords: ["without", "faith", "impossible", "please", "believe", "rewarder", "diligently", "seek"]
     }
   ],
   Strength: [
@@ -298,23 +432,6 @@ const TOPIC_PASSAGES: Record<TopicId, CubePassage[]> = {
       keywords: ["wait", "lord", "renew", "strength", "wings", "eagles", "weary", "faint"]
     },
     {
-      id: "josh-1-9",
-      topic: "Strength",
-      reference: "Joshua 1:9",
-      kjvText:
-        "Have not I commanded thee? Be strong and of a good courage; be not afraid, neither be thou dismayed: for the LORD thy God is with thee whithersoever thou goest.",
-      applicationCue:
-        "Move forward courageously into God's calling, knowing His presence goes before and beside you.",
-      contextText:
-        "God commissions Joshua on the banks of the Jordan after Moses' death to lead Israel into Canaan.",
-      exegesisText:
-        "Hebrew chazaq ('hold fast / be strong') and amats ('be resolute') rest on the covenant presence of YHWH.",
-      ellenWhiteQuote:
-        "We have nothing to fear for the future, except as we shall forget the way the Lord has led us.",
-      ellenWhiteSource: "Life Sketches, p. 196",
-      keywords: ["commanded", "strong", "courage", "afraid", "dismayed", "lord", "god", "goest"]
-    },
-    {
       id: "psalm-46-1",
       topic: "Strength",
       reference: "Psalm 46:1",
@@ -331,41 +448,92 @@ const TOPIC_PASSAGES: Record<TopicId, CubePassage[]> = {
       keywords: ["god", "refuge", "strength", "present", "help", "trouble"]
     },
     {
-      id: "isa-41-10",
+      id: "exod-15-2",
       topic: "Strength",
-      reference: "Isaiah 41:10",
+      reference: "Exodus 15:2",
       kjvText:
-        "Fear thou not; for I am with thee: be not dismayed; for I am thy God: I will strengthen thee; yea, I will help thee; yea, I will uphold thee with the right hand of my righteousness.",
+        "The LORD is my strength and song, and he is become my salvation: he is my God, and I will prepare him an habitation.",
       applicationCue:
-        "Rest in the fivefold promise of God's sustaining hand whenever fear tries to overwhelm you.",
+        "Turn God's past deliverances into present praise, welcoming Him as the strength of your heart.",
       contextText:
-        "God reassures His chosen servant Israel amid rising empires that He holds them firmly.",
+        "Sung by Moses and Israel on the eastern shore of the Red Sea after miraculous deliverance from Egypt.",
       exegesisText:
-        "Hebrew tamak ('grasp firmly and sustain') paired with God's righteous right hand pledges unfailing covenant support.",
+        "Hebrew ozzi vezimrat ('my strength and my song') later echoes in Revelation 15 as the song of Moses and the Lamb.",
       ellenWhiteQuote:
-        "The Lord will never leave nor forsake the soul that puts its trust in Him.",
-      ellenWhiteSource: "Prophets and Kings, p. 315",
-      keywords: ["fear", "dismayed", "strengthen", "help", "uphold", "right", "hand", "righteousness"]
+        "The song of deliverance at the Red Sea foreshadows the final triumph of God's redeemed people.",
+      ellenWhiteSource: "Patriarchs and Prophets, p. 288",
+      keywords: ["lord", "strength", "song", "salvation", "god", "prepare", "habitation"]
+    },
+    {
+      id: "isa-12-2",
+      topic: "Strength",
+      reference: "Isaiah 12:2",
+      kjvText:
+        "Behold, God is my salvation; I will trust, and not be afraid: for the LORD JEHOVAH is my strength and my song; he also is become my salvation.",
+      applicationCue:
+        "Answer fear directly with praise, claiming the eternal LORD as both your strength and salvation.",
+      contextText:
+        "Isaiah's joyful hymn of redemption celebrating the coming Messiah and deliverance of God's people.",
+      exegesisText:
+        "Doubling the covenant name Yah YHWH ('LORD JEHOVAH') underscores God's inexhaustible strength.",
+      ellenWhiteQuote:
+        "When we trust in the Lord Jehovah as our strength, fear gives way to joyful assurance.",
+      ellenWhiteSource: "Prophets and Kings, p. 729",
+      keywords: ["god", "salvation", "trust", "afraid", "lord", "strength", "song"]
+    },
+    {
+      id: "neh-8-10",
+      topic: "Strength",
+      reference: "Nehemiah 8:10",
+      kjvText:
+        "Neither be ye sorry; for the joy of the LORD is your strength.",
+      applicationCue:
+        "Let gratitude for God's mercy replenish your spiritual courage rather than sinking into discouragement.",
+      contextText:
+        "Spoken as Ezra read the Book of the Law aloud to the returned exiles weeping at the Water Gate in Jerusalem.",
+      exegesisText:
+        "Hebrew ma'oz ('fortress / stronghold') declares that rejoicing in God's covenant grace fortifies the soul.",
+      ellenWhiteQuote:
+        "Courage, hope, faith, sympathy, love, promote health and prolong life; the joy of the Lord is our strength.",
+      ellenWhiteSource: "The Ministry of Healing, p. 241",
+      keywords: ["neither", "sorry", "joy", "lord", "strength"]
+    },
+    {
+      id: "psalm-73-26",
+      topic: "Strength",
+      reference: "Psalm 73:26",
+      kjvText:
+        "My flesh and my heart faileth: but God is the strength of my heart, and my portion for ever.",
+      applicationCue:
+        "When physical or emotional reserves run dry, lean wholly on God as the rock of your heart.",
+      contextText:
+        "Asaph's sanctuary breakthrough after wrestling with envy and finding eternal perspective in God's presence.",
+      exegesisText:
+        "Hebrew tsur lebabi ('the rock / strength of my heart') reveals God stays unshakable when human vigor fades.",
+      ellenWhiteQuote:
+        "In the sanctuary of God our perplexities vanish and He becomes the unfailing strength of our heart.",
+      ellenWhiteSource: "Education, p. 255",
+      keywords: ["flesh", "heart", "faileth", "god", "strength", "portion", "ever"]
+    },
+    {
+      id: "psalm-27-1",
+      topic: "Strength",
+      reference: "Psalm 27:1",
+      kjvText:
+        "The LORD is my light and my salvation; whom shall I fear? the LORD is the strength of my life; of whom shall I be afraid?",
+      applicationCue:
+        "Face every shadow boldly today because the LORD Himself illuminates and guards your path.",
+      contextText:
+        "David's fearless psalm of confidence composed while surrounded by adversaries.",
+      exegesisText:
+        "Hebrew or (light), yesha (salvation), and ma'oz (stronghold) form a threefold shield against every fear.",
+      ellenWhiteQuote:
+        "Those who make the Lord their light and strength need never tremble before any earthly foe.",
+      ellenWhiteSource: "Patriarchs and Prophets, p. 655",
+      keywords: ["lord", "light", "salvation", "fear", "strength", "life", "afraid"]
     }
   ],
   Wisdom: [
-    {
-      id: "2-tim-2-15",
-      topic: "Wisdom",
-      reference: "2 Timothy 2:15",
-      kjvText:
-        "Study to shew thyself approved unto God, a workman that needeth not to be ashamed, rightly dividing the word of truth.",
-      applicationCue:
-        "Let Scripture interpret Scripture with prayerful discipline rather than imposing personal bias onto the text.",
-      contextText:
-        "Paul's final letter from a Roman prison urging young Timothy to handle Scripture faithfully amidst doctrinal error.",
-      exegesisText:
-        "Greek orthotomeo ('to cut straight') calls every student to honest exegesis, letting Scripture interpret Scripture.",
-      ellenWhiteQuote:
-        "We should diligently study the Bible, comparing scripture with scripture, that we may become workmen that need not to be ashamed.",
-      ellenWhiteSource: "Counsels to Writers and Editors, p. 37",
-      keywords: ["study", "approved", "god", "workman", "ashamed", "rightly", "dividing", "truth"]
-    },
     {
       id: "james-1-5",
       topic: "Wisdom",
@@ -384,38 +552,106 @@ const TOPIC_PASSAGES: Record<TopicId, CubePassage[]> = {
       keywords: ["lack", "wisdom", "ask", "god", "giveth", "liberally", "upbraideth", "given"]
     },
     {
-      id: "isa-8-20",
+      id: "prov-9-10",
       topic: "Wisdom",
-      reference: "Isaiah 8:20",
+      reference: "Proverbs 9:10",
       kjvText:
-        "To the law and to the testimony: if they speak not according to this word, it is because there is no light in them.",
+        "The fear of the LORD is the beginning of wisdom: and the knowledge of the holy is understanding.",
       applicationCue:
-        "Test every teaching, impression, and spiritual claim strictly against the written Word of God.",
+        "Begin every study and decision with humble reverence for God's holiness and authority.",
       contextText:
-        "Delivered during Judah's crisis under King Ahaz when people turned to spiritism instead of God's Word.",
+        "Wisdom's invitation in Proverbs contrasting reverent obedience with hollow human folly.",
       exegesisText:
-        "Hebrew torah (law) and te'udah (prophetic testimony) establish Sola Scriptura as the sole safeguard of truth.",
+        "Hebrew yir'at YHWH ('reverent awe of the LORD') is techillah—the founding principle of all true discernment.",
       ellenWhiteQuote:
-        "The people of God are directed to the Scriptures as their safeguard against false teachers.",
-      ellenWhiteSource: "The Great Controversy, p. 593",
-      keywords: ["law", "testimony", "speak", "according", "word", "light"]
+        "True education and wisdom begin with a reverent knowledge of God and His character.",
+      ellenWhiteSource: "Education, p. 13",
+      keywords: ["fear", "lord", "beginning", "wisdom", "knowledge", "holy", "understanding"]
     },
     {
-      id: "prov-3-5-6",
+      id: "prov-2-6",
       topic: "Wisdom",
-      reference: "Proverbs 3:5–6",
+      reference: "Proverbs 2:6",
       kjvText:
-        "Trust in the LORD with all thine heart; and lean not unto thine own understanding. In all thy ways acknowledge him, and he shall direct thy paths.",
+        "For the LORD giveth wisdom: out of his mouth cometh knowledge and understanding.",
       applicationCue:
-        "Invite God's guidance into every choice before leaning on your own limited perspective.",
+        "Open Scripture before consulting worldly opinions, drawing wisdom straight from God's mouth.",
       contextText:
-        "Solomon's fatherly counsel on making wholehearted trust in YHWH the compass of daily life.",
+        "Solomon promises that those who search for truth like hidden treasure receive discernment from YHWH.",
       exegesisText:
-        "Hebrew yashar ('make straight and smooth') promises God clears the way for those who acknowledge Him.",
+        "Hebrew chokmah (practical godly wisdom), da'at (knowledge), and tebunah (discernment) all flow from God's Word.",
       ellenWhiteQuote:
-        "True wisdom begins with complete surrender of human judgment to the unerring Word of God.",
-      ellenWhiteSource: "Ministry of Healing, p. 478",
-      keywords: ["trust", "lord", "heart", "lean", "understanding", "acknowledge", "direct", "paths"]
+        "All true wisdom and knowledge originate in God and are revealed through His inspired Word.",
+      ellenWhiteSource: "Education, p. 14",
+      keywords: ["lord", "giveth", "wisdom", "mouth", "cometh", "knowledge", "understanding"]
+    },
+    {
+      id: "prov-4-7",
+      topic: "Wisdom",
+      reference: "Proverbs 4:7",
+      kjvText:
+        "Wisdom is the principal thing; therefore get wisdom: and with all thy getting get understanding.",
+      applicationCue:
+        "Make prayerful Bible understanding your highest daily priority above every lesser pursuit.",
+      contextText:
+        "A father's earnest charge passed down across generations in Proverbs 4.",
+      exegesisText:
+        "Hebrew reshit chokmah ('the supreme priority is wisdom') calls believers to invest wholeheartedly in truth.",
+      ellenWhiteQuote:
+        "A knowledge of God and of Christ is the highest wisdom that any human being can attain.",
+      ellenWhiteSource: "Counsels to Parents, Teachers, and Students, p. 422",
+      keywords: ["wisdom", "principal", "thing", "therefore", "getting", "understanding"]
+    },
+    {
+      id: "psalm-90-12",
+      topic: "Wisdom",
+      reference: "Psalm 90:12",
+      kjvText:
+        "So teach us to number our days, that we may apply our hearts unto wisdom.",
+      applicationCue:
+        "Invest today's hours deliberately in what matters for eternity rather than drifting through distraction.",
+      contextText:
+        "A prayer of Moses the man of God reflecting on human brevity beside the eternal Creator.",
+      exegesisText:
+        "Hebrew lebab chokmah ('a heart of wisdom') ties wise stewardship of time to humble awareness of eternity.",
+      ellenWhiteQuote:
+        "Our time belongs to God; every moment is His, and we are under solemn obligation to improve it to His glory.",
+      ellenWhiteSource: "Christ's Object Lessons, p. 342",
+      keywords: ["teach", "number", "days", "apply", "hearts", "wisdom"]
+    },
+    {
+      id: "james-3-17",
+      topic: "Wisdom",
+      reference: "James 3:17",
+      kjvText:
+        "But the wisdom that is from above is first pure, then peaceable, gentle, and easy to be intreated, full of mercy and good fruits, without partiality, and without hypocrisy.",
+      applicationCue:
+        "Measure your counsel and tone today by heaven's standard: pure, peaceable, gentle, and full of mercy.",
+      contextText:
+        "James contrasts harsh, bitter self-ambition with the Christlike wisdom descending from heaven.",
+      exegesisText:
+        "Greek anothen sophia ('wisdom from above') begins with hagne (moral purity) and blossoms into gentle peacemaking.",
+      ellenWhiteQuote:
+        "Heavenly wisdom reveals itself in gentleness, humility, and unselfish love toward all.",
+      ellenWhiteSource: "Thoughts From the Mount of Blessing, p. 28",
+      keywords: ["wisdom", "above", "pure", "peaceable", "gentle", "mercy", "fruits", "hypocrisy"]
+    },
+    {
+      id: "col-2-3",
+      topic: "Wisdom",
+      reference: "Colossians 2:3",
+      kjvText:
+        "In whom are hid all the treasures of wisdom and knowledge.",
+      applicationCue:
+        "Seek every answer in Christ rather than in human philosophy or speculation.",
+      contextText:
+        "Paul safeguards the Colossian believers against empty speculative philosophies by centering everything in Jesus.",
+      exegesisText:
+        "Greek thesauroi tes sophias ('storehouses of wisdom') are apokryphoi—safely treasured inside Christ for believers to discover.",
+      ellenWhiteQuote:
+        "In Christ are hid all the treasures of wisdom and knowledge; He is the center of all true science and Scripture.",
+      ellenWhiteSource: "Education, p. 123",
+      keywords: ["whom", "hid", "treasures", "wisdom", "knowledge"]
     }
   ],
   Grace: [
@@ -435,23 +671,6 @@ const TOPIC_PASSAGES: Record<TopicId, CubePassage[]> = {
         "We have no righteousness of our own with which to meet the claims of the law of God. But Christ has made a way of escape for us.",
       ellenWhiteSource: "Steps to Christ, p. 62",
       keywords: ["grace", "saved", "through", "faith", "yourselves", "gift", "god", "works", "boast"]
-    },
-    {
-      id: "hebrews-8-1-2",
-      topic: "Grace",
-      reference: "Hebrews 8:1–2",
-      kjvText:
-        "Now of the things which we have spoken this is the sum: We have such an high priest, who is set on the right hand of the throne of the Majesty in the heavens; A minister of the sanctuary, and of the true tabernacle, which the Lord pitched, and not man.",
-      applicationCue:
-        "Come boldly to the throne of grace today knowing Jesus ministers for you in the true heavenly sanctuary.",
-      contextText:
-        "The centerpiece of Hebrews, showing that the earthly tabernacle was a shadow of Christ's ministry in heaven.",
-      exegesisText:
-        "Greek leitourgos (minister) reveals Jesus actively interceding for believers in the true heavenly sanctuary (Dan 8:14).",
-      ellenWhiteQuote:
-        "The sanctuary in heaven is the very center of Christ's work in behalf of men.",
-      ellenWhiteSource: "The Great Controversy, p. 488",
-      keywords: ["high", "priest", "throne", "majesty", "heavens", "minister", "sanctuary", "tabernacle"]
     },
     {
       id: "2-cor-12-9",
@@ -486,6 +705,74 @@ const TOPIC_PASSAGES: Record<TopicId, CubePassage[]> = {
         "Through Jesus our Intercessor, the throne of grace is ever accessible to every needy soul.",
       ellenWhiteSource: "Steps to Christ, p. 97",
       keywords: ["boldly", "throne", "grace", "obtain", "mercy", "help", "need"]
+    },
+    {
+      id: "titus-2-11-12",
+      topic: "Grace",
+      reference: "Titus 2:11–12",
+      kjvText:
+        "For the grace of God that bringeth salvation hath appeared to all men, Teaching us that, denying ungodliness and worldly lusts, we should live soberly, righteously, and godly, in this present world.",
+      applicationCue:
+        "Welcome God's saving grace not only to forgive your past, but to train your daily character.",
+      contextText:
+        "Paul shows Titus that genuine saving grace transforms conduct rather than excusing sin.",
+      exegesisText:
+        "Greek paideuo ('to train and mentor like a loving parent') proves grace empowers victorious godly living.",
+      ellenWhiteQuote:
+        "The grace of Christ does not merely pardon sin; it imparts power to overcome every temptation.",
+      ellenWhiteSource: "Steps to Christ, p. 62",
+      keywords: ["grace", "salvation", "appeared", "teaching", "soberly", "righteously", "godly", "world"]
+    },
+    {
+      id: "john-1-16-17",
+      topic: "Grace",
+      reference: "John 1:16–17",
+      kjvText:
+        "And of his fulness have all we received, and grace for grace. For the law was given by Moses, but grace and truth came by Jesus Christ.",
+      applicationCue:
+        "Draw freshly from Christ's inexhaustible fullness today, receiving wave upon wave of His grace.",
+      contextText:
+        "Climax of John's prologue unveiling the incarnate Word dwelling among humanity.",
+      exegesisText:
+        "Greek charin anti charitos ('grace upon grace') pictures an unbroken stream of mercy replacing each spent supply.",
+      ellenWhiteQuote:
+        "Grace upon grace is freely bestowed upon all who receive Christ by living faith.",
+      ellenWhiteSource: "The Desire of Ages, p. 176",
+      keywords: ["fulness", "received", "grace", "law", "moses", "truth", "jesus", "christ"]
+    },
+    {
+      id: "2-pet-3-18",
+      topic: "Grace",
+      reference: "2 Peter 3:18",
+      kjvText:
+        "But grow in grace, and in the knowledge of our Lord and Saviour Jesus Christ. To him be glory both now and for ever. Amen.",
+      applicationCue:
+        "Pursue steady daily growth in Christ's grace and personal fellowship rather than standing still.",
+      contextText:
+        "Peter's final inspired exhortation closing his second epistle in view of Christ's return.",
+      exegesisText:
+        "Greek auxanete ('keep growing continuously') pairs sanctifying grace with deepening relational knowledge of Jesus.",
+      ellenWhiteQuote:
+        "Sanctification is not the work of a moment, an hour, a day, but of a lifetime; we are to grow daily in grace.",
+      ellenWhiteSource: "The Acts of the Apostles, p. 560",
+      keywords: ["grow", "grace", "knowledge", "lord", "saviour", "jesus", "christ", "glory"]
+    },
+    {
+      id: "psalm-84-11",
+      topic: "Grace",
+      reference: "Psalm 84:11",
+      kjvText:
+        "For the LORD God is a sun and shield: the LORD will give grace and glory: no good thing will he withhold from them that walk uprightly.",
+      applicationCue:
+        "Walk uprightly in confidence knowing your Sun and Shield never withholds anything truly good.",
+      contextText:
+        "A pilgrim psalm of the sons of Korah longing for the courts of God's sanctuary.",
+      exegesisText:
+        "Hebrew chen (favor/grace) and kabod (honor/glory) unite present help with eternal reward.",
+      ellenWhiteQuote:
+        "He who gave His only-begotten Son for us will withhold no good thing from those who walk uprightly.",
+      ellenWhiteSource: "Steps to Christ, p. 96",
+      keywords: ["lord", "god", "sun", "shield", "give", "grace", "glory", "withhold", "uprightly"]
     }
   ],
   Prayer: [
@@ -507,55 +794,106 @@ const TOPIC_PASSAGES: Record<TopicId, CubePassage[]> = {
       keywords: ["careful", "nothing", "prayer", "supplication", "thanksgiving", "requests", "peace", "hearts", "minds"]
     },
     {
-      id: "exodus-20-8",
+      id: "matt-21-22",
       topic: "Prayer",
-      reference: "Exodus 20:8–11",
+      reference: "Matthew 21:22",
       kjvText:
-        "Remember the sabbath day, to keep it holy. Six days shalt thou labour, and do all thy work: But the seventh day is the sabbath of the LORD thy God: in it thou shalt not do any work.",
+        "And all things, whatsoever ye shall ask in prayer, believing, ye shall receive.",
       applicationCue:
-        "Set aside unhurried communion with your Creator each Sabbath as a sanctuary in time.",
+        "Lift your requests in living faith today, trusting God's wisdom and timing for every promise.",
       contextText:
-        "Spoken by God from Mount Sinai at the heart of the Ten Commandments, anchoring Israel in Creation week.",
+        "Spoken by Jesus to His disciples on the Mount of Olives while teaching the power of believing prayer.",
       exegesisText:
-        "Hebrew zakor (remember) establishes the seventh day as a perpetual sign of creation and sanctification (Gen 2:1–3; Ezek 20:12).",
+        "Greek pisteuontes ('continuously believing') links prayer directly to active trust in Christ's faithfulness.",
       ellenWhiteQuote:
-        "The Sabbath was given to all mankind to commemorate the work of creation.",
-      ellenWhiteSource: "Patriarchs and Prophets, p. 48",
-      keywords: ["remember", "sabbath", "holy", "six", "labour", "seventh", "lord", "work"]
+        "Ask in faith, nothing wavering; heaven's richest blessings respond to earnest, believing prayer.",
+      ellenWhiteSource: "Christ's Object Lessons, p. 146",
+      keywords: ["things", "whatsoever", "ask", "prayer", "believing", "receive"]
     },
     {
-      id: "1-thess-5-17",
+      id: "james-5-16",
       topic: "Prayer",
-      reference: "1 Thessalonians 5:16–18",
+      reference: "James 5:16",
       kjvText:
-        "Rejoice evermore. Pray without ceasing. In every thing give thanks: for this is the will of God in Christ Jesus concerning you.",
+        "Confess your faults one to another, and pray one for another, that ye may be healed. The effectual fervent prayer of a righteous man availeth much.",
       applicationCue:
-        "Cultivate an unbroken spirit of quiet conversation with God throughout every hour of your day.",
+        "Intercede earnestly by name for someone who needs spiritual or physical healing today.",
       contextText:
-        "Paul's closing exhortations to the young Thessalonian church awaiting the Second Coming.",
+        "James closes his letter by urging humble mutual confession and persistent intercessory prayer.",
       exegesisText:
-        "Greek adialeiptos ('constantly, without dropping out') portrays prayer as the steady breathing of the soul.",
+        "Greek energoumene deesis ('energetic, Spirit-empowered prayer') releases real heavenly power in human lives.",
       ellenWhiteQuote:
-        "Keep your wants, your joys, your sorrows, your cares, and your fears before God.",
+        "The prayer of faith is the great strength of the Christian and will assuredly prevail against Satan.",
+      ellenWhiteSource: "Testimonies for the Church, Vol. 1, p. 296",
+      keywords: ["confess", "faults", "pray", "healed", "effectual", "fervent", "prayer", "righteous"]
+    },
+    {
+      id: "psalm-66-19-20",
+      topic: "Prayer",
+      reference: "Psalm 66:19–20",
+      kjvText:
+        "But verily God hath heard me; he hath attended to the voice of my prayer. Blessed be God, which hath not turned away my prayer, nor his mercy from me.",
+      applicationCue:
+        "Pause to thank God specifically for prayers He has already heard and answered in your life.",
+      contextText:
+        "A psalm of public thanksgiving testifying to God's attentive ear during deep trial.",
+      exegesisText:
+        "Hebrew hiqshib ('inclined His ear closely') depicts God leaning in attentively to every sincere prayer.",
+      ellenWhiteQuote:
+        "Not a sigh is breathed, not a pain felt, not a grief pierces the soul, but the throb vibrates to the Father's heart.",
+      ellenWhiteSource: "The Desire of Ages, p. 356",
+      keywords: ["verily", "god", "heard", "attended", "voice", "prayer", "blessed", "mercy"]
+    },
+    {
+      id: "eph-6-18",
+      topic: "Prayer",
+      reference: "Ephesians 6:18",
+      kjvText:
+        "Praying always with all prayer and supplication in the Spirit, and watching thereunto with all perseverance and supplication for all saints.",
+      applicationCue:
+        "Keep every piece of God's spiritual armor active today through alert, Spirit-led prayer.",
+      contextText:
+        "Paul's climax to the Armor of God passage—making prayer the lifeline of spiritual victory.",
+      exegesisText:
+        "Greek proseuche (worshipful prayer) and deesis (specific petition) 'in the Spirit' empower watchful intercession.",
+      ellenWhiteQuote:
+        "Keep your wants, your joys, your sorrows, your cares, and your fears before God in constant prayer.",
       ellenWhiteSource: "Steps to Christ, p. 100",
-      keywords: ["rejoice", "evermore", "pray", "without", "ceasing", "thanks", "will", "god"]
+      keywords: ["praying", "always", "prayer", "supplication", "spirit", "watching", "perseverance", "saints"]
     },
     {
-      id: "jer-33-3",
+      id: "prov-15-29",
       topic: "Prayer",
-      reference: "Jeremiah 33:3",
+      reference: "Proverbs 15:29",
       kjvText:
-        "Call unto me, and I will answer thee, and shew thee great and mighty things, which thou knowest not.",
+        "The LORD is far from the wicked: but he heareth the prayer of the righteous.",
       applicationCue:
-        "Bring your deepest questions to God in earnest prayer, trusting Him to reveal wisdom beyond human sight.",
+        "Walk honestly before God today, enjoying the closeness of a Father who listens to your prayer.",
       contextText:
-        "Spoken to Jeremiah while shut up in the court of the prison during Jerusalem's siege.",
+        "Solomon contrasts the distance created by unrepented rebellion with the intimacy of righteous fellowship.",
       exegesisText:
-        "Hebrew betsurot ('fortified, inaccessible treasures') promises divine insight hidden from natural reasoning.",
+        "Hebrew yishma ('hears and responds favorably') assures that prayer anchored in humble obedience is never ignored.",
       ellenWhiteQuote:
-        "Heaven is full of blessings awaiting our earnest, believing prayer.",
-      ellenWhiteSource: "Christ's Object Lessons, p. 147",
-      keywords: ["call", "answer", "shew", "great", "mighty", "things", "knowest"]
+        "Every sincere prayer is heard in heaven; it may not be fluently expressed, yet if the heart is in it, it ascends to the sanctuary.",
+      ellenWhiteSource: "The Desire of Ages, p. 667",
+      keywords: ["lord", "wicked", "heareth", "prayer", "righteous"]
+    },
+    {
+      id: "col-4-2",
+      topic: "Prayer",
+      reference: "Colossians 4:2",
+      kjvText:
+        "Continue in prayer, and watch in the same with thanksgiving.",
+      applicationCue:
+        "Stay steadfast and alert in prayer today, weaving gratitude into every petition.",
+      contextText:
+        "Paul's closing spiritual discipline instruction to the church at Colossae.",
+      exegesisText:
+        "Greek proskartereo ('devote yourself steadfastly') joins alert watchfulness (gregoreo) with grateful thanksgiving.",
+      ellenWhiteQuote:
+        "Unceasing prayer is the unbroken union of the soul with God, so that life from God flows into our life.",
+      ellenWhiteSource: "Steps to Christ, p. 98",
+      keywords: ["continue", "prayer", "watch", "same", "thanksgiving"]
     }
   ]
 };
@@ -689,12 +1027,113 @@ function describeRoundedWedgePath(
 
 // Staggered fan geometry for the overlapping 3D frosted/white cards on the left
 const CARD_FAN_STYLES = [
-  { offsetX: 4, rotateZ: -4.0 },
-  { offsetX: 34, rotateZ: 3.0 },
-  { offsetX: 8, rotateZ: -3.2 },
-  { offsetX: 30, rotateZ: 3.5 },
-  { offsetX: 4, rotateZ: -4.5 }
+  { offsetX: 6, rotateZ: -3.8 },
+  { offsetX: 32, rotateZ: 2.8 },
+  { offsetX: 8, rotateZ: -3.0 },
+  { offsetX: 30, rotateZ: 3.2 },
+  { offsetX: 6, rotateZ: -3.4 },
+  { offsetX: 28, rotateZ: 2.6 },
+  { offsetX: 4, rotateZ: -4.0 }
 ];
+
+// SDA-aligned devotional enrichment metadata for dynamically dealt KJV Bible verses
+const TOPIC_DYNAMIC_META: Record<
+  TopicId,
+  {
+    applicationCue: string;
+    contextLead: string;
+    exegesisLead: string;
+    egwQuote: string;
+    egwSource: string;
+  }
+> = {
+  Peace: {
+    applicationCue:
+      "Quiet your mind in God's presence today and let this promise of biblical peace guard your heart.",
+    contextLead:
+      "Drawn from the full King James Scripture witness revealing God as the true Source of peace.",
+    exegesisLead:
+      "Biblical shalom / eirene signifies complete covenant wholeness and reconciliation with God in Christ.",
+    egwQuote:
+      "Christ is the Prince of Peace, and it is His mission to restore to earth and heaven the peace that sin has broken.",
+    egwSource: "Thoughts From the Mount of Blessing, p. 27"
+  },
+  Hope: {
+    applicationCue:
+      "Lift your eyes above today's uncertainties and anchor your expectancy in God's unfailing promise of hope.",
+    contextLead:
+      "Drawn from the full King James Scripture witness pointing believers toward God's sure covenant future.",
+    exegesisLead:
+      "Biblical tiqvah / elpis describes confident, anchored expectation grounded in God's written Word.",
+    egwQuote:
+      "The hope set before us in the gospel is an anchor of the soul, both sure and steadfast.",
+    egwSource: "The Acts of the Apostles, p. 518"
+  },
+  Faith: {
+    applicationCue:
+      "Take God strictly at His written Word today and walk forward in active, obedient faith.",
+    contextLead:
+      "Drawn from the full King James Scripture witness unfolding how saving faith trusts and obeys God.",
+    exegesisLead:
+      "Biblical emunah / pistis unites living reliance on Christ with steadfast loyalty to God's truth.",
+    egwQuote:
+      "Faith is taking God at His word, believing that He will fulfill every promise He has made.",
+    egwSource: "Education, p. 253"
+  },
+  Strength: {
+    applicationCue:
+      "Exchange human weariness for God's sustaining might by leaning directly on this Scripture today.",
+    contextLead:
+      "Drawn from the full King James Scripture witness magnifying the LORD as our unfailing fortress.",
+    exegesisLead:
+      "Biblical oz / dynamis affirms that spiritual endurance flows from union with the Creator, not self-effort.",
+    egwQuote:
+      "Our strength is in God alone; He gives power to the faint and increases strength to those who have no might.",
+    egwSource: "Prophets and Kings, p. 316"
+  },
+  Wisdom: {
+    applicationCue:
+      "Apply this inspired word of wisdom to your choices today, testing every step by Scripture.",
+    contextLead:
+      "Drawn from the full King James Scripture witness showing that true discernment begins with God's Word.",
+    exegesisLead:
+      "Biblical chokmah / sophia represents practical, reverent skill in living harmoniously with God's will.",
+    egwQuote:
+      "A single sentence of Scripture is of more value than ten thousand of man's ideas or arguments.",
+    egwSource: "The Ministry of Healing, p. 462"
+  },
+  Grace: {
+    applicationCue:
+      "Receive Christ's free, empowering grace today—both pardoning guilt and renewing your character.",
+    contextLead:
+      "Drawn from the full King James Scripture witness celebrating God's unmerited covenant favor in Christ.",
+    exegesisLead:
+      "Biblical chen / charis reveals God's active, transforming mercy freely bestowed through Jesus our High Priest.",
+    egwQuote:
+      "Grace is an attribute of God exercised toward undeserving human beings—bringing pardon and power to obey.",
+    egwSource: "Steps to Christ, p. 62"
+  },
+  Prayer: {
+    applicationCue:
+      "Turn this verse directly into personal conversation with your Heavenly Father today.",
+    contextLead:
+      "Drawn from the full King James Scripture witness inviting believers into bold, continual communion with God.",
+    exegesisLead:
+      "Biblical tephillah / proseuche portrays prayer as the living breath of the soul entering God's sanctuary.",
+    egwQuote:
+      "Prayer is the key in the hand of faith to unlock heaven's storehouse, where are treasured the boundless resources of Omnipotence.",
+    egwSource: "Steps to Christ, p. 94"
+  }
+};
+
+function shuffleArray<T>(items: T[]): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
 
 // Organic natural walnut wood grain CSS backdrop for Day Mode (horizontal grain, zero vertical plank seams)
 const DAY_WOOD_GRAIN_BG =
@@ -710,11 +1149,82 @@ export const VoiceCubeRecall: React.FC = () => {
   const [themeMode, setThemeMode] = useState<"night" | "day">("night");
   const isNight = themeMode === "night";
 
-  // Topic & Passage state (Right Radial Wheel swaps Left Card Stack & loads Center Cube)
+  // Topic & Dynamic 7-Card Deck state (Clicking an already-active topic deals 7 fresh KJV verses with that exact word!)
   const [selectedTopic, setSelectedTopic] = useState<TopicId>("Peace");
-  const topicPassages = TOPIC_PASSAGES[selectedTopic];
+  const [activeDeck, setActiveDeck] = useState<CubePassage[]>(() => TOPIC_PASSAGES["Peace"]);
+  const [deckGeneration, setDeckGeneration] = useState<number>(0);
+  const topicPoolCacheRef = useRef<Partial<Record<TopicId, CubePassage[]>>>({});
+  const topicPageRef = useRef<Partial<Record<TopicId, number>>>({});
+  const seenRefsByTopicRef = useRef<Partial<Record<TopicId, Set<string>>>>({});
+  const topicPassages = activeDeck;
   const [passageIdx, setPassageIdx] = useState(0);
   const passage = topicPassages[passageIdx] || topicPassages[0];
+
+  const loadTopicCorpusPool = useCallback(async (topic: TopicId, pageToLoad: number): Promise<CubePassage[]> => {
+    try {
+      const res = await apiFetch("/api/study/topic-theme", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topic: topic.toLowerCase(), page: pageToLoad, limit: 30 })
+      });
+      if (!res.ok) return [];
+      const data = await res.json();
+      const rawVerses = Array.isArray(data?.verses) ? data.verses : [];
+      const wordRegex = new RegExp(`\\b${topic}\\b`, "i");
+      const meta = TOPIC_DYNAMIC_META[topic];
+      const existingPool = topicPoolCacheRef.current[topic] || [];
+      const existingRefSet = new Set([
+        ...TOPIC_PASSAGES[topic].map((p) => p.reference.toLowerCase()),
+        ...existingPool.map((p) => p.reference.toLowerCase())
+      ]);
+
+      const parsed: CubePassage[] = [];
+      for (const v of rawVerses) {
+        const ref = String(v?.reference || "").trim();
+        const kjv = String(v?.text?.KJV || v?.text || "").replace(/\s+/g, " ").trim();
+        if (!ref || !kjv) continue;
+        if (kjv.length < 34 || kjv.length > 245) continue;
+        if (!wordRegex.test(kjv)) continue;
+        if (existingRefSet.has(ref.toLowerCase())) continue;
+        existingRefSet.add(ref.toLowerCase());
+        const words = kjv
+          .toLowerCase()
+          .replace(/[^a-z\s]/g, " ")
+          .split(/\s+/)
+          .filter((w) => w.length > 3);
+        parsed.push({
+          id: `${topic.toLowerCase()}-dyn-${ref.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+          topic,
+          reference: ref,
+          kjvText: kjv,
+          applicationCue: meta.applicationCue,
+          contextText: `${ref} — ${meta.contextLead}`,
+          exegesisText: meta.exegesisLead,
+          ellenWhiteQuote: meta.egwQuote,
+          ellenWhiteSource: meta.egwSource,
+          keywords: Array.from(new Set(words)).slice(0, 8)
+        });
+      }
+
+      const merged = [...existingPool, ...parsed];
+      topicPoolCacheRef.current[topic] = merged;
+      topicPageRef.current[topic] = pageToLoad;
+      return merged;
+    } catch {
+      return topicPoolCacheRef.current[topic] || [];
+    }
+  }, []);
+
+  // Pre-warm the full KJV corpus pool for the current topic so repeated topic clicks deal 7 fresh verses in 0ms!
+  useEffect(() => {
+    if (!topicPoolCacheRef.current[selectedTopic] || (topicPoolCacheRef.current[selectedTopic]?.length || 0) < 14) {
+      loadTopicCorpusPool(selectedTopic, 1).then((firstPool) => {
+        if (firstPool.length < 21) {
+          loadTopicCorpusPool(selectedTopic, 2);
+        }
+      });
+    }
+  }, [selectedTopic, loadTopicCorpusPool]);
 
   // Cube orientation: Front (0) = Verbatim Scripture, Right (1) = Reference, Back (2) = Speak Verse, Left (3) = Ellen White
   // Top = Application, Bottom = Context & Exegesis
@@ -740,7 +1250,7 @@ export const VoiceCubeRecall: React.FC = () => {
     if (w < 1024) {
       return Math.max(220, Math.min(266, Math.floor((h - 350) * 0.68)));
     }
-    return Math.max(220, Math.min(284, Math.floor((h - 355) * 0.68), Math.floor((w - 770) * 0.52)));
+    return Math.max(276, Math.min(322, Math.floor((h - 260) * 0.64), Math.floor((w - 750) * 0.56)));
   };
 
   const [faceSize, setFaceSize] = useState<number>(computeFaceSize);
@@ -955,18 +1465,70 @@ export const VoiceCubeRecall: React.FC = () => {
     [playCubeTurn]
   );
 
-  // Select topic from right radial wheel or mobile strip -> swaps left cards & spins cube smoothly
-  const handleSelectTopic = useCallback(
-    (topic: TopicId) => {
-      if (topic === selectedTopic) return;
+  // Deal a fresh random batch of 7 KJV verses explicitly containing the topic word
+  const dealFreshTopicDeck = useCallback(
+    async (topic: TopicId) => {
+      let pool = topicPoolCacheRef.current[topic] || [];
+      const nextPage = (topicPageRef.current[topic] || 0) + 1;
+      if (pool.length < 14) {
+        pool = await loadTopicCorpusPool(topic, nextPage);
+      } else {
+        // Quietly top up next page in background for endless non-repeating discovery
+        loadTopicCorpusPool(topic, nextPage);
+      }
+
+      const fullPool = [...TOPIC_PASSAGES[topic], ...pool];
+      const seen = seenRefsByTopicRef.current[topic] || new Set<string>(
+        activeDeck.map((p) => p.reference.toLowerCase())
+      );
+      seenRefsByTopicRef.current[topic] = seen;
+
+      let candidates = fullPool.filter((p) => !seen.has(p.reference.toLowerCase()));
+      if (candidates.length < 7) {
+        // Reset cycle once all discovered verses have been reviewed, excluding only the currently shown 7
+        const currentSet = new Set(activeDeck.map((p) => p.reference.toLowerCase()));
+        seen.clear();
+        candidates = fullPool.filter((p) => !currentSet.has(p.reference.toLowerCase()));
+        if (candidates.length < 7) candidates = fullPool;
+      }
+
+      const freshSeven = shuffleArray(candidates).slice(0, 7);
+      freshSeven.forEach((p) => seen.add(p.reference.toLowerCase()));
+
       playCubeTurn("y", 1);
-      setSelectedTopic(topic);
+      setActiveDeck(freshSeven);
+      setDeckGeneration((g) => g + 1);
       setPassageIdx(0);
       setDrillTimerPhase("idle");
       setVerticalFace("none");
       setTurnIndex((prev) => prev - (((prev % 4) + 4) % 4) + 4);
     },
-    [playCubeTurn, selectedTopic]
+    [activeDeck, loadTopicCorpusPool, playCubeTurn]
+  );
+
+  // Select topic from right radial wheel or mobile strip -> swaps left cards & spins cube smoothly.
+  // Clicking the SAME active topic again deals 7 fresh random KJV verses containing that topic word!
+  const handleSelectTopic = useCallback(
+    (topic: TopicId, cycleIfSame: boolean = false) => {
+      if (topic === selectedTopic) {
+        if (cycleIfSame) {
+          void dealFreshTopicDeck(topic);
+        }
+        return;
+      }
+      playCubeTurn("y", 1);
+      setSelectedTopic(topic);
+      setActiveDeck(TOPIC_PASSAGES[topic]);
+      setDeckGeneration((g) => g + 1);
+      seenRefsByTopicRef.current[topic] = new Set(
+        TOPIC_PASSAGES[topic].map((p) => p.reference.toLowerCase())
+      );
+      setPassageIdx(0);
+      setDrillTimerPhase("idle");
+      setVerticalFace("none");
+      setTurnIndex((prev) => prev - (((prev % 4) + 4) % 4) + 4);
+    },
+    [dealFreshTopicDeck, playCubeTurn, selectedTopic]
   );
 
   // ===== Draggable & Clickable 3D StudyWheel (pointer angle + velocity inertia + snap + reliable click) =====
@@ -1007,12 +1569,12 @@ export const VoiceCubeRecall: React.FC = () => {
   const liveActiveSlot = slotFromRotation(wheelRotation);
 
   const snapWheelTo = useCallback(
-    (rot: number) => {
+    (rot: number, cycleIfSame: boolean = false) => {
       const slot = Math.round(rot / WHEEL_STEP);
       const snapped = slot * WHEEL_STEP;
       setWheelRotation(snapped);
       const idx = ((slot % WHEEL_SLOTS) + WHEEL_SLOTS) % WHEEL_SLOTS;
-      handleSelectTopic(TOPICS[idx % TOPICS.length]);
+      handleSelectTopic(TOPICS[idx % TOPICS.length], cycleIfSame);
     },
     [WHEEL_SLOTS, WHEEL_STEP, handleSelectTopic]
   );
@@ -1023,7 +1585,7 @@ export const VoiceCubeRecall: React.FC = () => {
       const target = slot * WHEEL_STEP;
       const diff = ((((target - current + 180) % 360) + 360) % 360) - 180;
       triggerHaptic(8);
-      snapWheelTo(current + diff);
+      snapWheelTo(current + diff, true);
     },
     [WHEEL_STEP, snapWheelTo, triggerHaptic]
   );
@@ -1473,11 +2035,20 @@ export const VoiceCubeRecall: React.FC = () => {
     verticalFace === "none" ? -16 - turnIndex * 90 + dragOffsetX * 0.28 : 0;
 
   const renderFaceContent = (face: CubeFaceId) => {
-    // FRONT FACE: Luminous translucent frosted pearl-crystal pane (dark alcove softly breathes through glass!)
+    // FRONT FACE: Elevated Scripture reference at top + generous left/right padding so verses flow gracefully vertically!
     if (face === "front") {
+      const len = passage.kjvText.length;
+      const isShortVerse = len <= 115;
+      const isLongVerse = len > 190;
       return (
         <div
-          className="h-full w-full rounded-[18px] sm:rounded-[22px] px-4 sm:px-5 py-3.5 sm:py-4 flex flex-col items-center justify-center text-center relative overflow-hidden"
+          className={`h-full w-full rounded-[18px] sm:rounded-[22px] pt-5 sm:pt-7 pb-4 sm:pb-6 flex flex-col items-center justify-start text-center relative overflow-hidden ${
+            isShortVerse
+              ? "px-7 sm:px-12"
+              : isLongVerse
+                ? "px-5 sm:px-7"
+                : "px-6 sm:px-9"
+          }`}
           style={{
             background:
               "linear-gradient(158deg, rgba(232, 238, 246, 0.84) 0%, rgba(196, 208, 224, 0.73) 56%, rgba(148, 168, 196, 0.58) 100%)",
@@ -1486,10 +2057,18 @@ export const VoiceCubeRecall: React.FC = () => {
               "inset 0 1px 12px rgba(255,255,255,0.58), inset 0 -14px 26px rgba(18,38,72,0.22)"
           }}
         >
-          <h3 className="font-serif text-[15px] sm:text-[19px] font-bold tracking-tight mb-1.5 sm:mb-2 text-[#10141C] shrink-0">
+          <h3 className="font-serif text-[16px] sm:text-[20px] font-bold tracking-tight mb-3 sm:mb-4 text-[#10141C] shrink-0">
             {passage.shortTitle || passage.reference}
           </h3>
-          <p className="font-bible text-[11.5px] sm:text-[14px] leading-[1.46] sm:leading-[1.52] text-left text-[#141923] overflow-y-auto stba-no-scrollbar">
+          <p
+            className={`font-bible text-center text-[#141923] overflow-y-auto stba-no-scrollbar my-auto ${
+              isShortVerse
+                ? "text-[13px] sm:text-[16.5px] leading-[1.62] sm:leading-[1.7] max-w-[16ch]"
+                : isLongVerse
+                  ? "text-[11px] sm:text-[13.2px] leading-[1.46] sm:leading-[1.52]"
+                  : "text-[12px] sm:text-[15px] leading-[1.54] sm:leading-[1.62]"
+            }`}
+          >
             {passage.kjvText}
           </p>
         </div>
@@ -1801,7 +2380,7 @@ export const VoiceCubeRecall: React.FC = () => {
 
       {/* MOBILE TOP TOPIC RAIL (< lg only; spacious tap targets instead of a tiny squished wheel) */}
       <div
-        className="flex lg:hidden items-center gap-1.5 w-full pt-12 pb-1 px-3 overflow-x-auto stba-no-scrollbar shrink-0 z-20"
+        className="flex lg:hidden items-center gap-1.5 w-full pt-[58px] pb-1 px-3 overflow-x-auto stba-no-scrollbar shrink-0 z-20"
         style={{ touchAction: "pan-x", overscrollBehaviorX: "contain" }}
       >
         {TOPICS.map((topic) => {
@@ -1810,7 +2389,7 @@ export const VoiceCubeRecall: React.FC = () => {
             <button
               key={topic}
               type="button"
-              onClick={() => handleSelectTopic(topic)}
+              onClick={() => handleSelectTopic(topic, true)}
               className={`shrink-0 px-3 py-1 rounded-full text-[11.5px] font-medium cursor-pointer transition-all border ${
                 active
                   ? "bg-[#4A3818]/90 text-[#FCE5A2] border-[#F6D782] shadow-[0_0_14px_rgba(243,207,101,0.48)]"
@@ -1826,46 +2405,63 @@ export const VoiceCubeRecall: React.FC = () => {
       </div>
 
       {/* MAIN FULL-VIEWPORT 3-COLUMN WIDESCREEN ALCOVE */}
-      <div className="w-full flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[330px_1fr_320px] xl:grid-cols-[370px_1fr_355px] items-center relative z-10 overflow-hidden">
-        {/* LEFT PANEL (Desktop): Taller Portrait Frosted-Glass Cards Strictly Sequenced Bottom-Frontmost -> Top-Backmost (Every Label Visible!) */}
+      <div className="w-full flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[380px_1fr_320px] xl:grid-cols-[430px_1fr_355px] items-center relative z-10 overflow-hidden">
+        {/* LEFT PANEL (Desktop): Taller Portrait Frosted-Glass Cards Strictly Sequenced Bottom-Frontmost -> Top-Backmost (Zero Right-Edge Clipping!) */}
         <div
-          className="hidden lg:flex flex-col justify-center h-full min-h-0 pl-6 xl:pl-10 pr-2 pt-10 pb-4"
+          className="hidden lg:flex flex-col justify-center h-full min-h-0 pl-2 xl:pl-4 pr-0 pt-10 pb-4 overflow-visible"
           style={{ perspective: "1100px" }}
         >
           <div
-            className="stba-alcove-scroll max-h-full overflow-y-auto overscroll-contain touch-pan-y py-5 px-3"
+            className="stba-alcove-scroll w-full max-h-full overflow-y-auto overscroll-contain touch-pan-y py-6 pl-14 pr-14 xl:pl-28 xl:pr-16"
             style={{
               transform: "rotateY(14deg)",
               transformOrigin: "left center"
             }}
           >
-            <AnimatePresence mode="popLayout">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={`${selectedTopic}-${deckGeneration}`}
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                transition={{ duration: 0.24, ease: "easeOut" }}
+              >
               {topicPassages.map((card, idx) => {
                 const isSelected = idx === passageIdx;
                 const fan = CARD_FAN_STYLES[idx % CARD_FAN_STYLES.length];
                 // Strict sequential z-order: top card is furthest back (10), each card below sits cleanly in front of the one above it, bottom card frontmost!
                 const sequentialZ = 10 + idx * 10;
+                const baseX = fan.offsetX + (isSelected ? 10 : 0);
                 return (
                   <motion.button
                     key={`${selectedTopic}-${card.id}`}
                     type="button"
-                    layout
-                    initial={{ opacity: 0, x: -30 }}
+                    initial={{ opacity: 0, x: baseX - 24, rotate: fan.rotateZ }}
                     animate={{
                       opacity: 1,
-                      x: fan.offsetX + (isSelected ? 10 : 0),
+                      x: baseX,
+                      y: 0,
                       rotate: fan.rotateZ
                     }}
-                    exit={{ opacity: 0, x: -30 }}
-                    transition={{ duration: 0.34, delay: idx * 0.045 }}
-                    whileHover={{ x: fan.offsetX + 16, y: -4 }}
+                    transition={{
+                      opacity: { duration: 0.26, delay: idx * 0.03 },
+                      x: { type: "spring", stiffness: 420, damping: 30, mass: 0.6 },
+                      y: { type: "spring", stiffness: 420, damping: 30, mass: 0.6 },
+                      rotate: { type: "spring", stiffness: 380, damping: 28 }
+                    }}
+                    whileHover={{
+                      x: baseX + 14,
+                      y: -5,
+                      transition: { type: "spring", stiffness: 460, damping: 28, mass: 0.55 }
+                    }}
                     whileTap={{ scale: 0.99 }}
                     onClick={() => handleSelectCard(idx)}
-                    className={`block w-[178px] xl:w-[192px] h-[206px] xl:h-[220px] text-left rounded-[16px] px-3.5 pt-3 pb-4 cursor-pointer relative flex flex-col justify-start overflow-hidden transition-shadow focus:outline-none ${
-                      idx > 0 ? "-mt-[146px] xl:-mt-[156px]" : ""
+                    className={`block w-[178px] xl:w-[192px] h-[206px] xl:h-[220px] text-left rounded-[16px] px-4 xl:px-5 pt-3 pb-4 cursor-pointer relative flex flex-col justify-start overflow-hidden transition-shadow focus:outline-none ${
+                      idx > 0 ? "-mt-[154px] xl:-mt-[164px]" : ""
                     }`}
                     style={{
                       zIndex: sequentialZ,
+                      willChange: "transform",
                       background: isSelected
                         ? "linear-gradient(162deg, rgba(242, 244, 248, 0.92) 0%, rgba(210, 218, 232, 0.80) 56%, rgba(154, 172, 198, 0.62) 100%)"
                         : "linear-gradient(162deg, rgba(228, 234, 242, 0.82) 0%, rgba(186, 198, 216, 0.68) 56%, rgba(124, 144, 172, 0.48) 100%)",
@@ -1897,44 +2493,51 @@ export const VoiceCubeRecall: React.FC = () => {
                   </motion.button>
                 );
               })}
+              </motion.div>
             </AnimatePresence>
           </div>
         </div>
 
         {/* CENTER STAGE: APPLICATION + Up Arrow | Larger Flanking Arrows + Centered 3D Glass Cube | Down Arrow + CONTEXT & EXEGESIS + Dual Pills */}
-        <div className="flex flex-col items-center justify-center h-full min-h-0 px-2 sm:px-6 relative">
-          {/* TOP HEADER + LARGER UPWARD NAVIGATION ARROW (spaced cleanly above cube) */}
+        <div className="flex flex-col items-center justify-center h-full min-h-0 px-2 sm:px-6 -mt-8 sm:-mt-7 lg:-mt-6 relative">
+          {/* TOP HEADER + LARGER UPWARD NAVIGATION ARROW (raised higher to give the larger cube clean headroom) */}
           <button
             type="button"
             onClick={() => jumpToFace("top")}
-            className={`group flex flex-col items-center gap-1 mb-5 sm:mb-7 cursor-pointer transition-all hover:scale-105 active:scale-95 z-20 ${
+            className={`group flex flex-col items-center gap-1.5 sm:gap-2 mb-4 sm:mb-5 cursor-pointer transition-all hover:scale-105 active:scale-95 z-20 ${
               verticalFace === "top" ? "text-[#FCE5A2]" : "text-[#F6E2B0] hover:text-white"
             }`}
             aria-label="Tilt cube up to Application"
           >
             <span
-              className="text-[11.5px] sm:text-[13.5px] font-sans uppercase tracking-[0.2em] font-semibold"
+              className="text-[13px] sm:text-[16px] font-sans uppercase tracking-[0.22em] font-semibold"
               style={{
                 textShadow:
                   verticalFace === "top"
                     ? "0 0 16px rgba(245, 206, 108, 0.78)"
-                    : "0 0 10px rgba(245, 206, 108, 0.35)"
+                    : "0 0 10px rgba(245, 206, 108, 0.38)"
               }}
             >
               APPLICATION
             </span>
-            <ChevronUp className="w-7 h-7 sm:w-8 sm:h-8 text-[#D9EEFF]/80 group-hover:text-[#F5D782] transition-colors drop-shadow-[0_0_8px_rgba(164,224,255,0.45)]" />
+            <ChevronUp
+              strokeWidth={2.2}
+              className="w-8 h-8 sm:w-10 sm:h-10 text-[#D9EEFF]/85 group-hover:text-[#F5D782] transition-colors drop-shadow-[0_0_10px_rgba(164,224,255,0.5)]"
+            />
           </button>
 
           {/* CENTER ROW: Generously Spaced Larger Left Arrow | Centered 3D Crystal Cube | Larger Right Arrow */}
-          <div className="flex items-center justify-center gap-5 sm:gap-10 relative">
+          <div className="flex items-center justify-center gap-7 sm:gap-14 relative">
             <button
               type="button"
               onClick={turnPrev}
-              className="p-2 sm:p-2.5 rounded-full text-[#D9EEFF]/75 hover:text-[#F5D782] hover:bg-white/10 transition-all hover:scale-110 active:scale-95 cursor-pointer z-20"
+              className="p-2 sm:p-3 rounded-full text-[#D9EEFF]/85 hover:text-[#F5D782] hover:bg-white/10 transition-all hover:scale-110 active:scale-95 cursor-pointer z-20"
               aria-label="Rotate cube left"
             >
-              <ChevronLeft className="w-7 h-7 sm:w-9 sm:h-9 drop-shadow-[0_0_8px_rgba(164,224,255,0.4)]" />
+              <ChevronLeft
+                strokeWidth={2.2}
+                className="w-9 h-9 sm:w-11 sm:h-11 drop-shadow-[0_0_10px_rgba(164,224,255,0.48)]"
+              />
             </button>
 
             <div
@@ -2002,12 +2605,12 @@ export const VoiceCubeRecall: React.FC = () => {
                     const isPrimary = wall.id === activeFace;
                     const isClickableWall = isPrimary || (verticalFace === "none" && isTop);
 
-                    const wallBorder = isFront
-                      ? "1.5px solid rgba(255, 248, 224, 0.96)"
-                      : "1.5px solid rgba(226, 248, 255, 0.95)";
-                    const wallShadow = isFront
-                      ? "0 0 24px rgba(255, 222, 148, 0.48), 0 0 7px rgba(255, 255, 255, 0.82), inset 0 0 16px rgba(255, 244, 210, 0.30)"
-                      : "0 0 26px rgba(148, 224, 255, 0.50), 0 0 8px rgba(255, 255, 255, 0.86), inset 0 0 20px rgba(164, 228, 255, 0.28)";
+                    const isSideForeshortened = !isPrimary && !isFront;
+                    const rimStroke = isFront ? "rgba(255, 248, 224, 0.94)" : "rgba(218, 244, 255, 0.88)";
+                    const haloStroke = isFront ? "rgba(255, 220, 146, 0.62)" : "rgba(154, 226, 255, 0.56)";
+                    // Compensate stroke thickness on foreshortened 3D planes (top/side) so projected screen width stays >=1px & silky smooth!
+                    const coreStrokeWidth = isTop ? 1.25 : isSideForeshortened ? 1.15 : 0.6;
+                    const glowStrokeWidth = isTop ? 2.6 : isSideForeshortened ? 2.3 : 1.7;
 
                     return (
                       <div
@@ -2020,35 +2623,74 @@ export const VoiceCubeRecall: React.FC = () => {
                               }
                             : undefined
                         }
-                        className={`absolute inset-0 p-2 sm:p-2.5 overflow-hidden ${isTop ? "cursor-pointer" : ""}`}
+                        className={`absolute inset-0 p-2.5 sm:p-3 overflow-visible ${isTop ? "cursor-pointer" : ""}`}
                         style={{
                           transform: wall.transform,
                           pointerEvents: isClickableWall ? "auto" : "none",
                           backfaceVisibility: isTop ? "visible" : "hidden",
                           WebkitBackfaceVisibility: isTop ? "visible" : "hidden",
-                          borderRadius: "6px",
-                          background: isTop
-                            ? "linear-gradient(180deg, rgba(182, 226, 255, 0.24) 0%, rgba(128, 184, 232, 0.14) 52%, rgba(246, 216, 134, 0.14) 100%)"
-                            : "linear-gradient(145deg, rgba(196, 232, 255, 0.18) 0%, rgba(26, 56, 98, 0.26) 60%, rgba(10, 26, 54, 0.36) 100%)",
-                          backdropFilter: isFront ? "blur(8px)" : "blur(14px) saturate(135%)",
-                          WebkitBackdropFilter: isFront ? "blur(8px)" : "blur(14px) saturate(135%)",
-                          border: wallBorder,
-                          boxShadow: wallShadow
+                          background: "transparent",
+                          border: "none",
+                          boxShadow: "none",
+                          outline: "1px solid transparent",
+                          willChange: "transform"
                         }}
                       >
+                        {/* Inset Translucent Glass Body (sits 2.5px inside quad so raw 3D polygon edge is 100% transparent & invisible!) */}
+                        <div
+                          className="pointer-events-none absolute inset-[2.5px] rounded-[7px]"
+                          style={{
+                            background: isTop
+                              ? "linear-gradient(180deg, rgba(164, 214, 252, 0.22) 0%, rgba(112, 172, 224, 0.14) 54%, rgba(246, 216, 134, 0.14) 100%)"
+                              : "linear-gradient(145deg, rgba(196, 232, 255, 0.18) 0%, rgba(26, 56, 98, 0.26) 60%, rgba(10, 26, 54, 0.36) 100%)",
+                            backdropFilter: isPrimary ? "blur(8px)" : "none",
+                            WebkitBackdropFilter: isPrimary ? "blur(8px)" : "none"
+                          }}
+                        />
+
+                        {/* Anti-Aliased Vector Crystal Edge Rim (SVG geometricPrecision eliminates stair-step jaggedness on tilted 3D planes!) */}
+                        <svg
+                          viewBox="0 0 100 100"
+                          preserveAspectRatio="none"
+                          shapeRendering="geometricPrecision"
+                          className="pointer-events-none absolute inset-0 w-full h-full overflow-visible"
+                        >
+                          <rect
+                            x="1.4"
+                            y="1.4"
+                            width="97.2"
+                            height="97.2"
+                            rx="2.4"
+                            fill="none"
+                            stroke={haloStroke}
+                            strokeWidth={glowStrokeWidth}
+                            style={{ filter: "blur(1.8px)" }}
+                          />
+                          <rect
+                            x="1.4"
+                            y="1.4"
+                            width="97.2"
+                            height="97.2"
+                            rx="2.4"
+                            fill="none"
+                            stroke={rimStroke}
+                            strokeWidth={coreStrokeWidth}
+                          />
+                        </svg>
+
                         {/* Specular diagonal crystal reflection */}
                         <div
-                          className="pointer-events-none absolute inset-0"
+                          className="pointer-events-none absolute inset-[3px] rounded-[6px]"
                           style={{
                             background: isFront
-                              ? "linear-gradient(132deg, rgba(255,255,255,0.40) 0%, transparent 38%, rgba(246,210,118,0.14) 100%)"
-                              : "linear-gradient(132deg, rgba(218,246,255,0.26) 0%, transparent 40%, rgba(246,210,118,0.10) 100%)"
+                              ? "linear-gradient(132deg, rgba(255,255,255,0.38) 0%, transparent 38%, rgba(246,210,118,0.14) 100%)"
+                              : "linear-gradient(132deg, rgba(218,246,255,0.24) 0%, transparent 40%, rgba(246,210,118,0.10) 100%)"
                           }}
                         />
 
                         {/* Reading Timer Progress Bar on Front KJV Face */}
                         {drillTimerPhase === "reading" && isFront && (
-                          <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-1.5 bg-black/20 overflow-hidden z-20">
+                          <div className="pointer-events-none absolute bottom-[3px] left-[3px] right-[3px] h-1.5 rounded-b-[6px] bg-black/20 overflow-hidden z-20">
                             <div
                               className="h-full transition-all duration-1000 ease-linear bg-[#F3CF65]"
                               style={{
@@ -2071,40 +2713,46 @@ export const VoiceCubeRecall: React.FC = () => {
             <button
               type="button"
               onClick={turnNext}
-              className="p-2 sm:p-2.5 rounded-full text-[#D9EEFF]/75 hover:text-[#F5D782] hover:bg-white/10 transition-all hover:scale-110 active:scale-95 cursor-pointer z-20"
+              className="p-2 sm:p-3 rounded-full text-[#D9EEFF]/85 hover:text-[#F5D782] hover:bg-white/10 transition-all hover:scale-110 active:scale-95 cursor-pointer z-20"
               aria-label="Rotate cube right"
             >
-              <ChevronRight className="w-7 h-7 sm:w-9 sm:h-9 drop-shadow-[0_0_8px_rgba(164,224,255,0.4)]" />
+              <ChevronRight
+                strokeWidth={2.2}
+                className="w-9 h-9 sm:w-11 sm:h-11 drop-shadow-[0_0_10px_rgba(164,224,255,0.48)]"
+              />
             </button>
           </div>
 
-          {/* BOTTOM: Symmetrically Spaced Larger Downward Arrow + CONTEXT & EXEGESIS Label + Two Dark Glass Pill Buttons */}
-          <div className="flex flex-col items-center gap-3 sm:gap-4 mt-10 sm:mt-12 z-20 w-full">
+          {/* BOTTOM: Clean Clearance Below Tilted Cube -> Larger Downward Arrow -> Breathable CONTEXT & EXEGESIS -> Dual Pill Buttons */}
+          <div className="flex flex-col items-center mt-11 sm:mt-16 lg:mt-20 z-20 w-full">
             <button
               type="button"
               onClick={() => jumpToFace("bottom")}
-              className={`group flex flex-col items-center gap-1 cursor-pointer transition-all hover:scale-105 active:scale-95 ${
+              className={`group flex flex-col items-center gap-2 cursor-pointer transition-all hover:scale-105 active:scale-95 ${
                 verticalFace === "bottom"
                   ? "text-[#FCE5A2]"
                   : "text-[#F6E2B0] hover:text-white"
               }`}
               aria-label="Tilt cube down to Context & Exegesis"
             >
-              <ChevronDown className="w-7 h-7 sm:w-8 sm:h-8 text-[#D9EEFF]/80 group-hover:text-[#F5D782] transition-colors drop-shadow-[0_0_8px_rgba(164,224,255,0.45)]" />
+              <ChevronDown
+                strokeWidth={2.2}
+                className="w-8 h-8 sm:w-10 sm:h-10 text-[#D9EEFF]/85 group-hover:text-[#F5D782] transition-colors drop-shadow-[0_0_10px_rgba(164,224,255,0.5)]"
+              />
               <span
-                className="text-[11.5px] sm:text-[13.5px] font-sans uppercase tracking-[0.18em] font-semibold"
+                className="text-[12.5px] sm:text-[15px] font-sans uppercase tracking-[0.2em] font-semibold"
                 style={{
                   textShadow:
                     verticalFace === "bottom"
                       ? "0 0 16px rgba(245, 206, 108, 0.78)"
-                      : "0 0 10px rgba(245, 206, 108, 0.35)"
+                      : "0 0 10px rgba(245, 206, 108, 0.38)"
                 }}
               >
                 CONTEXT &amp; EXEGESIS
               </span>
             </button>
 
-            <div className="flex flex-nowrap items-center justify-center gap-3 sm:gap-4 w-full px-2">
+            <div className="flex flex-nowrap items-center justify-center gap-3 sm:gap-5 w-full px-2 mt-5 sm:mt-7">
               {/* Left Pill: Memory Drill Start */}
               <button
                 type="button"
@@ -2129,7 +2777,7 @@ export const VoiceCubeRecall: React.FC = () => {
                 ) : (
                   <Brain className="w-4 h-4 sm:w-[19px] sm:h-[19px] text-[#EACBA0]" />
                 )}
-                <span>
+                <span className="tabular-nums">
                   {drillTimerPhase === "reading"
                     ? `Read (${drillSecondsLeft}s) · Stop`
                     : drillTimerPhase === "readyToSpeak"
@@ -2406,41 +3054,57 @@ export const VoiceCubeRecall: React.FC = () => {
         </div>
       </div>
 
-      {/* MOBILE BOTTOM FROSTED SCRIPTURE CARD CAROUSEL (< lg only; crisp swipeable cards without cramping the cube!) */}
+      {/* MOBILE BOTTOM LAYERED FROSTED SCRIPTURE CARDS (< lg only; taller cards layered cleanly left-to-right above bottom tray) */}
       <div
-        className="flex lg:hidden items-center gap-2.5 w-full px-3 pt-1 pb-2.5 overflow-x-auto stba-no-scrollbar shrink-0 z-20"
+        onTouchStart={(e) => e.stopPropagation()}
+        className="flex lg:hidden items-end w-full px-4 pt-3 pb-9 overflow-x-auto stba-no-scrollbar shrink-0 z-20"
         style={{ touchAction: "pan-x", overscrollBehaviorX: "contain" }}
       >
         {topicPassages.map((card, idx) => {
           const isSelected = idx === passageIdx;
+          const tiltDeg = idx % 2 === 0 ? -1.8 : 1.5;
           return (
             <button
               key={`${selectedTopic}-mobile-${card.id}`}
               type="button"
               onClick={() => handleSelectCard(idx)}
-              className="shrink-0 w-[144px] text-left rounded-xl px-3 py-2 cursor-pointer transition-all relative"
+              className={`shrink-0 w-[156px] min-h-[76px] text-left rounded-xl px-3.5 py-2.5 cursor-pointer transition-transform duration-200 relative flex flex-col justify-start ${
+                idx > 0 ? "-ml-3.5" : ""
+              }`}
               style={{
+                zIndex: isSelected ? 40 : 10 + idx,
+                transform: isSelected ? "translateY(-6px) rotate(0deg)" : `rotate(${tiltDeg}deg)`,
                 background: isSelected
-                  ? "linear-gradient(155deg, rgba(244, 242, 236, 0.94) 0%, rgba(214, 222, 234, 0.86) 100%)"
-                  : "linear-gradient(155deg, rgba(226, 234, 244, 0.22) 0%, rgba(24, 46, 78, 0.56) 100%)",
+                  ? "linear-gradient(155deg, rgba(244, 242, 236, 0.96) 0%, rgba(214, 222, 234, 0.88) 100%)"
+                  : "linear-gradient(155deg, rgba(226, 234, 244, 0.26) 0%, rgba(20, 42, 74, 0.72) 100%)",
                 backdropFilter: "blur(10px)",
                 WebkitBackdropFilter: "blur(10px)",
                 border: isSelected
                   ? "1.5px solid #F6D782"
-                  : "1px solid rgba(226, 198, 134, 0.38)",
-                boxShadow: isSelected ? "0 0 16px rgba(243, 207, 101, 0.38)" : "none"
+                  : "1px solid rgba(226, 198, 134, 0.48)",
+                boxShadow: isSelected
+                  ? "0 10px 22px rgba(0, 0, 0, 0.52), 0 0 16px rgba(243, 207, 101, 0.42)"
+                  : "0 8px 18px rgba(0, 0, 0, 0.42)"
               }}
             >
+              <div
+                className="pointer-events-none absolute inset-[3.5px] rounded-[8px]"
+                style={{
+                  border: isSelected
+                    ? "1px solid rgba(212, 168, 72, 0.72)"
+                    : "1px solid rgba(226, 198, 134, 0.24)"
+                }}
+              />
               <p
-                className={`font-serif font-bold text-[12px] truncate ${
+                className={`relative z-10 font-serif font-bold text-[12px] truncate ${
                   isSelected ? "text-[#141820]" : "text-[#F6E2B0]"
                 }`}
               >
                 {card.shortTitle || card.reference}
               </p>
               <p
-                className={`font-bible text-[10px] leading-tight line-clamp-1 mt-0.5 ${
-                  isSelected ? "text-[#222834]" : "text-[#DCEBFF]/80"
+                className={`relative z-10 font-bible text-[10.5px] leading-[1.32] line-clamp-2 mt-1 ${
+                  isSelected ? "text-[#222834]" : "text-[#DCEBFF]/85"
                 }`}
               >
                 {card.kjvText}
