@@ -47,6 +47,7 @@ import {
   buildFallbackTermInsight,
   loadCachedRecallInsights,
   saveCachedRecallInsights,
+  formatCompactSdaBcSource,
   type RecallExegeticalInsightPayload
 } from "../lib/recallExegeticalInsights";
 import {
@@ -1993,16 +1994,19 @@ export const RecallSession: React.FC<RecallSessionProps> = ({
                                 type="button"
                                 onClick={() => setOpenInsightIdx(isExpanded ? null : index)}
                                 aria-expanded={isExpanded}
-                                className="w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-left cursor-pointer"
+                                className="w-full px-3 sm:px-3.5 py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer min-w-0"
                               >
-                                <span className="text-[11px] font-mono uppercase font-black text-[#C9973A] tracking-wider">
+                                <span className="text-[11px] font-mono uppercase font-black text-[#C9973A] tracking-wider shrink-0">
                                   Insight on &ldquo;{item.term.toUpperCase()}&rdquo;
                                 </span>
-                                <div className="flex items-center gap-2.5 shrink-0">
-                                  <span className="text-[10px] font-mono text-stone-400 bg-[#0D1320] border border-stone-800 px-2 py-0.5 rounded">
-                                    {item.source}
+                                <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 justify-end">
+                                  <span
+                                    title={formatCompactSdaBcSource(item.source)}
+                                    className="text-[10px] font-mono text-stone-400 bg-[#0D1320] border border-stone-800 px-2 py-0.5 rounded whitespace-nowrap truncate max-w-full"
+                                  >
+                                    {formatCompactSdaBcSource(item.source)}
                                   </span>
-                                  <span className="p-1 rounded-md text-stone-400 hover:text-[#C9973A] shrink-0">
+                                  <span className="p-0.5 sm:p-1 rounded-md text-stone-400 hover:text-[#C9973A] shrink-0">
                                     {isExpanded ? (
                                       <ChevronUp className="w-4 h-4 text-[#C9973A]" />
                                     ) : (

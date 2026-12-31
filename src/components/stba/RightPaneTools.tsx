@@ -4230,6 +4230,7 @@ export const WordStudy: React.FC<ToolProps> = ({
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [studyData, setStudyData] = useState<any>(null);
+  const [activeStudiedWord, setActiveStudiedWord] = useState<string>("");
   const [recentWords, setRecentWords] = useState<string[]>(["gospel", "sanctuary", "cleansed", "glory", "judgment"]);
   const [errorMsg, setErrorMsg] = useState("");
   const [verseKeywords, setVerseKeywords] = useState<string[]>([]);
@@ -4287,6 +4288,7 @@ export const WordStudy: React.FC<ToolProps> = ({
       if (cached && !isPoisoned) {
         if (lookupReqIdRef.current !== reqId) return;
         setStudyData(cached);
+        setActiveStudiedWord(trimmed);
         setSearchQuery(trimmed);
         setRecentWords((prev) => {
           const cleaned = trimmed.toLowerCase();
@@ -4329,6 +4331,7 @@ export const WordStudy: React.FC<ToolProps> = ({
       }
       if (lookupReqIdRef.current !== reqId) return;
       setStudyData(data);
+      setActiveStudiedWord(trimmed);
       setSearchQuery(trimmed);
 
       // Persist in IndexedDB scoped by testament so subsequent lookups are instant (never cache unavailable results)
@@ -4956,31 +4959,79 @@ export const WordStudy: React.FC<ToolProps> = ({
                               ? "GREEK"
                               : "HEBREW"} LEXICAL CORE WORD
                 </span>
-                <div className="flex items-center gap-2 mb-1">
-                  <span
-                    dir={/[\u0590-\u05FF]/.test(String(studyData.lemma || "")) ? "rtl" : "ltr"}
-                    style={
-                      /[\u0590-\u05FF]/.test(String(studyData.lemma || ""))
-                        ? { fontFamily: '"Noto Serif Hebrew", "SBL Hebrew", "Ezra SIL", "Arial Hebrew", "Times New Roman", serif' }
-                        : undefined
+                {(() => {
+                  const translitLower = String(studyData.transliteration || "")
+                    .toLowerCase()
+                    .replace(/[^a-z]/g, "");
+                  const isCleanEnglish = (val?: string) => {
+                    const s = String(val || "").trim();
+                    if (!s || /^[gh]\d{1,5}$/i.test(s)) return false;
+                    if (!/^[A-Za-z][A-Za-z'\-\s]{0,36}$/.test(s)) return false;
+                    if (translitLower && s.toLowerCase().replace(/[^a-z]/g, "") === translitLower) return false;
+                    return true;
+                  };
+                  let rawEnglish =
+                    (isCleanEnglish(studyData.englishWord) && String(studyData.englishWord).trim()) ||
+                    (isCleanEnglish(studyData.english) && String(studyData.english).trim()) ||
+                    (isCleanEnglish(studyData.word) && String(studyData.word).trim()) ||
+                    (isCleanEnglish(activeStudiedWord) && activeStudiedWord.trim()) ||
+                    (isCleanEnglish(searchQuery) && searchQuery.trim()) ||
+                    "";
+                  if (!rawEnglish) {
+                    const glossSource = String(
+                      studyData.kjvTranslation ||
+                        studyData.dictionaryDefinition ||
+                        studyData.sdaDictionaryEntries?.[0]?.entry ||
+                        ""
+                    ).trim();
+                    const firstGloss = glossSource
+                      .split(/[,;.:(]/)[0]
+                      .replace(/^["'\s]+|["'\s]+$/g, "")
+                      .trim();
+                    if (firstGloss && firstGloss.length <= 32) {
+                      rawEnglish = firstGloss;
                     }
-                    className="text-2xl font-serif font-bold text-emerald-500 tracking-wide block select-all"
-                  >
-                    {String(studyData.lemma || "")
-                      .replace(/\u034F/g, "")
-                      .replace(/\u05C7/g, "\u05B8")
-                      .replace(/\u05BA/g, "\u05B9")
-                      .replace(/\u05BD/g, "")}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => playPronunciation(studyData)}
-                    className="p-1 rounded-full text-gray-400 hover:text-emerald-500 hover:bg-emerald-500/10 transition-colors cursor-pointer"
-                    title="Play pronunciation"
-                  >
-                    <Volume2 className="w-4 h-4" />
-                  </button>
-                </div>
+                  }
+                  const displayEnglish = rawEnglish
+                    ? rawEnglish.charAt(0).toUpperCase() + rawEnglish.slice(1)
+                    : "";
+
+                  return (
+                    <div className="flex items-center flex-wrap gap-2 mb-1">
+                      <span
+                        dir={/[\u0590-\u05FF]/.test(String(studyData.lemma || "")) ? "rtl" : "ltr"}
+                        style={
+                          /[\u0590-\u05FF]/.test(String(studyData.lemma || ""))
+                            ? { fontFamily: '"Noto Serif Hebrew", "SBL Hebrew", "Ezra SIL", "Arial Hebrew", "Times New Roman", serif' }
+                            : undefined
+                        }
+                        className="text-2xl font-serif font-bold text-emerald-500 tracking-wide block select-all"
+                      >
+                        {String(studyData.lemma || "")
+                          .replace(/\u034F/g, "")
+                          .replace(/\u05C7/g, "\u05B8")
+                          .replace(/\u05BA/g, "\u05B9")
+                          .replace(/\u05BD/g, "")}
+                      </span>
+                      {displayEnglish && (
+                        <span
+                          id="word-study-english-label"
+                          className="text-base sm:text-lg font-sans font-semibold text-[#C9973A] select-all"
+                        >
+                          ({displayEnglish})
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => playPronunciation(studyData)}
+                        className="p-1 rounded-full text-gray-400 hover:text-emerald-500 hover:bg-emerald-500/10 transition-colors cursor-pointer"
+                        title="Play pronunciation"
+                      >
+                        <Volume2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  );
+                })()}
                 <div className="space-y-0.5">
                   <span className="text-sm font-sans text-emerald-500 font-semibold select-all block">
                     Transliteration: {studyData.transliteration}

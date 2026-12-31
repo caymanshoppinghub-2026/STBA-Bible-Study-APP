@@ -4712,7 +4712,7 @@ Analyze the following scripture for Step 4 of Verbatim Recall:
 - Key Headings / Terms to Analyze: ${JSON.stringify(cleanKeywords)}
 ${sdabcSnippet ? `- Preloaded SDABC Context Snippet: ${sdabcSnippet}\n` : ""}
 For EVERY term in the list (preserving the exact order and exact term strings), produce a tailored analytical summary that:
-1. "source": Cites the relevant SDA Bible Commentary volume/passage (e.g., "SDA Bible Commentary, Vol. 1 (Deut. 5:12–15)") or Ellen G. White work if directly relevant.
+1. "source": Cites the relevant SDA Bible Commentary volume/passage using the compact prefix "SDA BC" (e.g., "SDA BC, Vol. 1 (Deut. 5:12–15)") or Ellen G. White work if directly relevant.
 2. "definition": Defines the term accurately in the context of ${cleanRef}, including its Hebrew, Aramaic, or Greek root and meaning where relevant (1–2 concise sentences).
 3. "covenantRelation": Explains specifically how this term connects to biblical covenants (Creation, Everlasting Covenant, New Covenant, Sanctuary, or God's Law) in 1–2 concise sentences, AND MUST end with 1–2 validating cross-reference Bible scriptures in parentheses that directly confirm that covenant connection (e.g., "(Genesis 2:15; Colossians 3:23)" or "(Exodus 31:13; Ezekiel 20:12)").
 4. "theologicalTakeaway": Delivers ONE clear, memorable, high-impact theological takeaway sentence (max ~28 words).
