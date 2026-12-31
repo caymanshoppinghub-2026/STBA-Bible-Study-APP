@@ -297,6 +297,8 @@ export async function submitDiscussionResponse(params: {
  * Subscribes to live Realtime INSERT / UPDATE / DELETE changes on both
  * public.discussion_cards and public.discussion_responses for classId.
  */
+let discussionDeckChannelSeq = 0;
+
 export function subscribeToDiscussionDeck(
   classId: string | null | undefined,
   callbacks: {
@@ -308,8 +310,9 @@ export function subscribeToDiscussionDeck(
     return () => {};
   }
   const safeClassId = String(classId).trim();
+  const channelName = `stba-discussion-deck-${safeClassId}-${++discussionDeckChannelSeq}`;
   const channel = supabase
-    .channel(`stba-discussion-deck-${safeClassId}`)
+    .channel(channelName)
     .on(
       "postgres_changes",
       {

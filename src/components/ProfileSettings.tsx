@@ -705,7 +705,7 @@ export const ProfileSettings: React.FC<ProfileSettingsProps> = ({
 
     const safeClassId = String(classId).trim();
     const channel = supabase
-      .channel(`stba-class-members-${safeClassId}`)
+      .channel(`stba-class-members-${safeClassId}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`)
       .on(
         "postgres_changes",
         {

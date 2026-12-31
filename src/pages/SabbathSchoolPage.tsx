@@ -296,7 +296,7 @@ export const SabbathSchoolPage: React.FC = () => {
       )}
 
       {/* Main Responsive Layout */}
-      <div className="flex-1 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden min-h-0 pb-12 lg:pb-0">
+      <div className="flex-1 flex flex-col lg:flex-row overflow-y-auto overflow-x-clip lg:overflow-hidden min-h-0 pb-12 lg:pb-0">
         {/* Main Content Pane */}
         <div
           ref={(el) => {
