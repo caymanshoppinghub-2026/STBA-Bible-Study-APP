@@ -57,6 +57,8 @@ import { stbaStorage } from "../../lib/storage/indexedDbClient";
 import { panelSyncBus } from "../../lib/storage/panelSyncChannel";
 import { useSabbathSchoolStore, normalizeSabbathDayStatus } from "../../store/useSabbathSchoolStore";
 import { getScriptureRegex, formatStandardReference, separateLessonAndEgwNotes } from "../../utils/sabbathUtils";
+import { safeLocalStorageSet, capLocalStoragePrefixKeys } from "../../utils/safeStorage";
+import { recordActivity } from "../../utils/activityTracker";
 import type {
   CsmsCoachProfile,
   CsmsEvaluationAssessment
@@ -1896,15 +1898,12 @@ export const ElderStephenCommentary: React.FC<ToolProps> = ({
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
-  // Sync messages into in-memory store and localStorage for the active scripture passage session
+  // Sync messages into in-memory store and quota-safe localStorage (capped to 10 recent passages)
   useEffect(() => {
     if (messages.length > 0 && activeRef) {
       inMemoryElderStephenPassageNotes.set(sessionKey, messages);
-      try {
-        localStorage.setItem(sessionKey, JSON.stringify(messages));
-      } catch (e) {
-        console.warn("Could not save elder stephen session notes", e);
-      }
+      capLocalStoragePrefixKeys("stba_elder_stephen_session_", 10, sessionKey);
+      safeLocalStorageSet(sessionKey, JSON.stringify(messages.slice(-24)));
     }
   }, [messages, sessionKey, activeRef]);
 
@@ -1948,21 +1947,24 @@ export const ElderStephenCommentary: React.FC<ToolProps> = ({
     }
   }, [activeRef, sessionKey, userKey, messages]);
 
-  // Ensure current notes sync to server on component unmount or tab close
+  // Keep latest session values in a ref so unmount/tab-close sync does NOT fire on every streaming message chunk
+  const latestNotebookSyncRef = useRef({ activeRef, messages, userKey });
+  latestNotebookSyncRef.current = { activeRef, messages, userKey };
+
+  // Ensure current notes sync to server ONLY on component unmount or tab close
   useEffect(() => {
-    const handleBeforeUnload = () => {
-      if (activeRef && messages.length > 0) {
-        syncElderStephenNotesToNotebook(userKey, activeRef, messages);
+    const flushToServer = () => {
+      const { activeRef: curRef, messages: curMsgs, userKey: curUser } = latestNotebookSyncRef.current;
+      if (curRef && curMsgs.length > 0) {
+        syncElderStephenNotesToNotebook(curUser, curRef, curMsgs);
       }
     };
-    window.addEventListener("beforeunload", handleBeforeUnload);
+    window.addEventListener("beforeunload", flushToServer);
     return () => {
-      window.removeEventListener("beforeunload", handleBeforeUnload);
-      if (activeRef && messages.length > 0) {
-        syncElderStephenNotesToNotebook(userKey, activeRef, messages);
-      }
+      window.removeEventListener("beforeunload", flushToServer);
+      flushToServer();
     };
-  }, [activeRef, messages, userKey]);
+  }, []);
 
   // Auto-adjust textarea height to align with left buttons (72px) and grow with text
   useEffect(() => {
@@ -1991,10 +1993,12 @@ export const ElderStephenCommentary: React.FC<ToolProps> = ({
 
     // 1. Specific verse selected in Bible Reader
     if (activeVerseIndex !== null && report) {
-      const loadedVerses = getParallelVerses(report.reference);
+      const safeReportRef = String(report.reference || activeRef || "").trim();
+      const loadedVerses = getParallelVerses(safeReportRef);
       const matched = loadedVerses.find(v => v.verseNumber === activeVerseIndex);
-      const verseText = matched ? matched.text.NKJV || matched.text.KJV : "";
-      const referenceLabel = `${report.reference.split(":")[0].split(" ")[0]} ${report.reference.split(" ")[1]?.split(":")[0] || ""}:${activeVerseIndex}`;
+      const verseText = matched ? matched.text?.NKJV || matched.text?.KJV || "" : "";
+      const baseBookChapter = safeReportRef.includes(":") ? safeReportRef.split(":")[0].trim() : safeReportRef;
+      const referenceLabel = baseBookChapter ? `${baseBookChapter}:${activeVerseIndex}` : `Verse ${activeVerseIndex}`;
       const verseBadge = `Verse ${activeVerseIndex} Exegesis`;
 
       // Check if this verse insight already exists in the continuous session
@@ -3272,7 +3276,7 @@ export const STBANotebook: React.FC<ToolProps> = ({
   const handleUpdateFontSize = (newSize: number) => {
     const clamped = Math.min(28, Math.max(11, newSize));
     setFontSize(clamped);
-    localStorage.setItem(`stba_notebookFontSize_v2_${user?.email || "guest"}`, String(clamped));
+    safeLocalStorageSet(`stba_notebookFontSize_v2_${user?.email || "guest"}`, String(clamped));
   };
 
   // Helper handler to click scripture references, loading them and highlighting the correct verse
@@ -3301,6 +3305,10 @@ export const STBANotebook: React.FC<ToolProps> = ({
   };
   const [notes, setNotes] = useState<StudyNote[]>([]);
   const [selectedNote, setSelectedNote] = useState<StudyNote | null>(null);
+  const selectedNoteRef = useRef<StudyNote | null>(null);
+  useEffect(() => {
+    selectedNoteRef.current = selectedNote;
+  }, [selectedNote]);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [category, setCategory] = useState<NoteCategory>("biblical-studies");
@@ -3553,23 +3561,15 @@ export const STBANotebook: React.FC<ToolProps> = ({
             saveNotes(mergedList);
             setNotes(mergedList);
             
-            // Re-select currently selected note or first note
-            setSelectedNote((prev) => {
-              if (prev) {
-                const found = mergedList.find(n => n.id === prev.id);
-                if (found) {
-                  setTitle(found.title);
-                  setContent(found.content);
-                  setCategory(found.category);
-                  return found;
-                }
-              }
-              const first = mergedList[0];
-              setTitle(first.title);
-              setContent(first.content);
-              setCategory(first.category);
-              return first;
-            });
+            // Re-select currently selected note or first note cleanly outside state updater
+            const currentSelected = selectedNoteRef.current;
+            const targetNote = (currentSelected && mergedList.find(n => n.id === currentSelected.id)) || mergedList[0];
+            if (targetNote) {
+              setSelectedNote(targetNote);
+              setTitle(targetNote.title);
+              setContent(targetNote.content);
+              setCategory(targetNote.category);
+            }
           }
         }
       } catch (err) {
@@ -3579,9 +3579,10 @@ export const STBANotebook: React.FC<ToolProps> = ({
 
     loadFromSupabase();
 
-    // Subscribe to realtime changes
+    // Subscribe to realtime changes using a unique per-mount channel name to prevent channel collision crashes
+    const workspaceChannelName = `realtime-stba-workspace-sync-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const channel = supabase
-      .channel('realtime-stba-workspace-sync')
+      .channel(workspaceChannelName)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'stba_study_categories' },
@@ -3604,18 +3605,16 @@ export const STBANotebook: React.FC<ToolProps> = ({
             const dbNotes = await fetchNotesFromSupabase()
             if (active && dbNotes && dbNotes.length > 0) {
               setNotes(dbNotes);
-              setSelectedNote((prev) => {
-                if (prev) {
-                  const found = dbNotes.find(n => n.id === prev.id);
-                  if (found) {
-                    setTitle(prevTitle => (prevTitle === prev.title ? found.title : prevTitle));
-                    setContent(prevContent => (prevContent === prev.content ? found.content : prevContent));
-                    setCategory(found.category);
-                    return found;
-                  }
+              const prevSelected = selectedNoteRef.current;
+              if (prevSelected) {
+                const found = dbNotes.find(n => n.id === prevSelected.id);
+                if (found) {
+                  setSelectedNote(found);
+                  setTitle(prevTitle => (prevTitle === prevSelected.title ? found.title : prevTitle));
+                  setContent(prevContent => (prevContent === prevSelected.content ? found.content : prevContent));
+                  setCategory(found.category);
                 }
-                return prev;
-              });
+              }
             }
           } catch (e) {
             console.error('Error in realtime notes sync of RightPaneTools:', e);
@@ -8651,7 +8650,7 @@ export const SyllabusModeView: React.FC<ToolProps> = ({
     const cleanRef = formatStandardReference(ref);
     const lookup = parseScriptureLookup(cleanRef);
     if (lookup?.startVerse) {
-      localStorage.setItem("stba_pending_verse_number", String(lookup.startVerse));
+      safeLocalStorageSet("stba_pending_verse_number", String(lookup.startVerse));
     }
     onReferenceChange(cleanRef);
     panelSyncBus.loadPassage(cleanRef, "DailySyllabus");

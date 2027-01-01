@@ -1,3 +1,4 @@
+import { safeLocalStorageSet } from "../utils/safeStorage";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -52,7 +53,7 @@ export const SabbathModeProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const toggleManualOverride = () => {
     setManualOverride((prev) => {
       const next = !prev;
-      localStorage.setItem("stba_manual_override", String(next));
+      safeLocalStorageSet("stba_manual_override", String(next));
       return next;
     });
   };

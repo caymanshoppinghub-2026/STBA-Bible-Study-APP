@@ -1562,8 +1562,9 @@ export const NotebookPage: React.FC = () => {
   useEffect(() => {
     if (supabaseSyncStatus !== 'connected') return
 
+    const notebookChannelName = `realtime-stba-sync-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
     const channel = supabase
-      .channel('realtime-stba-sync')
+      .channel(notebookChannelName)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'stba_study_categories' },

@@ -3272,6 +3272,9 @@ app.post("/api/admin/tickets/:id/status", (req, res) => {
   return res.json({ ok: true, id, status: nextStatus });
 });
 
+const SUPABASE_SDA_COMMENTARY_SIGNED_URL = process.env.SUPABASE_SDA_COMMENTARY_SIGNED_URL || "";
+let lastCommentarySyncState: Record<string, any> | null = null;
+
 app.get("/api/admin/sync-status", (req, res) => {
   return res.json({
     success: true,
@@ -3284,6 +3287,12 @@ app.get("/api/admin/sync-status", (req, res) => {
 
 app.post("/api/admin/sync-commentary", async (req, res) => {
   const targetUrl = req.body?.url || SUPABASE_SDA_COMMENTARY_SIGNED_URL;
+  if (!targetUrl) {
+    return res.status(400).json({
+      success: false,
+      error: "Commentary source URL is not configured (set SUPABASE_SDA_COMMENTARY_SIGNED_URL or provide url in request body)."
+    });
+  }
   const bucketName = "sda-commentary-imports";
   
   // Dynamically resolve filename from targetUrl
@@ -3464,7 +3473,7 @@ async function generateContentWithFallback(aiClient: any, requestPayload: any): 
   const baseModels = [
     "gemini-3.8-flash",
     "gemini-2.5-flash",
-    "gemini-2.5-flash-lite"
+    "gemini-3.5-flash-lite"
   ];
 
   const modelsToTry = [...baseModels];
@@ -5860,14 +5869,22 @@ JSON OUTPUT INTERFACE:
     const outputText = response.text;
     if (!outputText) throw new Error("No response text received from Gemini server.");
 
+    let parsedReport: any = null;
     try {
-      const parsedJson = JSON.parse(outputText.trim());
-      return res.json(parsedJson);
-    } catch (parseError) {
+      parsedReport = JSON.parse(outputText.trim());
+    } catch (_parseError) {
       const cleaned = outputText.replace(/```json/g, "").replace(/```/g, "").trim();
-      const parsedCleaned = JSON.parse(cleaned);
-      return res.json(parsedCleaned);
+      parsedReport = JSON.parse(cleaned);
     }
+    if (!parsedReport || typeof parsedReport !== "object" || !parsedReport.step1 || typeof parsedReport.step1 !== "object") {
+      return runFallback();
+    }
+    parsedReport.reference = typeof parsedReport.reference === "string" && parsedReport.reference.trim() ? parsedReport.reference.trim() : reference;
+    parsedReport.topic = typeof parsedReport.topic === "string" && parsedReport.topic.trim() ? parsedReport.topic.trim() : (topic || "Scripture Study");
+    if (!Array.isArray(parsedReport.step1.translations)) {
+      parsedReport.step1.translations = [];
+    }
+    return res.json(parsedReport);
   } catch (gemError: any) {
     console.log("[Gemini Fallback Status] In /api/study/exegesis-report, gracefully activating local offline hermeneutics engine.");
     return runFallback();
@@ -16626,6 +16643,25 @@ Return ONLY a valid JSON object matching this exact schema:
         return true;
       });
     }
+    parsed.reference = typeof parsed.reference === "string" && parsed.reference.trim() ? parsed.reference.trim() : refString;
+    parsed.volumeNumber = Number(parsed.volumeNumber) || volNum;
+    parsed.pageRange = typeof parsed.pageRange === "string" && parsed.pageRange.trim() ? parsed.pageRange.trim() : `Vol. ${volNum}`;
+    parsed.chapterTitle = typeof parsed.chapterTitle === "string" && parsed.chapterTitle.trim() ? parsed.chapterTitle.trim() : `${refString} Expository Commentary`;
+    parsed.historicalContext = typeof parsed.historicalContext === "string" ? parsed.historicalContext : "";
+    parsed.exegeticalSummary = typeof parsed.exegeticalSummary === "string" ? parsed.exegeticalSummary : "";
+    parsed.egwComments = Array.isArray(parsed.egwComments) ? parsed.egwComments : [];
+    parsed.doctrinalPillars = Array.isArray(parsed.doctrinalPillars) && parsed.doctrinalPillars.length > 0
+      ? parsed.doctrinalPillars
+      : ["Sola Scriptura — Scripture Interprets Scripture (Isaiah 28:9–10)", "The Great Controversy Worldview"];
+    parsed.scripturalCrossReferences = Array.isArray(parsed.scripturalCrossReferences) && parsed.scripturalCrossReferences.length > 0
+      ? parsed.scripturalCrossReferences.map((x: any) => typeof x === "string" ? x : String(x?.ref || x?.reference || "")).filter(Boolean)
+      : ["Isaiah 8:20", "2 Timothy 3:16-17", "Revelation 14:12"];
+    const rawOutline = parsed.teachingOutline && typeof parsed.teachingOutline === "object" ? parsed.teachingOutline : {};
+    parsed.teachingOutline = {
+      intro: typeof rawOutline.intro === "string" && rawOutline.intro.trim() ? rawOutline.intro : `Open ${refString} together to trace God's character and covenant purpose.`,
+      points: Array.isArray(rawOutline.points) ? rawOutline.points.map((pt: any) => String(pt || "")).filter(Boolean) : [],
+      appeal: typeof rawOutline.appeal === "string" && rawOutline.appeal.trim() ? rawOutline.appeal : `Commit to walking faithfully in the light of ${refString} today.`
+    };
     parsed.schemaVersion = 4;
     parsed.isFallback = false;
     sdabcServerCache.set(cacheKey, parsed);

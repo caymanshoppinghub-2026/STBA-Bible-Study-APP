@@ -1,3 +1,4 @@
+import { safeLocalStorageSet } from "../utils/safeStorage";
 import { supabase } from './supabase'
 import { apiFetch, safeParseResponseJson } from './apiFetch'
 import { StudyNote, HighlightItem } from '../types/notebook'
@@ -137,7 +138,7 @@ export async function ensureSupabaseAuth(): Promise<any> {
     let guestId = localStorage.getItem("stba_guest_device_id");
     if (!guestId) {
       guestId = 'guest_' + Math.random().toString(36).substring(2, 11);
-      localStorage.setItem("stba_guest_device_id", guestId);
+      safeLocalStorageSet("stba_guest_device_id", guestId);
     }
     emailLower = `${guestId}@stba.internal`;
     name = "Berean Scholar";
@@ -582,7 +583,7 @@ export async function fetchHighlightsFromSupabase(): Promise<HighlightItem[]> {
           localItems.forEach(item => mergedMap.set(item.id, item));
           json.highlights.forEach((item: any) => mergedMap.set(item.id, item));
           const merged = Array.from(mergedMap.values());
-          localStorage.setItem('stba_study_highlights', JSON.stringify(merged));
+          safeLocalStorageSet('stba_study_highlights', JSON.stringify(merged));
           return merged;
         }
       }
@@ -611,7 +612,7 @@ export async function fetchHighlightsFromSupabase(): Promise<HighlightItem[]> {
         formattedCloud.forEach(item => mergedMap.set(item.id, item));
         const merged = Array.from(mergedMap.values());
 
-        localStorage.setItem('stba_study_highlights', JSON.stringify(merged));
+        safeLocalStorageSet('stba_study_highlights', JSON.stringify(merged));
         return merged;
       }
     }
@@ -640,7 +641,7 @@ export async function saveHighlightToSupabase(item: HighlightItem): Promise<stri
   } else {
     localItems.push(updatedItem);
   }
-  localStorage.setItem('stba_study_highlights', JSON.stringify(localItems));
+  safeLocalStorageSet('stba_study_highlights', JSON.stringify(localItems));
 
   const user = await ensureSupabaseAuth();
   const userId = user?.id || "stba_default_user";
@@ -681,7 +682,7 @@ export async function deleteHighlightFromSupabase(highlightId: string): Promise<
     try {
       let localItems: HighlightItem[] = JSON.parse(localRaw);
       localItems = localItems.filter(i => i.id !== highlightId);
-      localStorage.setItem('stba_study_highlights', JSON.stringify(localItems));
+      safeLocalStorageSet('stba_study_highlights', JSON.stringify(localItems));
     } catch (e) {}
   }
 
@@ -756,7 +757,7 @@ export async function saveProfileToSupabase(profile: any): Promise<string | null
                 const parsed = JSON.parse(savedLocal);
                 parsed.profilePic = publicUrl;
                 parsed.avatar_url = publicUrl;
-                localStorage.setItem("stba_user_profile", JSON.stringify(parsed));
+                safeLocalStorageSet("stba_user_profile", JSON.stringify(parsed));
               }
             } catch (e) {}
           }
@@ -885,14 +886,14 @@ export async function fetchProfileFromSupabase(): Promise<any | null> {
       createdAt: registrationTimestamp
     };
 
-    if (metadata.stba_ai_voice) localStorage.setItem("stba_ai_voice", metadata.stba_ai_voice);
-    if (metadata.stba_daily_verse_limit) localStorage.setItem("stba_daily_verse_limit", metadata.stba_daily_verse_limit);
-    if (metadata.stba_recall_queue_frequency) localStorage.setItem("stba_recall_queue_frequency", metadata.stba_recall_queue_frequency);
-    if (metadata.stba_notifications_enabled) localStorage.setItem("stba_notifications_enabled", metadata.stba_notifications_enabled);
-    if (metadata.stba_reminder_time) localStorage.setItem("stba_reminder_time", metadata.stba_reminder_time);
-    if (metadata.stba_bible_version) localStorage.setItem("stba_bible_version", metadata.stba_bible_version);
-    if (metadata.stba_user_tier) localStorage.setItem("stba_user_tier", metadata.stba_user_tier);
-    if (metadata.stba_egw_integration) localStorage.setItem("stba_egw_integration", metadata.stba_egw_integration);
+    if (metadata.stba_ai_voice) safeLocalStorageSet("stba_ai_voice", metadata.stba_ai_voice);
+    if (metadata.stba_daily_verse_limit) safeLocalStorageSet("stba_daily_verse_limit", metadata.stba_daily_verse_limit);
+    if (metadata.stba_recall_queue_frequency) safeLocalStorageSet("stba_recall_queue_frequency", metadata.stba_recall_queue_frequency);
+    if (metadata.stba_notifications_enabled) safeLocalStorageSet("stba_notifications_enabled", metadata.stba_notifications_enabled);
+    if (metadata.stba_reminder_time) safeLocalStorageSet("stba_reminder_time", metadata.stba_reminder_time);
+    if (metadata.stba_bible_version) safeLocalStorageSet("stba_bible_version", metadata.stba_bible_version);
+    if (metadata.stba_user_tier) safeLocalStorageSet("stba_user_tier", metadata.stba_user_tier);
+    if (metadata.stba_egw_integration) safeLocalStorageSet("stba_egw_integration", metadata.stba_egw_integration);
 
     return profile;
   } catch (err) {

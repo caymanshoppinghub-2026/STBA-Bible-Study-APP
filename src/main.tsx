@@ -3,9 +3,11 @@ import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 import { scheduleAutoSeedCoreLibrary } from './lib/storage/autoSeedLibrary';
+import { installGlobalLocalStorageQuotaGuard } from './utils/safeStorage';
 
 // Clean up any stale service workers and precaches that could serve outdated HTML/chunk hashes
 if (typeof window !== 'undefined') {
+  installGlobalLocalStorageQuotaGuard();
   sessionStorage.removeItem('stba_stale_asset_reload');
   sessionStorage.removeItem('stba_stale_chunk_reload');
   sessionStorage.removeItem('stba_sw_purged');

@@ -9,10 +9,7 @@ import { CollapsibleDailyLessonsSection } from "../components/sabbathSchool/Coll
 import { TalkingPointsSummary } from "../components/sabbathSchool/TalkingPointsSummary";
 import { FurtherThought } from "../components/sabbathSchool/FurtherThought";
 import { VideoQuizResultsSection } from "../components/sabbathSchool/VideoQuizResultsSection";
-import {
-  DiscussionDeckSection,
-  ClassroomMetricsSection
-} from "../components/sabbathSchool/TeacherHelpsSummary";
+import { ClassroomMetricsSection } from "../components/sabbathSchool/TeacherHelpsSummary";
 import { ClassDiscussionDrawer } from "../components/sabbathSchool/ClassDiscussionDrawer";
 import { ElderStephenPanel } from "../components/mentor/ElderStephenPanel";
 import { LessonNarratorBar } from "../components/sabbathSchool/LessonNarratorBar";
@@ -346,16 +343,9 @@ export const SabbathSchoolPage: React.FC = () => {
               <VideoQuizResultsSection />
             </div>
 
-            {/* TEACHER-ONLY CLASSROOM MANAGEMENT SECTIONS */}
-            {isTeacher && (
-              <>
-                {/* 4. Discussion Deck Cards */}
-                <DiscussionDeckSection />
-
-                {/* 5. Classroom Metrics & Intelligence */}
-                <ClassroomMetricsSection />
-              </>
-            )}
+            {/* TEACHER-ONLY CLASSROOM MANAGEMENT SECTION
+                (Class Questions & live discussion are unified in the Class Discussion Board drawer) */}
+            {isTeacher && <ClassroomMetricsSection />}
           </div>
         </div>
 

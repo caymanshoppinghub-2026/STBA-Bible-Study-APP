@@ -7,6 +7,7 @@ import { Scripture, UserAccount } from "../types";
 import { SCRIPTURE_DATABASE } from "../data/scriptureDb";
 import { scheduleRecallCloudSync } from "../lib/recallCloudSync";
 import { recordActivity, recordRetentionCompleted } from "./activityTracker";
+import { safeLocalStorageSet } from "./safeStorage";
 
 export interface RecallQueueItem {
   id: string;
@@ -224,13 +225,13 @@ export function updateUserRecallSettings(partial: Partial<UserRecallSettings>): 
 
   if (typeof window !== "undefined") {
     if (partial.dailyVerseLimit !== undefined) {
-      localStorage.setItem(STORAGE_KEYS.DAILY_LIMIT, updated.dailyVerseLimit.toString());
+      safeLocalStorageSet(STORAGE_KEYS.DAILY_LIMIT, updated.dailyVerseLimit.toString());
     }
     if (partial.decayIntervalDays !== undefined) {
-      localStorage.setItem(STORAGE_KEYS.DECAY_INTERVAL, updated.decayIntervalDays.toString());
+      safeLocalStorageSet(STORAGE_KEYS.DECAY_INTERVAL, updated.decayIntervalDays.toString());
     }
     if (partial.popupsEnabled !== undefined) {
-      localStorage.setItem(STORAGE_KEYS.POPUPS_ENABLED, updated.popupsEnabled ? "true" : "false");
+      safeLocalStorageSet(STORAGE_KEYS.POPUPS_ENABLED, updated.popupsEnabled ? "true" : "false");
     }
 
     // Re-stagger unreviewed items when daily limit or decay spacing changes
@@ -306,7 +307,7 @@ export function getRecallQueue(): RecallQueueItem[] {
  */
 export function saveRecallQueue(items: RecallQueueItem[]): void {
   if (typeof window === "undefined") return;
-  localStorage.setItem(STORAGE_KEYS.QUEUE_ITEMS, JSON.stringify(items));
+  safeLocalStorageSet(STORAGE_KEYS.QUEUE_ITEMS, JSON.stringify(items));
   scheduleRecallCloudSync();
 }
 
@@ -450,7 +451,7 @@ function syncItemToActiveVerseSequence(scripture: Scripture): void {
     const key = normalizeRef(scripture.reference);
     if (safeExisting.some((s) => normalizeRef(s.reference) === key)) return;
     const updated = [scripture, ...safeExisting];
-    localStorage.setItem(GYM_SEQUENCE_STORAGE_KEY, JSON.stringify(updated));
+    safeLocalStorageSet(GYM_SEQUENCE_STORAGE_KEY, JSON.stringify(updated));
   } catch {}
 }
 
@@ -565,7 +566,7 @@ export function syncSequenceToRecallQueue(
         seen.add(k);
         merged.push(item);
       }
-      localStorage.setItem(GYM_SEQUENCE_STORAGE_KEY, JSON.stringify(merged));
+      safeLocalStorageSet(GYM_SEQUENCE_STORAGE_KEY, JSON.stringify(merged));
     } catch {}
   }
 
@@ -631,9 +632,9 @@ export function getDailyRecallProgress(): DailyRecallProgress {
     }
   } else {
     // Reset for new day
-    localStorage.setItem(STORAGE_KEYS.TODAY_DATE, todayStr);
-    localStorage.setItem(STORAGE_KEYS.TODAY_COUNT, "0");
-    localStorage.setItem(STORAGE_KEYS.TODAY_COMPLETED_IDS, "[]");
+    safeLocalStorageSet(STORAGE_KEYS.TODAY_DATE, todayStr);
+    safeLocalStorageSet(STORAGE_KEYS.TODAY_COUNT, "0");
+    safeLocalStorageSet(STORAGE_KEYS.TODAY_COMPLETED_IDS, "[]");
     completedCount = 0;
     completedIds = [];
   }
@@ -850,7 +851,7 @@ export function canTriggerRecallPopup(
 export function snoozeRecallPopup(minutes = 15): void {
   if (typeof window === "undefined") return;
   const snoozeUntil = Date.now() + minutes * 60 * 1000;
-  localStorage.setItem(STORAGE_KEYS.SNOOZE_UNTIL, snoozeUntil.toString());
+  safeLocalStorageSet(STORAGE_KEYS.SNOOZE_UNTIL, snoozeUntil.toString());
   window.dispatchEvent(new CustomEvent("stba-recall-snoozed", { detail: { snoozeUntil, minutes } }));
 }
 
@@ -861,7 +862,7 @@ export function postponeRecallForToday(): void {
   if (typeof window === "undefined") return;
   const midnight = new Date();
   midnight.setHours(23, 59, 59, 999);
-  localStorage.setItem(STORAGE_KEYS.SNOOZE_UNTIL, midnight.getTime().toString());
+  safeLocalStorageSet(STORAGE_KEYS.SNOOZE_UNTIL, midnight.getTime().toString());
 }
 
 /**
@@ -869,7 +870,7 @@ export function postponeRecallForToday(): void {
  */
 export function recordPopupImpression(): void {
   if (typeof window === "undefined") return;
-  localStorage.setItem(STORAGE_KEYS.LAST_SHOWN, Date.now().toString());
+  safeLocalStorageSet(STORAGE_KEYS.LAST_SHOWN, Date.now().toString());
 }
 
 /**
@@ -938,17 +939,17 @@ export function recordRecallCompletion(
   const completedIds = Array.from(new Set([...progress.completedVerseIds, scriptureId]));
 
   if (typeof window !== "undefined") {
-    localStorage.setItem(STORAGE_KEYS.TODAY_DATE, todayStr);
-    localStorage.setItem(STORAGE_KEYS.TODAY_COUNT, newCompletedToday.toString());
-    localStorage.setItem(STORAGE_KEYS.TODAY_COMPLETED_IDS, JSON.stringify(completedIds));
-    localStorage.setItem("stba_has_completed_session", "true");
-    localStorage.setItem(STORAGE_KEYS.LAST_COMPLETED_AT, now.toString());
+    safeLocalStorageSet(STORAGE_KEYS.TODAY_DATE, todayStr);
+    safeLocalStorageSet(STORAGE_KEYS.TODAY_COUNT, newCompletedToday.toString());
+    safeLocalStorageSet(STORAGE_KEYS.TODAY_COMPLETED_IDS, JSON.stringify(completedIds));
+    safeLocalStorageSet("stba_has_completed_session", "true");
+    safeLocalStorageSet(STORAGE_KEYS.LAST_COMPLETED_AT, now.toString());
 
     // Enforce at least a 45-minute cooldown before the next pop-up challenge
     const existingSnooze = parseInt(localStorage.getItem(STORAGE_KEYS.SNOOZE_UNTIL) || "0", 10);
     const nextAllowedPopupAt = now + RECALL_CHALLENGE_COOLDOWN_MS;
     if (nextAllowedPopupAt > existingSnooze) {
-      localStorage.setItem(STORAGE_KEYS.SNOOZE_UNTIL, nextAllowedPopupAt.toString());
+      safeLocalStorageSet(STORAGE_KEYS.SNOOZE_UNTIL, nextAllowedPopupAt.toString());
     }
 
     // Update streak logic
@@ -961,8 +962,8 @@ export function recordRecallCompletion(
       } else {
         currentStreak = 1;
       }
-      localStorage.setItem(STORAGE_KEYS.STREAK_COUNT, currentStreak.toString());
-      localStorage.setItem(STORAGE_KEYS.LAST_RECALL_DATE, todayStr);
+      safeLocalStorageSet(STORAGE_KEYS.STREAK_COUNT, currentStreak.toString());
+      safeLocalStorageSet(STORAGE_KEYS.LAST_RECALL_DATE, todayStr);
     }
   }
 

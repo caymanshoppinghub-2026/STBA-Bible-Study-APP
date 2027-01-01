@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { safeLocalStorageSet } from "./safeStorage";
+
 export type AppModuleId =
   | "bibleStudy"
   | "activeRecall"
@@ -320,7 +322,7 @@ export function updateStreakIndicators(): { currentStreak: number; weeklyActiveD
     }
   }
 
-  localStorage.setItem(STREAK_KEY, String(currentStreak));
+  safeLocalStorageSet(STREAK_KEY, String(currentStreak));
 
   // Update weekly streak object
   const daysOfWeek = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -350,7 +352,7 @@ export function updateStreakIndicators(): { currentStreak: number; weeklyActiveD
     }
   }
 
-  localStorage.setItem(WEEKLY_DAYS_KEY, JSON.stringify(currentWeekObj));
+  safeLocalStorageSet(WEEKLY_DAYS_KEY, JSON.stringify(currentWeekObj));
   return { currentStreak, weeklyActiveDays: weeklyCount };
 }
 

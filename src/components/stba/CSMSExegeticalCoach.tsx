@@ -964,6 +964,12 @@ ${stepsContent}
     }
   };
 
+  const joinTextList = (val: unknown, sep = " • "): string => {
+    if (Array.isArray(val)) return val.map((item) => String(item ?? "")).filter(Boolean).join(sep);
+    if (typeof val === "string") return val;
+    return "";
+  };
+
   const renderScholarReferenceContent = (idx: number) => {
     if (!report) return null;
     const textColor = theme === "dark" ? "text-gray-100" : "text-gray-900";
@@ -973,7 +979,7 @@ ${stepsContent}
           <div className={`space-y-3 text-[18px] leading-relaxed ${textColor}`}>
             <p>
               <strong className="font-semibold">Introduction:</strong>{" "}
-              <ScriptureLinkedText text={report.introduction} onNavigateRef={onReferenceChange} />
+              <ScriptureLinkedText text={String(report.introduction || "")} onNavigateRef={onReferenceChange} />
             </p>
             <p>
               <strong className="font-semibold">Literal Summary:</strong>{" "}
@@ -1046,15 +1052,15 @@ ${stepsContent}
           <div className={`space-y-3 text-[18px] leading-relaxed ${textColor}`}>
             <p>
               <strong className="font-semibold">Sins to Avoid:</strong>{" "}
-              <ScriptureLinkedText text={(report.step5?.sins_to_avoid || []).join(" • ")} onNavigateRef={onReferenceChange} />
+              <ScriptureLinkedText text={joinTextList(report.step5?.sins_to_avoid)} onNavigateRef={onReferenceChange} />
             </p>
             <p>
               <strong className="font-semibold">Promises to Claim:</strong>{" "}
-              <ScriptureLinkedText text={(report.step5?.promises_to_claim || []).join(" • ")} onNavigateRef={onReferenceChange} />
+              <ScriptureLinkedText text={joinTextList(report.step5?.promises_to_claim)} onNavigateRef={onReferenceChange} />
             </p>
             <p>
               <strong className="font-semibold">Commands to Obey:</strong>{" "}
-              <ScriptureLinkedText text={(report.step5?.commands_to_obey || []).join(" • ")} onNavigateRef={onReferenceChange} />
+              <ScriptureLinkedText text={joinTextList(report.step5?.commands_to_obey)} onNavigateRef={onReferenceChange} />
             </p>
           </div>
         );

@@ -185,7 +185,7 @@ export async function checkAndNotifyNewSabbathSchoolSync(
   try {
     let payload = providedPayload;
     if (!payload) {
-      const res = await apiFetch("/api/sabbath-school/sync");
+      const res = await apiFetch("/api/sabbath/sync/current");
       if (!res.ok) return null;
       payload = await safeParseResponseJson<any>(res);
     }

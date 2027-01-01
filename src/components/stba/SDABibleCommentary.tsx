@@ -314,6 +314,82 @@ function getDoctrinalPillarBreakdown(
 }
 
 
+function normalizeSdabcEntry(raw: any, fallbackRef: string, fallbackVol: number): SDABCEntry | null {
+  if (!raw || typeof raw !== "object") return null;
+  const rawVerses = Array.isArray(raw.verses) ? raw.verses : [];
+  const verses = rawVerses
+    .filter((v: any) => v && typeof v === "object")
+    .map((v: any, idx: number) => ({
+      verseNumber: Number(v.verseNumber ?? v.verse ?? idx + 1) || idx + 1,
+      text: String(v.text ?? ""),
+      headwords: String(v.headwords ?? `Verse ${Number(v.verseNumber ?? idx + 1) || idx + 1}`),
+      originalLanguageInsight: v.originalLanguageInsight ? String(v.originalLanguageInsight) : undefined,
+      commentaryText: String(v.commentaryText ?? v.commentary ?? ""),
+      theologicalConnection: v.theologicalConnection ? String(v.theologicalConnection) : undefined,
+    }));
+  if (verses.length === 0) return null;
+
+  const rawEgw = Array.isArray(raw.egwComments) ? raw.egwComments : [];
+  const egwComments = rawEgw
+    .filter((e: any) => e && typeof e === "object" && (e.quote || e.source))
+    .map((e: any) => ({
+      source: String(e.source ?? "Ellen G. White Writings"),
+      quote: String(e.quote ?? ""),
+      theologicalTheme: String(e.theologicalTheme ?? "Spirit of Prophecy Illumination"),
+    }));
+
+  const rawPillars = Array.isArray(raw.doctrinalPillars) ? raw.doctrinalPillars : [];
+  const doctrinalPillars = rawPillars
+    .map((p: any) => (typeof p === "string" ? p.trim() : typeof p?.title === "string" ? p.title.trim() : ""))
+    .filter(Boolean);
+
+  const rawXrefs = Array.isArray(raw.scripturalCrossReferences) ? raw.scripturalCrossReferences : [];
+  const scripturalCrossReferences = rawXrefs
+    .map((x: any) =>
+      typeof x === "string"
+        ? x.trim()
+        : typeof x?.ref === "string"
+          ? x.ref.trim()
+          : typeof x?.reference === "string"
+            ? x.reference.trim()
+            : ""
+    )
+    .filter(Boolean);
+
+  const rawOutline = raw.teachingOutline && typeof raw.teachingOutline === "object" ? raw.teachingOutline : {};
+  const outlinePoints = Array.isArray(rawOutline.points)
+    ? rawOutline.points.map((pt: any) => String(pt ?? "")).filter(Boolean)
+    : [];
+
+  const resolvedRef = typeof raw.reference === "string" && raw.reference.trim() ? raw.reference.trim() : fallbackRef;
+  const resolvedVol = Number(raw.volumeNumber) || fallbackVol || 7;
+
+  return {
+    ...raw,
+    reference: resolvedRef,
+    volumeNumber: resolvedVol,
+    pageRange: String(raw.pageRange ?? `Vol. ${resolvedVol}`),
+    chapterTitle: String(raw.chapterTitle ?? `${resolvedRef} Expository Analysis`),
+    historicalContext: String(raw.historicalContext ?? ""),
+    exegeticalSummary: String(raw.exegeticalSummary ?? ""),
+    verses,
+    egwComments,
+    doctrinalPillars:
+      doctrinalPillars.length > 0
+        ? doctrinalPillars
+        : ["Sola Scriptura (Scripture Interprets Scripture)", "The Great Controversy Worldview"],
+    scripturalCrossReferences:
+      scripturalCrossReferences.length > 0
+        ? scripturalCrossReferences
+        : ["Isaiah 8:20", "2 Timothy 3:16-17", "Revelation 14:12"],
+    teachingOutline: {
+      intro: String(rawOutline.intro ?? `Step into ${resolvedRef} to discover how Christ speaks directly to the disciple's walk today.`),
+      points: outlinePoints,
+      appeal: String(rawOutline.appeal ?? "Surrender your heart anew to Christ today, walking faithfully in the light of this passage."),
+    },
+  };
+}
+
 // ==========================================
 // MAIN COMPONENT: SDA BIBLE COMMENTARY TOOL
 // ==========================================
@@ -361,6 +437,9 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
   const volumesScrollRef = useRef<HTMLDivElement>(null);
   const subtabsScrollRef = useRef<HTMLDivElement>(null);
   const contentTopRef = useRef<HTMLDivElement>(null);
+  // Deduplication guard so simultaneous prop + panelSyncBus events never fire 5x duplicate API calls
+  const inFlightCommentaryRef = useRef<string | null>(null);
+  const lastCommentaryFetchRef = useRef<{ key: string; ts: number }>({ key: "", ts: 0 });
 
   // Always reset the commentary scroll pane to the very top when switching sub-tabs
   useEffect(() => {
@@ -589,11 +668,26 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
 
   // Handler to load commentary for a reference string
   const loadReferenceCommentary = async (refStr: string, jumpVerse?: number) => {
+    if (!refStr || typeof refStr !== "string" || !refStr.trim()) return;
     const clean = refStr.trim().toLowerCase();
-    
+    if (clean.startsWith("topic:") || clean.startsWith("search:")) return;
+
     // Parse scripture lookup to sync book, chapter, and verse dropdowns
     const parsed = parseScriptureLookup(refStr);
     const targetVerse = jumpVerse || parsed?.startVerse;
+    const dedupeKey = parsed
+      ? `${parsed.book.toLowerCase()}:${parsed.chapter}:${parsed.startVerse || 1}-${parsed.endVerse || parsed.startVerse || 1}`
+      : clean;
+    const nowMs = Date.now();
+    if (
+      inFlightCommentaryRef.current === dedupeKey ||
+      (lastCommentaryFetchRef.current.key === dedupeKey && nowMs - lastCommentaryFetchRef.current.ts < 1500)
+    ) {
+      if (targetVerse) scrollToVerse(targetVerse);
+      return;
+    }
+    inFlightCommentaryRef.current = dedupeKey;
+    lastCommentaryFetchRef.current = { key: dedupeKey, ts: nowMs };
     if (parsed) {
       setSelectedBook(parsed.book);
       setSelectedChapter(parsed.chapter);
@@ -620,10 +714,11 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
       }
       const normalizedKey = key.toLowerCase().replace(/[^a-z0-9]/g, "");
       if (normalizedKey === normalizedQuery || key === clean) {
-        const found = PRELOADED_SDABC_DATA[key];
+        const found = normalizeSdabcEntry(PRELOADED_SDABC_DATA[key], refStr, getVolumeForBook(parsed?.book || selectedBook).volNumber) || PRELOADED_SDABC_DATA[key];
         setCommentaryData(found);
         setActiveVolumeTab(found.volumeNumber);
         setIsLoading(false);
+        if (inFlightCommentaryRef.current === dedupeKey) inFlightCommentaryRef.current = null;
         stbaStorage.saveCommentary(refStr, found, found.volumeNumber, parsed?.book || selectedBook, parsed?.chapter || selectedChapter).catch(() => {});
         if (targetVerse) scrollToVerse(targetVerse);
         return;
@@ -643,10 +738,11 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
             requestedStart >= keyParsed.startVerse &&
             requestedEnd <= keyParsed.endVerse;
           if (exactRangeOverlap) {
-            const found = PRELOADED_SDABC_DATA[key];
+            const found = normalizeSdabcEntry(PRELOADED_SDABC_DATA[key], refStr, getVolumeForBook(parsed.book).volNumber) || PRELOADED_SDABC_DATA[key];
             setCommentaryData(found);
             setActiveVolumeTab(found.volumeNumber);
             setIsLoading(false);
+            if (inFlightCommentaryRef.current === dedupeKey) inFlightCommentaryRef.current = null;
             stbaStorage.saveCommentary(refStr, found, found.volumeNumber, parsed.book, parsed.chapter).catch(() => {});
             if (targetVerse) scrollToVerse(targetVerse);
             return;
@@ -659,11 +755,14 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
     // Bypass stale v1 cached entries so users immediately receive the upgraded multi-verse SDABC v2 commentary
     try {
       const cached: any = await stbaStorage.getCommentary(refStr);
-      const isFreshSchema = cached && cached.schemaVersion === 4 && !cached.isFallback && Array.isArray(cached.verses) && cached.verses.length > 0;
-      if (isFreshSchema) {
-        setCommentaryData(cached);
-        setActiveVolumeTab(cached.volumeNumber || getVolumeForBook(parsed?.book || selectedBook).volNumber);
+      const normalizedCached = cached && cached.schemaVersion === 4 && !cached.isFallback
+        ? normalizeSdabcEntry(cached, refStr, getVolumeForBook(parsed?.book || selectedBook).volNumber)
+        : null;
+      if (normalizedCached) {
+        setCommentaryData(normalizedCached);
+        setActiveVolumeTab(normalizedCached.volumeNumber || getVolumeForBook(parsed?.book || selectedBook).volNumber);
         setIsLoading(false);
+        if (inFlightCommentaryRef.current === dedupeKey) inFlightCommentaryRef.current = null;
         if (targetVerse) scrollToVerse(targetVerse);
         return;
       }
@@ -685,11 +784,13 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
         })
       });
       if (res.ok) {
-        const data = await safeParseResponseJson<SDABCEntry>(res);
-        if (data && data.verses && data.verses.length > 0) {
+        const rawData = await safeParseResponseJson<SDABCEntry>(res);
+        const data = normalizeSdabcEntry(rawData, refStr, getVolumeForBook(parsed?.book || selectedBook).volNumber);
+        if (data && data.verses.length > 0) {
           setCommentaryData(data);
           setActiveVolumeTab(data.volumeNumber || getVolumeForBook(parsed?.book || selectedBook).volNumber);
           setIsLoading(false);
+          if (inFlightCommentaryRef.current === dedupeKey) inFlightCommentaryRef.current = null;
           if (!(data as any).isFallback) {
             stbaStorage.saveCommentary(refStr, data, data.volumeNumber || 7, parsed?.book || selectedBook, parsed?.chapter || selectedChapter).catch(() => {});
           }
@@ -768,6 +869,7 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
           setCommentaryData(fullEntry);
           setActiveVolumeTab(vol.volNumber);
           setIsLoading(false);
+          if (inFlightCommentaryRef.current === dedupeKey) inFlightCommentaryRef.current = null;
           stbaStorage.saveCommentary(refStr, fullEntry, vol.volNumber, targetBook, targetChapter).catch(() => {});
           if (targetVerse) scrollToVerse(targetVerse);
           return;
@@ -856,6 +958,7 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
     setCommentaryData(dynamicEntry);
     setActiveVolumeTab(vol.volNumber);
     setIsLoading(false);
+    if (inFlightCommentaryRef.current === dedupeKey) inFlightCommentaryRef.current = null;
     if (targetVerse) scrollToVerse(targetVerse);
   };
 
@@ -1009,17 +1112,18 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
   };
 
   // Filtered and strictly ascending verses based on search filter
-  const displayedVerses = commentaryData
+  const displayedVerses = commentaryData && Array.isArray(commentaryData.verses)
     ? [...commentaryData.verses]
+        .filter(v => v && typeof v === "object")
         .sort((a, b) => (Number(a.verseNumber) || 0) - (Number(b.verseNumber) || 0))
         .filter(v => {
     if (!searchTermFilter.trim()) return true;
     const q = searchTermFilter.toLowerCase();
     return (
-      v.text.toLowerCase().includes(q) ||
-      v.headwords.toLowerCase().includes(q) ||
-      v.commentaryText.toLowerCase().includes(q) ||
-      (v.originalLanguageInsight && v.originalLanguageInsight.toLowerCase().includes(q))
+      String(v.text || "").toLowerCase().includes(q) ||
+      String(v.headwords || "").toLowerCase().includes(q) ||
+      String(v.commentaryText || "").toLowerCase().includes(q) ||
+      (v.originalLanguageInsight && String(v.originalLanguageInsight).toLowerCase().includes(q))
     );
   }) : [];
 
@@ -1531,7 +1635,7 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
                 </h3>
               </div>
 
-              {commentaryData.doctrinalPillars.map((pillar, idx) => {
+              {(Array.isArray(commentaryData.doctrinalPillars) ? commentaryData.doctrinalPillars : []).map((pillar, idx) => {
                 const sections = getDoctrinalPillarBreakdown(
                   pillar,
                   commentaryData.reference,
@@ -1596,7 +1700,9 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
                 <Layers className="w-4 h-4" /> Scriptural Cross-Reference Chain
               </h3>
               <div className="space-y-2">
-                {commentaryData.scripturalCrossReferences.map((xref, idx) => {
+                {(Array.isArray(commentaryData.scripturalCrossReferences) ? commentaryData.scripturalCrossReferences : []).map((rawXref, idx) => {
+                  const xref = typeof rawXref === "string" ? rawXref : String((rawXref as any)?.ref || (rawXref as any)?.reference || "");
+                  if (!xref) return null;
                   const refOnly = xref.split(" (")[0].trim();
                   return (
                     <LogosScriptureHoverTrigger key={idx} reference={refOnly} asBlock>
@@ -1651,7 +1757,7 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
                   style={{ fontSize: `${fontSize}px`, lineHeight: 1.65 }}
                 >
                   <ScriptureLinkedText
-                    text={commentaryData.teachingOutline.intro || `Step into ${commentaryData.reference} to discover how Christ speaks directly to the disciple's walk today.`}
+                    text={commentaryData.teachingOutline?.intro || `Step into ${commentaryData.reference} to discover how Christ speaks directly to the disciple's walk today.`}
                     onNavigateRef={handleScriptureLinkClick}
                   />
                 </p>
@@ -1666,7 +1772,7 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
                 2. Exegetical Points
               </div>
 
-              {commentaryData.teachingOutline.points.length > 0 && (
+              {Array.isArray(commentaryData.teachingOutline?.points) && commentaryData.teachingOutline.points.length > 0 && (
                 <ul className="space-y-2 list-disc list-inside opacity-95 pl-1">
                   {commentaryData.teachingOutline.points.map((pt, idx) => (
                     <li
@@ -1680,7 +1786,7 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
                 </ul>
               )}
 
-              {commentaryData.verses.length > 0 && (
+              {Array.isArray(commentaryData.verses) && commentaryData.verses.length > 0 && (
                 <div className="pt-2 border-t border-stone-500/15 space-y-3">
                   <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#C9973A]">
                     Verse-by-Verse Disciple Framework ({commentaryData.verses.length} {commentaryData.verses.length === 1 ? "Verse" : "Verses"})
@@ -1751,7 +1857,7 @@ export const SDABibleCommentary: React.FC<ToolProps> = ({
                 style={{ fontSize: `${fontSize}px`, lineHeight: 1.65 }}
               >
                 <ScriptureLinkedText
-                  text={commentaryData.teachingOutline.appeal || "Surrender your heart anew to Christ today, walking faithfully in the light of this passage."}
+                  text={commentaryData.teachingOutline?.appeal || "Surrender your heart anew to Christ today, walking faithfully in the light of this passage."}
                   onNavigateRef={handleScriptureLinkClick}
                 />
               </p>

@@ -25,7 +25,8 @@ import {
   Edit3,
   HelpCircle,
   AlertCircle,
-  CheckCircle2
+  CheckCircle2,
+  Trash2
 } from "lucide-react";
 import { useSabbathSchoolStore } from "../../store/useSabbathSchoolStore";
 import { useApp } from "../../context/AppContext";
@@ -42,6 +43,8 @@ import {
   fetchDiscussionCards,
   fetchDiscussionResponses,
   createDiscussionCard,
+  updateDiscussionCard,
+  deleteDiscussionCard,
   submitDiscussionResponse,
   subscribeToDiscussionDeck,
   isDiscussionSchemaMissingError,
@@ -256,6 +259,7 @@ export const ClassDiscussionDrawer: React.FC<ClassDiscussionDrawerProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSchemaMissing, setIsSchemaMissing] = useState<boolean>(false);
   const [isGuideExpanded, setIsGuideExpanded] = useState<boolean>(false);
+  const [lastSeenMs, setLastSeenMs] = useState<number>(0);
 
   // Composer state
   const [draftText, setDraftText] = useState<string>("");
@@ -263,8 +267,11 @@ export const ClassDiscussionDrawer: React.FC<ClassDiscussionDrawerProps> = ({
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isEditingOwn, setIsEditingOwn] = useState<boolean>(false);
 
-  // Optional Teacher quick-publish question form inside drawer
+  // Teacher question creation / edit / delete state inside drawer
   const [isAddingQuestion, setIsAddingQuestion] = useState<boolean>(false);
+  const [editingCardId, setEditingCardId] = useState<string | null>(null);
+  const [confirmDeleteCardId, setConfirmDeleteCardId] = useState<string | null>(null);
+  const [isDeletingCard, setIsDeletingCard] = useState<boolean>(false);
   const [newQuestion, setNewQuestion] = useState<string>("");
   const [newProbe, setNewProbe] = useState<string>("");
   const [newAnswerGuide, setNewAnswerGuide] = useState<string>("");
@@ -502,14 +509,24 @@ export const ClassDiscussionDrawer: React.FC<ClassDiscussionDrawerProps> = ({
           activeClassContext.classRecord?.owner_id === authUserId)
     );
 
+  // Independent participation gate: students MUST submit their own answer to this specific
+  // Class Question before seeing classmates' responses, teacher thread replies, or the Answer Guide.
   const isFeedUnlocked = isTeacherOwnerOfClass || Boolean(myOwnResponse);
+
+  const visibleCardResponses = useMemo(
+    () => (isFeedUnlocked ? activeCardResponses : []),
+    [isFeedUnlocked, activeCardResponses]
+  );
+
+  const hasAnswerGuide = Boolean(activeCard?.answer_guide && activeCard.answer_guide.trim().length > 0);
+  const visibleAnswerGuide = isFeedUnlocked ? String(activeCard?.answer_guide || "") : "";
 
   // Scroll feed smoothly when new responses arrive while drawer is open
   useEffect(() => {
-    if (isOpen && feedEndRef.current) {
+    if (isOpen && isFeedUnlocked && feedEndRef.current) {
       feedEndRef.current.scrollIntoView({ behavior: "smooth", block: "end" });
     }
-  }, [isOpen, activeCardResponses.length, activeCard?.id]);
+  }, [isOpen, isFeedUnlocked, visibleCardResponses.length, activeCard?.id]);
 
   // Reset per-card composer flags when switching cards
   useEffect(() => {
@@ -517,6 +534,7 @@ export const ClassDiscussionDrawer: React.FC<ClassDiscussionDrawerProps> = ({
     setIsGuideExpanded(false);
     setDraftText("");
     setNeedsClarification(false);
+    setConfirmDeleteCardId(null);
   }, [activeCard?.id]);
 
   const handleSendMessage = async (e?: React.FormEvent) => {
@@ -530,6 +548,7 @@ export const ClassDiscussionDrawer: React.FC<ClassDiscussionDrawerProps> = ({
       String(activeClassContext.membership?.display_name || "").trim() ||
       (isTeacher ? "Teacher" : "Student");
 
+    const hadAlreadySubmitted = Boolean(myOwnResponse);
     setIsSubmitting(true);
     setErrorMsg(null);
     try {
@@ -544,12 +563,37 @@ export const ClassDiscussionDrawer: React.FC<ClassDiscussionDrawerProps> = ({
       setIsEditingOwn(false);
       setNeedsClarification(false);
       await refreshDeckData(activeClassContext.classRecord.id);
-      showToast(myOwnResponse ? "Response updated!" : "Posted to Class Discussion!");
+      showToast(
+        hadAlreadySubmitted
+          ? "Response updated!"
+          : isTeacherOwnerOfClass
+          ? "Teacher reply posted to Class Discussion!"
+          : "Answer posted! Classmates' & teacher's responses unlocked."
+      );
     } catch (err: any) {
       setErrorMsg(formatDiscussionError(err));
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const resetQuestionForm = () => {
+    setNewQuestion("");
+    setNewProbe("");
+    setNewAnswerGuide("");
+    setNewCategory("General");
+    setEditingCardId(null);
+    setIsAddingQuestion(false);
+  };
+
+  const handleOpenEditCard = (card: DiscussionCardRecord) => {
+    setEditingCardId(card.id);
+    setNewQuestion(card.question || "");
+    setNewProbe(card.probe_question || "");
+    setNewAnswerGuide(card.answer_guide || "");
+    setNewCategory(card.category || "General");
+    setConfirmDeleteCardId(null);
+    setIsAddingQuestion(true);
   };
 
   const handlePublishNewQuestion = async (e: React.FormEvent) => {
@@ -562,22 +606,30 @@ export const ClassDiscussionDrawer: React.FC<ClassDiscussionDrawerProps> = ({
     setIsPublishingCard(true);
     setErrorMsg(null);
     try {
-      await createDiscussionCard({
-        classId: activeClassContext.classRecord.id,
-        question: newQuestion.trim(),
-        probeQuestion: newProbe.trim(),
-        answerGuide: newAnswerGuide.trim(),
-        category: newCategory,
-        isPublished: true
-      });
-      setNewQuestion("");
-      setNewProbe("");
-      setNewAnswerGuide("");
-      setNewCategory("General");
-      setIsAddingQuestion(false);
-      setActiveCardIndex(0);
-      await refreshDeckData(activeClassContext.classRecord.id);
-      showToast("Class Question published live!");
+      if (editingCardId) {
+        await updateDiscussionCard(editingCardId, {
+          question: newQuestion.trim(),
+          probe_question: newProbe.trim(),
+          answer_guide: newAnswerGuide.trim(),
+          category: newCategory
+        });
+        resetQuestionForm();
+        await refreshDeckData(activeClassContext.classRecord.id);
+        showToast("Class Question updated!");
+      } else {
+        await createDiscussionCard({
+          classId: activeClassContext.classRecord.id,
+          question: newQuestion.trim(),
+          probeQuestion: newProbe.trim(),
+          answerGuide: newAnswerGuide.trim(),
+          category: newCategory,
+          isPublished: true
+        });
+        resetQuestionForm();
+        setActiveCardIndex(0);
+        await refreshDeckData(activeClassContext.classRecord.id);
+        showToast("Class Question published live!");
+      }
     } catch (err: any) {
       setErrorMsg(formatDiscussionError(err));
     } finally {
@@ -585,7 +637,103 @@ export const ClassDiscussionDrawer: React.FC<ClassDiscussionDrawerProps> = ({
     }
   };
 
+  const handleDeleteActiveCard = async (cardId: string) => {
+    if (!activeClassContext?.classRecord?.id) return;
+    setIsDeletingCard(true);
+    setErrorMsg(null);
+    try {
+      await deleteDiscussionCard(cardId);
+      setConfirmDeleteCardId(null);
+      if (editingCardId === cardId) resetQuestionForm();
+      await refreshDeckData(activeClassContext.classRecord.id);
+      showToast("Class Question deleted.");
+    } catch (err: any) {
+      setErrorMsg(formatDiscussionError(err));
+    } finally {
+      setIsDeletingCard(false);
+    }
+  };
+
   const totalMembersCount = activeClassContext?.members?.length || 0;
+
+  // Per-user, per-class unread notification tracking synced with live chat history
+  const seenStorageKey = useMemo(() => {
+    const classId = activeClassContext?.classRecord?.id;
+    if (!authUserId || !isValidUuid(classId)) return null;
+    return `stba_class_discussion_last_seen_${authUserId}_${classId}`;
+  }, [authUserId, activeClassContext?.classRecord?.id]);
+
+  // Restore saved last-viewed timestamp whenever user/class context loads
+  useEffect(() => {
+    if (!seenStorageKey) {
+      setLastSeenMs(0);
+      return;
+    }
+    try {
+      const saved = Number(localStorage.getItem(seenStorageKey) || "0");
+      setLastSeenMs(Number.isFinite(saved) && saved > 0 ? saved : 0);
+    } catch {
+      setLastSeenMs(0);
+    }
+  }, [seenStorageKey]);
+
+  const toTimestampMs = useCallback((iso?: string | null): number => {
+    if (!iso) return 0;
+    const ms = new Date(iso).getTime();
+    return Number.isFinite(ms) ? ms : 0;
+  }, []);
+
+  // Mark all current questions and chat history as viewed when the drawer is open
+  useEffect(() => {
+    if (!isOpen || !seenStorageKey) return;
+    let latestServerMs = 0;
+    for (const c of cards) {
+      latestServerMs = Math.max(latestServerMs, toTimestampMs(c.created_at), toTimestampMs(c.updated_at));
+    }
+    for (const r of responses) {
+      latestServerMs = Math.max(latestServerMs, toTimestampMs(r.submitted_at), toTimestampMs(r.updated_at));
+    }
+    const nextSeen = Math.max(Date.now(), latestServerMs);
+    setLastSeenMs((prev) => {
+      const resolved = Math.max(prev, nextSeen);
+      try {
+        localStorage.setItem(seenStorageKey, String(resolved));
+      } catch {}
+      return resolved;
+    });
+  }, [isOpen, seenStorageKey, cards, responses, toTimestampMs]);
+
+  const unreadActivityCount = useMemo(() => {
+    if (isOpen || !authUserId || !activeClassContext?.classRecord?.id) return 0;
+
+    // Track which cards this user has unlocked (Teacher unlocks all; Students unlock per-card after submitting)
+    const unlockedCardIds = new Set<string>();
+    if (isTeacherOwnerOfClass) {
+      for (const c of cards) unlockedCardIds.add(c.id);
+    } else {
+      for (const r of responses) {
+        if (r.user_id === authUserId) unlockedCardIds.add(r.card_id);
+      }
+    }
+
+    let count = 0;
+    // 1. Unread new Class Questions posted by someone else (e.g. Teacher -> Students)
+    for (const c of cards) {
+      if (c.created_by !== authUserId && toTimestampMs(c.created_at) > lastSeenMs) {
+        count += 1;
+      }
+    }
+    // 2. Unread chat comments/replies posted by someone else in unlocked threads
+    for (const r of responses) {
+      if (!unlockedCardIds.has(r.card_id)) continue;
+      if (r.user_id === authUserId) continue;
+      const activityMs = Math.max(toTimestampMs(r.submitted_at), toTimestampMs(r.updated_at));
+      if (activityMs > lastSeenMs) {
+        count += 1;
+      }
+    }
+    return count;
+  }, [isOpen, authUserId, activeClassContext?.classRecord?.id, isTeacherOwnerOfClass, cards, responses, lastSeenMs, toTimestampMs]);
 
   return (
     <>
@@ -621,9 +769,13 @@ export const ClassDiscussionDrawer: React.FC<ClassDiscussionDrawerProps> = ({
           title="Hover to peek • Click to open Class Discussion Board"
           aria-label="Open Class Discussion Board"
         >
-          {cards.length > 0 && (
-            <span className="w-4 h-4 rounded-full bg-neutral-950 text-amber-400 text-[9px] font-mono font-bold flex items-center justify-center shrink-0">
-              {cards.length}
+          {unreadActivityCount > 0 && (
+            <span
+              id="sabbath-class-discussion-unread-badge"
+              className="min-w-[16px] h-4 px-1 rounded-full bg-neutral-950 text-amber-400 text-[9px] font-mono font-bold flex items-center justify-center shrink-0"
+              title={`${unreadActivityCount} unread class discussion ${unreadActivityCount === 1 ? "update" : "updates"}`}
+            >
+              {unreadActivityCount > 99 ? "99+" : unreadActivityCount}
             </span>
           )}
           <span
@@ -644,7 +796,7 @@ export const ClassDiscussionDrawer: React.FC<ClassDiscussionDrawerProps> = ({
             {isOpen && (
               <div
                 id="class-discussion-drawer-overlay"
-                className="fixed inset-0 z-50 w-full max-w-[100dvw] h-[100dvh] overflow-hidden overscroll-x-none flex items-center justify-center px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-0 sm:items-stretch sm:justify-start font-sans"
+                className="fixed inset-0 z-50 w-full max-w-[100dvw] h-[100dvh] overflow-hidden overscroll-x-none flex justify-start font-sans"
               >
                 {/* Backdrop */}
                 <motion.div
@@ -652,10 +804,10 @@ export const ClassDiscussionDrawer: React.FC<ClassDiscussionDrawerProps> = ({
                   animate={{ opacity: 0.6 }}
                   exit={{ opacity: 0 }}
                   onClick={() => setIsOpen(false)}
-                  className="absolute inset-0 bg-black/70 backdrop-blur-xs touch-none"
+                  className="absolute inset-0 bg-black/75 backdrop-blur-xs touch-none"
                 />
 
-                {/* Slide-Out Panel (Centered & Viewport-Fitted on Mobile, Left-Anchored on Desktop) */}
+                {/* Slide-Out Panel (Exact Quick Note Dimensions: Full Screen on Phone, max-w-xl on Desktop) */}
                 <motion.aside
                   id="class-discussion-board-drawer"
                   initial={{ x: "-100%" }}
@@ -663,7 +815,7 @@ export const ClassDiscussionDrawer: React.FC<ClassDiscussionDrawerProps> = ({
                   exit={{ x: "-100%" }}
                   transition={{ type: "spring", damping: 26, stiffness: 230 }}
                   onClick={(e) => e.stopPropagation()}
-                  className={`relative w-full max-w-[380px] sm:max-w-[460px] h-full rounded-2xl sm:rounded-none border sm:border-y-0 sm:border-l-0 sm:border-r shadow-2xl flex flex-col min-w-0 overflow-x-hidden overscroll-x-none z-10 transition-colors ${
+                  className={`relative w-full max-w-xl h-full border-r shadow-2xl flex flex-col min-w-0 overflow-x-hidden overscroll-x-none z-10 transition-colors ${
                     isLight
                       ? "bg-[#FAF8F4] border-[#E5DFD5] text-stone-900"
                       : "bg-[#0B111E] border-[#C9973A]/40 text-stone-100"
@@ -671,7 +823,8 @@ export const ClassDiscussionDrawer: React.FC<ClassDiscussionDrawerProps> = ({
                 >
                   {/* 1. DRAWER HEADER: Class Discussion Board */}
                   <div
-                    className={`px-3.5 sm:px-5 pt-3.5 sm:pt-[calc(env(safe-area-inset-top,0px)+1rem)] pb-3 sm:pb-3.5 border-b flex items-center justify-between gap-2 sm:gap-3 shrink-0 min-w-0 ${
+                    style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 1.15rem)" }}
+                    className={`px-4 sm:px-5 pb-3.5 sm:pb-4 border-b flex items-center justify-between gap-2 sm:gap-3 shrink-0 min-w-0 ${
                       isLight
                         ? "bg-white border-[#E5DFD5]"
                         : "bg-[#0F172A] border-[#C9973A]/30"
@@ -711,13 +864,25 @@ export const ClassDiscussionDrawer: React.FC<ClassDiscussionDrawerProps> = ({
                     <div className="flex items-center gap-1.5 shrink-0">
                       {isTeacherOwnerOfClass && (
                         <button
+                          id="btn-drawer-ask-question"
                           type="button"
-                          onClick={() => setIsAddingQuestion((v) => !v)}
+                          onClick={() => {
+                            if (isAddingQuestion && !editingCardId) {
+                              resetQuestionForm();
+                            } else {
+                              setEditingCardId(null);
+                              setNewQuestion("");
+                              setNewProbe("");
+                              setNewAnswerGuide("");
+                              setNewCategory("General");
+                              setIsAddingQuestion(true);
+                            }
+                          }}
                           className="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-neutral-950 text-[11px] font-extrabold transition cursor-pointer inline-flex items-center gap-1"
                           title="Publish a new Class Question"
                         >
                           <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                          <span className="hidden sm:inline">Ask</span>
+                          <span>Ask</span>
                         </button>
                       )}
                       <button
@@ -789,7 +954,7 @@ export const ClassDiscussionDrawer: React.FC<ClassDiscussionDrawerProps> = ({
                     >
                       <div className="flex items-center justify-between gap-2 min-w-0">
                         <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-                          New Class Question
+                          {editingCardId ? "Edit Class Question" : "New Class Question"}
                         </span>
                         <select
                           value={newCategory}
@@ -843,7 +1008,7 @@ export const ClassDiscussionDrawer: React.FC<ClassDiscussionDrawerProps> = ({
                       <div className="flex justify-end gap-2">
                         <button
                           type="button"
-                          onClick={() => setIsAddingQuestion(false)}
+                          onClick={resetQuestionForm}
                           className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
                             isLight ? "text-stone-600 hover:bg-stone-200" : "text-stone-300 hover:bg-slate-800"
                           }`}
@@ -856,7 +1021,7 @@ export const ClassDiscussionDrawer: React.FC<ClassDiscussionDrawerProps> = ({
                           className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-neutral-950 text-xs font-extrabold cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-60"
                         >
                           {isPublishingCard && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                          <span>Publish Question</span>
+                          <span>{editingCardId ? "Save Changes" : "Publish Question"}</span>
                         </button>
                       </div>
                     </form>
@@ -891,43 +1056,97 @@ export const ClassDiscussionDrawer: React.FC<ClassDiscussionDrawerProps> = ({
                           )}
                         </div>
 
-                        {cards.length > 1 && (
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setActiveCardIndex((prev) => (prev - 1 + cards.length) % cards.length)
-                              }
-                              className={`p-1 rounded-lg border cursor-pointer transition ${
-                                isLight
-                                  ? "bg-stone-100 hover:bg-stone-200 border-stone-200 text-stone-700"
-                                  : "bg-slate-800 hover:bg-slate-700 border-slate-700 text-stone-200"
-                              }`}
-                              aria-label="Previous Class Question"
-                            >
-                              <ChevronLeft className="w-3.5 h-3.5" />
-                            </button>
-                            <span
-                              className={`text-[10px] font-mono font-bold px-1 ${
-                                isLight ? "text-stone-600" : "text-stone-300"
-                              }`}
-                            >
-                              {activeCardIndex + 1}/{cards.length}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => setActiveCardIndex((prev) => (prev + 1) % cards.length)}
-                              className={`p-1 rounded-lg border cursor-pointer transition ${
-                                isLight
-                                  ? "bg-stone-100 hover:bg-stone-200 border-stone-200 text-stone-700"
-                                  : "bg-slate-800 hover:bg-slate-700 border-slate-700 text-stone-200"
-                              }`}
-                              aria-label="Next Class Question"
-                            >
-                              <ChevronRight className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        )}
+                        <div className="flex items-center gap-1 shrink-0">
+                          {isTeacherOwnerOfClass && (
+                            confirmDeleteCardId === activeCard.id ? (
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  disabled={isDeletingCard}
+                                  onClick={() => void handleDeleteActiveCard(activeCard.id)}
+                                  className="px-2 py-0.5 rounded-md bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold cursor-pointer disabled:opacity-60"
+                                >
+                                  {isDeletingCard ? "..." : "Delete"}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteCardId(null)}
+                                  className={`px-1.5 py-0.5 rounded-md text-[10px] font-semibold cursor-pointer ${
+                                    isLight ? "bg-stone-200 text-stone-700" : "bg-slate-800 text-stone-300"
+                                  }`}
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEditCard(activeCard)}
+                                  className={`p-1 rounded-lg border cursor-pointer transition ${
+                                    isLight
+                                      ? "bg-stone-100 hover:bg-stone-200 border-stone-200 text-stone-700"
+                                      : "bg-slate-800 hover:bg-slate-700 border-slate-700 text-stone-300"
+                                  }`}
+                                  title="Edit Class Question"
+                                  aria-label="Edit Class Question"
+                                >
+                                  <Edit3 className="w-3 h-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteCardId(activeCard.id)}
+                                  className={`p-1 rounded-lg border cursor-pointer transition ${
+                                    isLight
+                                      ? "bg-stone-100 hover:bg-rose-100 border-stone-200 text-stone-600 hover:text-rose-700"
+                                      : "bg-slate-800 hover:bg-rose-950/70 border-slate-700 text-stone-300 hover:text-rose-300"
+                                  }`}
+                                  title="Delete Class Question"
+                                  aria-label="Delete Class Question"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </>
+                            )
+                          )}
+                          {cards.length > 1 && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setActiveCardIndex((prev) => (prev - 1 + cards.length) % cards.length)
+                                }
+                                className={`p-1 rounded-lg border cursor-pointer transition ${
+                                  isLight
+                                    ? "bg-stone-100 hover:bg-stone-200 border-stone-200 text-stone-700"
+                                    : "bg-slate-800 hover:bg-slate-700 border-slate-700 text-stone-200"
+                                }`}
+                                aria-label="Previous Class Question"
+                              >
+                                <ChevronLeft className="w-3.5 h-3.5" />
+                              </button>
+                              <span
+                                className={`text-[10px] font-mono font-bold px-1 ${
+                                  isLight ? "text-stone-600" : "text-stone-300"
+                                }`}
+                              >
+                                {activeCardIndex + 1}/{cards.length}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setActiveCardIndex((prev) => (prev + 1) % cards.length)}
+                                className={`p-1 rounded-lg border cursor-pointer transition ${
+                                  isLight
+                                    ? "bg-stone-100 hover:bg-stone-200 border-stone-200 text-stone-700"
+                                    : "bg-slate-800 hover:bg-slate-700 border-slate-700 text-stone-200"
+                                }`}
+                                aria-label="Next Class Question"
+                              >
+                                <ChevronRight className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </div>
 
                       <p
@@ -950,15 +1169,16 @@ export const ClassDiscussionDrawer: React.FC<ClassDiscussionDrawerProps> = ({
                         </p>
                       )}
 
-                      {/* Teacher's Biblical Answer Guide (Unlocked after submission or in Teacher Mode) */}
-                      {activeCard.answer_guide && (
+                      {/* Teacher's Biblical Answer Guide (Strictly locked until student submits their own answer) */}
+                      {hasAnswerGuide && (
                         <div className="pt-1">
-                          {isFeedUnlocked ? (
+                          {isFeedUnlocked && visibleAnswerGuide ? (
                             <div>
                               <button
+                                id="btn-toggle-teacher-answer-guide"
                                 type="button"
                                 onClick={() => setIsGuideExpanded((v) => !v)}
-                                className={`inline-flex items-center gap-1.5 text-[11px] font-bold cursor-pointer ${
+                                className={`inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer ${
                                   isLight
                                     ? "text-amber-700 hover:text-amber-800"
                                     : "text-amber-300 hover:text-amber-200"
@@ -976,24 +1196,26 @@ export const ClassDiscussionDrawer: React.FC<ClassDiscussionDrawerProps> = ({
                               </button>
                               {isGuideExpanded && (
                                 <div
+                                  id="teacher-answer-guide-content"
                                   className={`mt-2 p-2.5 rounded-xl border text-sm leading-relaxed break-words [overflow-wrap:anywhere] ${
                                     isLight
                                       ? "bg-amber-50/70 border-amber-200 text-stone-800"
                                       : "bg-amber-500/10 border-amber-500/25 text-amber-100"
                                   }`}
                                 >
-                                  {activeCard.answer_guide}
+                                  {visibleAnswerGuide}
                                 </div>
                               )}
                             </div>
                           ) : (
                             <div
-                              className={`flex items-center gap-1.5 text-[11px] ${
+                              id="teacher-answer-guide-locked"
+                              className={`flex items-center gap-1.5 text-xs ${
                                 isLight ? "text-stone-500" : "text-stone-400"
                               }`}
                             >
-                              <Lock className="w-3 h-3 text-amber-500 shrink-0" />
-                              <span>Share your response below to unlock the Answer Guide & class feed.</span>
+                              <Lock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                              <span>Answer below to unlock the Teacher&apos;s Answer Guide &amp; class thread.</span>
                             </div>
                           )}
                         </div>
@@ -1048,19 +1270,22 @@ export const ClassDiscussionDrawer: React.FC<ClassDiscussionDrawerProps> = ({
                       </div>
                     ) : !isFeedUnlocked ? (
                       <div
-                        className={`p-5 rounded-2xl border text-center space-y-2 my-4 ${
+                        id="class-discussion-locked-gate"
+                        className={`p-5 rounded-2xl border text-center space-y-2.5 my-4 ${
                           isLight
                             ? "bg-amber-50/70 border-amber-200 text-amber-950"
                             : "bg-amber-500/10 border-amber-500/30 text-amber-100"
                         }`}
                       >
-                        <Lock className="w-5 h-5 text-amber-500 mx-auto" />
-                        <p className="text-xs font-bold">Share Your Thought First</p>
-                        <p className="text-[11px] leading-relaxed opacity-85">
-                          Post your answer below to join the live thread and see your classmates&apos; and teacher&apos;s responses.
+                        <div className="w-10 h-10 rounded-full bg-amber-500/15 text-amber-500 flex items-center justify-center mx-auto">
+                          <Lock className="w-5 h-5" />
+                        </div>
+                        <p className="text-sm font-bold">Answer First to Unlock This Thread</p>
+                        <p className="text-[13.5px] leading-relaxed opacity-90">
+                          Classmates&apos; answers and the teacher&apos;s replies stay hidden until you post your own response below. Once you submit, the full class conversation and Answer Guide unlock immediately.
                         </p>
                       </div>
-                    ) : activeCardResponses.length === 0 ? (
+                    ) : visibleCardResponses.length === 0 ? (
                       <div
                         className={`p-5 rounded-2xl border text-center space-y-1.5 my-4 ${
                           isLight
@@ -1068,11 +1293,11 @@ export const ClassDiscussionDrawer: React.FC<ClassDiscussionDrawerProps> = ({
                             : "bg-slate-900/60 border-slate-800 text-stone-400"
                         }`}
                       >
-                        <p className="text-xs font-semibold">No responses yet for this Class Question.</p>
-                        <p className="text-[11px] opacity-80">Be the first to start the conversation below!</p>
+                        <p className="text-sm font-semibold">No responses yet for this Class Question.</p>
+                        <p className="text-xs opacity-80">Be the first to start the conversation below!</p>
                       </div>
                     ) : (
-                      activeCardResponses.map((resp) => {
+                      visibleCardResponses.map((resp) => {
                         const isOwn = resp.user_id === authUserId;
                         const isMsgTeacher = teacherUserIds.has(resp.user_id);
                         const bubbleStyle = isMsgTeacher
@@ -1201,7 +1426,8 @@ export const ClassDiscussionDrawer: React.FC<ClassDiscussionDrawerProps> = ({
                   {activeCard && authUserId && activeClassContext && (
                     <form
                       onSubmit={handleSendMessage}
-                      className={`px-3.5 sm:px-4 pt-3 pb-3 sm:pb-[calc(env(safe-area-inset-bottom,0px)+0.85rem)] border-t shrink-0 space-y-2 min-w-0 ${
+                      style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 0.85rem)" }}
+                      className={`px-4 pt-3 border-t shrink-0 space-y-2 min-w-0 ${
                         isLight
                           ? "bg-white border-[#E5DFD5]"
                           : "bg-[#0F172A] border-[#C9973A]/30"

@@ -50,6 +50,8 @@ import { initContentUpdatesWatcher } from "./utils/contentUpdatesWatcher";
 import { AppLayout } from "./components/AppLayout";
 import { ThemeProvider } from "./context/ThemeContext";
 import { MediaInitializationProvider, StartupSafetyWrapper } from "./components/MediaInitializationProvider";
+import { AppErrorBoundary } from "./components/AppErrorBoundary";
+import { safeLocalStorageSet } from "./utils/safeStorage";
 
 function PublicLayout({ children }: { children: React.ReactNode }) {
   const { sabbathMode } = useSabbathMode();
@@ -140,7 +142,7 @@ function AnimatedRoutes() {
         const lastSent = localStorage.getItem("stba_last_reminder_date");
 
         if (lastSent !== todayStr) {
-          localStorage.setItem("stba_last_reminder_date", todayStr);
+          safeLocalStorageSet("stba_last_reminder_date", todayStr);
 
           // Trigger in-app notification with golden bell ringing sound and icon animation
           addNotification({
@@ -561,25 +563,29 @@ export function App() {
   }, []);
 
   return (
-    <Router>
-      <ThemeProvider>
-        <MediaInitializationProvider>
-          <StartupSafetyWrapper>
-            <SabbathModeProvider>
-              <AppProvider>
-                <SabbathSchoolProvider>
-                  <ElderStephenProvider>
-                    <AnimatedRoutes />
-                    <AppUpdateBanner />
-                    <PWAInstallBanner />
-                  </ElderStephenProvider>
-                </SabbathSchoolProvider>
-              </AppProvider>
-            </SabbathModeProvider>
-          </StartupSafetyWrapper>
-        </MediaInitializationProvider>
-      </ThemeProvider>
-    </Router>
+    <AppErrorBoundary scopeLabel="Application">
+      <Router>
+        <ThemeProvider>
+          <MediaInitializationProvider>
+            <StartupSafetyWrapper>
+              <SabbathModeProvider>
+                <AppProvider>
+                  <SabbathSchoolProvider>
+                    <ElderStephenProvider>
+                      <AppErrorBoundary scopeLabel="Study Workspace">
+                        <AnimatedRoutes />
+                      </AppErrorBoundary>
+                      <AppUpdateBanner />
+                      <PWAInstallBanner />
+                    </ElderStephenProvider>
+                  </SabbathSchoolProvider>
+                </AppProvider>
+              </SabbathModeProvider>
+            </StartupSafetyWrapper>
+          </MediaInitializationProvider>
+        </ThemeProvider>
+      </Router>
+    </AppErrorBoundary>
   );
 }
 

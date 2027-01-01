@@ -34,6 +34,59 @@ import { panelSyncBus } from "../lib/storage/panelSyncChannel";
 import { useSabbathSchoolStore } from "../store/useSabbathSchoolStore";
 import { logRecentStudySession, addStudySessionElapsedSeconds } from "../utils/recentStudiesTracker";
 import { unlockGeminiSpeechAudio } from "../utils/geminiSpeechPlayer";
+import { safeLocalStorageSet, safeLocalStorageRemove } from "../utils/safeStorage";
+import { AppErrorBoundary } from "./AppErrorBoundary";
+
+function normalizeStudyReport(raw: any): any | null {
+  if (!raw || typeof raw !== "object") return null;
+  const reference = typeof raw.reference === "string" ? raw.reference.trim() : "";
+  if (!reference) return null;
+  const rawStep1 = raw.step1 && typeof raw.step1 === "object" ? raw.step1 : {};
+  const rawTranslations = Array.isArray(rawStep1.translations) ? rawStep1.translations : [];
+  return {
+    ...raw,
+    reference,
+    topic: typeof raw.topic === "string" ? raw.topic : "Scripture Study",
+    introduction: typeof raw.introduction === "string" ? raw.introduction : "",
+    step1: {
+      summary: typeof rawStep1.summary === "string" ? rawStep1.summary : "",
+      dictionary: typeof rawStep1.dictionary === "string" ? rawStep1.dictionary : "",
+      ...rawStep1,
+      translations: rawTranslations,
+    },
+    step2: raw.step2 && typeof raw.step2 === "object" ? raw.step2 : {},
+    step3: raw.step3 && typeof raw.step3 === "object" ? raw.step3 : {},
+    step4: raw.step4 && typeof raw.step4 === "object" ? raw.step4 : {},
+    step5: raw.step5 && typeof raw.step5 === "object" ? raw.step5 : {},
+    step6: raw.step6 && typeof raw.step6 === "object" ? raw.step6 : {},
+    step7: raw.step7 && typeof raw.step7 === "object" ? raw.step7 : {},
+  };
+}
+
+function normalizeVerseList(raw: any): any[] | null {
+  if (!Array.isArray(raw)) return null;
+  const cleaned = raw
+    .filter((v) => v && typeof v === "object")
+    .map((v, idx) => {
+      const fallbackText = typeof v.text === "string" ? v.text : "";
+      const textObj =
+        v.text && typeof v.text === "object"
+          ? {
+              KJV: String(v.text.KJV ?? v.text.NKJV ?? v.text.ESV ?? v.text.NASB ?? ""),
+              NKJV: String(v.text.NKJV ?? v.text.KJV ?? v.text.ESV ?? v.text.NASB ?? ""),
+              ESV: String(v.text.ESV ?? v.text.KJV ?? v.text.NKJV ?? v.text.NASB ?? ""),
+              NASB: String(v.text.NASB ?? v.text.KJV ?? v.text.NKJV ?? v.text.ESV ?? ""),
+            }
+          : { KJV: fallbackText, NKJV: fallbackText, ESV: fallbackText, NASB: fallbackText };
+      const parsedNum = Number(v.verseNumber ?? v.verse ?? idx + 1);
+      return {
+        ...v,
+        verseNumber: Number.isFinite(parsedNum) && parsedNum > 0 ? parsedNum : idx + 1,
+        text: textObj,
+      };
+    });
+  return cleaned.length > 0 ? cleaned : null;
+}
 
 export function STBAStudyMode() {
   const { user, showConfetti } = useApp();
@@ -87,8 +140,8 @@ export function STBAStudyMode() {
       setRightPanelCollapsed(false);
     }
     const userKey = user?.email || "guest";
-    localStorage.setItem(`stba_viewMode_${userKey}`, effectiveMode);
-    localStorage.setItem(`stba_rightPanelCollapsed_${userKey}`, effectiveMode === "bible" ? "true" : "false");
+    safeLocalStorageSet(`stba_viewMode_${userKey}`, effectiveMode);
+    safeLocalStorageSet(`stba_rightPanelCollapsed_${userKey}`, effectiveMode === "bible" ? "true" : "false");
   };
 
   // Never allow split-screen on mobile/tablet screens (< 1024px)
@@ -130,7 +183,7 @@ export function STBAStudyMode() {
     if (pendingRef) return null;
     const saved = localStorage.getItem(`stba_last_study_report_${user?.email || "guest"}`);
     if (saved) {
-      try { return JSON.parse(saved); } catch (e) {}
+      try { return normalizeStudyReport(JSON.parse(saved)); } catch (e) {}
     }
     return null;
   });
@@ -350,7 +403,7 @@ export function STBAStudyMode() {
     if (pendingRef) return null;
     const saved = localStorage.getItem(`stba_customVerses_${user?.email || "guest"}`);
     if (saved) {
-      try { return JSON.parse(saved); } catch (e) {}
+      try { return normalizeVerseList(JSON.parse(saved)); } catch (e) {}
     }
     return null;
   });
@@ -384,7 +437,7 @@ export function STBAStudyMode() {
   const setGlobalHeaderCollapsed = (val: boolean) => {
     setGlobalHeaderCollapsedState(val);
     const userKey = user?.email || "anonymous";
-    localStorage.setItem(`stba_globalHeaderCollapsed_${userKey}`, val ? "true" : "false");
+    safeLocalStorageSet(`stba_globalHeaderCollapsed_${userKey}`, val ? "true" : "false");
   };
 
   const [storageModalOpen, setStorageModalOpen] = useState(false);
@@ -529,7 +582,7 @@ export function STBAStudyMode() {
     const cleanTopic = topicName.trim() || "Scripture Study";
 
     // If report is already loaded for this exact reference, do nothing
-    if (report && report.reference.toLowerCase() === cleanRef.toLowerCase()) {
+    if (report && typeof report.reference === "string" && report.reference.toLowerCase() === cleanRef.toLowerCase()) {
       return;
     }
 
@@ -538,7 +591,7 @@ export function STBAStudyMode() {
 
     // 1. Check IndexedDB persistent study resource cache (< 2ms, zero server traffic)
     try {
-      const idbCached = await stbaStorage.getStudyResource("exegesis_report", matchKey);
+      const idbCached = normalizeStudyReport(await stbaStorage.getStudyResource("exegesis_report", matchKey));
       if (idbCached) {
         setReport(idbCached);
         setActiveStepIndex(0);
@@ -566,7 +619,8 @@ export function STBAStudyMode() {
       console.warn("Error reading exegesis cache", e);
     }
 
-    const cachedEntry = cachedList.find(c => `${c.reference.toLowerCase()}|||${(c.topic || "").toLowerCase()}` === matchKey);
+    const safeCachedList = Array.isArray(cachedList) ? cachedList.map(normalizeStudyReport).filter(Boolean) : [];
+    const cachedEntry = safeCachedList.find(c => `${String(c.reference || "").toLowerCase()}|||${String(c.topic || "").toLowerCase()}` === matchKey);
 
     if (cachedEntry) {
       setReport(cachedEntry);
@@ -593,9 +647,17 @@ export function STBAStudyMode() {
       });
 
       if (response.ok) {
-        const data = await safeParseResponseJson<any>(response);
-        if (!data || data.ok === false) {
-          throw new Error(data?.error || "Non-JSON exegesis response");
+        const rawData = await safeParseResponseJson<any>(response);
+        if (!rawData || rawData.ok === false) {
+          throw new Error(rawData?.error || "Non-JSON exegesis response");
+        }
+        const data = normalizeStudyReport({
+          ...rawData,
+          reference: typeof rawData.reference === "string" && rawData.reference.trim() ? rawData.reference : cleanRef,
+          topic: typeof rawData.topic === "string" && rawData.topic.trim() ? rawData.topic : cleanTopic,
+        });
+        if (!data) {
+          throw new Error("Malformed exegesis report payload");
         }
         setReport(data);
         setActiveStepIndex(0);
@@ -604,10 +666,10 @@ export function STBAStudyMode() {
         // Persist to IndexedDB
         stbaStorage.saveStudyResource("exegesis_report", matchKey, data, cleanRef).catch(() => {});
 
-        // Save to cache (limit 6)
-        const filteredCache = cachedList.filter(c => `${c.reference.toLowerCase()}|||${(c.topic || "").toLowerCase()}` !== matchKey);
-        const updatedCache = [data, ...filteredCache].slice(0, 6);
-        localStorage.setItem(cacheKey, JSON.stringify(updatedCache));
+        // Save to cache (limit 4 in localStorage, quota-safe; full cache lives in IndexedDB)
+        const filteredCache = safeCachedList.filter(c => `${String(c.reference || "").toLowerCase()}|||${String(c.topic || "").toLowerCase()}` !== matchKey);
+        const updatedCache = [data, ...filteredCache].slice(0, 4);
+        safeLocalStorageSet(cacheKey, JSON.stringify(updatedCache));
 
         const greeting = `We are studying ${data.reference} (${data.topic}). We are currently in Step 1: Read & Literal Baselines. What are your initial exegesis observations?`;
         setStepChats((prev) => {
@@ -786,9 +848,10 @@ export function STBAStudyMode() {
         throw new Error("Failed to fetch custom passage.");
       }
       const data = await safeParseResponseJson<any>(response);
-      if (data && data.valid && Array.isArray(data.verses) && data.verses.length > 0) {
-        setCustomVerses(data.verses);
-        setCustomReference(data.canonicalReference);
+      const normalizedVerses = normalizeVerseList(data?.verses);
+      if (data && data.valid && normalizedVerses && normalizedVerses.length > 0) {
+        setCustomVerses(normalizedVerses);
+        setCustomReference(data.canonicalReference || targetRef);
         setErrorMsg("");
         return;
       }
@@ -850,27 +913,28 @@ export function STBAStudyMode() {
       if (!data || !data.valid) {
         data = await resolvePassageClientFallback(newRef);
       }
-      if (data && data.valid) {
-        setCustomVerses(data.verses);
-        setCustomReference(data.canonicalReference);
+      const normalizedNavVerses = normalizeVerseList(data?.verses);
+      if (data && data.valid && normalizedNavVerses) {
+        setCustomVerses(normalizedNavVerses);
+        setCustomReference(data.canonicalReference || newRef);
         
         setReport(prev => {
           if (!prev) {
-            return {
-              reference: data.canonicalReference,
+            return normalizeStudyReport({
+              reference: data.canonicalReference || newRef,
               topic: "Custom Scripture Study",
-              step1: { summary: "", translations: data.verses },
+              step1: { summary: "", translations: normalizedNavVerses },
               step2: { genre: "Covenant Sanctuary Truth" }
-            };
+            });
           }
-          return {
+          return normalizeStudyReport({
             ...prev,
-            reference: data.canonicalReference,
+            reference: data.canonicalReference || newRef,
             step1: {
-              ...prev.step1,
-              translations: data.verses
+              ...(prev.step1 || {}),
+              translations: normalizedNavVerses
             }
-          };
+          });
         });
 
         setActiveVerseIndex(newVerseNum);
@@ -1035,8 +1099,9 @@ export function STBAStudyMode() {
     setTopicHighlightTerms([]);
 
     const applyPassageResult = (passageData: { canonicalReference: string; verses: any[] }) => {
-      setCustomVerses(passageData.verses);
-      setCustomReference(passageData.canonicalReference);
+      const normalized = normalizeVerseList(passageData.verses) || [];
+      setCustomVerses(normalized);
+      setCustomReference(passageData.canonicalReference || targetRef);
 
       const pendingVerseStr = localStorage.getItem("stba_pending_verse_number");
       if (pendingVerseStr) {
@@ -1200,41 +1265,42 @@ export function STBAStudyMode() {
     }
   };
 
-  // Save active study session properties to localStorage
+  // Save active study session properties to localStorage (quota-safe so QuotaExceededError can never crash React)
   useEffect(() => {
     const userKey = user?.email || "guest";
-    localStorage.setItem(`stba_queryRef_${userKey}`, queryRef);
-    localStorage.setItem(`stba_queryTopic_${userKey}`, queryTopic);
-    localStorage.setItem(`stba_activeRightTab_${userKey}`, activeRightTab);
-    localStorage.setItem(`stba_rightPanelCollapsed_${userKey}`, rightPanelCollapsed ? "true" : "false");
+    safeLocalStorageSet(`stba_queryRef_${userKey}`, queryRef);
+    safeLocalStorageSet(`stba_queryTopic_${userKey}`, queryTopic);
+    safeLocalStorageSet(`stba_activeRightTab_${userKey}`, activeRightTab);
+    safeLocalStorageSet(`stba_rightPanelCollapsed_${userKey}`, rightPanelCollapsed ? "true" : "false");
     
     if (report) {
-      localStorage.setItem(`stba_last_study_report_${userKey}`, JSON.stringify(report));
+      safeLocalStorageSet(`stba_last_study_report_${userKey}`, JSON.stringify(report));
     } else {
-      localStorage.removeItem(`stba_last_study_report_${userKey}`);
+      safeLocalStorageRemove(`stba_last_study_report_${userKey}`);
     }
     
     if (customReference) {
-      localStorage.setItem(`stba_customReference_${userKey}`, customReference);
+      safeLocalStorageSet(`stba_customReference_${userKey}`, customReference);
     } else {
-      localStorage.removeItem(`stba_customReference_${userKey}`);
+      safeLocalStorageRemove(`stba_customReference_${userKey}`);
     }
 
     if (customVerses) {
-      localStorage.setItem(`stba_customVerses_${userKey}`, JSON.stringify(customVerses));
+      // Cap persisted localStorage verses to 40 (full chapter stays in IndexedDB & live state)
+      safeLocalStorageSet(`stba_customVerses_${userKey}`, JSON.stringify(customVerses.slice(0, 40)));
     } else {
-      localStorage.removeItem(`stba_customVerses_${userKey}`);
+      safeLocalStorageRemove(`stba_customVerses_${userKey}`);
     }
 
     // Save newly tracked study workspace states
-    localStorage.setItem(`stba_activeVerseIndex_${userKey}`, activeVerseIndex !== null ? String(activeVerseIndex) : "null");
-    localStorage.setItem(`stba_activeStepIndex_${userKey}`, String(activeStepIndex));
-    localStorage.setItem(`stba_chatInputs_${userKey}`, JSON.stringify(chatInputs));
-    localStorage.setItem(`stba_stepChats_${userKey}`, JSON.stringify(stepChats));
-    localStorage.setItem(`stba_theme_${userKey}`, theme);
-    localStorage.setItem(`stba_bibleFontSize_v3_${userKey}`, String(bibleFontSize));
-    localStorage.setItem(`stba_notebookFontSize_v2_${userKey}`, String(notebookFontSize));
-    localStorage.setItem(`stba_leftPaneWidth_${userKey}`, String(leftPaneWidth));
+    safeLocalStorageSet(`stba_activeVerseIndex_${userKey}`, activeVerseIndex !== null ? String(activeVerseIndex) : "null");
+    safeLocalStorageSet(`stba_activeStepIndex_${userKey}`, String(activeStepIndex));
+    safeLocalStorageSet(`stba_chatInputs_${userKey}`, JSON.stringify(chatInputs));
+    safeLocalStorageSet(`stba_stepChats_${userKey}`, JSON.stringify(stepChats));
+    safeLocalStorageSet(`stba_theme_${userKey}`, theme);
+    safeLocalStorageSet(`stba_bibleFontSize_v3_${userKey}`, String(bibleFontSize));
+    safeLocalStorageSet(`stba_notebookFontSize_v2_${userKey}`, String(notebookFontSize));
+    safeLocalStorageSet(`stba_leftPaneWidth_${userKey}`, String(leftPaneWidth));
 
   }, [
     queryRef, 
@@ -1314,13 +1380,13 @@ export function STBAStudyMode() {
       setViewMode("split");
       setRightPanelCollapsed(false);
       
-      localStorage.setItem(`stba_queryRef_${userKey}`, pendingRef);
-      localStorage.setItem(`stba_queryTopic_${userKey}`, pendingTopic);
-      localStorage.setItem(`stba_activeRightTab_${userKey}`, targetToolTab);
-      localStorage.setItem(`stba_activeStepIndex_${userKey}`, "0");
-      localStorage.setItem(`stba_chatInputs_${userKey}`, JSON.stringify(Array(7).fill("")));
-      localStorage.setItem(`stba_stepChats_${userKey}`, JSON.stringify(Array(7).fill([])));
-      localStorage.setItem(`stba_activeVerseIndex_${userKey}`, "null");
+      safeLocalStorageSet(`stba_queryRef_${userKey}`, pendingRef);
+      safeLocalStorageSet(`stba_queryTopic_${userKey}`, pendingTopic);
+      safeLocalStorageSet(`stba_activeRightTab_${userKey}`, targetToolTab);
+      safeLocalStorageSet(`stba_activeStepIndex_${userKey}`, "0");
+      safeLocalStorageSet(`stba_chatInputs_${userKey}`, JSON.stringify(Array(7).fill("")));
+      safeLocalStorageSet(`stba_stepChats_${userKey}`, JSON.stringify(Array(7).fill([])));
+      safeLocalStorageSet(`stba_activeVerseIndex_${userKey}`, "null");
 
       // Auto load the exegesis study workspace & trigger automatic search
       setTimeout(() => {
@@ -1349,7 +1415,7 @@ export function STBAStudyMode() {
         setSelectedDayIndex(detail.dayIndex);
       }
       if (typeof detail.verseNumber === "number" && detail.verseNumber > 0) {
-        localStorage.setItem("stba_pending_verse_number", String(detail.verseNumber));
+        safeLocalStorageSet("stba_pending_verse_number", String(detail.verseNumber));
       }
       setActiveRightTab("syllabus");
       setViewMode("split");
@@ -1539,7 +1605,7 @@ export function STBAStudyMode() {
               reference={customReference || (report ? report.reference : "")}
               topic={customReference ? (customReference.startsWith("Topic:") ? customReference : "Custom Scripture Study") : (report ? report.topic : "")}
               report={report}
-              translationsFromReport={customReference ? undefined : (report ? report.step1.translations : undefined)}
+              translationsFromReport={customReference ? undefined : (report?.step1?.translations ?? undefined)}
               customVerses={customVerses || undefined}
               activeVerseIndex={activeVerseIndex}
               setActiveVerseIndex={setActiveVerseIndex}
@@ -1654,6 +1720,7 @@ export function STBAStudyMode() {
             {/* Topic Search Active information block removed from UI per user specification while preserving all underlying activeTopicSearch logic and background synthesis */}
 
             <div className="flex-1 min-h-0 overflow-hidden relative">
+              <AppErrorBoundary compact scopeLabel="Workspace Tool">
               {/* Persistent Elder Stephen Commentary — Stays mounted across tab switches so live audio, WebSocket, and dynamic guidance never stop */}
               <div className={`w-full h-full overflow-hidden stba-font-scaled ${activeRightTab === "stephen" ? "block" : "hidden"}`} style={{ ["--stba-body-font-size" as any]: `${bibleFontSize}px` }}>
                 <ElderStephenCommentary
@@ -1837,6 +1904,7 @@ export function STBAStudyMode() {
                 </motion.div>
               </AnimatePresence>
             )}
+              </AppErrorBoundary>
           </div>
           </div>
         )}

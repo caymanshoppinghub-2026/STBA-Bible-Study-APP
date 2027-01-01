@@ -4,6 +4,7 @@
  */
 
 import { playNotificationBellRingSound } from "./audioFeedback";
+import { safeLocalStorageSet } from "./safeStorage";
 
 export interface AppNotification {
   id: string;
@@ -48,7 +49,7 @@ export function getStoredNotifications(): AppNotification[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_NOTIFICATIONS));
+      safeLocalStorageSet(STORAGE_KEY, JSON.stringify(DEFAULT_NOTIFICATIONS));
       return DEFAULT_NOTIFICATIONS;
     }
 
@@ -57,7 +58,7 @@ export function getStoredNotifications(): AppNotification[] {
 
     // If any expired notifications were filtered out, update localStorage
     if (pruned.length !== parsed.length) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(pruned));
+      safeLocalStorageSet(STORAGE_KEY, JSON.stringify(pruned));
     }
 
     return pruned;
@@ -73,7 +74,7 @@ export function getStoredNotifications(): AppNotification[] {
 function saveNotifications(list: AppNotification[]): void {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    safeLocalStorageSet(STORAGE_KEY, JSON.stringify(list));
     window.dispatchEvent(new CustomEvent("stba-notifications-changed", { detail: list }));
   } catch (err) {
     console.error("Error saving notifications:", err);

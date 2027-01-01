@@ -176,8 +176,9 @@ export const AdminLiveAlertWatcher: React.FC = () => {
           <button
             type="button"
             onClick={() => {
+              const dest = toast.targetUrl || "/admin";
               setToast(null);
-              navigate(targetUrl);
+              navigate(dest);
             }}
             className="mt-2 px-3 py-1 rounded-lg bg-[#C9973A] hover:bg-[#d8a542] text-[#0B1221] font-bold text-[11px] cursor-pointer"
           >

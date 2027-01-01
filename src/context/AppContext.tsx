@@ -9,6 +9,7 @@ import { UserAccount, Track, Scripture, SubscriptionTier } from "../types";
 import { saveProfileToSupabase, fetchProfileFromSupabase } from "../lib/notebookSync";
 import { supabase } from "../lib/supabase";
 import { apiFetch, safeParseResponseJson } from "../lib/apiFetch";
+import { safeLocalStorageSet } from "../utils/safeStorage";
 
 export interface UpgradeModalState {
   isOpen: boolean;
@@ -76,7 +77,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const setUserTier = useCallback((tier: SubscriptionTier, billingCycle: "monthly" | "annual" = "monthly") => {
     const normalized = normalizeTier(tier);
     setUserTierState(normalized);
-    localStorage.setItem("stba_user_tier", normalized.toLowerCase());
+    safeLocalStorageSet("stba_user_tier", normalized.toLowerCase());
 
     const entitlement = {
       tier: normalized,
@@ -84,17 +85,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       billingCycle,
       updatedAt: new Date().toISOString(),
     };
-    localStorage.setItem("stba_tier_entitlement_v1", JSON.stringify(entitlement));
+    safeLocalStorageSet("stba_tier_entitlement_v1", JSON.stringify(entitlement));
 
     setUserState((prev) => {
       if (!prev) return prev;
       const updated = { ...prev, tier: normalized };
-      localStorage.setItem("stba_user_profile", JSON.stringify(updated));
+      safeLocalStorageSet("stba_user_profile", JSON.stringify(updated));
       if (!updated.isGuest) {
         if (typeof navigator !== "undefined" && navigator.onLine) {
           saveProfileToSupabase(updated);
         } else {
-          localStorage.setItem("stba_pending_tier_sync", JSON.stringify(entitlement));
+          safeLocalStorageSet("stba_pending_tier_sync", JSON.stringify(entitlement));
         }
       }
       return updated;
@@ -181,7 +182,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } else {
         next = [...prev, scripture];
       }
-      localStorage.setItem("stba_favorite_scriptures", JSON.stringify(next));
+      safeLocalStorageSet("stba_favorite_scriptures", JSON.stringify(next));
       return next;
     });
   };
@@ -193,7 +194,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const updateFavoriteScriptureNotes = (id: string, notes: string) => {
     setFavoriteScriptures((prev) => {
       const next = prev.map((s) => s.id === id ? { ...s, notes } : s);
-      localStorage.setItem("stba_favorite_scriptures", JSON.stringify(next));
+      safeLocalStorageSet("stba_favorite_scriptures", JSON.stringify(next));
       return next;
     });
   };
@@ -210,9 +211,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (u.tier) {
         const normalized = normalizeTier(u.tier);
         setUserTierState(normalized);
-        localStorage.setItem("stba_user_tier", normalized.toLowerCase());
+        safeLocalStorageSet("stba_user_tier", normalized.toLowerCase());
       }
-      localStorage.setItem("stba_user_profile", JSON.stringify(u));
+      safeLocalStorageSet("stba_user_profile", JSON.stringify(u));
       if (!u.isGuest) {
         saveProfileToSupabase(u);
       }
@@ -227,7 +228,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       localStorage.removeItem("stba_ss_deck_cards");
       localStorage.removeItem("stba_memory_vault_list");
       localStorage.removeItem("stba_tier_entitlement_v1");
-      localStorage.setItem("stba_user_tier", "beginner");
+      safeLocalStorageSet("stba_user_tier", "beginner");
       setUserTierState("Beginner");
       try {
         if (typeof sessionStorage !== "undefined") {
@@ -310,8 +311,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setUserState(liveUser);
           const resolvedTier = normalizeTier(liveUser.tier);
           setUserTierState(resolvedTier);
-          localStorage.setItem("stba_user_tier", resolvedTier.toLowerCase());
-          localStorage.setItem("stba_user_profile", JSON.stringify(liveUser));
+          safeLocalStorageSet("stba_user_tier", resolvedTier.toLowerCase());
+          safeLocalStorageSet("stba_user_profile", JSON.stringify(liveUser));
         }
 
         // Strictly fetch live studied/completed texts directly from Supabase track_progress & active_recall_mastery
@@ -368,9 +369,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             order: typeof row.order === "number" ? row.order : idx,
             expanded: false
           }));
-          localStorage.setItem("stba_notebook_notes_v2", JSON.stringify(syncedNotes));
+          safeLocalStorageSet("stba_notebook_notes_v2", JSON.stringify(syncedNotes));
         } else {
-          localStorage.setItem("stba_notebook_notes_v2", JSON.stringify([]));
+          safeLocalStorageSet("stba_notebook_notes_v2", JSON.stringify([]));
         }
 
         if (isMounted) {
@@ -422,7 +423,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCompletedVerseIds((prev) => {
       if (prev.includes(id)) return prev;
       const next = [...prev, id];
-      localStorage.setItem("stba_completed_verses", JSON.stringify(next));
+      safeLocalStorageSet("stba_completed_verses", JSON.stringify(next));
       return next;
     });
   };
@@ -470,7 +471,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
 
-    localStorage.setItem(storageKey, "true");
+    safeLocalStorageSet(storageKey, "true");
 
     let message = customMsg || "";
     if (!message) {
@@ -515,7 +516,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   useEffect(() => {
-    localStorage.setItem("stba_selected_track", selectedTrackId);
+    safeLocalStorageSet("stba_selected_track", selectedTrackId);
   }, [selectedTrackId]);
 
   const trackStatsAllowed = !!(user && user.emailVerified);

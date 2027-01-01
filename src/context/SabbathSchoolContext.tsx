@@ -1,3 +1,4 @@
+import { safeLocalStorageSet } from "../utils/safeStorage";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -63,7 +64,7 @@ export const SabbathSchoolProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const handleSetWeeklyReflection = (val: string) => {
     setWeeklyReflection(val);
-    localStorage.setItem("stba_sabbath_weekly_reflection", val);
+    safeLocalStorageSet("stba_sabbath_weekly_reflection", val);
   };
 
   const addClassCard = (card: Omit<SabbathSchoolClassCard, "id" | "totalAttempts" | "successRate">) => {

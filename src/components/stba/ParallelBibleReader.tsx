@@ -1634,7 +1634,7 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
             </div>
           )
         ) : (
-          verses.map((verse, vIdx) => {
+          verses.filter((v) => v && typeof v === "object").map((verse, vIdx) => {
             const isHighlightedRow = activeVerseIndex === verse.verseNumber;
             
             // Get the first highlight color of this verse (across any translation) to set optional left border
@@ -1663,7 +1663,7 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          const textToSpeak = verse.text[selectedVersions[0] as keyof typeof verse.text] || "";
+                          const textToSpeak = verse.text?.[selectedVersions[0] as keyof typeof verse.text] || verse.text?.KJV || "";
                           speakVerseAloud(verse.verseNumber, textToSpeak);
                         }}
                         className={`md:hidden p-1 rounded-full transition-all duration-250 cursor-pointer shrink-0 ml-1 ${
@@ -1708,7 +1708,7 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
                 >
                   {selectedVersions.map((version, idx) => {
                     const isFirstColumn = idx === 0;
-                    const columnText = verse.text[version as keyof typeof verse.text] || "Translation not set";
+                    const columnText = verse.text?.[version as keyof typeof verse.text] || verse.text?.KJV || "Translation not set";
                     
                     // Get specifically matching cell highlights
                     const cellVerseRef = getSpecificVerseRef(verse.reference || reference, verse.verseNumber);
@@ -1742,7 +1742,7 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
                             <button
                               onClick={() => {
                                 // Speak only active primary version
-                                const textToSpeak = verse.text[selectedVersions[0] as keyof typeof verse.text] || "";
+                                const textToSpeak = verse.text?.[selectedVersions[0] as keyof typeof verse.text] || verse.text?.KJV || "";
                                 speakVerseAloud(verse.verseNumber, textToSpeak);
                               }}
                               className={`p-1 rounded-full transition-all duration-250 cursor-pointer ${
