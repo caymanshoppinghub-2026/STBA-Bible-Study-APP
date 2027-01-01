@@ -4,6 +4,7 @@ import { supabase } from './supabase'
 import { formatProperElderSpacing, ensureElderStephenOutlineCompletion, isSpecificScopedRequest, extractFirstName } from '../utils/elderSpacing'
 import { coalesceFragmentedChatHistory, recombineFragmentedTranscript } from '../utils/dictationBuffer'
 import { apiFetch, isAuthRedirectResponse, safeParseResponseJson } from './apiFetch'
+import { safeLocalStorageSet } from '../utils/safeStorage'
 
 export interface ChatMessagePayload {
   role: 'user' | 'elder' | 'model'
@@ -64,9 +65,12 @@ export interface ElderStephenPayload {
   metric_data?: any
   base_verse?: string
   related_verses?: any[]
+  alluded_verses?: Array<{ ref: string; matchedPhrase?: string; allusionReason?: string; description?: string }>
   notes?: string
   sessionMemory?: any
   commentaryMode?: 'prestige' | 'velocity' | 'auto'
+  hasWelcomedThisLogin?: boolean
+  isReturningLogin?: boolean
 }
 
 /**
@@ -231,6 +235,22 @@ export function buildUnifiedPayload(partial: Partial<ElderStephenPayload>): Elde
   const activeTool = partial.activeTool || 'Bible Reader';
   const lastPassage = partial.lastPassage || localStorage.getItem('stba_last_studied_passage') || '';
 
+  const loginWelcomeIdentity = String(userId || "guest_berean").toLowerCase().trim();
+  let hasWelcomedThisLogin = partial.hasWelcomedThisLogin;
+  let isReturningLogin = partial.isReturningLogin;
+  try {
+    if (hasWelcomedThisLogin === undefined) {
+      const welcomedFor = localStorage.getItem("stba_elder_welcomed_login_session_v1") || "";
+      hasWelcomedThisLogin = welcomedFor === loginWelcomeIdentity;
+    }
+    if (isReturningLogin === undefined) {
+      isReturningLogin = localStorage.getItem("stba_elder_has_ever_welcomed_v1") === "true";
+    }
+  } catch {
+    hasWelcomedThisLogin = Boolean(hasWelcomedThisLogin);
+    isReturningLogin = Boolean(isReturningLogin);
+  }
+
   const coalescedHistory = coalesceFragmentedChatHistory(partial.historyLog || []);
   const precedingUserTurn = [...coalescedHistory].reverse().find(m => m.role === 'user')?.text;
 
@@ -258,9 +278,12 @@ export function buildUnifiedPayload(partial: Partial<ElderStephenPayload>): Elde
     metric_data: partial.metric_data,
     base_verse: partial.base_verse || resolvedPassage,
     related_verses: partial.related_verses,
+    alluded_verses: partial.alluded_verses,
     notes: partial.notes,
     sessionMemory: partial.sessionMemory || sessionMemory,
-    commentaryMode: partial.commentaryMode
+    commentaryMode: partial.commentaryMode,
+    hasWelcomedThisLogin,
+    isReturningLogin
   }
 }
 
@@ -364,6 +387,11 @@ export async function callElderStephen(partialPayload: Partial<ElderStephenPaylo
           data.text = ensureElderStephenOutlineCompletion(data.text, payload.passage || payload.base_verse || payload.verse, payload.noteTitle, payload.userAction);
         }
         data.text = formatProperElderSpacing(data.text)
+        if (payload.userAction !== "cross_reference" && payload.currentMode !== "Sabbath School Studies" && payload.currentMode !== "Syllabus") {
+          const loginWelcomeIdentity = String(payload.userId || "guest_berean").toLowerCase().trim();
+          safeLocalStorageSet("stba_elder_welcomed_login_session_v1", loginWelcomeIdentity);
+          safeLocalStorageSet("stba_elder_has_ever_welcomed_v1", "true");
+        }
         const elapsed = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startTime)
         return {
           ...data,

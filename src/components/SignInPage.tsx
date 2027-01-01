@@ -156,6 +156,7 @@ export const SignInPage: React.FC = () => {
 
       sessionStorage.setItem("stba_session_tour_completed", "true");
       sessionStorage.removeItem("stba_session_welcomed");
+      localStorage.removeItem("stba_elder_welcomed_login_session_v1");
       sessionStorage.removeItem("stba_session_welcomed_spoken");
 
       // Redirect directly to the dashboard

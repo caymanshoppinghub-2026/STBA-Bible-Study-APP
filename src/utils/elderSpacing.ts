@@ -83,6 +83,7 @@ export function extractScriptureReference(text: string): string | null {
 export function isSpecificScopedRequest(text?: string): boolean {
   if (!text || typeof text !== "string") return false;
   const t = text.toLowerCase().trim();
+  if (t === "cross_reference") return true;
   const patterns = [
     /\b(just (the )?(first|1st|second|2nd|last|opening|closing) (line|sentence|verse|phrase|part)|only (the )?(first|1st|second|2nd|last) (line|sentence|verse|phrase)|analyze (just|only) (the )?(first|1st|second|2nd|last)?\s*(line|sentence|verse|phrase))\b/i,
     /\b(detail a single concept|detail (this|the) concept|single concept|single idea|explain (only|just) (this|the) concept|focus (only|solely|just) on)\b/i,

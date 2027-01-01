@@ -5366,14 +5366,32 @@ export const CrossReferenceEngine: React.FC<ToolProps> = ({
   const activeLookupKey = currentBaseRef.toLowerCase().trim();
   const sessionXrefKey = `stba_xref_insight_${encodeURIComponent(activeLookupKey)}`;
   const precompiledMatch = PRECOMPILED_XREFS[activeLookupKey];
+  type SemanticAllusionEntry = {
+    ref: string;
+    description: string;
+    matchedPhrase: string;
+    allusionReason: string;
+    kind?: string;
+  };
+
   const [dynamicWitnessesMap, setDynamicWitnessesMap] = useState<
     Record<string, Array<{ ref: string; description: string }>>
   >({});
+  const [dynamicAllusionsMap, setDynamicAllusionsMap] = useState<
+    Record<string, SemanticAllusionEntry[]>
+  >({});
+  const [loadingAllusions, setLoadingAllusions] = useState<boolean>(false);
+  const fetchedXrefKeysRef = useRef<Set<string>>(new Set());
 
-  // Dynamically fetch interconnected TSK cross-references for ANY verse in the Bible
+  // Dynamically fetch interconnected TSK cross-references AND semantic allusions for ANY verse in the Bible
   useEffect(() => {
-    if (precompiledMatch || dynamicWitnessesMap[activeLookupKey]) return;
+    if (fetchedXrefKeysRef.current.has(activeLookupKey)) {
+      setLoadingAllusions(false);
+      return;
+    }
+
     let cancelled = false;
+    setLoadingAllusions(true);
     apiFetch("/api/study/cross-references", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -5381,18 +5399,39 @@ export const CrossReferenceEngine: React.FC<ToolProps> = ({
     })
       .then((res) => (res.ok ? safeParseResponseJson<any>(res) : null))
       .then((data) => {
-        if (!cancelled && data?.valid && Array.isArray(data.witnesses) && data.witnesses.length > 0) {
-          setDynamicWitnessesMap((prev) => ({
+        if (cancelled) return;
+        fetchedXrefKeysRef.current.add(activeLookupKey);
+        if (data?.valid) {
+          if (!precompiledMatch && Array.isArray(data.witnesses) && data.witnesses.length > 0) {
+            setDynamicWitnessesMap((prev) => ({
+              ...prev,
+              [activeLookupKey]: data.witnesses,
+            }));
+          }
+          setDynamicAllusionsMap((prev) => ({
             ...prev,
-            [activeLookupKey]: data.witnesses,
+            [activeLookupKey]: Array.isArray(data.allusions) ? data.allusions : [],
+          }));
+        } else {
+          setDynamicAllusionsMap((prev) => ({
+            ...prev,
+            [activeLookupKey]: [],
           }));
         }
+        setLoadingAllusions(false);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setLoadingAllusions(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, [activeLookupKey, currentBaseRef, precompiledMatch, dynamicWitnessesMap]);
+  }, [activeLookupKey, currentBaseRef, precompiledMatch]);
+
+  const currentAllusionsList = React.useMemo<SemanticAllusionEntry[]>(
+    () => dynamicAllusionsMap[activeLookupKey] || [],
+    [dynamicAllusionsMap, activeLookupKey]
+  );
 
   const [customWitnessInput, setCustomWitnessInput] = useState("");
   const [studyNotes, setStudyNotes] = useState(() => {
@@ -5402,14 +5441,7 @@ export const CrossReferenceEngine: React.FC<ToolProps> = ({
       return "";
     }
   });
-  const [analyzingNotes, setAnalyzingNotes] = useState(false);
-  const [elderStephenInsight, setElderStephenInsight] = useState(() => {
-    try {
-      return localStorage.getItem(sessionXrefKey) || "";
-    } catch {
-      return "";
-    }
-  });
+
   const [manualWitnesses, setManualWitnesses] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem(`${sessionXrefKey}_witnesses`);
@@ -5425,9 +5457,6 @@ export const CrossReferenceEngine: React.FC<ToolProps> = ({
   // Sync state into localStorage for current scripture session
   useEffect(() => {
     try {
-      if (elderStephenInsight) {
-        localStorage.setItem(sessionXrefKey, elderStephenInsight);
-      }
       if (studyNotes) {
         localStorage.setItem(`${sessionXrefKey}_notes`, studyNotes);
       }
@@ -5435,13 +5464,11 @@ export const CrossReferenceEngine: React.FC<ToolProps> = ({
         localStorage.setItem(`${sessionXrefKey}_witnesses`, JSON.stringify(manualWitnesses));
       }
     } catch (e) {}
-  }, [elderStephenInsight, studyNotes, manualWitnesses, sessionXrefKey]);
+  }, [studyNotes, manualWitnesses, sessionXrefKey]);
 
   // Load when passage changes
   useEffect(() => {
     try {
-      const savedInsight = localStorage.getItem(sessionXrefKey);
-      setElderStephenInsight(savedInsight || "");
       const savedNotes = localStorage.getItem(`${sessionXrefKey}_notes`);
       setStudyNotes(savedNotes || "");
       const savedWitnesses = localStorage.getItem(`${sessionXrefKey}_witnesses`);
@@ -5494,6 +5521,7 @@ export const CrossReferenceEngine: React.FC<ToolProps> = ({
     const allRefs = [
       currentBaseRef,
       ...currentWitnessesList.map((w: { ref: string }) => w.ref),
+      ...currentAllusionsList.map((a) => a.ref),
       ...manualWitnesses,
     ].filter(Boolean);
 
@@ -5506,7 +5534,7 @@ export const CrossReferenceEngine: React.FC<ToolProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [currentBaseRef, currentWitnessesList, manualWitnesses]);
+  }, [currentBaseRef, currentWitnessesList, currentAllusionsList, manualWitnesses]);
 
   const handleCopyWitnessToNotes = (e: React.MouseEvent, ref: string, kjvText: string, noteDesc?: string) => {
     e.stopPropagation();
@@ -5531,38 +5559,6 @@ export const CrossReferenceEngine: React.FC<ToolProps> = ({
 
   const handleDetachManualWitness = (ref: string) => {
     setManualWitnesses(prev => prev.filter(w => w !== ref));
-  };
-
-  const handleAnalyzeDoctrinalChain = async () => {
-    setAnalyzingNotes(true);
-    setElderStephenInsight("");
-    try {
-      const witnessRefs = [
-        ...currentWitnessesList.map(w => w.ref),
-        ...manualWitnesses
-      ];
-      const payload = {
-        currentMode: "STBA" as const,
-        noteTitle: `Cross-Reference Study: ${currentBaseRef}`,
-        noteContent: `Anchor Scripture: ${currentBaseRef}\nLinguistic Witnesses Compare:\n${witnessRefs.join(", ")}\n\nMy Exegesis Synthesis Notes:\n${studyNotes || "Scripture acts as its own divine expositor."}`,
-        base_verse: currentBaseRef,
-        related_verses: witnessRefs,
-        notes: studyNotes,
-        userAction: "cross_reference"
-      };
-
-      const result = await callElderStephen(payload);
-      if (result && result.text) {
-        setElderStephenInsight(result.text);
-      } else {
-        setElderStephenInsight("The scriptural witnesses align perfectly under Sola Scriptura. The sanctuary shadow models found in earthly services align precisely with the heavenly ministration of our Great High Priest.");
-      }
-    } catch (e: any) {
-      console.error(e);
-      setElderStephenInsight("Unable to call high-level academic model details. Visually, these scriptural paths demonstrate the line-upon-line consistency of Bible truth.");
-    } finally {
-      setAnalyzingNotes(false);
-    }
   };
 
   return (
@@ -5809,6 +5805,133 @@ export const CrossReferenceEngine: React.FC<ToolProps> = ({
           </div>
         </div>
 
+        {/* Semantic Allusions & Echoed Language Section */}
+        <div
+          id="xref-semantic-allusions-section"
+          className={`rounded-xl border font-sans not-italic overflow-hidden ${
+            theme === "dark"
+              ? "bg-[#151A22] border-[#2B3240] text-[#E6E8EC]"
+              : "bg-[#FDFBF7] border-amber-200/70 text-stone-900 shadow-2xs"
+          }`}
+        >
+          <div
+            className={`px-3.5 py-2.5 border-b flex items-center justify-between gap-2 ${
+              theme === "dark" ? "bg-[#1D232E] border-[#2B3240]" : "bg-amber-50/70 border-amber-200/60"
+            }`}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <Sparkles className="w-3.5 h-3.5 text-[#C9973A] shrink-0" />
+              <div className="min-w-0">
+                <h4 className="font-bold text-xs tracking-wide uppercase truncate">
+                  Allusions & Echoed Language
+                </h4>
+                <p className={`text-[10px] truncate ${theme === "dark" ? "text-stone-400" : "text-stone-600"}`}>
+                  Related passages alluded to by key phrases & imagery in {currentBaseRef}
+                </p>
+              </div>
+            </div>
+            {currentAllusionsList.length > 0 && (
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold shrink-0 ${
+                  theme === "dark"
+                    ? "bg-amber-500/15 text-[#F3CF65] border border-amber-500/30"
+                    : "bg-amber-100 text-amber-800 border border-amber-300"
+                }`}
+              >
+                {currentAllusionsList.length} found
+              </span>
+            )}
+          </div>
+
+          <div className="px-3.5 py-2.5 space-y-3">
+            {loadingAllusions && currentAllusionsList.length === 0 ? (
+              <div className="flex items-center gap-2 py-2 text-xs text-stone-400">
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C9973A]" />
+                <span>Scanning Scripture for verbal echoes and thematic allusions...</span>
+              </div>
+            ) : currentAllusionsList.length > 0 ? (
+              currentAllusionsList.map((allusion, aIdx) => {
+                const lookup = powerLookupMap[allusion.ref];
+                const verses = lookup?.verses || [];
+                const canonicalRef = lookup?.canonicalReference || allusion.ref;
+                const kjvText =
+                  verses.length > 0
+                    ? verses.map((v) => v.text).join(" ")
+                    : allusion.description;
+
+                return (
+                  <LogosScriptureHoverTrigger
+                    key={`semantic-allusion-${allusion.ref}-${aIdx}`}
+                    reference={canonicalRef}
+                    asBlock
+                  >
+                    <div
+                      onClick={() => onReferenceChange(canonicalRef)}
+                      className={`p-2.5 rounded-lg border transition-colors cursor-pointer space-y-1.5 ${
+                        theme === "dark"
+                          ? "bg-[#1A202A]/70 border-[#283040] hover:bg-[#222938]"
+                          : "bg-white border-stone-200/80 hover:bg-amber-50/40"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span className="text-[#C9973A] hover:text-amber-400 hover:underline font-semibold text-sm">
+                          {canonicalRef}
+                        </span>
+                        {allusion.matchedPhrase && (
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold ${
+                              theme === "dark"
+                                ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+                                : "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                            }`}
+                          >
+                            Echoes: “{allusion.matchedPhrase}”
+                          </span>
+                        )}
+                      </div>
+
+                      {allusion.allusionReason && (
+                        <p className={`text-[11px] italic leading-snug ${theme === "dark" ? "text-stone-400" : "text-stone-600"}`}>
+                          {allusion.allusionReason}
+                        </p>
+                      )}
+
+                      <p
+                        className={`leading-relaxed font-sans font-normal ${
+                          theme === "dark" ? "text-[#E6E8EC]" : "text-stone-900"
+                        }`}
+                        style={{ fontSize: "14.5px", lineHeight: 1.55 }}
+                      >
+                        {kjvText}
+                      </p>
+
+                      <div className="pt-0.5 flex items-center justify-end">
+                        <button
+                          type="button"
+                          onClick={(e) => handleCopyWitnessToNotes(e, canonicalRef, kjvText, allusion.allusionReason)}
+                          className={`text-[10.5px] font-mono font-semibold px-2 py-0.5 rounded transition-colors cursor-pointer ${
+                            copiedWitnessRef === canonicalRef
+                              ? "text-emerald-400"
+                              : theme === "dark"
+                                ? "text-stone-400 hover:text-amber-300 hover:bg-stone-800"
+                                : "text-stone-600 hover:text-amber-700 hover:bg-stone-100"
+                          }`}
+                        >
+                          {copiedWitnessRef === canonicalRef ? "Added to Notes ✓" : "+ Add to Synthesis Notes"}
+                        </button>
+                      </div>
+                    </div>
+                  </LogosScriptureHoverTrigger>
+                );
+              })
+            ) : (
+              <p className={`text-xs py-1 ${theme === "dark" ? "text-stone-400" : "text-stone-600"}`}>
+                Select any verse in the Bible Reader to surface echoed phrases and parallel allusions across Scripture.
+              </p>
+            )}
+          </div>
+        </div>
+
         {/* Form to attach custom Scripture matches */}
         <form onSubmit={handleAddManualWitness} className="space-y-2.5 pt-2 border-t border-gray-700/40 select-none">
           <label className="text-[10px] font-mono font-bold tracking-wider text-[#C9973A] uppercase block">
@@ -5853,42 +5976,7 @@ export const CrossReferenceEngine: React.FC<ToolProps> = ({
             }`}
           />
 
-          <button
-            type="button"
-            onClick={handleAnalyzeDoctrinalChain}
-            disabled={analyzingNotes}
-            className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-45 text-white font-mono text-xs uppercase tracking-wider font-extrabold rounded-lg flex items-center justify-center gap-2 transition-all cursor-pointer shadow"
-          >
-            {analyzingNotes ? (
-              <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>Weighing scriptural chain testimony...</span>
-              </>
-            ) : (
-              <>
-                <Compass className="w-3.5 h-3.5" />
-                <span>Verify Covenant Integrity</span>
-              </>
-            )}
-          </button>
         </div>
-
-        {/* Analytical Output Result */}
-        {elderStephenInsight && (
-          <div className={`p-4 rounded-xl border space-y-2 select-text animate-fade-in ${
-            theme === "dark" ? "bg-stone-900/25 border-emerald-900/30" : "bg-emerald-50/20 border-emerald-100"
-          }`}>
-            <div className="flex items-center gap-1.5 border-b pb-1 border-transparent select-none">
-              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-              <span className="text-[9.5px] font-mono font-black text-emerald-500 uppercase">
-                Elder Stephen's Doctrinal Calibration
-              </span>
-            </div>
-            <p className={`font-serif text-xs leading-relaxed ${theme === "dark" ? "text-gray-300" : "text-gray-850"}`}>
-              {elderStephenInsight}
-            </p>
-          </div>
-        )}
       </div>
     </div>
   );

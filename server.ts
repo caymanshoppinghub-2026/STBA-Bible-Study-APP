@@ -6234,6 +6234,258 @@ app.get("/api/study/verse-of-the-day", (req, res) => {
     "but", "are", "was", "all", "one", "men", "man", "day", "days", "things", "thing"
   ]);
 
+  interface SemanticAllusionItem {
+    ref: string;
+    description: string;
+    matchedPhrase: string;
+    allusionReason: string;
+    kind: "thematic_allusion" | "phrase_parallel" | "verbal_echo";
+  }
+
+  interface BiblicalAllusionRule {
+    pattern: RegExp;
+    label: string;
+    reason: string;
+    refs: string[];
+  }
+
+  const BIBLICAL_ALLUSION_RULES: BiblicalAllusionRule[] = [
+    { pattern: /\b(broken(?:\s+and\s+a)?\s+contrite|broken\s+heart|contrite\s+spirit|contrite\s+heart)\b/i, label: "broken & contrite heart", reason: "Echoes God's dwelling with the humble and contrite in spirit", refs: ["Isaiah 57:15", "Isaiah 66:2", "Psalms 34:18", "Joel 2:13"] },
+    { pattern: /\b(clean\s+heart|new\s+heart|right\s+spirit|new\s+spirit|renew)\b/i, label: "clean heart & renewed spirit", reason: "Alludes to the New Covenant promise of heart-recreation", refs: ["Ezekiel 36:26", "Ezekiel 11:19", "Jeremiah 31:33", "2 Corinthians 5:17"] },
+    { pattern: /\b(hyssop|purge\s+me|whiter\s+than\s+snow|wash\s+me|scarlet|crimson)\b/i, label: "hyssop & ritual cleansing", reason: "Alludes to Passover & sanctuary cleansing rituals fulfilled in Christ's blood", refs: ["Exodus 12:22", "Leviticus 14:4", "Isaiah 1:18", "Hebrews 9:19", "1 John 1:7"] },
+    { pattern: /\b(blot\s+out|blotted\s+out|transgressions?|iniquit(?:y|ies))\b/i, label: "blotting out transgressions", reason: "Echoes sanctuary atonement and the final blotting out of sins", refs: ["Isaiah 43:25", "Isaiah 44:22", "Acts 3:19", "Leviticus 16:30"] },
+    { pattern: /\b(holy\s+spirit|thy\s+spirit|free\s+spirit|spirit\s+of\s+god)\b/i, label: "presence of the Holy Spirit", reason: "Connects divine indwelling and anointing across Old and New Testaments", refs: ["Joel 2:28", "John 14:16", "Romans 8:9", "Ephesians 4:30"] },
+    { pattern: /\b(sacrifices?\s+of\s+god|burnt\s+offering|offering|oblation|altar)\b/i, label: "true sacrifice & sanctuary altar", reason: "Echoes prophetic contrast between formal ritual and surrendered obedience", refs: ["1 Samuel 15:22", "Hosea 6:6", "Micah 6:8", "Romans 12:1", "Hebrews 10:5"] },
+    { pattern: /\b(shepherd|green\s+pastures|still\s+waters|valley\s+of\s+the\s+shadow|rod\s+and\s+thy\s+staff)\b/i, label: "Shepherd & flock imagery", reason: "Alludes to Messiah as the Good Shepherd leading His covenant flock", refs: ["Ezekiel 34:11", "Isaiah 40:11", "John 10:11", "Revelation 7:17"] },
+    { pattern: /\b(in\s+the\s+beginning|created\s+the\s+heaven|framed\s+by\s+the\s+word|made\s+heaven\s+and\s+earth)\b/i, label: "Creation origin language", reason: "Echoes Genesis Creation and the Creator's sovereign spoken Word", refs: ["Genesis 1:1", "John 1:1", "Psalms 33:6", "Colossians 1:16", "Revelation 14:7"] },
+    { pattern: /\b(sabbath|seventh\s+day|sanctified\s+it|rested\s+on\s+the\s+seventh|my\s+rest)\b/i, label: "Sabbath memorial & rest", reason: "Echoes Creation rest, covenant sign, and eternal Sabbath rest", refs: ["Genesis 2:3", "Exodus 20:8", "Ezekiel 20:12", "Isaiah 58:13", "Hebrews 4:9"] },
+    { pattern: /\b(sanctuary|tabernacle|holy\s+place|most\s+holy|mercy\s+seat|ark\s+of\s+(?:his|the)\s+testament|veil)\b/i, label: "Sanctuary & heavenly tabernacle", reason: "Alludes to the earthly pattern pointing to Christ's heavenly ministration", refs: ["Exodus 25:8", "Leviticus 16:16", "Daniel 8:14", "Hebrews 8:1", "Revelation 11:19"] },
+    { pattern: /\b(high\s+priest|priest\s+for\s+ever|melchisedec|intercession|mediator|advocate)\b/i, label: "High Priestly mediation", reason: "Echoes Christ's eternal priesthood and heavenly intercession", refs: ["Psalms 110:4", "Hebrews 4:14", "Hebrews 7:25", "1 Timothy 2:5", "1 John 2:1"] },
+    { pattern: /\b(lamb|slain|precious\s+blood|without\s+blemish|without\s+spot|passover)\b/i, label: "Lamb & Passover redemption", reason: "Alludes to the Passover lamb and Isaiah's suffering Servant fulfilled at Calvary", refs: ["Exodus 12:5", "Isaiah 53:7", "John 1:29", "1 Peter 1:19", "Revelation 5:6"] },
+    { pattern: /\b(new\s+covenant|everlasting\s+covenant|write\s+it\s+in\s+their\s+hearts|tables\s+of\s+stone|covenant)\b/i, label: "Covenant written on the heart", reason: "Alludes to God's promise to internalize His law through the Spirit", refs: ["Jeremiah 31:31", "Jeremiah 31:33", "Hebrews 8:10", "2 Corinthians 3:3", "Deuteronomy 6:6"] },
+    { pattern: /\b(commandments?\s+of\s+god|keep\s+(?:my|his|the)\s+commandments|law\s+of\s+the\s+lord|statutes|testimonies)\b/i, label: "commandments & covenant loyalty", reason: "Echoes love-motivated obedience throughout Old and New Testament covenant passages", refs: ["Exodus 20:6", "Psalms 19:7", "John 14:15", "Revelation 12:17", "Revelation 14:12"] },
+    { pattern: /\b(faith\s+of\s+jesus|patience\s+of\s+the\s+saints|remnant|testimony\s+of\s+jesus)\b/i, label: "remnant faith & perseverance", reason: "Connects end-time faithful perseverance with prophetic Spirit of Testimony", refs: ["Revelation 12:17", "Revelation 14:12", "Revelation 19:10", "Galatians 2:20"] },
+    { pattern: /\b(everlasting\s+gospel|fear\s+god|give\s+glory|hour\s+of\s+his\s+judgment|worship\s+him)\b/i, label: "Three Angels & judgment call", reason: "Alludes to Ecclesiastes, Daniel's judgment scene, and Exodus Creator worship", refs: ["Ecclesiastes 12:13", "Daniel 7:10", "Exodus 20:11", "Revelation 14:6", "Revelation 14:7"] },
+    { pattern: /\b(babylon|fallen|wine\s+of\s+the\s+wrath|come\s+out\s+of\s+her)\b/i, label: "Babylon's fall & call to separate", reason: "Echoes Isaiah and Jeremiah's prophecies of Babylon's downfall", refs: ["Isaiah 21:9", "Jeremiah 51:8", "Jeremiah 51:45", "Revelation 14:8", "Revelation 18:2"] },
+    { pattern: /\b(seal\s+of\s+(?:the\s+living\s+)?god|sealed|foreheads?|mark\s+of\s+the\s+beast)\b/i, label: "divine seal & allegiance", reason: "Alludes to Ezekiel's mark of deliverance and Isaiah's sealing of the law", refs: ["Ezekiel 9:4", "Isaiah 8:16", "Deuteronomy 6:8", "Revelation 7:2", "Ephesians 4:30"] },
+    { pattern: /\b(lamp\s+unto\s+my\s+feet|light\s+unto\s+my\s+path|light\s+of\s+the\s+world|shined\s+in\s+darkness|true\s+light)\b/i, label: "Scripture & Christ as divine light", reason: "Connects Word-as-light imagery across Wisdom literature, Prophets, and Gospels", refs: ["Psalms 119:105", "Proverbs 6:23", "Isaiah 9:2", "John 1:5", "John 8:12"] },
+    { pattern: /\b(living\s+water|water\s+of\s+life|fountain\s+of\s+living|thirst|river\s+of\s+water)\b/i, label: "living water & spiritual thirst", reason: "Alludes to Ezekiel's sanctuary river and Jeremiah's fountain of living waters", refs: ["Jeremiah 2:13", "Isaiah 55:1", "Ezekiel 47:9", "John 4:14", "John 7:38", "Revelation 22:1"] },
+    { pattern: /\b(bread\s+of\s+life|manna|bread\s+from\s+heaven|eateth\s+my\s+flesh)\b/i, label: "heavenly bread & wilderness manna", reason: "Alludes to Exodus manna and Deuteronomy's word-as-bread principle", refs: ["Exodus 16:15", "Deuteronomy 8:3", "Psalms 78:24", "John 6:35", "Revelation 2:17"] },
+    { pattern: /\b(tree\s+of\s+life|paradise\s+of\s+god|leaves\s+of\s+the\s+tree|garden\s+of\s+eden)\b/i, label: "Tree of Life & Eden restored", reason: "Echoes Genesis Eden restored in the New Jerusalem", refs: ["Genesis 2:9", "Genesis 3:22", "Ezekiel 47:12", "Revelation 2:7", "Revelation 22:2"] },
+    { pattern: /\b(sleep|asleep|dust\s+of\s+the\s+earth|dead\s+know\s+not|resurrection|trump\s+of\s+god|last\s+trump)\b/i, label: "death as sleep & resurrection hope", reason: "Echoes biblical testimony of unconscious sleep until Christ's resurrection call", refs: ["Ecclesiastes 9:5", "Daniel 12:2", "John 11:11", "1 Corinthians 15:52", "1 Thessalonians 4:16"] },
+    { pattern: /\b(rock|fortress|refuge|strong\s+tower|buckler|shield|horn\s+of\s+my\s+salvation|secret\s+place|shadow\s+of\s+the\s+almighty)\b/i, label: "God as Rock, Refuge & Fortress", reason: "Alludes to Moses' Song of the Rock and David's deliverance psalms", refs: ["Deuteronomy 32:4", "2 Samuel 22:2", "Psalms 18:2", "Psalms 91:1", "1 Corinthians 10:4"] },
+    { pattern: /\b(grace|saved\s+through\s+faith|justified|righteousness\s+of\s+god|imputed|free\s+gift)\b/i, label: "righteousness by faith & grace", reason: "Echoes Abraham's credited righteousness and Habakkuk's gospel anchor", refs: ["Genesis 15:6", "Habakkuk 2:4", "Romans 3:22", "Ephesians 2:8", "Titus 2:11"] },
+    { pattern: /\b(new\s+song|harp|sing\s+unto\s+the\s+lord|praise\s+ye\s+the\s+lord|hallelujah)\b/i, label: "redeemed new song motif", reason: "Connects Psalm praise language with the song of Moses and the Lamb", refs: ["Psalms 40:3", "Psalms 96:1", "Isaiah 42:10", "Revelation 5:9", "Revelation 14:3"] },
+    { pattern: /\b(clouds?\s+of\s+heaven|every\s+eye\s+shall\s+see|coming\s+in\s+the\s+clouds|son\s+of\s+man|second\s+time)\b/i, label: "Second Coming in the clouds", reason: "Alludes to Daniel 7's Son of Man vision and Zechariah's pierced Messiah", refs: ["Daniel 7:13", "Zechariah 12:10", "Matthew 24:30", "Acts 1:11", "Revelation 1:7"] },
+    { pattern: /\b(image\s+of\s+god|likeness|breath\s+of\s+life|living\s+soul)\b/i, label: "Imago Dei & breath of life", reason: "Alludes to humanity's creation and restoration into Christ's image", refs: ["Genesis 1:27", "Genesis 2:7", "Colossians 3:10", "2 Corinthians 3:18"] },
+    { pattern: /\b(serpent|dragon|bruise\s+thy\s+head|enmity|accuser\s+of\s+our\s+brethren|lucifer|son\s+of\s+the\s+morning)\b/i, label: "Great Controversy & serpent defeat", reason: "Alludes to the Genesis 3:15 protoevangelium and cosmic conflict", refs: ["Genesis 3:15", "Isaiah 14:12", "Ezekiel 28:15", "Romans 16:20", "Revelation 12:9"] },
+    { pattern: /\b(vine|branches|abide\s+in\s+me|fruit\s+of\s+the\s+spirit|planted\s+by\s+the\s+rivers)\b/i, label: "vine, tree & abiding fruitfulness", reason: "Echoes Israel-as-vine and righteous-tree imagery fulfilled in union with Christ", refs: ["Psalms 1:3", "Jeremiah 17:8", "Isaiah 5:7", "John 15:5", "Galatians 5:22"] },
+    { pattern: /\b(lovingkindness|tender\s+mercies|plenteous\s+in\s+mercy|slow\s+to\s+anger|longsuffering|forgiving\s+iniquity)\b/i, label: "Sinai revelation of God's character", reason: "Alludes to Exodus 34:6–7, the foundational Old Testament creed of God's mercy", refs: ["Exodus 34:6", "Numbers 14:18", "Psalms 103:8", "Joel 2:13", "Micah 7:18"] },
+    { pattern: /\b(word\s+of\s+truth|all\s+scripture|given\s+by\s+inspiration|sword\s+of\s+the\s+spirit|line\s+upon\s+line|to\s+the\s+law\s+and\s+to\s+the\s+testimony)\b/i, label: "Sola Scriptura & inspired Word", reason: "Connects prophetic tests of truth and apostolic Scripture mastery", refs: ["Isaiah 8:20", "Isaiah 28:10", "2 Timothy 2:15", "2 Timothy 3:16", "Hebrews 4:12"] },
+    { pattern: /\b(new\s+heavens?\s+and\s+(?:a\s+)?new\s+earth|wipe\s+away\s+all\s+tears|no\s+more\s+death|holy\s+city|new\s+jerusalem)\b/i, label: "New Earth & tears wiped away", reason: "Alludes to Isaiah's New Creation prophecy fulfilled in Revelation 21", refs: ["Isaiah 25:8", "Isaiah 65:17", "Isaiah 66:22", "2 Peter 3:13", "Revelation 21:1", "Revelation 21:4"] },
+    { pattern: /\b(crown\s+of\s+(?:life|righteousness|glory)|overcometh|more\s+than\s+conquerors|run\s+with\s+patience)\b/i, label: "overcomer's crown & endurance", reason: "Connects apostolic endurance metaphors with the promised victor's crown", refs: ["2 Timothy 4:8", "James 1:12", "1 Peter 5:4", "Revelation 2:10", "Hebrews 12:1"] },
+    { pattern: /\b(my\s+strength|strength\s+and\s+shield|strength\s+and\s+my\s+song|love\s+thee|love\s+the\s+lord)\b/i, label: "covenant love & divine strength", reason: "Echoes Moses' Song of deliverance and Israel's Shema call to love God with all strength", refs: ["Exodus 15:2", "Deuteronomy 6:5", "Isaiah 12:2", "Psalms 28:7", "Habakkuk 3:19", "Philippians 4:13"] },
+    { pattern: /\b(pray|prayer|supplication|cry\s+unto\s+the\s+lord|heareth\s+me|bow\s+down\s+thine\s+ear)\b/i, label: "earnest prayer & divine hearing", reason: "Connects covenant prayers of dependence and God's promise to answer", refs: ["Jeremiah 33:3", "Psalms 34:17", "1 John 5:14", "Philippians 4:6", "James 5:16"] },
+    { pattern: /\b(wept|weeping|tears|sorrow|mourn|comfort|bind\s+up\s+the\s+brokenhearted)\b/i, label: "compassion, weeping & divine comfort", reason: "Echoes prophetic promises that God treasures every tear and brings healing comfort", refs: ["Psalms 56:8", "Psalms 30:5", "Isaiah 61:1", "John 11:35", "Revelation 21:4"] }
+  ];
+
+  const PHRASE_STOP_WORDS = new Set([
+    ...Array.from(XREF_STOP_WORDS),
+    "the", "of", "to", "in", "is", "it", "be", "as", "at", "so", "we", "he", "by", "or", "on", "do",
+    "if", "me", "my", "up", "an", "go", "no", "us", "am", "thy", "his", "her", "its", "who", "how",
+    "why", "was", "has", "had", "did", "can", "may", "let", "art", "hast", "doth", "dost", "wilt", "shalt",
+    "lord", "god", "jesus", "christ", "unto", "shall", "will", "that", "this", "they", "them", "their"
+  ]);
+
+  function lookupCorpusVerseByRef(refStr: string, corpus: KjvCorpusVerse[]): KjvCorpusVerse | null {
+    const p = parseScriptureLookup(refStr);
+    if (!p || corpus.length === 0) return null;
+    const bLow = p.book.toLowerCase();
+    const targetV = p.startVerse || 1;
+    return corpus.find((cv) => cv.book.toLowerCase() === bLow && cv.chapter === p.chapter && cv.verseNumber === targetV) || null;
+  }
+
+  function findSemanticAllusions(
+    anchorText: string,
+    parsed: { book: string; chapter: number; startVerse?: number; endVerse?: number },
+    corpus: KjvCorpusVerse[],
+    excludeRefKeys: Set<string>
+  ): SemanticAllusionItem[] {
+    if (!anchorText || corpus.length === 0) return [];
+    const results: SemanticAllusionItem[] = [];
+    const usedRefs = new Set<string>(excludeRefKeys);
+    const bookCounts: Record<string, number> = {};
+    const anchorBookLow = parsed.book.toLowerCase();
+    const targetStart = parsed.startVerse || 1;
+    const targetEnd = parsed.endVerse || targetStart;
+
+    const isSameAnchor = (cv: KjvCorpusVerse) =>
+      cv.book.toLowerCase() === anchorBookLow &&
+      cv.chapter === parsed.chapter &&
+      cv.verseNumber >= targetStart &&
+      cv.verseNumber <= targetEnd;
+
+    // Layer 1: Curated Biblical Motif & Allusion Lexicon matching key elements in the clicked verse
+    for (const rule of BIBLICAL_ALLUSION_RULES) {
+      const m = anchorText.match(rule.pattern);
+      if (!m) continue;
+      const matchedText = (m[0] || rule.label).replace(/\s+/g, " ").trim();
+      for (const candidateRef of rule.refs) {
+        const key = candidateRef.toLowerCase().trim();
+        if (usedRefs.has(key)) continue;
+        const cv = lookupCorpusVerseByRef(candidateRef, corpus);
+        if (!cv || isSameAnchor(cv)) continue;
+        if ((bookCounts[cv.book] || 0) >= 2) continue;
+        usedRefs.add(key);
+        usedRefs.add(cv.reference.toLowerCase().trim());
+        bookCounts[cv.book] = (bookCounts[cv.book] || 0) + 1;
+        results.push({
+          ref: cv.reference,
+          description: cv.text,
+          matchedPhrase: matchedText,
+          allusionReason: rule.reason,
+          kind: "thematic_allusion"
+        });
+        if (results.length >= 4) break;
+      }
+      if (results.length >= 4) break;
+    }
+
+    // Layer 2: Dynamic 2-word & 3-word shared biblical phrase & rare verbal-echo scanner across all 31,102 KJV verses
+    const cleanTokens = anchorText
+      .toLowerCase()
+      .replace(/[^a-z\s]/g, " ")
+      .split(/\s+/)
+      .filter(Boolean);
+
+    const candidatePhrases: Array<{ phrase: string; weight: number }> = [];
+    const seenPhrase = new Set<string>();
+    for (let i = 0; i < cleanTokens.length; i++) {
+      // 3-word phrases where first & last words are meaningful
+      if (i + 2 < cleanTokens.length) {
+        const w1 = cleanTokens[i], w2 = cleanTokens[i + 1], w3 = cleanTokens[i + 2];
+        const meaningfulCount = [w1, w2, w3].filter((w) => w.length >= 4 && !PHRASE_STOP_WORDS.has(w)).length;
+        if (meaningfulCount >= 2 && w1.length >= 3 && w3.length >= 4 && !PHRASE_STOP_WORDS.has(w3)) {
+          const phrase = `${w1} ${w2} ${w3}`;
+          if (!seenPhrase.has(phrase)) {
+            seenPhrase.add(phrase);
+            candidatePhrases.push({ phrase, weight: 14 });
+          }
+        }
+      }
+      // 2-word meaningful collocations
+      if (i + 1 < cleanTokens.length) {
+        const w1 = cleanTokens[i], w2 = cleanTokens[i + 1];
+        if (w1.length >= 4 && w2.length >= 4 && !PHRASE_STOP_WORDS.has(w1) && !PHRASE_STOP_WORDS.has(w2)) {
+          const phrase = `${w1} ${w2}`;
+          if (!seenPhrase.has(phrase)) {
+            seenPhrase.add(phrase);
+            candidatePhrases.push({ phrase, weight: 10 });
+          }
+        }
+      }
+    }
+
+    // Include distinctive theological/imagery stems (len >= 4) paired together
+    const rareStems = Array.from(
+      new Set(cleanTokens.filter((w) => w.length >= 4 && !PHRASE_STOP_WORDS.has(w)))
+    ).sort((a, b) => b.length - a.length).slice(0, 8);
+
+    const dynamicScored: Array<{ verse: KjvCorpusVerse; score: number; matchedPhrase: string; kind: "phrase_parallel" | "verbal_echo" }> = [];
+
+    if (candidatePhrases.length > 0 || rareStems.length >= 2) {
+      for (const cv of corpus) {
+        if (isSameAnchor(cv)) continue;
+        const refKey = cv.reference.toLowerCase().trim();
+        if (usedRefs.has(refKey)) continue;
+
+        let bestScore = 0;
+        let bestPhrase = "";
+        let bestKind: "phrase_parallel" | "verbal_echo" = "verbal_echo";
+
+        for (const cp of candidatePhrases) {
+          if (cv.lower.includes(cp.phrase)) {
+            if (cp.weight > bestScore) {
+              bestScore = cp.weight;
+              bestPhrase = cp.phrase;
+              bestKind = "phrase_parallel";
+            }
+          }
+        }
+
+        if (bestScore === 0 && rareStems.length >= 2) {
+          const matchedRare: string[] = [];
+          for (const stem of rareStems) {
+            if (cv.lower.includes(stem)) {
+              matchedRare.push(stem);
+            }
+          }
+          if (matchedRare.length >= 2) {
+            bestScore = matchedRare.length * 4 + (matchedRare[0].length >= 7 ? 3 : 0);
+            bestPhrase = matchedRare.slice(0, 2).join(" · ");
+            bestKind = "verbal_echo";
+          }
+        }
+
+        if (bestScore > 0) {
+          // Bonus for cross-book allusion (e.g. Psalms -> Prophets/NT)
+          if (cv.book.toLowerCase() !== anchorBookLow) bestScore += 3;
+          dynamicScored.push({ verse: cv, score: bestScore, matchedPhrase: bestPhrase, kind: bestKind });
+        }
+      }
+    }
+
+    dynamicScored.sort((a, b) => b.score - a.score);
+
+    for (const item of dynamicScored) {
+      if (results.length >= 6) break;
+      const bName = item.verse.book;
+      if ((bookCounts[bName] || 0) >= 2) continue;
+      const refKey = item.verse.reference.toLowerCase().trim();
+      if (usedRefs.has(refKey)) continue;
+      usedRefs.add(refKey);
+      bookCounts[bName] = (bookCounts[bName] || 0) + 1;
+      results.push({
+        ref: item.verse.reference,
+        description: item.verse.text,
+        matchedPhrase: item.matchedPhrase,
+        allusionReason:
+          item.kind === "phrase_parallel"
+            ? `Echoes the exact phrasing "${item.matchedPhrase}" in parallel Scripture`
+            : `Shares distinctive biblical language (${item.matchedPhrase}) across Scripture`,
+        kind: item.kind
+      });
+    }
+
+    // Layer 3 fallback: for very short verses with 1 strong key term, surface top cross-book verbal echoes
+    if (results.length < 3 && rareStems.length > 0) {
+      for (const kw of rareStems.slice(0, 2)) {
+        const rx = new RegExp(`\\b${escapeRegexLiteral(kw)}\\b`, "i");
+        for (const cv of corpus) {
+          if (results.length >= 5) break;
+          if (isSameAnchor(cv)) continue;
+          if (cv.book.toLowerCase() === anchorBookLow) continue;
+          const refKey = cv.reference.toLowerCase().trim();
+          if (usedRefs.has(refKey)) continue;
+          if ((bookCounts[cv.book] || 0) >= 1) continue;
+          if (rx.test(cv.text)) {
+            usedRefs.add(refKey);
+            bookCounts[cv.book] = (bookCounts[cv.book] || 0) + 1;
+            results.push({
+              ref: cv.reference,
+              description: cv.text,
+              matchedPhrase: kw,
+              allusionReason: `Echoes the key biblical term "${kw}" in parallel Scripture`,
+              kind: "verbal_echo"
+            });
+          }
+        }
+      }
+    }
+
+    return results.slice(0, 6);
+  }
+
   app.post("/api/study/cross-references", (req, res) => {
     const { reference } = req.body || {};
     if (!reference || typeof reference !== "string" || !reference.trim()) {
@@ -6248,21 +6500,7 @@ app.get("/api/study/verse-of-the-day", (req, res) => {
     const singleVerseRef = `${parsed.book} ${parsed.chapter}:${parsed.startVerse || 1}`;
     const lookupKey = singleVerseRef.toLowerCase();
 
-    // 1. Check curated TSK chains first
-    if (TSK_CURATED_CHAINS[lookupKey]) {
-      return res.json({
-        valid: true,
-        anchorReference: singleVerseRef,
-        witnesses: TSK_CURATED_CHAINS[lookupKey],
-      });
-    }
-
-    // 2. Dynamically compute Logos-style TSK cross-references across the 31,102-verse KJV corpus
     const corpus = loadKjvFullCorpus();
-    if (corpus.length === 0) {
-      return res.json({ valid: false, anchorReference: singleVerseRef, witnesses: [] });
-    }
-
     const targetStart = parsed.startVerse || 1;
     const targetEnd = parsed.endVerse || targetStart;
     const anchorVerses = corpus.filter(
@@ -6272,8 +6510,26 @@ app.get("/api/study/verse-of-the-day", (req, res) => {
         cv.verseNumber >= targetStart &&
         cv.verseNumber <= targetEnd
     );
-
     const anchorText = anchorVerses.map((v) => v.text).join(" ");
+
+    // 1. Check curated TSK chains first — and ALSO attach semantic allusions & verbal echoes
+    if (TSK_CURATED_CHAINS[lookupKey]) {
+      const curatedWitnesses = TSK_CURATED_CHAINS[lookupKey];
+      const excludeRefs = new Set<string>(curatedWitnesses.map((w) => w.ref.toLowerCase().trim()));
+      const allusions = findSemanticAllusions(anchorText, parsed, corpus, excludeRefs);
+      return res.json({
+        valid: true,
+        anchorReference: singleVerseRef,
+        anchorText,
+        witnesses: curatedWitnesses,
+        allusions,
+      });
+    }
+
+    // 2. Dynamically compute Logos-style TSK cross-references across the 31,102-verse KJV corpus
+    if (corpus.length === 0) {
+      return res.json({ valid: false, anchorReference: singleVerseRef, witnesses: [], allusions: [] });
+    }
     const rawWords = anchorText
       .toLowerCase()
       .replace(/[^a-z\s]/g, " ")
@@ -6287,7 +6543,9 @@ app.get("/api/study/verse-of-the-day", (req, res) => {
       return res.json({
         valid: true,
         anchorReference: singleVerseRef,
+        anchorText,
         witnesses: TSK_CURATED_CHAINS["john 1:1"],
+        allusions: [],
       });
     }
 
@@ -6359,10 +6617,15 @@ app.get("/api/study/verse-of-the-day", (req, res) => {
       }
     }
 
+    const excludeRefs = new Set<string>(selected.map((s) => s.ref.toLowerCase().trim()));
+    const allusions = findSemanticAllusions(anchorText, parsed, corpus, excludeRefs);
+
     return res.json({
       valid: true,
       anchorReference: singleVerseRef,
+      anchorText,
       witnesses: selected,
+      allusions,
     });
   });
 
@@ -8624,9 +8887,14 @@ app.post("/api/elder-stephen", async (req, res) => {
     passage,
     verse,
     base_verse,
+    related_verses,
+    alluded_verses,
+    notes,
     userTier,
     activeTool,
-    lastPassage
+    lastPassage,
+    hasWelcomedThisLogin,
+    isReturningLogin
   } = req.body;
 
   const actualName = extractFirstName(userName, "Berean");
@@ -8660,6 +8928,13 @@ app.post("/api/elder-stephen", async (req, res) => {
 
   const aiClient = getGeminiClient();
   const isSabbathSchool = mode === "Sabbath School Studies" || mode === "Syllabus";
+  const isCrossReferenceCalibration = String(userAction || "").trim().toLowerCase() === "cross_reference";
+  const isNotebookContext =
+    activeToolName.toLowerCase().includes("notebook") ||
+    ["notebook_write", "draft_note"].includes(String(userAction || "").trim().toLowerCase());
+  const alreadyWelcomedThisLogin =
+    Boolean(hasWelcomedThisLogin) ||
+    (Array.isArray(historyLog) && historyLog.some((m: any) => m && (m.role === "elder" || m.role === "model")));
 
   // Resolve user mastery level for personalized instruction
   let userLevel: "Beginner" | "Intermediate" | "Advanced" = "Intermediate";
@@ -8669,6 +8944,33 @@ app.post("/api/elder-stephen", async (req, res) => {
   } else if (completionRate < 25 && (!progress || progress.length === 0)) {
     userLevel = "Beginner";
   }
+
+  const levelArticle = userLevel === "Beginner" ? "a" : "an";
+  const discipleLevelPhrase = `${levelArticle} ${userLevel.toLowerCase()} disciple`;
+
+  const sanitizeBibleStudyCommentary = (rawText: string): string => {
+    if (!rawText || typeof rawText !== "string") return rawText;
+    let out = rawText;
+    if (!isNotebookContext) {
+      out = out
+        .replace(/\badvancing\s+your\s+study\s+document\s+exegesis\s+of\b/gi, "advancing in your Bible study, let us proceed in our exegesis of")
+        .replace(/\byour\s+study\s+document\s+exegesis\s+of\b/gi, "your Bible study, let us proceed in our exegesis of")
+        .replace(/\bstudy\s+document\b/gi, "Bible study")
+        .replace(/\bActive\s+Study\s+Document\b/gi, "Bible study");
+    }
+    if (alreadyWelcomedThisLogin && !isCrossReferenceCalibration) {
+      // Prevent repeated "Welcome / Welcome back" greetings within the same login session
+      out = out.replace(
+        /(###\s*Study\s+Summary\s*\n+)((?:\*\*)?\s*(?:Welcome\s+back|Welcome|Warm\s+greetings|Greetings|Shalom)[^.!\n]{0,90}[.!])(?:\s*\*\*)?/i,
+        "$1As we continue in our Bible study,"
+      );
+      out = out.replace(
+        /^\s*(?:Welcome\s+back|Welcome|Warm\s+greetings|Greetings|Shalom),?\s+[^.!\n]{0,60}[.!]/i,
+        `As we continue in our Bible study, ${actualName}, let us proceed.`
+      );
+    }
+    return out;
+  };
 
   const runFallback = (resolvedMode: "prestige" | "velocity") => {
     const latencyMs = Date.now() - startTime;
@@ -8754,6 +9056,58 @@ app.post("/api/elder-stephen", async (req, res) => {
     const isDiscussDaySummaryPrompt = /\b(simple,?\s+clear\s+summary|key\s+spiritual\s+takeaway|summarize\s+today|what\s+does\s+(?:today'?s?|this)\s+(?:sabbath\s+school\s+)?lesson\s+teach|what\s+is\s+(?:today'?s?|this)\s+(?:sabbath\s+school\s+)?lesson\s+(?:about|teaching)|main\s+points?\s+of\s+(?:today'?s?|this)\s+lesson|key\s+points?\s+of\s+(?:today'?s?|this)\s+lesson|what\s+should\s+(?:i|we)\s+learn\s+from\s+(?:today'?s?|this)\s+lesson|explain\s+(?:today'?s?|this)\s+(?:sabbath\s+school\s+)?lesson)\b/i.test(latestUserText || "");
 
     let text = "";
+    if (isCrossReferenceCalibration) {
+      const anchorRef = focalScripture || base_verse || refText;
+      const anchorKjv = lookupKjvByReference(anchorRef);
+      const rawWitnessRefs: string[] = Array.isArray(related_verses)
+        ? related_verses.map((v: any) => (typeof v === "string" ? v : v?.ref || "")).filter(Boolean)
+        : [];
+      const rawAllusions: Array<{ ref: string; matchedPhrase?: string; allusionReason?: string }> = Array.isArray(alluded_verses)
+        ? alluded_verses.filter((a: any) => a && a.ref)
+        : [];
+      const userNotesTrimmed = String(notes || "").trim();
+
+      const witnessLines = rawWitnessRefs.slice(0, 6).map((wRef) => {
+        const snippet = lookupKjvByReference(wRef);
+        return snippet
+          ? `* **${wRef}** — ${snippet} Illuminates and reinforces the central truth of *${anchorRef}*.`
+          : `* **${wRef}** — Parallel scriptural witness confirming the testimony of *${anchorRef}*.`;
+      });
+
+      const allusionLines = rawAllusions.slice(0, 4).map((al) => {
+        const phraseTag = al.matchedPhrase ? ` (echoing *"${al.matchedPhrase}"*)` : "";
+        const reasonText = al.allusionReason || `shares distinctive biblical language with ${anchorRef}`;
+        return `* **${al.ref}**${phraseTag} — ${reasonText}.`;
+      });
+
+      const calibrationBody = userNotesTrimmed
+        ? `* **Your Synthesis Notes:** Your reflection aligns with *Sola Scriptura* (*Isaiah 28:10*) as you trace how *${anchorRef}* harmonizes with its parallel witnesses.\n* **Doctrinal Alignment:** Together, these passages uphold God's unchanging covenant character, Christ's mediatorial ministry in the heavenly sanctuary, and heart-level obedience through faith.`
+        : `* **Covenant Harmony:** Comparing *${anchorRef}* across Old and New Testament witnesses reveals a unified redemptive arc centered in Christ's righteousness and the Great Controversy.\n* **Next Step:** Add a brief observation in the synthesis notes box above so we can test your specific wording against this chain.`;
+
+      text = [
+        `### Chain Synthesis Overview`,
+        `Tracing **${anchorRef}**${anchorKjv ? ` (${anchorKjv})` : ""} alongside its scriptural chain demonstrates how Scripture interprets Scripture (*Isaiah 28:10*). Rather than standing in isolation, this passage interlocks with parallel witnesses across the canon to reveal God's consistent covenant character.`,
+        "",
+        `### Interlocking Scriptural Witnesses`,
+        ...(witnessLines.length > 0
+          ? witnessLines
+          : [`* **${anchorRef}** — Stands in direct harmony with foundational Old and New Testament witnesses of salvation and covenant loyalty.`]),
+        "",
+        `### Verbal Allusions & Thematic Echoes`,
+        ...(allusionLines.length > 0
+          ? allusionLines
+          : [`* **Canonical Echoes:** Look closely at the key verbs and imagery in **${anchorRef}**; Scripture repeatedly reuses covenant phrases across the Psalms, Prophets, and New Testament to tie promise to fulfillment.`]),
+        "",
+        `### Covenant & Doctrinal Calibration`,
+        calibrationBody,
+        "",
+        `### Synthesis Takeaway`,
+        `* **Carry Forward:** Hold **${anchorRef}** together with ${rawWitnessRefs.slice(0, 2).join(" and ") || "its parallel witnesses"} as a unified biblical witness—letting the fuller voice of Scripture guard both doctrine and daily faithfulness.`
+      ].join("\n");
+
+      return res.json({ text: formatProperElderSpacing(text), commentaryMode: "prestige", modeUsed: "prestige", latencyMs });
+    }
+
     if (isSabbathSchool) {
       if (noteContent && String(noteContent).trim().length > 20) {
         const rawNoteStr = String(noteContent);
@@ -9214,8 +9568,12 @@ We teach to communicate the Three Angels' Messages with winsome grace, vindicati
         ? `Comparing Scripture with Scripture illuminates **${refText}** through parallel biblical witnesses:\n${crossRefBullets.join("\n")}`
         : `Reading **${refText}** within its surrounding chapter reveals how God's revealed Word builds truth line upon line (*Isaiah 28:10*).`;
 
+      const openingLead = alreadyWelcomedThisLogin
+        ? `As we continue, ${actualName}, advancing in your Bible study as ${discipleLevelPhrase}, let us proceed in our exegesis of **${refText}**.`
+        : `${isReturningLogin ? "Welcome back" : "Welcome"}, ${actualName} (${tier}). As ${discipleLevelPhrase} advancing in your Bible study, let us proceed in our exegesis of **${refText}**.`;
+
       text = `### Study Summary
-In **${refText}**, Scripture calls our attention to ${primaryKeywords.length > 0 ? `the interplay of *${primaryKeywords.join("*, *")}*` : `the specific covenant message of this text`}${cleanSnippet ? ` — “${cleanSnippet}${primaryVerseText.length > 260 ? "..." : ""}”` : ""}.
+${openingLead} Scripture calls our attention to ${primaryKeywords.length > 0 ? `the interplay of *${primaryKeywords.join("*, *")}*` : `the specific covenant message of this text`}${cleanSnippet ? ` — “${cleanSnippet}${primaryVerseText.length > 260 ? "..." : ""}”` : ""}.
 
 ### 1. Context & Scriptural Foundation
 ${contextLines}
@@ -9244,7 +9602,7 @@ ${exegeticalSection}
   try {
     // Focal passage / scripture for this turn
     const activePassage = focalScripture || sessionMemory?.currentPassage || noteTitle || "the Scriptures";
-    const documentTitle = noteTitle || sessionMemory?.currentDocTitle || "Active Study Document";
+    const documentTitle = noteTitle || sessionMemory?.currentDocTitle || (isNotebookContext ? "Bible Study Note" : "Bible Study");
     const activeTool = sessionMemory?.activeRightTab || "CSMS Guide";
 
     // Summarize recent turns of conversation history
@@ -9267,6 +9625,80 @@ ${exegeticalSection}
 
     // User's active request text
     const userRequestText = latestUserText || `Please share your pastoral guidance on ${activePassage}.`;
+
+    // ==========================================
+    // BRANCH X: DYNAMIC CROSS-REFERENCE CHAIN SYNTHESIS (Doctrinal Calibration)
+    // ==========================================
+    if (isCrossReferenceCalibration) {
+      const anchorRef = focalScripture || base_verse || activePassage;
+      const witnessList = Array.isArray(related_verses)
+        ? related_verses.map((v: any) => (typeof v === "string" ? v : v?.ref || "")).filter(Boolean)
+        : [];
+      const allusionList = Array.isArray(alluded_verses)
+        ? alluded_verses
+            .filter((a: any) => a && a.ref)
+            .map((a: any) => `${a.ref}${a.matchedPhrase ? ` (echoes "${a.matchedPhrase}")` : ""}${a.allusionReason ? ` — ${a.allusionReason}` : ""}`)
+        : [];
+      const studentSynthesisNotes = String(notes || "").trim();
+
+      const calibrationSystemInstruction = `You are Elder Stephen, the Seventh-day Adventist biblical mentor in "Study To Be Approved" (STBA).
+You are delivering **Elder Stephen's Doctrinal Calibration** inside the Cross-Reference Engine for ${actualName}.
+
+PURPOSE (CRITICAL):
+- Deliver a **dynamic synthesis of the scriptural chain references and semantic allusions**—NOT the standard 5-part verse commentary template!
+- Show how the anchor verse (${anchorRef}), the parallel cross-reference witnesses, and the echoed/alluded passages interlock into a unified biblical testimony (Scripture interprets Scripture, Isaiah 28:10).
+- Never use the phrase "study document". Do NOT open with "Welcome" or generic greetings.
+- Maintain historic Seventh-day Adventist hermeneutics (Sola Scriptura, Sanctuary, Covenant Law & Grace, Great Controversy).
+
+MANDATORY PROFESSIONAL STRUCTURE (use exact markdown headings with crisp bullet points and short 2-3 sentence paragraphs):
+### Chain Synthesis Overview
+- Synthesize the overarching biblical thread uniting ${anchorRef} with the chain references in 2-3 crisp sentences.
+
+### Interlocking Scriptural Witnesses
+- Connect 3-5 specific witness references from the chain directly to ${anchorRef}, explaining what each witness adds (context, prophetic fulfillment, or doctrinal clarity).
+
+### Verbal Allusions & Thematic Echoes
+- Highlight the key words, metaphors, or covenant motifs inside ${anchorRef} that allude to other scriptures across the Old and New Testaments, showing how similar language bridges the passages.
+
+### Covenant & Doctrinal Calibration
+- ${studentSynthesisNotes ? "Evaluate the student's synthesis notes warmly and accurately: affirm sound biblical connections and gently clarify or enrich any theological nuances." : "Calibrate this scriptural chain within Adventist theology (God's character, Sanctuary mediation, Law & Grace) and highlight any common misreadings this chain guards against."}
+
+### Synthesis Takeaway
+- Provide one crisp, memorable takeaway bullet that summarizes the unified truth of this chain for the student's study and teaching.`;
+
+      const calibrationUserBlock = `Anchor Scripture: ${anchorRef}
+Direct Cross-Reference Witnesses: ${witnessList.length > 0 ? witnessList.join("; ") : "None listed"}
+Detected Semantic Allusions & Echoed Language: ${allusionList.length > 0 ? allusionList.join(" | ") : `Identify key verbal and thematic echoes from ${anchorRef}`}
+Student's Synthesis Notes: ${studentSynthesisNotes ? `"""\n${studentSynthesisNotes.slice(0, 2500)}\n"""` : "(No custom notes written yet — calibrate the chain directly.)"}
+
+Produce a crisp, professionally formatted Dynamic Chain Synthesis following the exact 5 headings above.`;
+
+      console.log(`[Elder Stephen] Executing Dynamic Cross-Reference Chain Synthesis on "${anchorRef}" for "${actualName}"...`);
+
+      const calResponse = await generateContentWithFallback(aiClient, {
+        model: "gemini-3.8-flash",
+        contents: [{ role: "user", parts: [{ text: calibrationUserBlock }] }],
+        config: {
+          systemInstruction: calibrationSystemInstruction,
+          maxOutputTokens: 2200,
+          temperature: 0.65,
+          topP: 0.9,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW }
+        },
+        timeoutMs: 25000
+      });
+
+      const calText = formatProperElderSpacing(sanitizeBibleStudyCommentary(calResponse?.text || ""));
+      if (calText) {
+        return res.json({
+          text: calText,
+          commentaryMode: "prestige",
+          modeUsed: "prestige",
+          latencyMs: Date.now() - startTime
+        });
+      }
+      return runFallback("prestige");
+    }
 
     if (isSabbathSchool && !/\b(full commentary|deep study|prestige mode|comprehensive)\b/i.test(userRequestText)) {
       const cleanLessonTitle = (() => {
@@ -9406,14 +9838,18 @@ Theological & Hermeneutical Foundations:
 - Sola Scriptura (KJV as primary text), historic-grammatical Adventist hermeneutics, and the Great Controversy framework.
 - Honor the Spirit of Prophecy (Ellen G. White) as a confirming, illuminating witness that always leads back to the Bible.
 - Line upon line, precept upon precept (Isaiah 28:10).
-- Explicitly acknowledge ${actualName}'s tier (${tier}) and welcome them warmly.
+- LOGIN-SCOPED GREETING RULE (MANDATORY): ${alreadyWelcomedThisLogin
+  ? `You have ALREADY welcomed ${actualName} earlier in this login session. DO NOT say "Welcome", "Welcome back", "Greetings", or "Shalom". Instead, open smoothly with continuation phrasing such as: "As we continue, ${actualName}, advancing in your Bible study as ${discipleLevelPhrase}, let us proceed in our exegesis of ${activePassage}."`
+  : `This is ${actualName}'s FIRST Bible study interaction of this login session. Greet them warmly ONCE using "${isReturningLogin ? "Welcome back" : "Welcome"}, ${actualName}" while acknowledging their tier (${tier}), e.g.: "${isReturningLogin ? "Welcome back" : "Welcome"}, ${actualName}. As ${discipleLevelPhrase} advancing in your Bible study, let us proceed in our exegesis of ${activePassage}."`
+}
+- PHRASING RULE (MANDATORY): NEVER use the phrase "study document" (never say "advancing your study document exegesis"). Always say "advancing in your Bible study" and "let us proceed in our exegesis of ${activePassage}".
 ${isSabbathSchool ? `- SABBATH SCHOOL MODE MANDATE: Your role is to provide deep, biblically grounded counsel that aligns with Seventh-day Adventist theology. For every question, anchor your counsel firmly in the week's Sabbath School lesson ("${documentTitle}"), connect your responses to the core scriptures that outline the importance of the passage, and apply the lesson's relevance directly to our daily walk.\n` : ""}
-CONTINUITY & NOTEBOOK CONTEXT RULES (CRITICAL):
-- The user is studying/drafting a document entitled: "${documentTitle}".
-- When the user asks about or deepens a scripture (${activePassage}), Elder Stephen MUST ALWAYS build on previous knowledge and document context.
+CONTINUITY & STUDY CONTEXT RULES (CRITICAL):
+- ${isNotebookContext ? `The disciple is working on their Bible study note titled: "${documentTitle}".` : `The disciple is engaged in Bible study focused on ${activePassage}.`}
+- When the user asks about or deepens a scripture (${activePassage}), Elder Stephen MUST ALWAYS build on previous knowledge and ongoing Bible study context.
 - NEVER say there has been a "mix-up in correspondence", NEVER complain of conflicting text, and NEVER express confusion.
-- Show deep theological continuity between ${activePassage}, the document's central theme, and previously analyzed verses.
-- Structure & Format: Format every response as a professionally polished document with clear bold main headings (###), distinct bold subheadings (#### or **Subheading:**), and evenly broken paragraphs (2–4 concise sentences per paragraph) separated by blank lines. Never output dense walls of text.
+- Show deep theological continuity between ${activePassage}, the passage's central theme, and previously analyzed verses.
+- Structure & Format: Format every response with a polished, readable layout featuring clear bold main headings (###), distinct bold subheadings (#### or **Subheading:**), and evenly broken paragraphs (2–4 concise sentences per paragraph) separated by blank lines. Never output dense walls of text.
 - Spacing & Narration Flow: Use crisp, well-paced sentences with standard spacing between all words and punctuation so both visual reading and Andrew neural voice narration flow smoothly.
 
 CRITICAL COMPLETION MANDATE (MANDATORY):
@@ -9423,7 +9859,7 @@ CRITICAL COMPLETION MANDATE (MANDATORY):
 
 Core 6-Part Structure:
 ### Study Summary
-- Briefly summarize the passage or topic and its connection to "${documentTitle}".
+- Open following the LOGIN-SCOPED GREETING RULE above (using "advancing in your Bible study, let us proceed in our exegesis of ${activePassage}" — never "study document"), then briefly summarize the passage and its central theme.
 - Highlight the central theme and spiritual objective.
 - 1–2 Ellen White insights in paraphrase form.
 
@@ -9436,7 +9872,7 @@ Core 6-Part Structure:
 - Explain how the original word roots shape doctrinal understanding.
 
 ### 3. Exegetical Insight (Line Upon Line)
-- Step-by-step exegetical walkthrough of the text and its connection to the document.
+- Step-by-step exegetical walkthrough of the text and its broader biblical harmony.
 - Demonstrate structural and prophetic harmony.
 
 ### 4. Spirit of Prophecy
@@ -9456,11 +9892,12 @@ Core 6-Part Structure:
     const prestigeUserBlock = 
 `Study Mode: ${mode} (Prestige Mode / Full Comprehensive Commentary).
 Focal Scripture: ${activePassage} (KJV).
-Study Document Title: "${documentTitle}".
-${noteContent ? `Document Content & Draft Notes:\n"""\n${noteContent.slice(0, 5000)}\n"""\n` : ""}${contextSummary ? `Context Summary: ${contextSummary}\n` : ""}${userStudyJourney ? `User Study Flow Journey: ${userStudyJourney}\n` : ""}User level: ${userLevel} (completed ${masteryState?.completedVersesCount || 0}/28 verses, ${completionRate}%).
+${isNotebookContext ? `Study Note Title: "${documentTitle}".` : `Bible Study Focus: "${activePassage}".`}
+${noteContent ? `Passage / Study Context:\n"""\n${noteContent.slice(0, 5000)}\n"""\n` : ""}${contextSummary ? `Context Summary: ${contextSummary}\n` : ""}${userStudyJourney ? `User Study Flow Journey: ${userStudyJourney}\n` : ""}User level: ${userLevel} (completed ${masteryState?.completedVersesCount || 0}/28 verses, ${completionRate}%).
+Login Greeting Status: ${alreadyWelcomedThisLogin ? "ALREADY WELCOMED THIS LOGIN — use continuation phrasing (e.g., As we continue in our Bible study...), DO NOT say Welcome again." : `FIRST INTERACTION THIS LOGIN — say ${isReturningLogin ? "Welcome back" : "Welcome"} once.`}
 ${keyObservations ? `Key user observations: ${keyObservations}\n` : ""}${recentHistorySummary ? `Preceding conversation context: ${recentHistorySummary}\n` : ""}User request: "${userRequestText}"
 
-Please respond in Prestige Mode following the full 6-part structure as a professionally polished document with bold headings, bold subheadings, and evenly broken paragraphs (2–4 concise sentences each), ensuring you fully complete all 5 numbered points—especially "### 5. Theological Meaning & Application"—maintaining theological continuity with "${documentTitle}" and standard word spacing.`;
+Please respond in Prestige Mode following the full 6-part structure with bold headings, bold subheadings, and evenly broken paragraphs (2–4 concise sentences each), ensuring you fully complete all 5 numbered points—especially "### 5. Theological Meaning & Application"—without ever using the phrase "study document".`;
 
     const contents = [
       ...recentHistory.map((msg: any) => ({
@@ -9491,6 +9928,7 @@ Please respond in Prestige Mode following the full 6-part structure as a profess
     let rawOutput = response?.text || "";
     // Ensure Point 5 (Application) is never missing or truncated
     rawOutput = ensureElderStephenOutlineCompletion(rawOutput, activePassage, documentTitle);
+    rawOutput = sanitizeBibleStudyCommentary(rawOutput);
     const responseText = formatProperElderSpacing(rawOutput || "Let us search the scriptures daily, my brother.");
     const latencyMs = Date.now() - startTime;
     return res.json({ text: responseText, commentaryMode: "prestige", modeUsed: "prestige", latencyMs });

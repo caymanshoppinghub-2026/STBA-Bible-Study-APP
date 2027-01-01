@@ -6,7 +6,7 @@ import { useApp } from "../../context/AppContext";
 import { HighlightItem } from "../../types/notebook";
 import { fetchHighlightsFromSupabase, saveHighlightToSupabase, deleteHighlightFromSupabase } from "../../lib/notebookSync";
 import { getElderStephenVoice } from "./RightPaneTools";
-import { getPreviousVerse, getNextVerse, getScriptureAutocomplete } from "./bibleMetadata";
+import { getPreviousChapter, getNextChapter, getChapterMetadata, getScriptureAutocomplete } from "./bibleMetadata";
 import { BIBLICAL_NAMES_DICTIONARY, BiblicalName, lookupBiblicalName } from "./biblicalNames";
 import { ViewModeToggle, ViewMode } from "./ViewModeToggle";
 import { panelSyncBus } from "../../lib/storage/panelSyncChannel";
@@ -340,24 +340,30 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
     }
   };
 
+  const CHAPTER_VERSE_BATCH_SIZE = 20;
+  const [visibleVerseCount, setVisibleVerseCount] = useState<number>(CHAPTER_VERSE_BATCH_SIZE);
+  const [loadingMoreChapterVerses, setLoadingMoreChapterVerses] = useState<boolean>(false);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const activeChapterRefSource = verses[0]?.reference || reference;
+  const chapterMeta = !isTopicSearchActive ? getChapterMetadata(activeChapterRefSource) : null;
+  const prevChapterTarget = !isTopicSearchActive ? getPreviousChapter(activeChapterRefSource) : null;
+  const nextChapterTarget = !isTopicSearchActive ? getNextChapter(activeChapterRefSource) : null;
+
   const handlePrev = () => {
-    if (!onNavigateVerse) return;
-    const currentVerseNum = activeVerseIndex || (verses[0]?.verseNumber) || 1;
-    const currentRef = verses[0]?.reference || reference;
-    const prev = getPreviousVerse(currentRef, currentVerseNum);
-    if (prev) {
-      onNavigateVerse(prev.reference, prev.verseNumber);
+    if (!onNavigateVerse || !prevChapterTarget) return;
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = 0;
     }
+    onNavigateVerse(prevChapterTarget.reference, 1);
   };
 
   const handleNext = () => {
-    if (!onNavigateVerse) return;
-    const currentVerseNum = activeVerseIndex || (verses[0]?.verseNumber) || 1;
-    const currentRef = verses[0]?.reference || reference;
-    const next = getNextVerse(currentRef, currentVerseNum);
-    if (next) {
-      onNavigateVerse(next.reference, next.verseNumber);
+    if (!onNavigateVerse || !nextChapterTarget) return;
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = 0;
     }
+    onNavigateVerse(nextChapterTarget.reference, 1);
   };
 
   // Load verses from preset or report
@@ -375,6 +381,97 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
       }
     }
   }, [reference, translationsFromReport, customVerses]);
+
+  // Reset chapter pagination cleanly to first 20 verses on chapter/passage change
+  useEffect(() => {
+    if (isTopicSearchActive) return;
+    const needed = activeVerseIndex && activeVerseIndex > CHAPTER_VERSE_BATCH_SIZE
+      ? Math.ceil(activeVerseIndex / CHAPTER_VERSE_BATCH_SIZE) * CHAPTER_VERSE_BATCH_SIZE
+      : CHAPTER_VERSE_BATCH_SIZE;
+    setVisibleVerseCount(needed);
+  }, [reference, isTopicSearchActive]);
+
+  // Auto-expand visible chapter verses if user jumps directly to a deeper verse (e.g. Psalm 119:105)
+  useEffect(() => {
+    if (isTopicSearchActive || activeVerseIndex === null) return;
+    const idxInLoaded = verses.findIndex((v) => v && v.verseNumber === activeVerseIndex);
+    if (idxInLoaded >= visibleVerseCount) {
+      setVisibleVerseCount(idxInLoaded + 5);
+    }
+  }, [activeVerseIndex, verses, visibleVerseCount, isTopicSearchActive]);
+
+  const sanitizedVerses = React.useMemo(
+    () => verses.filter((v) => v && typeof v === "object"),
+    [verses]
+  );
+
+  const displayedVerses = React.useMemo(
+    () => (isTopicSearchActive ? sanitizedVerses : sanitizedVerses.slice(0, visibleVerseCount)),
+    [isTopicSearchActive, sanitizedVerses, visibleVerseCount]
+  );
+
+  const lastLoadedVerseNum = sanitizedVerses.length > 0
+    ? Number(sanitizedVerses[sanitizedVerses.length - 1]?.verseNumber || sanitizedVerses.length)
+    : 0;
+  const remainingInLoaded = isTopicSearchActive
+    ? 0
+    : Math.max(0, sanitizedVerses.length - displayedVerses.length);
+  const remainingUnfetchedInChapter = (!isTopicSearchActive && chapterMeta && lastLoadedVerseNum > 0)
+    ? Math.max(0, chapterMeta.maxVerse - lastLoadedVerseNum)
+    : 0;
+  const totalRemainingInChapter = remainingInLoaded + remainingUnfetchedInChapter;
+  const nextChapterBatchSize = Math.min(CHAPTER_VERSE_BATCH_SIZE, totalRemainingInChapter);
+
+  const handleContinueWithVerses = async () => {
+    if (isTopicSearchActive) {
+      if (hasMoreTopicVerses && !loadingMoreTopicVerses && onLoadMoreTopicVerses) {
+        onLoadMoreTopicVerses();
+      }
+      return;
+    }
+
+    // 1. Reveal the next batch of 20 already-loaded verses in the current chapter
+    if (remainingInLoaded > 0) {
+      setVisibleVerseCount((prev) => prev + CHAPTER_VERSE_BATCH_SIZE);
+      return;
+    }
+
+    // 2. Fetch the next batch of 20 verses (or remaining verses) in the current chapter from backend
+    if (chapterMeta && remainingUnfetchedInChapter > 0 && !loadingMoreChapterVerses) {
+      const nextStart = lastLoadedVerseNum + 1;
+      const nextEnd = Math.min(chapterMeta.maxVerse, lastLoadedVerseNum + CHAPTER_VERSE_BATCH_SIZE);
+      const batchRef = `${chapterMeta.book} ${chapterMeta.chapter}:${nextStart}-${nextEnd}`;
+      setLoadingMoreChapterVerses(true);
+      try {
+        const res = await apiFetch("/api/study/fetch-passage", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reference: batchRef })
+        });
+        if (res.ok) {
+          const data = await safeParseResponseJson<any>(res);
+          const incoming = Array.isArray(data?.verses) ? data.verses : [];
+          if (incoming.length > 0) {
+            setVerses((prev) => {
+              const existingNums = new Set(prev.filter(Boolean).map((v) => Number(v.verseNumber)));
+              const appended = incoming
+                .filter((v: any) => v && !existingNums.has(Number(v.verseNumber)))
+                .map((v: any) => ({
+                  ...v,
+                  reference: `${chapterMeta.book} ${chapterMeta.chapter}`
+                }));
+              return [...prev, ...appended];
+            });
+            setVisibleVerseCount((prev) => prev + incoming.length);
+          }
+        }
+      } catch (err) {
+        console.warn("[ParallelBibleReader] Continue with verses fetch failed:", err);
+      } finally {
+        setLoadingMoreChapterVerses(false);
+      }
+    }
+  };
 
   const lastAutoScrolledTargetRef = useRef<string>("");
 
@@ -1518,8 +1615,9 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
             <button 
               type="button" 
               onClick={handlePrev}
-              aria-label="Previous Verse"
-              className={`p-1 rounded cursor-pointer transition-all border outline-none focus:outline-none focus:ring-0 ${
+              disabled={!prevChapterTarget}
+              aria-label="Previous Chapter"
+              className={`p-1 rounded cursor-pointer transition-all border outline-none focus:outline-none focus:ring-0 disabled:opacity-40 disabled:cursor-not-allowed ${
                 theme === "dark"
                   ? "bg-[#161B22] border-gray-800 text-amber-500 hover:text-white hover:bg-stone-800/80 hover:border-[#C9A86A]/40"
                   : "bg-white border-stone-200 text-stone-700 hover:text-black hover:bg-amber-500/5 hover:border-[#C9A86A]/40 shadow-sm"
@@ -1528,7 +1626,7 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
               <ArrowUp className="w-3.5 h-3.5" />
             </button>
             <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-75 absolute -top-8 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-md bg-[#1C2333] text-white text-[10px] font-mono font-semibold whitespace-nowrap shadow-lg border border-[#C9973A]/40 z-50">
-              Previous Verse
+              {prevChapterTarget ? `Previous Chapter (${prevChapterTarget.reference})` : "Previous Chapter"}
             </span>
           </div>
 
@@ -1536,8 +1634,9 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
             <button 
               type="button" 
               onClick={handleNext}
-              aria-label="Next Verse"
-              className={`p-1 rounded cursor-pointer transition-all border outline-none focus:outline-none focus:ring-0 ${
+              disabled={!nextChapterTarget}
+              aria-label="Next Chapter"
+              className={`p-1 rounded cursor-pointer transition-all border outline-none focus:outline-none focus:ring-0 disabled:opacity-40 disabled:cursor-not-allowed ${
                 theme === "dark"
                   ? "bg-[#161B22] border-gray-800 text-amber-500 hover:text-white hover:bg-stone-800/80 hover:border-[#C9A86A]/40"
                   : "bg-white border-stone-200 text-stone-700 hover:text-black hover:bg-amber-500/5 hover:border-[#C9A86A]/40 shadow-sm"
@@ -1546,7 +1645,7 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
               <ArrowDown className="w-3.5 h-3.5" />
             </button>
             <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-75 absolute -top-8 right-0 px-2 py-0.5 rounded-md bg-[#1C2333] text-white text-[10px] font-mono font-semibold whitespace-nowrap shadow-lg border border-[#C9973A]/40 z-50">
-              Next Verse
+              {nextChapterTarget ? `Next Chapter (${nextChapterTarget.reference})` : "Next Chapter"}
             </span>
           </div>
         </div>
@@ -1554,6 +1653,7 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
 
       {/* Synchronously scrolled grid elements body */}
       <div 
+        ref={scrollContainerRef}
         onScroll={handleContainerScroll}
         className={`flex-1 overflow-y-auto divide-y transition-colors ${
           theme === "dark" ? "divide-[#21262D]" : "divide-[#E5DFD5]"
@@ -1634,7 +1734,7 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
             </div>
           )
         ) : (
-          verses.filter((v) => v && typeof v === "object").map((verse, vIdx) => {
+          displayedVerses.map((verse, vIdx) => {
             const isHighlightedRow = activeVerseIndex === verse.verseNumber;
             
             // Get the first highlight color of this verse (across any translation) to set optional left border
@@ -1643,7 +1743,7 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
             const userHighlightColor = firstHL ? firstHL.color : undefined;
             
             const isSpeakingThis = speakingVerse === verse.verseNumber;
-            const showSectionHeader = (vIdx === 0 || verses[vIdx - 1].reference !== verse.reference) && verse.reference;
+            const showSectionHeader = (vIdx === 0 || displayedVerses[vIdx - 1]?.reference !== verse.reference) && verse.reference;
 
             return (
               <React.Fragment key={`${verse.verseNumber}-${verse.reference || vIdx}`}>
@@ -1789,35 +1889,74 @@ export const ParallelBibleReader: React.FC<ParallelBibleReaderProps> = ({
             );
           })
         )}
-        {/* Infinite Scroll / Loading More Indicator for Topic Word Search */}
-        {hasMoreTopicVerses && (
-          <div className={`py-5 px-4 flex flex-col items-center justify-center gap-2 border-t select-none transition-all ${
-            theme === "dark" ? "border-amber-500/20 bg-amber-500/5" : "border-amber-500/20 bg-amber-500/10"
-          }`}>
-            {loadingMoreTopicVerses ? (
+        {/* Continue with Verses Footer — Batch-loads next 20 verses in chapter or topic results */}
+        <div className="min-h-[84px] md:min-h-[68px] w-full select-none flex flex-col items-center justify-center py-5 pb-20 md:pb-6 gap-2 text-center px-4">
+          {isTopicSearchActive && hasMoreTopicVerses ? (
+            loadingMoreTopicVerses ? (
               <div className="flex items-center gap-2 text-xs font-mono text-amber-500 font-bold">
                 <Loader2 className="w-4 h-4 animate-spin text-[#C9973A]" />
-                <span>Loading more canonical verses from Genesis to Revelation...</span>
+                <span>Loading more verses...</span>
               </div>
             ) : (
               <button
+                id="bible-continue-verses-btn"
                 type="button"
-                onClick={() => onLoadMoreTopicVerses && onLoadMoreTopicVerses()}
-                className="px-4 py-1.5 rounded-full text-xs font-mono font-bold bg-[#C9973A]/20 hover:bg-[#C9973A]/30 text-amber-500 dark:text-amber-400 border border-[#C9973A]/40 transition-all cursor-pointer flex items-center gap-1.5 shadow-xs"
+                onClick={handleContinueWithVerses}
+                className="px-4 py-2 rounded-full text-xs font-mono font-bold bg-[#C9973A]/20 hover:bg-[#C9973A]/30 text-amber-600 dark:text-amber-400 border border-[#C9973A]/45 transition-all cursor-pointer flex items-center gap-1.5 shadow-xs"
               >
-                <span>Scroll or click to load more verses</span>
+                <span>Continue with verses</span>
                 <ChevronDown className="w-3.5 h-3.5" />
               </button>
-            )}
-          </div>
-        )}
-
-        <div className="h-28 md:h-16 w-full select-none flex flex-col items-center justify-center text-[11px] font-mono opacity-50 py-5 gap-1 text-center px-4">
-          <span>— {verses.length > 0 ? `Displaying ${verses.length} Scripture Verses` : "End of Scripture Passage"} —</span>
-          {isTopicSearchActive && !activeVerseIndex && verses.length > 0 && (
-            <span className="text-[10px] text-amber-500 dark:text-amber-400 font-sans">
-              Click any verse above to activate in-depth theological synthesis
-            </span>
+            )
+          ) : !isTopicSearchActive && totalRemainingInChapter > 0 ? (
+            loadingMoreChapterVerses ? (
+              <div className="flex items-center gap-2 text-xs font-mono text-amber-500 font-bold">
+                <Loader2 className="w-4 h-4 animate-spin text-[#C9973A]" />
+                <span>Loading next verses...</span>
+              </div>
+            ) : (
+              <button
+                id="bible-continue-verses-btn"
+                type="button"
+                onClick={handleContinueWithVerses}
+                className="px-4 py-2 rounded-full text-xs font-mono font-bold bg-[#C9973A]/20 hover:bg-[#C9973A]/30 text-amber-600 dark:text-amber-400 border border-[#C9973A]/45 transition-all cursor-pointer flex items-center gap-2 shadow-xs"
+              >
+                <span>Continue with verses</span>
+                <span className="opacity-80 text-[10.5px]">
+                  ({displayedVerses.length} of {chapterMeta ? Math.max(chapterMeta.maxVerse, sanitizedVerses.length) : sanitizedVerses.length} · +{nextChapterBatchSize})
+                </span>
+                <ChevronDown className="w-3.5 h-3.5" />
+              </button>
+            )
+          ) : displayedVerses.length > 0 ? (
+            <div className="flex flex-col items-center gap-2">
+              {nextChapterTarget && !isTopicSearchActive ? (
+                <button
+                  id="bible-continue-next-chapter-btn"
+                  type="button"
+                  onClick={handleNext}
+                  className={`px-4 py-1.5 rounded-full text-xs font-mono font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                    theme === "dark"
+                      ? "bg-[#161B22] hover:bg-stone-800/90 text-amber-400 border-[#C9973A]/35"
+                      : "bg-amber-50/70 hover:bg-amber-100/80 text-amber-800 border-[#C9973A]/40"
+                  }`}
+                >
+                  <span>Continue with {nextChapterTarget.reference}</span>
+                  <ChevronDown className="w-3.5 h-3.5" />
+                </button>
+              ) : (
+                <span className="text-[11px] font-mono opacity-50">
+                  — End of Scripture Passage ({displayedVerses.length} verses) —
+                </span>
+              )}
+              {isTopicSearchActive && !activeVerseIndex && (
+                <span className="text-[10px] text-amber-500 dark:text-amber-400 font-sans">
+                  Click any verse above to activate in-depth theological synthesis
+                </span>
+              )}
+            </div>
+          ) : (
+            <span className="text-[11px] font-mono opacity-50">— End of Scripture Passage —</span>
           )}
         </div>
       </div>

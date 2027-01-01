@@ -917,6 +917,7 @@ export function STBAStudyMode() {
       if (data && data.valid && normalizedNavVerses) {
         setCustomVerses(normalizedNavVerses);
         setCustomReference(data.canonicalReference || newRef);
+        setQueryRef(data.canonicalReference || newRef);
         
         setReport(prev => {
           if (!prev) {

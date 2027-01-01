@@ -424,6 +424,83 @@ export function getNextVerse(reference: string, currentVerse: number): { referen
   return null;
 }
 
+export function getChapterMetadata(reference: string): { book: string; chapter: number; maxVerse: number; maxChapter: number } | null {
+  const parsed = parseVerseRef(reference, 1);
+  if (!parsed) return null;
+  const book = BIBLE_METADATA[parsed.bookIndex];
+  if (!book) return null;
+  const safeChapter = Math.min(Math.max(1, parsed.chapter), book.chapters.length);
+  return {
+    book: book.name,
+    chapter: safeChapter,
+    maxVerse: book.chapters[safeChapter - 1] || 30,
+    maxChapter: book.chapters.length
+  };
+}
+
+export function getPreviousChapter(reference: string): { reference: string; book: string; chapter: number; maxVerse: number } | null {
+  const parsed = parseVerseRef(reference, 1);
+  if (!parsed) return null;
+
+  const { bookIndex, chapter } = parsed;
+  const book = BIBLE_METADATA[bookIndex];
+  if (!book) return null;
+
+  if (chapter > 1) {
+    const prevChapter = chapter - 1;
+    return {
+      reference: `${book.name} ${prevChapter}`,
+      book: book.name,
+      chapter: prevChapter,
+      maxVerse: book.chapters[prevChapter - 1] || 30
+    };
+  }
+
+  if (bookIndex > 0) {
+    const prevBook = BIBLE_METADATA[bookIndex - 1];
+    const lastChapter = prevBook.chapters.length;
+    return {
+      reference: `${prevBook.name} ${lastChapter}`,
+      book: prevBook.name,
+      chapter: lastChapter,
+      maxVerse: prevBook.chapters[lastChapter - 1] || 30
+    };
+  }
+
+  return null;
+}
+
+export function getNextChapter(reference: string): { reference: string; book: string; chapter: number; maxVerse: number } | null {
+  const parsed = parseVerseRef(reference, 1);
+  if (!parsed) return null;
+
+  const { bookIndex, chapter } = parsed;
+  const book = BIBLE_METADATA[bookIndex];
+  if (!book) return null;
+
+  if (chapter < book.chapters.length) {
+    const nextChapter = chapter + 1;
+    return {
+      reference: `${book.name} ${nextChapter}`,
+      book: book.name,
+      chapter: nextChapter,
+      maxVerse: book.chapters[nextChapter - 1] || 30
+    };
+  }
+
+  if (bookIndex < BIBLE_METADATA.length - 1) {
+    const nextBook = BIBLE_METADATA[bookIndex + 1];
+    return {
+      reference: `${nextBook.name} 1`,
+      book: nextBook.name,
+      chapter: 1,
+      maxVerse: nextBook.chapters[0] || 30
+    };
+  }
+
+  return null;
+}
+
 function parseVerseRef(reference: string, currentVerse: number): { bookIndex: number; chapter: number; verse: number } | null {
   // Regex to extract Book Name, Chapter, and Verse
   // Support both "Titus 1:1-5" or "Revelation 14:6" or single words "Isaiah 53"

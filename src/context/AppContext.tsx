@@ -205,6 +205,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (u && prevEmail && nextEmail && prevEmail !== nextEmail) {
       setCompletedVerseIds([]);
       setFavoriteScriptures([]);
+      localStorage.removeItem("stba_elder_welcomed_login_session_v1");
     }
     setUserState(u);
     if (u) {
@@ -228,6 +229,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       localStorage.removeItem("stba_ss_deck_cards");
       localStorage.removeItem("stba_memory_vault_list");
       localStorage.removeItem("stba_tier_entitlement_v1");
+      localStorage.removeItem("stba_elder_welcomed_login_session_v1");
       safeLocalStorageSet("stba_user_tier", "beginner");
       setUserTierState("Beginner");
       try {
@@ -531,6 +533,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.removeItem("stba_completed_verses");
     localStorage.removeItem("stba_tier_entitlement_v1");
     localStorage.removeItem("stba_vault_session_notes_v1");
+    localStorage.removeItem("stba_elder_welcomed_login_session_v1");
     if (typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("stba-vault-session-cleared"));
     }
