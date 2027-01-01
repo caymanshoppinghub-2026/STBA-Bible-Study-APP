@@ -5822,11 +5822,11 @@ export const CrossReferenceEngine: React.FC<ToolProps> = ({
             <div className="flex items-center gap-2 min-w-0">
               <Sparkles className="w-3.5 h-3.5 text-[#C9973A] shrink-0" />
               <div className="min-w-0">
-                <h4 className="font-bold text-xs tracking-wide uppercase truncate">
+                <h4 className="font-bold text-xs tracking-wide uppercase">
                   Allusions & Echoed Language
                 </h4>
-                <p className={`text-[10px] truncate ${theme === "dark" ? "text-stone-400" : "text-stone-600"}`}>
-                  Related passages alluded to by key phrases & imagery in {currentBaseRef}
+                <p className={`text-[10.5px] font-semibold leading-tight ${theme === "dark" ? "text-stone-300" : "text-stone-700"}`}>
+                  Echoed phrases in {currentBaseRef}
                 </p>
               </div>
             </div>
@@ -5854,6 +5854,7 @@ export const CrossReferenceEngine: React.FC<ToolProps> = ({
                 const lookup = powerLookupMap[allusion.ref];
                 const verses = lookup?.verses || [];
                 const canonicalRef = lookup?.canonicalReference || allusion.ref;
+                const headingLabel = (allusion.allusionReason || lookup?.pericope || "").trim();
                 const kjvText =
                   verses.length > 0
                     ? verses.map((v) => v.text).join(" ")
@@ -5867,19 +5868,19 @@ export const CrossReferenceEngine: React.FC<ToolProps> = ({
                   >
                     <div
                       onClick={() => onReferenceChange(canonicalRef)}
-                      className={`p-2.5 rounded-lg border transition-colors cursor-pointer space-y-1.5 ${
+                      className={`p-2.5 rounded-lg border transition-colors cursor-pointer space-y-1.5 not-italic ${
                         theme === "dark"
                           ? "bg-[#1A202A]/70 border-[#283040] hover:bg-[#222938]"
                           : "bg-white border-stone-200/80 hover:bg-amber-50/40"
                       }`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <span className="text-[#C9973A] hover:text-amber-400 hover:underline font-semibold text-sm">
+                        <span className="text-[#C9973A] hover:text-amber-400 hover:underline font-semibold text-sm not-italic">
                           {canonicalRef}
                         </span>
                         {allusion.matchedPhrase && (
                           <span
-                            className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold ${
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold not-italic ${
                               theme === "dark"
                                 ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
                                 : "bg-emerald-50 text-emerald-800 border border-emerald-200"
@@ -5890,25 +5891,29 @@ export const CrossReferenceEngine: React.FC<ToolProps> = ({
                         )}
                       </div>
 
-                      {allusion.allusionReason && (
-                        <p className={`text-[11px] italic leading-snug ${theme === "dark" ? "text-stone-400" : "text-stone-600"}`}>
-                          {allusion.allusionReason}
-                        </p>
-                      )}
-
                       <p
-                        className={`leading-relaxed font-sans font-normal ${
+                        className={`leading-relaxed font-sans font-normal not-italic ${
                           theme === "dark" ? "text-[#E6E8EC]" : "text-stone-900"
                         }`}
-                        style={{ fontSize: "14.5px", lineHeight: 1.55 }}
+                        style={{ fontSize: "15px", lineHeight: 1.55 }}
                       >
-                        {kjvText}
+                        {headingLabel && (
+                          <strong
+                            className={`font-bold mr-1.5 not-italic ${
+                              theme === "dark" ? "text-white" : "text-stone-950"
+                            }`}
+                            style={{ fontSize: "16px" }}
+                          >
+                            {headingLabel}
+                          </strong>
+                        )}
+                        <span>{kjvText}</span>
                       </p>
 
                       <div className="pt-0.5 flex items-center justify-end">
                         <button
                           type="button"
-                          onClick={(e) => handleCopyWitnessToNotes(e, canonicalRef, kjvText, allusion.allusionReason)}
+                          onClick={(e) => handleCopyWitnessToNotes(e, canonicalRef, kjvText, headingLabel || undefined)}
                           className={`text-[10.5px] font-mono font-semibold px-2 py-0.5 rounded transition-colors cursor-pointer ${
                             copiedWitnessRef === canonicalRef
                               ? "text-emerald-400"

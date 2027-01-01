@@ -6286,7 +6286,19 @@ app.get("/api/study/verse-of-the-day", (req, res) => {
     { pattern: /\b(crown\s+of\s+(?:life|righteousness|glory)|overcometh|more\s+than\s+conquerors|run\s+with\s+patience)\b/i, label: "overcomer's crown & endurance", reason: "Connects apostolic endurance metaphors with the promised victor's crown", refs: ["2 Timothy 4:8", "James 1:12", "1 Peter 5:4", "Revelation 2:10", "Hebrews 12:1"] },
     { pattern: /\b(my\s+strength|strength\s+and\s+shield|strength\s+and\s+my\s+song|love\s+thee|love\s+the\s+lord)\b/i, label: "covenant love & divine strength", reason: "Echoes Moses' Song of deliverance and Israel's Shema call to love God with all strength", refs: ["Exodus 15:2", "Deuteronomy 6:5", "Isaiah 12:2", "Psalms 28:7", "Habakkuk 3:19", "Philippians 4:13"] },
     { pattern: /\b(pray|prayer|supplication|cry\s+unto\s+the\s+lord|heareth\s+me|bow\s+down\s+thine\s+ear)\b/i, label: "earnest prayer & divine hearing", reason: "Connects covenant prayers of dependence and God's promise to answer", refs: ["Jeremiah 33:3", "Psalms 34:17", "1 John 5:14", "Philippians 4:6", "James 5:16"] },
-    { pattern: /\b(wept|weeping|tears|sorrow|mourn|comfort|bind\s+up\s+the\s+brokenhearted)\b/i, label: "compassion, weeping & divine comfort", reason: "Echoes prophetic promises that God treasures every tear and brings healing comfort", refs: ["Psalms 56:8", "Psalms 30:5", "Isaiah 61:1", "John 11:35", "Revelation 21:4"] }
+    { pattern: /\b(wept|weeping|tears|sorrow|mourn|comfort|bind\s+up\s+the\s+brokenhearted)\b/i, label: "Compassion & Comfort", reason: "Compassion & Comfort", refs: ["Psalms 56:8", "Psalms 30:5", "Isaiah 61:1", "John 11:35", "Revelation 21:4"] },
+    { pattern: /\b((?:save|seek\s+to\s+save|findeth|loveth|lose|loseth)\s+his\s+life|lose\s+it|preserve\s+it)\b/i, label: "Saving & Losing Life", reason: "Saving & Losing Life", refs: ["Matthew 10:39", "Matthew 16:25", "Mark 8:35", "Luke 9:24", "Luke 17:33", "John 12:25"] },
+    { pattern: /\b(deny\s+himself|take\s+up\s+his\s+cross|bear\s+his\s+cross|come\s+after\s+me)\b/i, label: "Taking Up the Cross", reason: "Taking Up the Cross", refs: ["Matthew 10:38", "Matthew 16:24", "Mark 8:34", "Luke 9:23", "Luke 14:27"] },
+    { pattern: /\b(gain\s+the\s+whole\s+world|lose\s+his\s+own\s+soul|lose\s+himself)\b/i, label: "Worth of the Soul", reason: "Worth of the Soul", refs: ["Matthew 16:26", "Mark 8:36", "Luke 9:25", "Psalms 49:8"] },
+    { pattern: /\b(ask,?\s+and\s+it\s+shall\s+be\s+given|seek,?\s+and\s+ye\s+shall\s+find|knock,?\s+and\s+it\s+shall\s+be\s+opened)\b/i, label: "Ask, Seek & Knock", reason: "Ask, Seek & Knock", refs: ["Matthew 7:7", "Luke 11:9", "Jeremiah 29:13", "James 1:5"] },
+    { pattern: /\b(first\s+shall\s+be\s+last|last\s+shall\s+be\s+first|last\s+which\s+shall\s+be\s+first)\b/i, label: "First & Last Reversal", reason: "First & Last Reversal", refs: ["Matthew 19:30", "Matthew 20:16", "Mark 10:31", "Luke 13:30"] },
+    { pattern: /\b(strait\s+gate|narrow\s+is\s+the\s+way|enter\s+in\s+at\s+the\s+strait)\b/i, label: "The Narrow Gate", reason: "The Narrow Gate", refs: ["Matthew 7:13", "Matthew 7:14", "Luke 13:24", "John 14:6"] },
+    { pattern: /\b(salt\s+of\s+the\s+earth|lost\s+his\s+savour|candle\s+under\s+a\s+bushel)\b/i, label: "Salt & Light Witness", reason: "Salt & Light Witness", refs: ["Matthew 5:13", "Matthew 5:14", "Mark 9:50", "Luke 14:34", "Luke 8:16"] },
+    { pattern: /\b(love\s+thy\s+neighbour|love\s+the\s+lord\s+thy\s+god|all\s+thy\s+heart)\b/i, label: "Greatest Commandment", reason: "Greatest Commandment", refs: ["Deuteronomy 6:5", "Leviticus 19:18", "Matthew 22:37", "Mark 12:30", "Luke 10:27", "Romans 13:9"] },
+    { pattern: /\b(thief\s+in\s+the\s+night|watch\s+therefore|as\s+a\s+thief)\b/i, label: "Watchful Readiness", reason: "Watchful Readiness", refs: ["Matthew 24:42", "Luke 12:39", "1 Thessalonians 5:2", "2 Peter 3:10", "Revelation 3:3", "Revelation 16:15"] },
+    { pattern: /\b(stone\s+which\s+the\s+builders|head\s+of\s+the\s+corner|chief\s+corner\s+stone)\b/i, label: "The Chief Cornerstone", reason: "The Chief Cornerstone", refs: ["Psalms 118:22", "Isaiah 28:16", "Matthew 21:42", "Acts 4:11", "1 Peter 2:7"] },
+    { pattern: /\b(grain\s+of\s+mustard\s+seed|remove\s+mountains?)\b/i, label: "Mustard-Seed Faith", reason: "Mustard-Seed Faith", refs: ["Matthew 17:20", "Luke 17:6", "Mark 11:23", "1 Corinthians 13:2"] },
+    { pattern: /\b(love\s+(?:of\s+)?the\s+father|love\s+not\s+the\s+world|friendship\s+of\s+the\s+world)\b/i, label: "Love of the Father", reason: "Love of the Father", refs: ["1 John 2:15", "John 14:21", "John 16:27", "James 4:4", "Matthew 6:24"] }
   ];
 
   const PHRASE_STOP_WORDS = new Set([
@@ -6319,17 +6331,47 @@ app.get("/api/study/verse-of-the-day", (req, res) => {
     const targetStart = parsed.startVerse || 1;
     const targetEnd = parsed.endVerse || targetStart;
 
+    const toConciseHeading = (raw: string): string => {
+      const small = new Set(["of", "the", "and", "in", "to", "a", "an", "for", "with", "on", "by", "as"]);
+      return raw
+        .replace(/\s+/g, " ")
+        .trim()
+        .split(" ")
+        .map((w, idx) => {
+          const low = w.toLowerCase();
+          if (idx > 0 && small.has(low)) return low;
+          return low.charAt(0).toUpperCase() + low.slice(1);
+        })
+        .join(" ");
+    };
+
+    const normalizeKjvStem = (word: string): string => {
+      const w = word.toLowerCase();
+      if (w.length > 5 && w.endsWith("eth")) {
+        const base = w.slice(0, -3);
+        if (base === "sav" || base === "los" || base === "lov" || base === "hat" || base === "liv" || base === "giv" || base === "com" || base === "abid" || base === "overcom" || base === "forgiv" || base === "believ" || base === "serv" || base === "judg") {
+          return base + "e";
+        }
+        return base;
+      }
+      if (w.length > 5 && w.endsWith("est")) return w.slice(0, -3);
+      if (w.length > 5 && w.endsWith("ies")) return w.slice(0, -3) + "y";
+      if (w.length > 5 && w.endsWith("ed")) return w.slice(0, -2);
+      return w;
+    };
+
     const isSameAnchor = (cv: KjvCorpusVerse) =>
       cv.book.toLowerCase() === anchorBookLow &&
       cv.chapter === parsed.chapter &&
       cv.verseNumber >= targetStart &&
       cv.verseNumber <= targetEnd;
 
-    // Layer 1: Curated Biblical Motif & Allusion Lexicon matching key elements in the clicked verse
+    // Layer 1: Curated Biblical Motif & Synoptic Parallel Lexicon matching key elements in the clicked verse
     for (const rule of BIBLICAL_ALLUSION_RULES) {
       const m = anchorText.match(rule.pattern);
       if (!m) continue;
       const matchedText = (m[0] || rule.label).replace(/\s+/g, " ").trim();
+      const conciseHeading = toConciseHeading(rule.label);
       for (const candidateRef of rule.refs) {
         const key = candidateRef.toLowerCase().trim();
         if (usedRefs.has(key)) continue;
@@ -6343,12 +6385,12 @@ app.get("/api/study/verse-of-the-day", (req, res) => {
           ref: cv.reference,
           description: cv.text,
           matchedPhrase: matchedText,
-          allusionReason: rule.reason,
+          allusionReason: conciseHeading,
           kind: "thematic_allusion"
         });
-        if (results.length >= 4) break;
+        if (results.length >= 5) break;
       }
-      if (results.length >= 4) break;
+      if (results.length >= 5) break;
     }
 
     // Layer 2: Dynamic 2-word & 3-word shared biblical phrase & rare verbal-echo scanner across all 31,102 KJV verses
@@ -6386,9 +6428,14 @@ app.get("/api/study/verse-of-the-day", (req, res) => {
       }
     }
 
-    // Include distinctive theological/imagery stems (len >= 4) paired together
+    // Include distinctive theological/imagery stems (len >= 4, KJV-inflection normalized) paired together
     const rareStems = Array.from(
-      new Set(cleanTokens.filter((w) => w.length >= 4 && !PHRASE_STOP_WORDS.has(w)))
+      new Set(
+        cleanTokens
+          .filter((w) => w.length >= 4 && !PHRASE_STOP_WORDS.has(w))
+          .map((w) => normalizeKjvStem(w))
+          .filter((w) => w.length >= 4 && !PHRASE_STOP_WORDS.has(w))
+      )
     ).sort((a, b) => b.length - a.length).slice(0, 8);
 
     const dynamicScored: Array<{ verse: KjvCorpusVerse; score: number; matchedPhrase: string; kind: "phrase_parallel" | "verbal_echo" }> = [];
@@ -6416,7 +6463,8 @@ app.get("/api/study/verse-of-the-day", (req, res) => {
         if (bestScore === 0 && rareStems.length >= 2) {
           const matchedRare: string[] = [];
           for (const stem of rareStems) {
-            if (cv.lower.includes(stem)) {
+            const rootPrefix = stem.endsWith("e") && stem.length >= 4 ? stem.slice(0, -1) : stem;
+            if (cv.lower.includes(stem) || (rootPrefix.length >= 3 && cv.lower.includes(rootPrefix + "eth"))) {
               matchedRare.push(stem);
             }
           }
@@ -6449,10 +6497,7 @@ app.get("/api/study/verse-of-the-day", (req, res) => {
         ref: item.verse.reference,
         description: item.verse.text,
         matchedPhrase: item.matchedPhrase,
-        allusionReason:
-          item.kind === "phrase_parallel"
-            ? `Echoes the exact phrasing "${item.matchedPhrase}" in parallel Scripture`
-            : `Shares distinctive biblical language (${item.matchedPhrase}) across Scripture`,
+        allusionReason: "",
         kind: item.kind
       });
     }
@@ -6475,7 +6520,7 @@ app.get("/api/study/verse-of-the-day", (req, res) => {
               ref: cv.reference,
               description: cv.text,
               matchedPhrase: kw,
-              allusionReason: `Echoes the key biblical term "${kw}" in parallel Scripture`,
+              allusionReason: "",
               kind: "verbal_echo"
             });
           }
